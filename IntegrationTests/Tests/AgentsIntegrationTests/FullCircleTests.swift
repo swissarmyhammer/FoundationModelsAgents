@@ -1,7 +1,14 @@
+import Foundation
 import FoundationModelsAgents
 import FoundationModelsExtras
 import FoundationModelsRouter
 import Testing
+
+/// The time limit of each test of ``LiveSuites/FullCircleTests``. A test
+/// takes less than one minute, and the first test also loads the live
+/// profile. The `@Suite` attribute cannot read a member of its own type,
+/// thus the value is outside of the type.
+private let fullCircleTimeLimit = TimeLimitTrait.Duration.minutes(15)
 
 extension LiveSuites {
     /// The full circle of one delegation on real models.
@@ -34,13 +41,31 @@ extension LiveSuites {
     /// call of an op name such as "start agent" as a tool.
     /// The test reads the root transcript only after `close()` of the root
     /// session, thus the transcript is complete (``LiveRecording``).
-    @Suite("Full circle", .serialized)
+    ///
+    /// Each test has a time limit (``fullCircleTimeLimit``). Thus a wait that never
+    /// ends fails the test in minutes, and does not hold the job until the
+    /// time limit of the job.
+    @Suite("Full circle", .serialized, .timeLimit(fullCircleTimeLimit))
     struct FullCircleTests {
         /// The sub-agent.
         private static let finder = "word-finder"
 
         /// The task that the root gives to the sub-agent.
         private static let task = "Find the secret word."
+
+        /// The text of the failure when no answer to mail reads the final
+        /// message.
+        private static let noMailAnswer = "no mail answer: the sub-agent result came inline"
+
+        /// The settle period of the harness: none. With the default period,
+        /// a sub-agent that finishes in that period gives its final message
+        /// as the output of the `start agent` call, in place of the pending
+        /// envelope. The Router then withdraws the run mail, and the root
+        /// answers the final message in the answer to the host prompt. No
+        /// answer to mail comes, and ``finalMailReplies(in:hostMailIDs:)``
+        /// ends with no reply. The test examines the final message as mail,
+        /// thus each start goes to the background.
+        private static let backgroundAtOnce: TimeInterval = 0
 
         @Test("start agent, a tool of the sub-agent, the final message, the next turn, and check agent")
         func delegationGoesFullCircle() async throws {
@@ -79,7 +104,9 @@ extension LiveSuites {
                     body: LiveAgentFile.toolWordBody(toolName: LiveWordTool.toolName))
             ]
 
-            try await LiveHarness.withHarness(agents: agents, tools: [wordTool]) { harness in
+            try await LiveHarness.withHarness(
+                agents: agents, tools: [wordTool], inlineSettleGrace: Self.backgroundAtOnce
+            ) { harness in
                 let agentsTool = try await harness.makeAgentsTool()
                 let probe = LiveAgentsToolProbe(wrapping: agentsTool)
                 let root = harness.makeRootSession(tools: [probe])
@@ -113,9 +140,10 @@ extension LiveSuites {
                 #expect(posted.map(\.detail) == [detail])
                 #expect(read.map(\.detail) == [detail])
                 #expect(check == detail, "The check gave: \(check)")
+                let mailReply = try #require(reply, Comment(rawValue: noMailAnswer))
                 #expect(
-                    reply?.localizedCaseInsensitiveContains(LiveWordTool.word) == true,
-                    "The reply of the root was: \(String(describing: reply))")
+                    mailReply.localizedCaseInsensitiveContains(LiveWordTool.word),
+                    "The reply of the root was: \(mailReply)")
             }
         }
 
@@ -138,6 +166,12 @@ extension LiveSuites {
         /// A failed answer to mail alone that reads the final message ends the
         /// stream: no reply comes for that mail. Thus a failure does not make
         /// the test wait for ever.
+        ///
+        /// A withdrawn run mail also ends the stream. The Router withdraws
+        /// the run mail of a run that settled in its settle period: the final
+        /// message came inline, as the output of the `start agent` call, and
+        /// no answer to mail reads it. A withdrawn mail is a ``SessionEvent/cancelled(_:)``
+        /// of a mail that the host did not send.
         ///
         /// - Parameters:
         ///   - events: The session-event subscription of the root session,
@@ -166,6 +200,8 @@ extension LiveSuites {
                             continuation.yield(answer.reply)
                         case .answerFailed(let failure)
                         where readsFinalMessage && !failure.mailIds.contains(where: hostMailIDs.contains):
+                            continuation.finish()
+                        case .cancelled(let id) where !hostMailIDs.contains(id):
                             continuation.finish()
                         default:
                             break
