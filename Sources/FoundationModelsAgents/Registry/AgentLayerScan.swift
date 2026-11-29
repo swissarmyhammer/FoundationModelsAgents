@@ -99,7 +99,10 @@ struct AgentLayerScan: Sendable {
 ///
 /// A child folder of the layer root whose name is not a valid agent id is a
 /// settings folder, for example `_skills/`, `_rules/`, `_partials/`, or
-/// `.git/`. It gives no copy, thus also no diagnostic.
+/// `.git/`. A child folder with a reserved id
+/// (`AgentDefinitionRules.reservedIDs`), for example `skills/` or
+/// `profiles/`, is also a settings folder. A settings folder gives no copy,
+/// thus also no diagnostic.
 ///
 /// A sync engine keeps each folder, and writes a placeholder only in place of
 /// a file. Thus a hidden file directly in the layer root is never an agent
@@ -125,7 +128,9 @@ struct AgentFolderFormScan {
     ///   - layerIndex: The position of the layer in the combined layer list.
     init(_ layer: DotfolderStack.Layer, at layerIndex: Int) {
         let paths = Self.paths(in: layer)
-        let folderEntries = paths.compactMap(Self.folderEntry).filter { AgentDefinitionRules.isValidID($0.folder) }
+        let folderEntries = paths.compactMap(Self.folderEntry).filter {
+            AgentDefinitionRules.isValidID($0.folder) && !AgentDefinitionRules.isReservedID($0.folder)
+        }
         let namesByFolder = Dictionary(grouping: folderEntries, by: \.folder).mapValues { $0.map(\.name) }
         rootCopy = Self.rootCopy(of: AgentCatalog.defaultAgentID, names: Self.rootNames(in: paths), at: layerIndex)
         folderCopies = namesByFolder.compactMap { folder, names in

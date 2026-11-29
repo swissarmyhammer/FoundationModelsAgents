@@ -39,6 +39,7 @@ Each local layer also holds its agents in the agent folder form, with no
   AGENT.md                    the default agent, with the id `default`
   _partials/house-rules.md    the partials of the agents of this layer
   _skills/                    a settings folder: not an agent
+  skills/                     a settings folder with a reserved id: not an agent
   helper/AGENT.md             the agent `helper`
   helper/checklist.md         a resource of `helper`
 ```
@@ -46,8 +47,10 @@ Each local layer also holds its agents in the agent folder form, with no
 - Each `<root>/<name>/AGENT.md` is one agent. The folder name is the id.
 - A child folder of the layer root whose name is not a valid id, for example
   `_skills/`, `_rules/`, `_partials/`, or `.git/`, is not an agent. It gives no
-  agent and no diagnostic. A child folder with no `AGENT.md` and no
-  placeholder, for example `agents/` or `skills/`, is not an agent either.
+  agent and no diagnostic. A child folder with a reserved id, `skills/` or
+  `profiles/`, is a settings folder too, also when it holds an `AGENT.md`. A
+  child folder with no `AGENT.md` and no placeholder, for example `agents/`,
+  is not an agent either.
 - In one layer, `<root>/<name>/AGENT.md` wins over
   `<root>/agents/<name>/AGENT.md`, and the hidden copy gives the hidden-copy
   advisory.

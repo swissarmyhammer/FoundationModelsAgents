@@ -338,11 +338,24 @@ struct AgentsToolWriteTests {
         #expect(try fixture.snapshot() == before)
     }
 
+    @Test("the corrective of a reserved id names each reserved id")
+    func reservedIDCorrectiveNamesTheReservedIDs() async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.call("add agent", ["name": "skills", "content": Self.agentText])
+
+        for id in ["agents", "partials", "profiles", "rules", "skills"] {
+            #expect(answer.contains("'\(id)'"))
+        }
+    }
+
     @Test(
         "a bad id, a reserved id and a missing agent give the corrective of the writer, and change no file",
         arguments: [
             ("add agent", "Bad_ID", AgentWriterError.invalidID("Bad_ID")),
             ("add agent", "skills", AgentWriterError.reservedID("skills")),
+            ("add agent", "profiles", AgentWriterError.reservedID("profiles")),
             ("remove agent", "reviewer", AgentWriterError.notFound(id: "reviewer", layer: .user, existsIn: [])),
             ("edit agent", "reviewer", AgentWriterError.notFound(id: "reviewer", layer: .user, existsIn: []))
         ])

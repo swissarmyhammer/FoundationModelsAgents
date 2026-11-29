@@ -41,15 +41,18 @@ public enum AgentWriteLayer: String, Sendable, CaseIterable {
 /// sync engine sees the change. The writer does not reload: the caller calls
 /// `AgentRegistry.reload()` after a write.
 struct AgentWriter: Sendable {
-    /// The ids that are folder names of the layer layout. A write or a
+    /// The ids that are folder names of the layer layout or of the root
+    /// settings folder (`AgentDefinitionRules.reservedIDs`). A write or a
     /// delete of such a folder damages other items of the layer.
-    static let reservedIDs: Set<String> = [MarketplaceLayer.agentsDirectoryName, "skills", "rules", "partials"]
+    static let reservedIDs: Set<String> = AgentDefinitionRules.reservedIDs.union([
+        MarketplaceLayer.agentsDirectoryName, "rules", "partials"
+    ])
 
     /// The child folders of a layer root that hold items that are not the
     /// agent `default`. A document of `default` cannot go into them.
-    static let otherItemFolderNames: Set<String> = [
+    static let otherItemFolderNames: Set<String> = AgentDefinitionRules.reservedIDs.union([
         MarketplaceLayer.agentsDirectoryName, "_skills", "_rules", MarketplaceLayout.defaultPartialsDirectoryName
-    ]
+    ])
 
     /// The default document of an edit: the agent document.
     static let agentDocument = MarketplaceLayer.agentDocumentName
@@ -306,7 +309,8 @@ struct AgentWriter: Sendable {
     ///   - document: The path of the document, relative to the layer root.
     ///   - scan: The scan of the layer.
     /// - Throws: `unsafeDocument` when the first component is the folder of
-    ///   an agent, `agents`, `_skills`, `_rules` or `_partials`.
+    ///   an agent, `agents`, a reserved settings folder, `_skills`, `_rules` or
+    ///   `_partials`.
     private static func checkDefaultDocument(_ document: String, besides scan: AgentLayerScan) throws(AgentWriterError) {
         let agentFolderIDs = (scan.copies + scan.hiddenDefaultFolders).filter { $0.kind == .agentFolder }.map(\.id)
         let otherItems = otherItemFolderNames.union(agentFolderIDs)

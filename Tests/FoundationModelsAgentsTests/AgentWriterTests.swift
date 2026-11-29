@@ -25,7 +25,7 @@ struct AgentWriterTests {
     private static let notesText = "Notes of the agent."
 
     /// The ids that the layer layout reserves.
-    private static let reservedIDs = ["agents", "skills", "rules", "partials"]
+    private static let reservedIDs = ["agents", "skills", "profiles", "rules", "partials"]
 
     /// Ids that the id rule refuses.
     private static let invalidIDs = ["Bad_ID", "a--b"]

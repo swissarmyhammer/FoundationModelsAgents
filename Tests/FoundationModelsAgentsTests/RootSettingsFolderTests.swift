@@ -126,7 +126,7 @@ struct RootSettingsFolderTests {
 
     @Test(
         "a settings folder of the root gives no agent and no diagnostic, also with an AGENT.md in it",
-        arguments: ["_skills", "_rules", AgentFolderFixture.partialsFolderName, ".git"])
+        arguments: ["_skills", "_rules", AgentFolderFixture.partialsFolderName, ".git", "skills", "profiles"])
     func settingsFolderIsNotAnAgent(folder: String) async throws {
         let root = try TemporaryLayer.make(holding: [
             AgentFolderFixture.documentPath(of: Self.rootID): AgentFolderFixture.agentText(name: Self.rootID),
@@ -140,6 +140,21 @@ struct RootSettingsFolderTests {
         let catalog = try await AgentRegistry(layers: [root.userLayer]).loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == [Self.rootID])
+        #expect(catalog.diagnostics.isEmpty)
+    }
+
+    @Test("a root with skills/, profiles/ and reviewer/AGENT.md gives the one agent reviewer and no diagnostic")
+    func reservedSettingsFoldersBesideAnAgent() async throws {
+        let root = try TemporaryLayer.make(holding: [
+            AgentFolderFixture.documentPath(of: "reviewer"): AgentFolderFixture.agentText(name: "reviewer"),
+            "skills/review/SKILL.md": AgentFolderFixture.body,
+            "profiles/work.md": AgentFolderFixture.body
+        ])
+        defer { try? root.delete() }
+
+        let catalog = try await AgentRegistry(layers: [root.userLayer]).loadedCatalog()
+
+        #expect(catalog.definitions.map(\.id) == ["reviewer"])
         #expect(catalog.diagnostics.isEmpty)
     }
 

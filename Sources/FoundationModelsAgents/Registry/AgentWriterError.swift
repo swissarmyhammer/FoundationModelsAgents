@@ -10,8 +10,9 @@ enum AgentWriterError: Error, Equatable {
     /// The id is not a valid agent id (`AgentDefinitionRules.isValidID`).
     case invalidID(String)
 
-    /// The id is the name of a folder of the layer layout, for example
-    /// `agents` or `skills`.
+    /// The id is reserved (`AgentWriter.reservedIDs`): the name of a folder
+    /// of the layer layout or of a settings folder, for example `agents`,
+    /// `skills` or `profiles`.
     case reservedID(String)
 
     /// The agent exists in the target layer, thus an add cannot write it.
@@ -48,7 +49,9 @@ enum AgentWriterError: Error, Equatable {
                 + "of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain '--'. "
                 + "Use a different id."
         case .reservedID(let id):
-            "The id '\(id)' is the name of a folder of the layer layout. Use a different id."
+            "The id '\(id)' is reserved: it is the name of a folder of the layer layout or of a settings folder. "
+                + "The reserved ids are \(AgentWriter.reservedIDs.sorted().map { "'\($0)'" }.joined(separator: ", ")). "
+                + "Use a different id."
         case .alreadyExists(let id, let layer):
             "The agent '\(id)' exists in the '\(layer.rawValue)' layer. Use 'edit agent' to change it."
         case .notFound(let id, let layer, let existsIn):

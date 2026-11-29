@@ -434,9 +434,10 @@ The rules of a write:
 
 - The id must be valid: 1 to 64 characters of `a`-`z`, `0`-`9`, and `-`. It
   does not start or end with `-`, and it does not contain `--`.
-- The ids `agents`, `skills`, `rules`, and `partials` are reserved. They are
-  names of folders of the layer layout, and a write of such a folder damages
-  other items of the layer. Each operation refuses them.
+- The ids `agents`, `partials`, `profiles`, `rules`, and `skills` are
+  reserved. They are names of folders of the layer layout or of settings
+  folders, and a write of such a folder damages other items of the layer.
+  Each operation refuses them, and the corrective names the reserved ids.
 - `add agent` refuses an agent that exists in the target layer, in either
   form. The corrective tells the model to use `edit agent`. A copy of the
   same id in a lower layer is not an error: the new agent overrides it.
@@ -463,7 +464,7 @@ the layer root. `add agent` with the name `default` writes
 `<layer root>/AGENT.md`, and `edit agent` changes it. `remove agent` refuses
 it: the corrective tells the model to use `edit agent`. A document of the
 agent `default` cannot go into the folder of a different item: the folder of
-an agent, `agents/`, `_skills/`, `_rules/`, or `_partials/`.
+an agent, `agents/`, `skills/`, `profiles/`, `_skills/`, `_rules/`, or `_partials/`.
 
 ### The answer and the change event
 

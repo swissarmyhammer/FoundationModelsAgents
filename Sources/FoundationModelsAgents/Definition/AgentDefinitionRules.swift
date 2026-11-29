@@ -69,6 +69,18 @@ enum AgentDefinitionRules {
         code: .noFrontmatter, severity: .skip,
         message: "the file has no frontmatter block, or the frontmatter did not decode; the file is skipped")
 
+    /// The ids that are names of settings folders of the root settings
+    /// folder. They are valid ids, but they are not agents.
+    static let reservedIDs: Set<String> = ["skills", "profiles"]
+
+    /// Tells if `id` is a reserved id: the name of a settings folder.
+    ///
+    /// - Parameter id: The name of the folder.
+    /// - Returns: `true` when the id is in ``reservedIDs``.
+    static func isReservedID(_ id: String) -> Bool {
+        reservedIDs.contains(id)
+    }
+
     /// Tells if `id` is a valid agent id: 1 to 64 of `[a-z0-9-]`, with no
     /// leading, trailing, or doubled hyphen.
     ///
