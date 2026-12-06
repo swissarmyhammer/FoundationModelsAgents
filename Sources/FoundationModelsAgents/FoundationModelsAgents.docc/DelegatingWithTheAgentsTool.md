@@ -17,8 +17,8 @@ operations on agents and on runs. The schedule operations are in
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
 | `check agent` | `id?` | At once: the state of the run. With no `id`, one block for each run of the caller. |
 | `cancel agent` | `id` | What the cancel did. |
-| `add agent` | `id`, `content`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
-| `edit agent` | `id`, `content`, `document?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
+| `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `enabled?`, `body?`, `content?`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
 | `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
 | `enable agent` | `id` | The file that the call changed and its layer, then the diagnostics of the agent. When the agent is already on, a sentence that says so. |
 | `disable agent` | `id` | The same for an agent that goes off. The agent stays in `list agents`, but it cannot start. |
@@ -40,10 +40,13 @@ same rule. A blank `id` is no `id`. `show agent` with no `id` gives a
 corrective. `show diagnostics` is `list diagnostics`. The `name` of `start agent` and the `id` of `show agent`,
 `add agent`, `edit agent`, `remove agent`, `enable agent` and `disable agent`
 have the aliases `agent`, `agentName`, `agentId`, `agentID`, `agentType`,
-`subagent` and `subagentType`. That `id` also has the alias `name`. `layer` has
-`source` and `target`, and `content` has `text`. The `agents` endpoint takes
-the same aliases for `layer`, and for the `id` of an agent. In the inputs of
-`addAgent` and `updateAgent`, `name` is the display name, not the `id`.
+`subagent` and `subagentType`.
+The `id` of `show agent`, `remove agent`, `enable agent` and `disable agent`
+also has the alias `name`. In `add agent` and `edit agent`, and in the inputs
+of `addAgent` and `updateAgent`, `name` is the display name, not the `id`.
+`layer` has the aliases `source` and `target`, `content` has `text`, and
+`path` has `document` and `file`. The `agents` endpoint takes the same aliases
+for `layer`, `content`, `path`, and the `id` of an agent.
 
 The `id` of `check agent`, `cancel agent` and `send agent` is the id of a run.
 The name of an agent in `agent`, with no `id`, gives the corrective of an
@@ -500,28 +503,41 @@ runner. After each write that the writer does, the registry reloads. Thus a
 
 | Operation | Fields | What it does |
 |---|---|---|
-| `add agent` | `id`, `content`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md` with `content` as its full text. |
-| `edit agent` | `id`, `content`, `document?`, `layer?` | Replaces the full text of one document of the agent with `content`. |
+| `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `enabled?`, `body?`, `content?`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md`, from the separate fields, or with `content` as its full text. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
 | `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
 | `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
 | `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
 
 ```json
-{"op": "add agent", "id": "reviewer", "content": "---\nname: reviewer\ndescription: Reviews code.\n---\n\nYou review code."}
-{"op": "edit agent", "id": "reviewer", "document": "checklist.md", "content": "- Check the error paths."}
+{"op": "add agent", "id": "reviewer", "description": "Reviews code.", "body": "You review code."}
+{"op": "edit agent", "id": "reviewer", "color": "green"}
+{"op": "add agent", "id": "tester", "content": "---\nname: tester\ndescription: Writes tests.\n---\n\nYou write tests."}
+{"op": "edit agent", "id": "reviewer", "path": "checklist.md", "content": "- Check the error paths."}
 {"op": "remove agent", "id": "reviewer", "layer": "project"}
 {"op": "disable agent", "id": "reviewer"}
 ```
 
 The fields:
 
-- `id` is the id of the agent: the name of its folder. `name`, and the other
-  names of the `name` field of `start agent`, for example `agent`, are aliases.
-  A call that gives two different ids changes no file.
-- `content` is the full text of the file. For `add agent`, it is the whole
-  `AGENT.md` with its frontmatter.
-- `document` is the path of the file of `edit agent`, relative to the agent
-  folder. With no `document`, the edit writes `AGENT.md`. A different path
+- `id` is the id of the agent: the name of its folder. The other names of the
+  `name` field of `start agent`, for example `agent`, are aliases. `name` is an
+  alias only where it is not the display name: in `remove agent`,
+  `enable agent` and `disable agent`. A call that gives two different ids
+  changes no file.
+- `name`, `description`, `model`, `color` and `body` are the separate fields
+  of the `AGENT.md`. `name` is the display name. With no `name`, `add agent`
+  writes the id. Only the agent `default` can have a different display name.
+  `add agent` with no `content` must have a `description`. `edit agent`
+  changes only the fields that the call gives: each other key of the
+  frontmatter stays.
+- `enabled` is also a separate field of `add agent`. `false` makes an agent
+  that is off. With no `enabled`, the new agent is on. `enable agent` and
+  `disable agent` change the state of an agent that exists.
+- `content` is the full text of the file. For `AGENT.md`, it is the whole
+  file with its frontmatter.
+- `path` is the path of the file that the `content` of `edit agent` replaces,
+  relative to the agent folder. With no `path`, the edit writes `AGENT.md`. A different path
   writes a resource of the agent, and the edit makes the folders of the
   path. The edit refuses an empty path, an absolute path, a path with a `..`
   component, and a path that goes out of the agent folder, also through a
@@ -529,6 +545,20 @@ The fields:
 - `layer` is `user` or `project`, in lower case or upper case. `everywhere` is
   the same as `user`. A different value gives a corrective that names the two
   layers and changes no file.
+
+A call gives `content` or the separate fields, not the two. `path` goes only
+with `content`. A call that does not obey these rules, or an add with no
+`content` and no `description`, changes no file, and its corrective starts with
+`INVALID_AGENT`. An edit with no `content` and no separate field changes no
+file, and the answer says so.
+
+The `addAgent` and `updateAgent` mutations of the endpoint take the same
+fields, and also `background`. `updateAgent` takes `enabled` too, as `addAgent`
+does, and only `updateAgent` takes `path`. They give the error `INVALID_AGENT` for the same
+calls. A write of separate fields that gives the `AGENT.md` a new warning or
+error is refused, in the tool and in the endpoint. With `content`, the
+endpoint refuses such an `AGENT.md` too, but the tool writes it and reports the
+diagnostics, thus the model can correct the file.
 
 With no `layer`, `add agent` writes the user layer. `edit agent` and
 `remove agent` write the writable layer of the highest precedence that holds
@@ -622,7 +652,7 @@ the id in `added`, `remove agent` puts it in `removed`, and an edit of the
 winning `AGENT.md`, an enable or a disable puts it in `changed`. A write that does not change the
 catalog content of the id gives no change event:
 
-- An edit of a document that is not `AGENT.md`.
+- An edit of a file that is not `AGENT.md`.
 - An edit with the same text.
 - An edit of a copy that a copy in a higher layer hides.
 

@@ -311,6 +311,13 @@ public struct AgentsTool: Tool {
     private static let scheduleAgentOps = compactOps(
         ofVerbs: [ScheduleAgent.verb], nouns: AgentsAliases.agent.allNouns + [""])
 
+    /// The ops of ``agentIDOps`` whose `name` is the display name, not the
+    /// id: `add agent` and `edit agent`, and `add` alone. `edit` alone is not
+    /// such an op, because it also names `edit schedule`.
+    private static let displayNameOps = compactOps(
+        ofVerbs: [AddAgent.verb, EditAgent.verb], nouns: AgentsAliases.agent.allNouns
+    ).union(compactOps(ofVerbs: [AddAgent.verb], nouns: [""]))
+
     /// Gives each op of some verbs and nouns with no separator, in the two
     /// word orders that the resolver accepts.
     ///
@@ -339,13 +346,17 @@ public struct AgentsTool: Tool {
     ///
     /// The `id` is one of the keys only for ``agentIDOps``. The `id` of
     /// `check agent`, `cancel agent` and `send agent` is the id of a run, thus
-    /// it can differ from the name of the agent. `schedule agent` also has
+    /// it can differ from the name of the agent. `name` is not one of the keys
+    /// for ``displayNameOps``. `schedule agent` also has
     /// ``AgentsAliases/workerName``.
     ///
     /// - Parameter op: The op of the payload.
     /// - Returns: The keys, or `nil` when the op takes no agent.
     private static func agentKeys(ofOp op: String) -> [String]? {
         let compactOp = Self.compactOp(op)
+        guard !displayNameOps.contains(compactOp) else {
+            return AgentsAliases.idKeys
+        }
         guard !agentIDOps.contains(compactOp) else {
             return [AgentsAliases.idParameter] + AgentsAliases.agentNames
         }

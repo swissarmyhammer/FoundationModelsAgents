@@ -84,7 +84,7 @@ surface transfer. Decisions about text in the current context do not.
 | Argument substitution and quarantine | `$ARGUMENTS` only: this package puts the prompt into the body as a quarantined span. |
 | Shell injection; `RenderPolicy` | Not copied. A system prompt is static. |
 | `preload: true` into the host's instructions | Not copied. The `skills:` key preloads into the agent's own context. |
-| Resources and `run script` under the skill folder | The agent folder holds resources: each file of the folder other than `AGENT.md`. `AgentDefinition.folderURL` gives the folder of the winning layer. No operation reads the resources yet, and there is no `run script`. `edit agent` with a `document` path writes a resource. |
+| Resources and `run script` under the skill folder | The agent folder holds resources: each file of the folder other than `AGENT.md`. `AgentDefinition.folderURL` gives the folder of the winning layer. No operation reads the resources yet, and there is no `run script`. `edit agent` with a `path` and `content` writes a resource. |
 | `add skill`, `edit skill`, `remove skill` with the `layer` option `user` or `project` | Same: `add agent`, `edit agent`, and `remove agent` of the `agents` tool, with the same `layer` values. With no `layer`, `add agent` writes `user`, and `edit agent` and `remove agent` write the highest layer that holds the agent. The registry reloads after each write. |
 | `search skill` | Replaced by D61: `find agents` of the `agents` tool. See "Find an agent" below. `list agents` still gives the full catalog. |
 | `OperationDescribing`, `ForkableTool` | Not copied. |

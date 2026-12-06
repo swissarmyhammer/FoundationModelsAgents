@@ -1,9 +1,9 @@
 import FoundationModelsExtras
 import Yams
 
-/// The fields of an `AGENT.md` that the `agents` endpoint writes (D190), and
-/// that `enable agent` and `disable agent` of the `agents` tool write. A field
-/// that is `nil` does not change.
+/// The separate fields of an `AGENT.md` that the `agents` endpoint (D190) and
+/// the write operations of the `agents` tool write. A field that is `nil` does
+/// not change.
 struct AgentFileFields: Sendable {
     /// The `name` key: the display name.
     var name: String?
@@ -39,10 +39,10 @@ struct AgentFileFields: Sendable {
 
 /// Makes and changes the text of an `AGENT.md` from its fields.
 ///
-/// The `agents` GraphQL endpoint edits an agent by its fields, not by the
-/// full text of the file. This type turns the fields into the full text, and
-/// `AgentWriter` then writes that text, the same as for the `add agent` and
-/// `edit agent` operations of the `agents` tool.
+/// A call of the `agents` endpoint or of the `agents` tool can give the
+/// separate fields of an agent in place of the full text of the file. This
+/// type turns the fields into the full text, and `AgentWriter` then writes
+/// that text.
 enum AgentFileText {
     /// The fence line that opens and closes the frontmatter block.
     private static let fence = "---"

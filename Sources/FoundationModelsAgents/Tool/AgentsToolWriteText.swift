@@ -66,6 +66,30 @@ enum AgentsToolWriteText {
         "The agent `\(id)` is already \(isEnabled ? "on" : "off"). No file changed."
     }
 
+    /// Gives the answer of `edit agent` for a call with no `content` and no
+    /// separate field. The call wrote no file.
+    ///
+    /// - Parameter id: The id of the agent.
+    /// - Returns: The text.
+    static func nothingToEdit(_ id: String) -> String {
+        "The call gives no change for the agent `\(id)`. No file changed. "
+            + "Give `content`, or a field to change: `name`, `description`, `model`, `color` or `body`."
+    }
+
+    /// Gives the corrective for a write that the writer refused.
+    ///
+    /// - Parameter error: The error of the writer.
+    /// - Returns: The message of the error. When the fields of the call do not
+    ///   go together, the code of the endpoint, `INVALID_AGENT`, comes first.
+    static func refusal(of error: AgentWriterError) -> String {
+        switch error {
+        case .contentWithFields, .pathWithoutContent, .missingDescription:
+            "\(AgentsGraphWriteError.invalidAgent(message: error.message).code): \(error.message)"
+        default:
+            error.message
+        }
+    }
+
     /// Gives the corrective for a `layer` value that is not a write layer.
     ///
     /// - Parameter name: The refused value.

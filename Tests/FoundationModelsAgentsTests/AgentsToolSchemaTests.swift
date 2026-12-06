@@ -93,8 +93,12 @@ struct AgentsToolSchemaTests {
                 "start agent": ["name", "prompt", "workingDirectory?"],
                 "check agent": ["id?"],
                 "cancel agent": ["id"],
-                "add agent": ["id", "content", "layer?"],
-                "edit agent": ["id", "content", "document?", "layer?"],
+                "add agent": [
+                    "id", "name?", "description?", "model?", "color?", "enabled?", "body?", "content?", "layer?"
+                ],
+                "edit agent": [
+                    "id", "name?", "description?", "model?", "color?", "body?", "content?", "path?", "layer?"
+                ],
                 "remove agent": ["id", "layer?"],
                 "enable agent": ["id"],
                 "disable agent": ["id"],
@@ -124,8 +128,8 @@ struct AgentsToolSchemaTests {
             Set(properties.keys)
                 == [
                     OperationKeys.opFieldName, "filter", "query", "limit", "name", "prompt", "workingDirectory", "id",
-                    "message", "schedule", "agent", "until", "count", "title", "timeZone", "sessionId", "enabled", "content",
-                    "document", "layer"
+                    "message", "schedule", "agent", "until", "count", "title", "timeZone", "sessionId", "enabled",
+                    "description", "model", "color", "body", "content", "path", "layer"
                 ])
     }
 
@@ -137,6 +141,18 @@ struct AgentsToolSchemaTests {
         let layerProperty = try Self.property(named: "layer", in: harness.tool.parameters)
 
         #expect(layerProperty["description"] as? String == Self.layerGuide)
+    }
+
+    @Test("the guide of the one enabled field names add agent and edit schedule")
+    func theEnabledFieldNamesEachUse() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let property = try Self.property(named: "enabled", in: harness.tool.parameters)
+        let guide = try #require(property["description"] as? String)
+
+        #expect(guide.contains("For add agent, false makes a disabled agent, and the default is true"))
+        #expect(guide.contains("For edit schedule, false pauses"))
     }
 
     @Test("the guide of the one sessionId field names list schedules, and the limit of schedule agent")
@@ -165,6 +181,18 @@ struct AgentsToolSchemaTests {
     }
 
     // MARK: - The name field
+
+    @Test("the guide of the one name field names its use in start agent, add agent and edit agent")
+    func theNameFieldNamesEachUse() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let nameProperty = try Self.property(named: Self.nameFieldName, in: harness.tool.parameters)
+        let guide = try #require(nameProperty["description"] as? String)
+
+        #expect(guide.contains("the name of the agent to start"))
+        #expect(guide.contains("For add agent and edit agent, optional: the name to show"))
+    }
 
     @Test("with agents in the catalog, the name field is a plain string, so an agent that a reload adds can start")
     func theNameFieldIsAPlainString() async throws {

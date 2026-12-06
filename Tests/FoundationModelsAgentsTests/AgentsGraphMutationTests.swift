@@ -38,6 +38,27 @@ struct AgentsGraphMutationTests {
     /// The display name of the default agent.
     private static let displayName = "Default"
 
+    /// The path of a different file of an agent, relative to its folder.
+    private static let notesPath = "notes.md"
+
+    /// The text of a different file of an agent.
+    private static let notesText = "- Check the error paths."
+
+    /// The full text of a valid `AGENT.md` of ``id``.
+    private static let agentText = AgentFolderFixture.agentText(
+        name: id, description: newDescription, body: body)
+
+    /// The full text of an `AGENT.md` of ``id`` with no description: a
+    /// warning of the rule table.
+    private static let noDescriptionText = "---\nname: \(id)\n---\n\(body)\n"
+
+    /// One value for each separate field of the inputs of `addAgent` and
+    /// `updateAgent`.
+    private static let separateFields: [(name: String, value: Map)] = [
+        ("name", .string(id)), ("description", .string(description)), ("model", .string("flash")),
+        ("color", .string(color)), ("background", .bool(true)), ("enabled", .bool(true)), ("body", .string(body)),
+    ]
+
     /// The fields of an `Agent` that each mutation selects.
     private static let agentFields = "{ id name description model color body enabled layer { name root } }"
 
@@ -79,6 +100,22 @@ struct AgentsGraphMutationTests {
         #expect((agent["body"] as? String)?.contains(Self.body) == true)
         #expect(layer["name"] as? String == "USER")
         #expect(FileManager.default.fileExists(atPath: layers.documentURL(of: Self.id, in: layers.user).path))
+    }
+
+    /// `addAgent` with `enabled` makes an agent with that state. With no
+    /// `enabled`, the agent is on.
+    @Test(arguments: [nil, true, false] as [Bool?])
+    func addAgentTakesEnabled(enabled: Bool?) async throws {
+        let layers = try Layers.make()
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+        var fields: [String: Map] = ["id": .string(Self.id), "description": .string(Self.description)]
+        fields["enabled"] = enabled.map { Map.bool($0) }
+
+        let reply = try await fixture.run(Self.addMutation, variables: Self.input(fields))
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.object("addAgent")["enabled"] as? Bool == enabled ?? true)
     }
 
     /// `addAgent` with the layer `PROJECT` writes the project layer.
@@ -293,6 +330,111 @@ struct AgentsGraphMutationTests {
         #expect(reply.codes == ["AGENT_READ_ONLY"])
     }
 
+    // MARK: - content and path
+
+    /// `addAgent` with `content` writes the text as it is.
+    @Test func addAgentWritesTheContent() async throws {
+        let layers = try Layers.make()
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+
+        let reply = try await fixture.run(
+            Self.addMutation,
+            variables: Self.input(["id": .string(Self.id), "content": .string(Self.agentText)]))
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.object("addAgent")["description"] as? String == Self.newDescription)
+        #expect(try layers.user.text(at: AgentFolderFixture.documentPath(of: Self.id)) == Self.agentText)
+    }
+
+    /// `updateAgent` with `content` replaces the full `AGENT.md`.
+    @Test(arguments: [nil, AgentDocumentPath.documentName] as [String?])
+    func updateAgentWritesTheContent(path: String?) async throws {
+        let layers = try Layers.make(user: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+        var fields: [String: Map] = ["id": .string(Self.id), "content": .string(Self.agentText)]
+        fields["path"] = path.map { Map.string($0) }
+
+        let reply = try await fixture.run(Self.updateMutation, variables: Self.input(fields))
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.object("updateAgent")["description"] as? String == Self.newDescription)
+        #expect(try layers.user.text(at: AgentFolderFixture.documentPath(of: Self.id)) == Self.agentText)
+    }
+
+    /// `updateAgent` with `path` writes a different file of the folder. The
+    /// rules of the `AGENT.md` do not apply to it, and the `AGENT.md` stays.
+    @Test func updateAgentWritesAnotherFile() async throws {
+        let layers = try Layers.make(user: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+        let document = AgentFolderFixture.documentPath(of: Self.id)
+        let before = try layers.user.text(at: document)
+
+        let reply = try await fixture.run(
+            Self.updateMutation,
+            variables: Self.input([
+                "id": .string(Self.id), "path": .string(Self.notesPath), "content": .string(Self.notesText),
+            ]))
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try layers.user.text(at: "\(Self.id)/\(Self.notesPath)") == Self.notesText)
+        #expect(try layers.user.text(at: document) == before)
+    }
+
+    /// A path that goes out of the agent folder gives `INVALID_AGENT`, and
+    /// changes no file.
+    @Test(arguments: ["", "../x.md", "/tmp/x.md", "a/../../x.md"])
+    func updateAgentWithAnUnsafePathIsRefused(path: String) async throws {
+        try await Self.expectInvalid(
+            Self.updateMutation,
+            ["id": .string(Self.id), "path": .string(path), "content": .string(Self.notesText)], user: [Self.id])
+    }
+
+    /// `content` with one separate field gives `INVALID_AGENT`, and changes no
+    /// file.
+    @Test(arguments: separateFields.map(\.name))
+    func contentWithASeparateFieldIsRefused(field: String) async throws {
+        let value = try #require(Self.separateFields.first { $0.name == field }?.value)
+        let fields: [String: Map] = ["id": .string(Self.id), "content": .string(Self.agentText), field: value]
+
+        try await Self.expectInvalid(Self.updateMutation, fields, user: [Self.id])
+        try await Self.expectInvalid(Self.addMutation, fields, user: [])
+    }
+
+    /// `path` with no `content` gives `INVALID_AGENT`, also with a separate
+    /// field, and changes no file.
+    @Test func pathWithNoContentIsRefused() async throws {
+        let fields: [String: Map] = ["id": .string(Self.id), "path": .string(Self.notesPath)]
+
+        try await Self.expectInvalid(Self.updateMutation, fields, user: [Self.id])
+        try await Self.expectInvalid(
+            Self.updateMutation, fields.merging(["body": .string(Self.body)]) { given, _ in given }, user: [Self.id])
+    }
+
+    /// `addAgent` with no `content` and no `description` gives
+    /// `INVALID_AGENT`, and writes no file.
+    @Test func addAgentWithNoContentAndNoDescriptionIsRefused() async throws {
+        try await Self.expectInvalid(
+            Self.addMutation, ["id": .string(Self.id), "body": .string(Self.body)], user: [])
+    }
+
+    /// A `content` that gives the `AGENT.md` a new finding, or that has no
+    /// frontmatter, gives `INVALID_AGENT` and changes no file. The path cannot
+    /// go around the rule.
+    @Test(arguments: [noDescriptionText, notesText])
+    func contentThatBreaksTheFileIsRefused(content: String) async throws {
+        let fields: [String: Map] = ["id": .string(Self.id), "content": .string(content)]
+
+        try await Self.expectInvalid(Self.addMutation, fields, user: [])
+        try await Self.expectInvalid(Self.updateMutation, fields, user: [Self.id])
+        for path in [AgentDocumentPath.documentName, "./\(AgentDocumentPath.documentName)"] {
+            try await Self.expectInvalid(
+                Self.updateMutation, fields.merging(["path": .string(path)]) { given, _ in given }, user: [Self.id])
+        }
+    }
+
     // MARK: - removeAgent
 
     /// `removeAgent` with no layer deletes the project copy, and gives the
@@ -442,6 +584,25 @@ struct AgentsGraphMutationTests {
     }
 
     // MARK: - Helpers
+
+    /// Runs a mutation, and expects `INVALID_AGENT` and no change of a file.
+    ///
+    /// - Parameters:
+    ///   - mutation: The mutation.
+    ///   - fields: The fields of the input.
+    ///   - user: The ids of the agents of the user layer.
+    /// - Throws: The fault of the endpoint, or of the file system.
+    private static func expectInvalid(_ mutation: String, _ fields: [String: Map], user: [String]) async throws {
+        let layers = try Layers.make(user: user)
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+        let before = try TemporaryLayer.snapshot(of: [layers.user, layers.project])
+
+        let reply = try await fixture.run(mutation, variables: input(fields))
+
+        #expect(reply.codes == ["INVALID_AGENT"], "\(fields): \(reply.text)")
+        #expect(try TemporaryLayer.snapshot(of: [layers.user, layers.project]) == before)
+    }
 
     /// The variables of a mutation: one `input` object.
     ///

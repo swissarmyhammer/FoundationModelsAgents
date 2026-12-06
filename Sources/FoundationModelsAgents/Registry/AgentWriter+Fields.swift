@@ -1,11 +1,111 @@
 import Foundation
 import FoundationModelsExtras
 
-// The change of single fields of an `AGENT.md`. The `updateAgent` mutation of
-// the `agents` endpoint, and the `enable agent` and `disable agent` operations
-// of the `agents` tool, use this one implementation.
+// The writes of an agent from the full text of a file or from separate fields.
+// The `addAgent` and `updateAgent` mutations of the `agents` endpoint, and the
+// `add agent`, `edit agent`, `enable agent` and `disable agent` operations of
+// the `agents` tool, use this one implementation.
 
 extension AgentWriter {
+    /// Writes a new agent from the full text of its `AGENT.md`, or from its
+    /// separate fields. The findings rule (``checkFindings(of:id:replacing:)``)
+    /// always applies to the separate fields.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the new agent.
+    ///   - content: The full text of the `AGENT.md`, or `nil` for the fields.
+    ///   - fields: The separate fields. An agent with no name gets its id as
+    ///     the display name.
+    ///   - layer: The target layer.
+    ///   - refusesFindings: Whether the findings rule also applies to
+    ///     `content`. The endpoint gives `true`. The tool gives `false`: it
+    ///     writes the text and reports the diagnostics.
+    /// - Returns: The URL of the document that the add wrote.
+    /// - Throws: `contentWithFields`, `missingDescription`, `invalidFile`, or
+    ///   an error of ``add(id:content:layer:)``.
+    func add(
+        id: String, content: String?, fields: AgentFileFields, layer: AgentWriteLayer, refusesFindings: Bool
+    ) throws(AgentWriterError) -> [URL] {
+        if let content {
+            guard fields.isEmpty else {
+                throw .contentWithFields
+            }
+            if refusesFindings {
+                try Self.checkFindings(of: content, id: id, replacing: nil)
+            }
+            return try add(id: id, content: content, layer: layer)
+        }
+        guard fields.description != nil else {
+            throw .missingDescription
+        }
+        var newFields = fields
+        newFields.name = fields.name ?? id
+        newFields.body = fields.body ?? ""
+        let text: String
+        do {
+            text = try AgentFileText.make(newFields)
+        } catch {
+            throw .writeFailed(String(describing: error))
+        }
+        try Self.checkFindings(of: text, id: id, replacing: nil)
+        return try add(id: id, content: text, layer: layer)
+    }
+
+    /// Changes an agent with the full text of one file, or with separate
+    /// fields of its `AGENT.md`.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - content: The full text of the file, or `nil` for the fields.
+    ///   - path: The path of the file that `content` replaces, relative to
+    ///     the agent folder, or `nil` for `AGENT.md`.
+    ///   - fields: The separate fields, for ``change(id:with:in:)``.
+    ///   - layer: The target layer.
+    ///   - refusesFindings: Whether the findings rule
+    ///     (``checkFindings(of:id:replacing:)``) also applies to a `content`
+    ///     for the `AGENT.md`. The endpoint gives `true`. The tool gives
+    ///     `false`: it writes the text and reports the diagnostics.
+    /// - Returns: The URL of the file, or an empty list when there is nothing
+    ///   to change. The call then writes no file.
+    /// - Throws: `contentWithFields`, `pathWithoutContent`, `invalidFile`, or
+    ///   an error of ``edit(id:document:content:layer:)`` or of
+    ///   ``change(id:with:in:)``.
+    func edit(
+        id: String, content: String?, path: String?, fields: AgentFileFields, layer: AgentWriteLayer,
+        refusesFindings: Bool
+    ) throws(AgentWriterError) -> [URL] {
+        guard let content else {
+            guard path == nil else {
+                throw .pathWithoutContent
+            }
+            return try change(id: id, with: fields, in: layer)
+        }
+        guard fields.isEmpty else {
+            throw .contentWithFields
+        }
+        if refusesFindings, Self.isAgentDocument(path) {
+            // A current file that cannot be read has no findings to compare.
+            // The new text can then correct it.
+            let current = try? documentText(of: id, in: layer)
+            try Self.checkFindings(of: content, id: id, replacing: current)
+        }
+        return try edit(id: id, document: path ?? Self.agentDocument, content: content, layer: layer)
+    }
+
+    /// Tells whether a path of a call names the `AGENT.md` of the agent.
+    ///
+    /// A `.` component names the same folder, and the file system of a Mac
+    /// does not compare the case. Thus `./agent.md` is also the `AGENT.md`.
+    ///
+    /// - Parameter path: The path, relative to the agent folder, or `nil`.
+    /// - Returns: `true` for `nil` and for a path of the `AGENT.md`.
+    static func isAgentDocument(_ path: String?) -> Bool {
+        guard let path else {
+            return true
+        }
+        return path.split(separator: "/").filter { $0 != "." }.map { $0.lowercased() } == [agentDocument.lowercased()]
+    }
+
     /// Writes the given fields into the `AGENT.md` of an agent. Each other key
     /// of the frontmatter stays, and the body stays when the fields have none.
     ///

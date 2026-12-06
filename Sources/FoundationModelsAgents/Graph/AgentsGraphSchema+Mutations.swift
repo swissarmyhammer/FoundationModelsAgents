@@ -37,11 +37,16 @@ extension AgentsGraphAPI {
                 .description("The id of the new agent: the name of its folder, or default for the default agent.")
             InputField("name", at: \.name)
                 .description("The name to show. Omit it for the id. Only the default agent can have a different name.")
-            InputField("description", at: \.description).description("When to use the agent.")
+            InputField("description", at: \.description)
+                .description("When to use the agent. Omit it only with content.")
             InputField("model", at: \.model).description("The model key. Omit it for the default model.")
             InputField("color", at: \.color).description("The color key. Omit it for no color.")
             InputField("background", at: \.background).description("The background key. Omit it for no key.")
+            InputField("enabled", at: \.enabled)
+                .description("The enabled key: false makes a disabled agent. Omit it for true.")
             InputField("body", at: \.body).description("The Markdown body: the instructions. Omit it for no body.")
+            InputField("content", at: \.content)
+                .description("The full text of the AGENT.md, in place of the separate fields: each field but id and layer.")
             InputField("layer", at: \.layer).description("The layer to write: USER or PROJECT. Omit it for USER.")
         }
         .description("The fields of addAgent.")
@@ -61,6 +66,10 @@ extension AgentsGraphAPI {
             InputField("enabled", at: \.enabled)
                 .description("The new enabled key: false disables the agent. Omit it for no change.")
             InputField("body", at: \.body).description("The new Markdown body. Omit it for no change.")
+            InputField("content", at: \.content)
+                .description("The full new text of the file, in place of the separate fields: each field but id, path and layer.")
+            InputField("path", at: \.path)
+                .description("The file that content replaces, relative to the agent folder. Omit it for AGENT.md.")
             InputField("layer", at: \.layer).description(heldLayerDescription)
         }
         .description(
@@ -101,8 +110,8 @@ extension AgentsGraphAPI {
             Argument("input", at: \.input).description("The agent and its changes.")
         }
         .description(
-            "Writes the given fields into the AGENT.md of an agent. Gives the agent that wins for the id, or "
-                + "NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
+            "Writes the given fields into the AGENT.md of an agent, or content into one file of its folder. Gives the "
+                + "agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
     }
 
     /// The `Mutation.removeAgent` field.

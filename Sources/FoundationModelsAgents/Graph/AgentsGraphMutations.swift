@@ -16,7 +16,8 @@ struct AgentsGraphInputArguments<Input: Decodable & Sendable>: Decodable, Sendab
     let input: Input
 }
 
-/// The `input` object of `addAgent`.
+/// The `input` object of `addAgent`: the full text of the new `AGENT.md` in
+/// `content`, or its separate fields.
 struct AddAgentInput: Codable, Sendable {
     /// The id of the new agent: the name of its folder, or `default` for the
     /// root `AGENT.md` of the layer.
@@ -25,8 +26,9 @@ struct AddAgentInput: Codable, Sendable {
     /// The display name, or `nil` for the id.
     let name: String?
 
-    /// The description of the new agent.
-    let description: String
+    /// The description of the new agent, or `nil` for an input with
+    /// `content`.
+    let description: String?
 
     /// The `model` key, or `nil` for no key.
     let model: String?
@@ -37,15 +39,30 @@ struct AddAgentInput: Codable, Sendable {
     /// The `background` key, or `nil` for no key.
     let background: Bool?
 
+    /// The `enabled` key, or `nil` for no key: the agent is then on. `false`
+    /// makes an agent that is off.
+    let enabled: Bool?
+
     /// The Markdown body, or `nil` for an empty body.
     let body: String?
 
+    /// The full text of the `AGENT.md`, or `nil` for the separate fields.
+    let content: String?
+
     /// The layer to write, or `nil` for the user layer.
     let layer: AgentsGraphLayerName?
+
+    /// The separate fields of the input.
+    var fields: AgentFileFields {
+        AgentFileFields(
+            name: name, description: description, model: model, color: color, background: background,
+            enabled: enabled, body: body)
+    }
 }
 
-/// The `input` object of `updateAgent`. A field that is `nil` does not
-/// change, and each other key of the frontmatter stays.
+/// The `input` object of `updateAgent`: the full text of one file in
+/// `content`, or separate fields. A field that is `nil` does not change, and
+/// each other key of the frontmatter stays.
 struct UpdateAgentInput: Codable, Sendable {
     /// The id of the agent to change.
     let id: ToolkitID
@@ -72,11 +89,18 @@ struct UpdateAgentInput: Codable, Sendable {
     /// The new Markdown body, or `nil` for no change.
     let body: String?
 
+    /// The full new text of the file, or `nil` for the separate fields.
+    let content: String?
+
+    /// The path of the file that `content` replaces, relative to the agent
+    /// folder, or `nil` for `AGENT.md`.
+    let path: String?
+
     /// The layer to write, or `nil` for the writable layer of the highest
     /// precedence that holds the agent.
     let layer: AgentsGraphLayerName?
 
-    /// The fields that the update writes.
+    /// The separate fields of the input.
     var fields: AgentFileFields {
         AgentFileFields(
             name: name, description: description, model: model, color: color, background: background,
@@ -211,19 +235,16 @@ extension AgentsGraphResolver {
         if writer.layers(holding: id).contains(layer) {
             throw AgentsGraphWriteError.agentExists(id: id, layer: AgentsGraphLayerName(layer.source))
         }
-        let fields = AgentFileFields(
-            name: input.name ?? id, description: input.description, model: input.model, color: input.color,
-            background: input.background, body: input.body ?? "")
-        let text = try AgentFileText.make(fields)
         try Self.perform { () throws(AgentWriterError) in
-            try AgentWriter.checkFindings(of: text, id: id, replacing: nil)
-            _ = try writer.add(id: id, content: text, layer: layer)
+            _ = try writer.add(
+                id: id, content: input.content, fields: input.fields, layer: layer, refusesFindings: true)
         }
         return try await reloaded(registry, giving: id)
     }
 
     /// Resolves `Mutation.updateAgent`: writes the given fields into the
-    /// `AGENT.md` of an agent. Each other frontmatter key stays. An input that
+    /// `AGENT.md` of an agent, or `content` into one file of its folder. With
+    /// the fields, each other frontmatter key stays. An input that
     /// changes nothing, for example the `enabled` state that the agent has,
     /// writes no file and gives no change.
     ///
@@ -244,7 +265,9 @@ extension AgentsGraphResolver {
         let writer = AgentWriter(registry: registry)
         let layer = try writableLayer(of: writer, holding: id, requested: input.layer, in: registry)
         let changed = try Self.performing { () throws(AgentWriterError) in
-            try writer.change(id: id, with: input.fields, in: layer)
+            try writer.edit(
+                id: id, content: input.content, path: input.path, fields: input.fields, layer: layer,
+                refusesFindings: true)
         }
         guard !changed.isEmpty else {
             return Self.agent(id, in: registry.catalog())
@@ -395,8 +418,9 @@ extension AgentsGraphResolver {
             case .unreadableFrontmatter(let id):
                 throw AgentsGraphWriteError.invalidAgent(
                     message: "The frontmatter of the AGENT.md of \"\(id)\" is absent or is not a YAML mapping, thus a "
-                        + "key cannot change. Ask the agent of your session to correct the file.")
-            case .invalidID, .reservedID, .unsafeDocument, .invalidFile, .cannotRemoveDefault, .layerUnavailable:
+                        + "key cannot change. Use updateAgent with content to correct the file.")
+            case .invalidID, .reservedID, .unsafeDocument, .contentWithFields, .pathWithoutContent,
+                .missingDescription, .invalidFile, .cannotRemoveDefault, .layerUnavailable:
                 throw AgentsGraphWriteError.invalidAgent(message: error.message)
             }
         }

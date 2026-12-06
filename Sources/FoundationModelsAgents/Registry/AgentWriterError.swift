@@ -30,6 +30,15 @@ enum AgentWriterError: Error, Equatable {
     /// of the agent folder, or goes into the folder of a different item.
     case unsafeDocument(String)
 
+    /// The call gives the full text of a file and also a separate field.
+    case contentWithFields
+
+    /// The call gives the path of a file and not its full text.
+    case pathWithoutContent
+
+    /// The call makes an agent, and gives no full text and no description.
+    case missingDescription
+
     /// The frontmatter of the `AGENT.md` of the agent is absent or is not a
     /// YAML mapping, thus a key of it cannot change.
     case unreadableFrontmatter(String)
@@ -76,9 +85,17 @@ enum AgentWriterError: Error, Equatable {
             "The document path '\(document)' is not safe. Use a relative path in the agent folder with no '..' "
                 + "component, for example '\(MarketplaceLayer.agentDocumentName)' or 'notes/plan.md'. A document "
                 + "of the agent '\(AgentCatalog.defaultAgentID)' cannot go into the folder of a different item."
+        case .contentWithFields:
+            "'content' is the full text of the file, thus it cannot go together with a separate field, for example "
+                + "'name' or 'body'. Give 'content' or the separate fields, not the two."
+        case .pathWithoutContent:
+            "'path' names the file that 'content' replaces. Give 'content' with it, or leave 'path' out."
+        case .missingDescription:
+            "A new agent must have a 'description', or 'content' with the full text of its "
+                + "\(MarketplaceLayer.agentDocumentName)."
         case .unreadableFrontmatter(let id):
             "The frontmatter of the AGENT.md of '\(id)' is absent or is not a YAML mapping, thus a key cannot change. "
-                + "Use 'edit agent' to correct the file."
+                + "Use 'edit agent' with 'content' to correct the file."
         case .invalidFile(let id, let findings):
             "The agent '\(id)' is not valid: \(findings.joined(separator: "; "))."
         case .cannotRemoveDefault:

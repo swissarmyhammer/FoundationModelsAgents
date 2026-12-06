@@ -179,7 +179,12 @@ struct StartAgent {
     /// The name of the agent to start. The other names are those of the
     /// agent field of `schedule agent` and of other agent tools, thus a model
     /// that mixes them still starts the agent (``AgentsAliases/agentNames``).
-    @Guide(description: "The name of the agent to start.")
+    ///
+    /// The fused schema has one `name` field, and this operation declares it
+    /// first. Thus the guide also tells the use in `add agent` and
+    /// `edit agent`.
+    @Guide(description: "For start agent, the name of the agent to start. For add agent and edit agent, optional: the name to show. Leave it out of add agent for the id.")
+    @OperationParam(aliases: ["agent", "agentName", "agentId", "agentID", "agentType", "subagent", "subagentType"])
     var name: String
 
     /// The full task for the agent.

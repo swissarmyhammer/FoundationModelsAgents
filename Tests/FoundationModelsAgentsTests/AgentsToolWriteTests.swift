@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModels
 @testable import FoundationModelsAgents
 import FoundationModelsExtras
 import Testing
@@ -47,6 +48,15 @@ struct AgentsToolWriteTests {
     /// The body of the default agent after an edit.
     private static let editedDefaultBody = "You are the edited default agent."
 
+    /// The body that a test writes as a separate field.
+    private static let newBody = "You review each diff two times."
+
+    /// The `model` value that a test writes.
+    private static let model = "flash"
+
+    /// The `color` value that a test writes.
+    private static let color = "green"
+
     /// The prompt of the run that a test starts. It is also the key of its
     /// play.
     private static let prompt = "write-tests-run-key: review the diff"
@@ -94,7 +104,7 @@ struct AgentsToolWriteTests {
         let fixture = try await WriteFixture.make()
         defer { fixture.delete() }
 
-        _ = try await fixture.call("add agent", ["name": Self.id, "content": Self.agentText])
+        _ = try await fixture.call("add agent", ["id": Self.id, "content": Self.agentText])
 
         #expect(try fixture.user.text(at: AgentFolderFixture.documentPath(of: Self.id)) == Self.agentText)
         #expect(fixture.registry.catalog().definition(named: Self.id)?.layer.source == .user)
@@ -105,7 +115,7 @@ struct AgentsToolWriteTests {
         let fixture = try await WriteFixture.make()
         defer { fixture.delete() }
 
-        _ = try await fixture.call("add agent", ["name": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
+        _ = try await fixture.call("add agent", ["id": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
 
         #expect(try fixture.project.text(at: AgentFolderFixture.documentPath(of: Self.id)) == Self.agentText)
         #expect(fixture.registry.catalog().definition(named: Self.id)?.layer.source == .project)
@@ -117,7 +127,7 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
         let path = fixture.user.root.appendingPathComponent(AgentFolderFixture.documentPath(of: Self.id)).path
 
-        let answer = try await fixture.call("add agent", ["name": Self.id, "content": Self.agentText])
+        let answer = try await fixture.call("add agent", ["id": Self.id, "content": Self.agentText])
 
         #expect(
             answer == "Added the agent `\(Self.id)` to the user layer: `\(path)`." + Self.partSeparator
@@ -131,7 +141,7 @@ struct AgentsToolWriteTests {
         let path = fixture.project.root.appendingPathComponent(AgentFolderFixture.documentPath(of: Self.id)).path
 
         let answer = try await fixture.call(
-            "add agent", ["name": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
+            "add agent", ["id": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
 
         #expect(answer.hasPrefix("Added the agent `\(Self.id)` to the project layer: `\(path)`."))
     }
@@ -142,7 +152,7 @@ struct AgentsToolWriteTests {
             script: ScriptedAgentScript([ScriptedAgentPlay(key: Self.prompt, steps: [.finalText(Self.finalText)])]))
         defer { fixture.delete() }
 
-        _ = try await fixture.call("add agent", ["name": Self.id, "content": Self.agentText])
+        _ = try await fixture.call("add agent", ["id": Self.id, "content": Self.agentText])
         let answer = try await fixture.call("start agent", ["name": Self.id, "prompt": Self.prompt])
         let run = try #require(await fixture.harness.runner.runs(caller: nil).first)
         _ = try await run.result()
@@ -155,7 +165,7 @@ struct AgentsToolWriteTests {
         let fixture = try await WriteFixture.make()
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("add agent", ["name": Self.id, "content": Self.noDescriptionText])
+        let answer = try await fixture.call("add agent", ["id": Self.id, "content": Self.noDescriptionText])
         let diagnostic = try #require(
             fixture.registry.catalog().diagnostics.first { $0.agent == Self.id && $0.code == .missingDescription })
 
@@ -167,7 +177,7 @@ struct AgentsToolWriteTests {
         let fixture = try await WriteFixture.make()
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("add agent", ["name": Self.id, "content": Self.noFrontmatterText])
+        let answer = try await fixture.call("add agent", ["id": Self.id, "content": Self.noFrontmatterText])
         let skip = try #require(fixture.registry.catalog().diagnostics.first { $0.agent == Self.id })
 
         #expect(
@@ -176,7 +186,7 @@ struct AgentsToolWriteTests {
                     + "- ERROR \(skip.code.rawValue): \(skip.message)"))
     }
 
-    @Test("add agent takes agent as an alias of name")
+    @Test("add agent takes agent as an alias of id")
     func addTakesTheAgentAlias() async throws {
         let fixture = try await WriteFixture.make()
         defer { fixture.delete() }
@@ -186,14 +196,14 @@ struct AgentsToolWriteTests {
         #expect(fixture.registry.catalog().definition(named: Self.id) != nil)
     }
 
-    @Test("add agent with a name and an agent that differ gives the conflict corrective, and writes no file")
-    func addWithConflictingNamesGivesTheCorrective() async throws {
+    @Test("add agent with an id and an agent that differ gives the conflict corrective, and writes no file")
+    func addWithConflictingIDsGivesTheCorrective() async throws {
         let fixture = try await WriteFixture.make()
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
         let answer = try await fixture.call(
-            "add agent", ["name": Self.id, "agent": AgentFolderFixture.helperID, "content": Self.agentText])
+            "add agent", ["id": Self.id, "agent": AgentFolderFixture.helperID, "content": Self.agentText])
 
         #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, AgentFolderFixture.helperID, field: "id"))
         #expect(try fixture.snapshot() == before)
@@ -211,7 +221,7 @@ struct AgentsToolWriteTests {
         _ = try await fixture.call(
             "edit agent",
             [
-                "name": AgentCatalog.defaultAgentID,
+                "id": AgentCatalog.defaultAgentID,
                 "content": AgentFolderFixture.agentText(
                     name: AgentFolderFixture.displayName, body: Self.editedDefaultBody)
             ])
@@ -226,7 +236,7 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
 
         let answer = try await fixture.call(
-            "edit agent", ["name": Self.id, "document": Self.notesDocument, "content": Self.notesText])
+            "edit agent", ["id": Self.id, "path": Self.notesDocument, "content": Self.notesText])
 
         #expect(try fixture.user.text(at: "\(Self.id)/\(Self.notesDocument)") == Self.notesText)
         #expect(answer.hasSuffix(Self.partSeparator + Self.unchangedText))
@@ -237,7 +247,7 @@ struct AgentsToolWriteTests {
         let fixture = try await WriteFixture.make(user: [AgentFolderFixture.documentPath(of: Self.id): Self.agentText])
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("edit agent", ["name": Self.id, "content": Self.agentText])
+        let answer = try await fixture.call("edit agent", ["id": Self.id, "content": Self.agentText])
 
         #expect(answer.hasSuffix(Self.partSeparator + Self.unchangedText))
     }
@@ -250,7 +260,7 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
 
         let answer = try await fixture.call(
-            "edit agent", ["name": Self.id, "content": Self.noDescriptionText, "layer": Self.userLayer])
+            "edit agent", ["id": Self.id, "content": Self.noDescriptionText, "layer": Self.userLayer])
 
         #expect(answer.hasSuffix("The catalog did not change: the copy in the project layer wins."))
     }
@@ -262,7 +272,7 @@ struct AgentsToolWriteTests {
         let document = AgentFolderFixture.documentPath(of: Self.id)
 
         _ = try await fixture.call(
-            "edit agent", ["name": Self.id, "content": Self.noDescriptionText, "layer": Self.projectLayer])
+            "edit agent", ["id": Self.id, "content": Self.noDescriptionText, "layer": Self.projectLayer])
 
         #expect(try fixture.project.text(at: document) == Self.noDescriptionText)
         #expect(try fixture.user.text(at: document) == Self.agentText)
@@ -275,9 +285,180 @@ struct AgentsToolWriteTests {
         let path = fixture.project.root.appendingPathComponent(AgentFolderFixture.documentPath(of: Self.id)).path
 
         let answer = try await fixture.call(
-            "edit agent", ["name": Self.id, "content": Self.noDescriptionText, "layer": Self.projectLayer])
+            "edit agent", ["id": Self.id, "content": Self.noDescriptionText, "layer": Self.projectLayer])
 
         #expect(answer.hasPrefix("Edited the agent `\(Self.id)` in the project layer: `\(path)`."))
+    }
+
+    // MARK: - Separate fields
+
+    @Test("add agent with separate fields writes them, and the id is the name to show")
+    func addWithFieldsWritesTheFile() async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.call(
+            "add agent",
+            [
+                "id": Self.id, "description": Self.newDescription, "model": Self.model, "color": Self.color,
+                "body": Self.newBody
+            ])
+        let definition = try #require(fixture.registry.catalog().definition(named: Self.id))
+
+        #expect(answer.hasPrefix("Added the agent `\(Self.id)`"), "\(answer)")
+        #expect(definition.name == Self.id)
+        #expect(definition.description == Self.newDescription)
+        #expect(definition.model == Self.model)
+        #expect(definition.color == Self.color)
+        #expect(definition.body.contains(Self.newBody))
+    }
+
+    @Test(
+        "add agent with enabled makes an agent with that state, and with no enabled the agent is on",
+        arguments: [("", true), (#", "enabled": true"#, true), (#", "enabled": false"#, false)])
+    func addTakesEnabled(field: String, isEnabled: Bool) async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+        let payload = #"{"op": "add agent", "id": "\#(Self.id)", "description": "\#(Self.newDescription)"\#(field)}"#
+
+        let answer = try await fixture.harness.tool.call(arguments: GeneratedContent(json: payload))
+        let definition = try #require(fixture.registry.catalog().definition(named: Self.id))
+
+        #expect(answer.hasPrefix("Added the agent `\(Self.id)`"), "\(answer)")
+        #expect(definition.isEnabled == isEnabled)
+    }
+
+    @Test("add agent with content and enabled gives INVALID_AGENT, and writes no file")
+    func addWithContentAndEnabledIsRefused() async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+        let payload = #"{"op": "add agent", "id": "\#(Self.id)", "content": "text", "enabled": false}"#
+
+        let answer = try await fixture.harness.tool.call(arguments: GeneratedContent(json: payload))
+
+        #expect(answer == "INVALID_AGENT: \(AgentWriterError.contentWithFields.message)")
+        #expect(try fixture.snapshot() == before)
+    }
+
+    @Test("add agent of default takes name for the name to show")
+    func addOfDefaultWritesTheDisplayName() async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+
+        _ = try await fixture.call(
+            "add agent",
+            [
+                "id": AgentCatalog.defaultAgentID, "name": AgentFolderFixture.displayName,
+                "description": Self.newDescription
+            ])
+
+        let definition = fixture.registry.catalog().definition(named: AgentCatalog.defaultAgentID)
+        #expect(definition?.name == AgentFolderFixture.displayName)
+    }
+
+    @Test("edit agent with one separate field changes it, and the other fields and the body stay")
+    func editWithAFieldChangesOnlyTheField() async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+
+        let answer = try await fixture.call("edit agent", ["id": Self.id, "color": Self.color])
+        let definition = try #require(fixture.registry.catalog().definition(named: Self.id))
+
+        #expect(answer.hasPrefix("Edited the agent `\(Self.id)`"), "\(answer)")
+        #expect(definition.color == Self.color)
+        #expect(definition.description == Self.newDescription)
+        #expect(definition.body.contains(AgentFolderFixture.body))
+    }
+
+    @Test("edit agent with the body changes it, and the description stays")
+    func editWithTheBodyChangesOnlyTheBody() async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+
+        _ = try await fixture.call("edit agent", ["id": Self.id, "body": Self.newBody])
+        let definition = try #require(fixture.registry.catalog().definition(named: Self.id))
+
+        #expect(definition.body.contains(Self.newBody))
+        #expect(definition.description == Self.newDescription)
+    }
+
+    @Test("edit agent with a separate field that breaks the file is refused, and changes no file")
+    func editWithAFieldThatBreaksTheFileIsRefused() async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+
+        let answer = try await fixture.call("edit agent", ["id": Self.id, "description": ""])
+
+        #expect(answer.hasPrefix("The agent '\(Self.id)' is not valid"), "\(answer)")
+        #expect(try fixture.snapshot() == before)
+    }
+
+    @Test(
+        "content with a separate field gives INVALID_AGENT, and changes no file",
+        arguments: ["add agent", "edit agent"], ["name", "description", "model", "color", "body"])
+    func contentWithAFieldIsRefused(op: String, field: String) async throws {
+        let fixture = try await WriteFixture.make(user: op == "add agent" ? [:] : Self.agentFiles)
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+
+        let answer = try await fixture.call(op, ["id": Self.id, "content": Self.noDescriptionText, field: Self.id])
+
+        #expect(answer == "INVALID_AGENT: \(AgentWriterError.contentWithFields.message)")
+        #expect(try fixture.snapshot() == before)
+    }
+
+    @Test(
+        "edit agent with path and no content gives INVALID_AGENT, and changes no file",
+        arguments: [[:], ["description": newDescription]] as [[String: String]])
+    func pathWithNoContentIsRefused(fields: [String: String]) async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+
+        let answer = try await fixture.call(
+            "edit agent", ["id": Self.id, "path": Self.notesDocument].merging(fields) { given, _ in given })
+
+        #expect(answer == "INVALID_AGENT: \(AgentWriterError.pathWithoutContent.message)")
+        #expect(try fixture.snapshot() == before)
+    }
+
+    @Test("edit agent with a path out of the folder is refused, and changes no file")
+    func pathOutOfTheFolderIsRefused() async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+        let path = "../\(Self.notesDocument)"
+
+        let answer = try await fixture.call("edit agent", ["id": Self.id, "path": path, "content": Self.notesText])
+
+        #expect(answer == AgentWriterError.unsafeDocument(path).message)
+        #expect(try fixture.snapshot() == before)
+    }
+
+    @Test("add agent with no content and no description gives INVALID_AGENT, and writes no file")
+    func addWithNoDescriptionIsRefused() async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+
+        let answer = try await fixture.call("add agent", ["id": Self.id, "body": Self.newBody])
+
+        #expect(answer == "INVALID_AGENT: \(AgentWriterError.missingDescription.message)")
+        #expect(try fixture.snapshot() == before)
+    }
+
+    @Test("edit agent with no content and no field changes no file, and says so")
+    func editWithNothingChangesNoFile() async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+
+        let answer = try await fixture.call("edit agent", ["id": Self.id])
+
+        #expect(answer == AgentsToolWriteText.nothingToEdit(Self.id))
+        #expect(try fixture.snapshot() == before)
     }
 
     // MARK: - remove agent
@@ -408,7 +589,7 @@ struct AgentsToolWriteTests {
         let before = try fixture.snapshot()
 
         let answer = try await fixture.call(
-            "add agent", ["name": Self.id, "content": Self.agentText, "layer": Self.badLayer])
+            "add agent", ["id": Self.id, "content": Self.agentText, "layer": Self.badLayer])
 
         #expect(answer == Self.badLayerText)
         #expect(try fixture.snapshot() == before)
@@ -419,7 +600,7 @@ struct AgentsToolWriteTests {
         let fixture = try await WriteFixture.make()
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("add agent", ["name": "skills", "content": Self.agentText])
+        let answer = try await fixture.call("add agent", ["id": "skills", "content": Self.agentText])
 
         for id in ["agents", "partials", "profiles", "rules", "skills"] {
             #expect(answer.contains("'\(id)'"))
@@ -440,7 +621,7 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
-        let answer = try await fixture.call(op, ["name": name, "content": Self.agentText])
+        let answer = try await fixture.call(op, ["id": name, "content": Self.agentText])
 
         #expect(answer == error.message)
         #expect(try fixture.snapshot() == before)
@@ -456,7 +637,7 @@ struct AgentsToolWriteTests {
         let error = AgentWriterError.notFound(id: Self.id, layer: .project, existsIn: [.user])
 
         let answer = try await fixture.call(
-            op, ["name": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
+            op, ["id": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
 
         #expect(answer == error.message)
         #expect(try fixture.snapshot() == before)
@@ -470,7 +651,7 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
         let start = try await fixture.cursor()
 
-        _ = try await fixture.call("add agent", ["name": Self.id, "content": Self.agentText])
+        _ = try await fixture.call("add agent", ["id": Self.id, "content": Self.agentText])
         let event = try await fixture.firstEvent(after: start)
 
         #expect(event.ids == ChangedIDs(added: [Self.id]))
@@ -496,7 +677,7 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
         let start = try await fixture.cursor()
 
-        _ = try await fixture.call("edit agent", ["name": Self.id, "content": Self.noDescriptionText])
+        _ = try await fixture.call("edit agent", ["id": Self.id, "content": Self.noDescriptionText])
         let event = try await fixture.firstEvent(after: start)
 
         #expect(event.ids == ChangedIDs(changed: [Self.id]))
@@ -510,7 +691,7 @@ struct AgentsToolWriteTests {
         let start = try await fixture.cursor()
 
         _ = try await fixture.call(
-            "edit agent", ["name": Self.id, "content": Self.noDescriptionText, "layer": Self.projectLayer])
+            "edit agent", ["id": Self.id, "content": Self.noDescriptionText, "layer": Self.projectLayer])
         let event = try await fixture.firstEvent(after: start)
 
         #expect(event.ids == ChangedIDs(changed: [Self.id]))
@@ -524,7 +705,7 @@ struct AgentsToolWriteTests {
         let start = try await fixture.cursor()
 
         _ = try await fixture.call(
-            "edit agent", ["name": Self.id, "document": Self.notesDocument, "content": Self.notesText])
+            "edit agent", ["id": Self.id, "path": Self.notesDocument, "content": Self.notesText])
 
         #expect(try await fixture.cursor() == start)
     }
@@ -538,7 +719,7 @@ struct AgentsToolWriteTests {
         let start = try await fixture.cursor()
 
         _ = try await fixture.call(
-            "edit agent", ["name": Self.id, "content": Self.noDescriptionText, "layer": Self.userLayer])
+            "edit agent", ["id": Self.id, "content": Self.noDescriptionText, "layer": Self.userLayer])
 
         #expect(try await fixture.cursor() == start)
     }
@@ -551,7 +732,7 @@ struct AgentsToolWriteTests {
         let fixture = try await WriteFixture.make(user: existing)
         defer { fixture.delete() }
 
-        let answer = try await fixture.call(alias.op, ["name": Self.id, "content": Self.agentText])
+        let answer = try await fixture.call(alias.op, ["id": Self.id, "content": Self.agentText])
 
         #expect(answer.hasPrefix("\(alias.action) the agent `\(Self.id)`"))
     }

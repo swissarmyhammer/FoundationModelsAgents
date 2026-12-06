@@ -2,8 +2,8 @@
 depends_on:
 - 01M95X0K85RMP105GXH6JH81ME
 - 01M95X0MC3CC4FQKZSGECQP12M
-position_column: todo
-position_ordinal: '8780'
+position_column: done
+position_ordinal: ffab80
 title: Field parity of the agent writes
 ---
 - [ ] `add agent` and `edit agent` accept `name`, `description`, `model`, `color` and `body`, as the mutations do.

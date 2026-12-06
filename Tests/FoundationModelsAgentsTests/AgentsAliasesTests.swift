@@ -1,6 +1,7 @@
 import Foundation
 @testable import FoundationModelsAgents
 import FoundationModelsExtras
+import GraphQL
 import Operations
 import Testing
 
@@ -27,6 +28,9 @@ struct AgentsAliasesTests {
 
     /// The prompt of a call. No test starts a run.
     private static let prompt = "aliases: review the change"
+
+    /// The path of a different file of an agent, relative to its folder.
+    private static let notesPath = "notes.md"
 
     /// The text of a valid `AGENT.md` of ``id``.
     private static let agentText = AgentFolderFixture.agentText(name: id)
@@ -57,7 +61,7 @@ struct AgentsAliasesTests {
 
     // MARK: - The tool: agents
 
-    @Test("add, edit and remove agent take each name of the id", arguments: ["id", "name"] + agentIDAliases)
+    @Test("add, edit and remove agent take each name of the id", arguments: ["id"] + agentIDAliases)
     func writeOperationsTakeEachIDName(_ key: String) async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
@@ -69,6 +73,107 @@ struct AgentsAliasesTests {
         #expect(added.hasPrefix("Added the agent `\(Self.id)`"), "\(added)")
         #expect(edited.hasPrefix("Edited the agent `\(Self.id)`"), "\(edited)")
         #expect(removed.hasPrefix("Removed the agent `\(Self.id)`"), "\(removed)")
+    }
+
+    @Test("remove agent takes name for the id")
+    func removeAgentOperationTakesName() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call("remove agent", ["name": Self.id])
+
+        #expect(answer.hasPrefix("Removed the agent `\(Self.id)`"), "\(answer)")
+    }
+
+    @Test(
+        "add agent and edit agent with a name and no id ask for the id, and change no file",
+        arguments: ["add agent", "edit agent", "create agents", "update_agent"])
+    func nameIsNotTheIDOfAnAddOrAnEdit(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: op.hasPrefix("e") || op.hasPrefix("u") ? [Self.id] : [])
+        defer { fixture.delete() }
+        let before = try TemporaryLayer.snapshot(of: [fixture.user, fixture.project])
+
+        let answer = try await fixture.harness.call(op, ["name": Self.id, "description": Self.prompt])
+
+        #expect(answer.contains("Missing required parameter(s): id."), "\(answer)")
+        #expect(try TemporaryLayer.snapshot(of: [fixture.user, fixture.project]) == before)
+    }
+
+    /// An alias of the id fills only `id`, not the name to show. The agent
+    /// `default` is the one agent whose name can differ from its id, thus it
+    /// shows a wrong write.
+    @Test("edit agent with an alias of the id does not change the name to show", arguments: agentIDAliases)
+    func editWithAnIDAliasKeepsTheDisplayName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        try fixture.user.write(
+            AgentFolderFixture.agentText(name: Self.displayName), at: AgentDocumentPath.documentName)
+        let registry = fixture.harness.runHarness.registry
+        try await registry.reload()
+
+        _ = try await fixture.harness.call(
+            "edit agent", [key: AgentFolderFixture.defaultAgentID, "description": Self.prompt])
+        let definition = try #require(registry.catalog().definition(named: AgentFolderFixture.defaultAgentID))
+
+        #expect(definition.description == Self.prompt)
+        #expect(definition.name == Self.displayName)
+    }
+
+    @Test("add agent with an alias of the id and no name shows the id", arguments: agentIDAliases)
+    func addWithAnIDAliasShowsTheID(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call("add agent", [key: Self.id, "description": Self.prompt])
+        let definition = fixture.harness.runHarness.registry.catalog().definition(named: Self.id)
+
+        #expect(answer.hasPrefix("Added the agent `\(Self.id)`"), "\(answer)")
+        #expect(definition?.name == Self.id)
+    }
+
+    @Test("edit agent takes an id and a different name to show")
+    func editTakesAnIDAndADisplayName() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        try fixture.user.write(Self.agentText, at: AgentDocumentPath.documentName)
+        let registry = fixture.harness.runHarness.registry
+        try await registry.reload()
+
+        let answer = try await fixture.harness.call(
+            "edit agent", ["agentName": AgentFolderFixture.defaultAgentID, "name": Self.displayName])
+
+        #expect(answer.hasPrefix("Edited the agent"), "\(answer)")
+        #expect(
+            registry.catalog().definition(named: AgentFolderFixture.defaultAgentID)?.name == Self.displayName)
+    }
+
+    @Test("add agent and edit agent that name two agents are refused", arguments: ["add agent", "edit agent", "add"])
+    func addOrEditWithTwoAgentsIsRefused(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            op, ["id": Self.id, "agent": Self.otherName, "content": Self.agentText])
+
+        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id"))
+    }
+
+    @Test("start agent declares the aliases of the table")
+    func startAgentDeclaresTheAliasesOfTheTable() throws {
+        let name = try #require(StartAgent.parameterMetadata.first { $0.name == AgentsAliases.nameParameter })
+
+        #expect([AgentsAliases.nameParameter] + name.aliases == AgentsAliases.agentNames)
+    }
+
+    @Test("edit agent takes document and file for path", arguments: ["path", "document", "file"])
+    func editAgentTakesThePathAliases(_ key: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            "edit agent", ["id": Self.id, key: Self.notesPath, "content": Self.prompt])
+
+        #expect(answer.contains("/\(Self.id)/\(Self.notesPath)`"), "\(answer)")
     }
 
     @Test("enable and disable agent take each name of the id", arguments: ["id", "name"] + agentIDAliases)
@@ -99,6 +204,19 @@ struct AgentsAliasesTests {
         }
     }
 
+    /// `add schedule` is `schedule agent`, thus `name` is the agent there, and
+    /// not a name to show as in `add agent`.
+    @Test("add schedule takes each name of an agent for its agent", arguments: ["name"] + agentIDAliases)
+    func addScheduleTakesEachAgentName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            "add schedule", [key: Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
+
+        #expect(answer == AgentsToolText.unknownAgent(Self.unknownName, available: []))
+    }
+
     @Test("schedule agent takes worker for its agent")
     func scheduleAgentTakesWorker() async throws {
         let fixture = try await ToolFixture.make()
@@ -116,7 +234,7 @@ struct AgentsAliasesTests {
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call(
-            "add agent", ["name": Self.id, "text": Self.agentText, key: AgentWriteLayer.project.rawValue])
+            "add agent", ["id": Self.id, "text": Self.agentText, key: AgentWriteLayer.project.rawValue])
 
         #expect(answer.hasPrefix("Added the agent `\(Self.id)` to the project layer"), "\(answer)")
     }
@@ -228,8 +346,8 @@ struct AgentsAliasesTests {
         let unknownAgent = AgentsToolText.unknownAgent(Self.unknownName, available: [])
         let harness = fixture.harness
 
-        let added = try await harness.call("add agents", ["name": Self.id, "content": Self.agentText])
-        let edited = try await harness.call("edit agents", ["name": Self.id, "content": Self.agentText])
+        let added = try await harness.call("add agents", ["id": Self.id, "content": Self.agentText])
+        let edited = try await harness.call("edit agents", ["id": Self.id, "content": Self.agentText])
         let removed = try await harness.call("remove agents", ["name": Self.id])
         let started = try await harness.call("start agents", ["name": Self.unknownName, "prompt": Self.prompt])
         let scheduled = try await harness.call(
@@ -562,6 +680,32 @@ struct AgentsAliasesTests {
         #expect(!aliases.aliases(of: "agent", in: update).contains("name"))
         #expect(!aliases.aliases(of: "title", in: update).contains("scheduleName"))
         #expect(!aliases.aliases(of: "id", in: update).contains("task"))
+    }
+
+    /// The inputs of `addAgent` and `updateAgent` take `text` for `content`,
+    /// and the input of `updateAgent` takes `document` and `file` for `path`.
+    @Test func inputsTakeTheContentAndPathAliases() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let added = try await AgentsGraphFixture.run(
+            "mutation($text: String) { addAgent(input: {id: \"\(Self.id)\", text: $text}) { id } }",
+            variables: ["text": .string(Self.agentText)], on: try fixture.harness.runHarness.registry.agentsGraph())
+        #expect(added.codes.isEmpty, "\(added.text)")
+
+        for key in ["path", "document", "file"] {
+            let reply = try await fixture.run(
+                """
+                mutation { updateAgent(input: {id: "\(Self.id)", \(key): "\(key).md", text: "\(Self.prompt)"}) { id } }
+                """)
+
+            #expect(reply.codes.isEmpty, "\(reply.text)")
+        }
+        for key in ["path", "document", "file"] {
+            let file = AgentFolderFixture.documentPath(of: Self.id)
+                .replacingOccurrences(of: AgentDocumentPath.documentName, with: "\(key).md")
+            #expect(try fixture.user.text(at: file) == Self.prompt)
+        }
     }
 
     // MARK: - The endpoint: the fields of the agents
