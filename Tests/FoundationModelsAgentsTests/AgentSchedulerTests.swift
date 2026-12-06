@@ -213,6 +213,21 @@ struct AgentSchedulerTests {
         #expect(after.nextFiring == Self.start.addingTimeInterval(360))
     }
 
+    @Test("the missed count of a long gap is the true count")
+    func longGapHasTheTrueCount() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+        let task = await setup.runner.schedule(Self.everyMinute(setup))
+        let minutes = 365 * 24 * 60
+
+        setup.clock.advance(by: TimeInterval(minutes * 60))
+        await setup.runner.scheduler.tick()
+
+        let after = try #require(await setup.runner.scheduledTask(id: task.id))
+        #expect(after.runCount == 1)
+        #expect(after.missedCount == minutes - 1)
+    }
+
     @Test("the default agent fires, though the agents tool never starts it")
     func theDefaultAgentFires() async throws {
         let setup = try await Self.makeSetup()

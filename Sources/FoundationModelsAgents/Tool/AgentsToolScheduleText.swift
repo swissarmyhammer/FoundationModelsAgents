@@ -1,12 +1,10 @@
 import Foundation
+import FoundationModelsExtras
 
 /// The answers of the schedule operations of the `agents` tool.
 enum AgentsToolScheduleText {
     /// The count of next firings that a new task shows.
     static let shownFiringCount = 3
-
-    /// The most characters of the last result that `list schedules` shows.
-    static let shortResultLimit = 80
 
     /// The answer of `list schedules` with no task.
     static let noSchedules = "You have no scheduled agents."
@@ -102,17 +100,34 @@ enum AgentsToolScheduleText {
         let next = task.nextFiring.map { AgentScheduleSpec.formatted($0, in: task.timeZone) } ?? "none"
         return "- \(task.id) \"\(task.name)\": agent \(task.agent), \(task.schedule) (\(task.timeZoneIdentifier)), "
             + "\(state(of: task)), next \(next), runs \(task.runCount), skipped \(task.skippedCount), "
-            + "missed \(task.missedCount), ends \(end(of: task)), last: \(shortResult(of: task))"
+            + "missed \(task.missedCount), ends \(end(of: task))"
     }
 
-    /// The answer of `list schedules`.
+    /// The answer of `list schedules`: the line of each task, then the last
+    /// results.
+    ///
+    /// The lines are always complete. The last results get the room that the
+    /// context of the model has left, and a cut has a mark that names
+    /// `show schedule`.
     ///
     /// - Parameters:
     ///   - tasks: The tasks of the session.
     ///   - emptyText: The text for a session with no task.
+    ///   - budget: The room for the result of the call, or `nil` for no limit.
     /// - Returns: The text.
-    static func listing(of tasks: [AgentScheduledTask], whenEmpty emptyText: String) -> String {
-        tasks.isEmpty ? emptyText : tasks.map(line(of:)).joined(separator: "\n")
+    /// - Throws: The error of the token counter of the host.
+    static func listing(
+        of tasks: [AgentScheduledTask], whenEmpty emptyText: String, in budget: ModelTextBudget?
+    ) async throws -> String {
+        guard !tasks.isEmpty else { return emptyText }
+        let lines = tasks.map(line(of:)).joined(separator: "\n")
+        let results = tasks.compactMap { task in task.lastResult.map { "- \(task.id): \($0)" } }
+        guard !results.isEmpty else { return lines }
+        let head = lines + "\n\nLast results:\n"
+        let fitted = try await ModelText.fitted(results.joined(separator: "\n"), beside: head, in: budget) { _ in
+            #"To read one last result, call the tool "agents" with {"op": "show schedule", "id": "<id>"}."#
+        }
+        return head + fitted.text
     }
 
     /// The answer of `show schedule`, `edit schedule`, `pause schedule`,
@@ -166,16 +181,5 @@ enum AgentsToolScheduleText {
             return "after \(maxRuns) firing\(maxRuns == 1 ? "" : "s")"
         }
         return task.spec.isRecurring ? "never" : "after its one firing"
-    }
-
-    /// The short last result of a task: its first line, cut to
-    /// ``shortResultLimit`` characters.
-    ///
-    /// - Parameter task: The task.
-    /// - Returns: The text.
-    private static func shortResult(of task: AgentScheduledTask) -> String {
-        guard let result = task.lastResult else { return "none" }
-        let firstLine = result.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
-        return firstLine.count > shortResultLimit ? String(firstLine.prefix(shortResultLimit)) + "…" : firstLine
     }
 }

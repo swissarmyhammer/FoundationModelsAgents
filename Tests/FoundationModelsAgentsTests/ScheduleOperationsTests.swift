@@ -193,7 +193,92 @@ struct ScheduleOperationsTests {
         #expect(listed.contains("next "))
         #expect(listed.contains("runs 0, skipped 0, missed 0"))
         #expect(listed.contains("ends "))
-        #expect(listed.contains("last: none"))
+        #expect(!listed.contains("Last results:"))
+    }
+
+    /// Makes two tasks with a last result, for the tests of the listing.
+    ///
+    /// - Returns: The tasks.
+    private static func tasksWithResults() async throws -> [AgentScheduledTask] {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        for _ in 0..<2 {
+            _ = try await schedule(harness, ["schedule": "every 10 minutes", "agent": agent])
+        }
+        return await harness.runner.scheduledTasks(owner: nil).map { task in
+            var task = task
+            task.lastResult = "First line.\n" + String(repeating: "x", count: 300)
+            return task
+        }
+    }
+
+    /// Gives the listing of `tasks` with a room, where one character is one
+    /// token.
+    ///
+    /// - Parameters:
+    ///   - tasks: The tasks.
+    ///   - room: The free tokens, or `nil` when they are not known.
+    /// - Returns: The listing.
+    private static func listing(of tasks: [AgentScheduledTask], room: Int?) async throws -> String {
+        try await AgentsToolScheduleText.listing(
+            of: tasks, whenEmpty: AgentsToolScheduleText.noSchedules,
+            in: ModelTextBudget(tokensLeft: { room }, countTokens: { $0.count }))
+    }
+
+    @Test("list schedules gives each full last result when it fits")
+    func fullLastResults() async throws {
+        let tasks = try await Self.tasksWithResults()
+
+        let unlimited = try await Self.listing(of: tasks, room: nil)
+        let exact = try await Self.listing(of: tasks, room: unlimited.count)
+
+        #expect(tasks.count == 2)
+        for task in tasks {
+            #expect(unlimited.contains("- \(task.id): \(try #require(task.lastResult))"))
+        }
+        #expect(!unlimited.contains("[cut:"))
+        #expect(exact == unlimited)
+    }
+
+    @Test("list schedules marks a cut of the last results, and keeps the line of each task")
+    func cutLastResults() async throws {
+        let tasks = try await Self.tasksWithResults()
+        let full = try await Self.listing(of: tasks, room: nil)
+
+        let cut = try await Self.listing(of: tasks, room: full.count - 1)
+
+        #expect(cut.count < full.count)
+        #expect(cut.contains("[cut: characters 0 to "))
+        #expect(cut.hasSuffix(#"call the tool "agents" with {"op": "show schedule", "id": "<id>"}.]"#))
+        for task in tasks {
+            #expect(cut.contains(AgentsToolScheduleText.line(of: task)))
+        }
+    }
+
+    @Test("list schedules uses the text budget of its call")
+    func listUsesTheBudgetOfTheCall() async throws {
+        let harness = try await AgentsToolHarness.make(
+            script: ScriptedAgentScript([ScriptedAgentPlay(key: Self.prompt, steps: [.finalText("reviewed")])]))
+        defer { try? harness.delete() }
+        let session = ULID()
+        let call = ToolContext(
+            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
+            sink: DroppingSink(), tool: ToolVocabulary.agentsToolName, op: ListSchedules.opString,
+            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false },
+            modelTextBudget: ModelTextBudget(tokensLeft: { 0 }, countTokens: { $0.count }))
+
+        let listed = try await ToolContext.$current.withValue(call) {
+            let id = try Self.id(
+                in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+            _ = try await harness.call("run schedule", ["id": id])
+            for run in await harness.runner.runs { _ = await run.finalState() }
+            while await harness.runner.scheduledTasks(owner: session).first?.lastResult == nil {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            return try await harness.call("list schedules")
+        }
+
+        #expect(listed.contains("[cut: characters 0 to 0 of "))
     }
 
     @Test("show, pause, resume and cancel schedule change and show one task")

@@ -167,6 +167,54 @@ struct AgentScheduleSpecTests {
         #expect(reason.contains("agent run"))
     }
 
+    // MARK: - The count of firings
+
+    /// The two clock changes of 2026 in ``zone`` are on 8 March and on
+    /// 1 November, thus each range has a day that is not 24 hours long.
+    @Test(
+        "the count of firings is the number of steps from firing to firing",
+        arguments: ["*/30 * * * *", "15 2 * * *", "0,30 1-3 * * 0", "0 9 * * 1-5", "0 0 1 * 1", "every 7 hours"],
+        ["2026-03-06T10:10:00-05:00", "2026-10-30T10:30:00-04:00"])
+    func countOfFirings(text: String, startText: String) throws {
+        let spec = try Self.spec(text)
+        let start = Self.date(startText)
+        let end = start.addingTimeInterval(5 * 24 * 60 * 60)
+        var stepped = 0
+        var cursor = start
+        while let next = spec.next(after: cursor, anchor: start, timeZone: Self.zone), next <= end {
+            stepped += 1
+            cursor = next
+        }
+
+        let count = spec.firingCount(after: start, through: end, anchor: start, timeZone: Self.zone)
+
+        #expect(count == stepped)
+        #expect(spec.firingCount(after: end, through: start, anchor: start, timeZone: Self.zone) == 0)
+    }
+
+    @Test("a cron expression counts each firing of a year")
+    func cronCountOfAYear() throws {
+        let start = Self.date("2026-01-01T00:00:00-05:00")
+        let end = Self.date("2027-01-01T00:00:00-05:00")
+
+        let count = try Self.spec("* * * * *").firingCount(
+            after: start, through: end, anchor: start, timeZone: Self.zone)
+
+        // The clock change in March skips one hour. The hour that the change in November repeats fires one time.
+        #expect(count == (365 * 24 - 1) * 60)
+    }
+
+    @Test("an interval from an anchor with a fraction of a second always goes to a later firing")
+    func intervalFromAFraction() throws {
+        let spec = try Self.spec("every 1 minute")
+        let anchor = Date(timeIntervalSinceReferenceDate: 817_000_000.123_456_7)
+        let firings = spec.firings(after: anchor, anchor: anchor, timeZone: Self.zone, count: 5_000)
+
+        #expect(zip(firings, firings.dropFirst()).allSatisfy { $0 < $1 })
+        let last = try #require(firings.last)
+        #expect(spec.firingCount(after: anchor, through: last, anchor: anchor, timeZone: Self.zone) == 5_000)
+    }
+
     // MARK: - Not direct
 
     @Test("English is not a direct form")

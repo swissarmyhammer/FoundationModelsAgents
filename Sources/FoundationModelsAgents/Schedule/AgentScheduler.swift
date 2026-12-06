@@ -71,9 +71,6 @@ actor AgentScheduler {
     /// The longest single wait of the timer.
     static let maximumWait: TimeInterval = 60
 
-    /// The most missed firings that one wake counts.
-    private static let missedCountLimit = 10_000
-
     /// The time source.
     let clock: any AgentScheduleClock
 
@@ -487,16 +484,8 @@ actor AgentScheduler {
     /// - Returns: The count.
     private func missedFirings(of task: AgentScheduledTask, before now: Date) -> Int {
         guard let due = task.nextFiring else { return 0 }
-        var count = 0
-        var cursor = due
-        while count < Self.missedCountLimit,
-            let next = task.spec.next(after: cursor, anchor: task.created, timeZone: task.timeZone), next <= now,
-            task.end.map({ next <= $0 }) ?? true
-        {
-            count += 1
-            cursor = next
-        }
-        return count
+        return task.spec.firingCount(
+            after: due, through: min(now, task.end ?? now), anchor: task.created, timeZone: task.timeZone)
     }
 
     /// Tells whether the run of the previous firing of `task` still works.

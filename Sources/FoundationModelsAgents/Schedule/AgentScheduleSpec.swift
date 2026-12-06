@@ -39,12 +39,15 @@ public enum AgentScheduleSpec: Sendable, Equatable, Codable {
         The shortest schedule is 1 minute, because each firing is an agent run on one shared model.
         """
 
+    /// The seconds of a day with no clock change.
+    static let secondsPerDay = 86_400
+
     /// The seconds of each interval unit, by the words of the unit.
     private static let unitSeconds: [(words: Set<String>, seconds: Int, name: String)] = [
         (["second", "seconds", "sec", "secs", "s"], 1, "second"),
         (["minute", "minutes", "min", "mins", "m"], 60, "minute"),
         (["hour", "hours", "hr", "hrs", "h"], 3600, "hour"),
-        (["day", "days", "d"], 86_400, "day")
+        (["day", "days", "d"], secondsPerDay, "day")
     ]
 
     /// The forms of an ISO 8601 date and time with no time zone.
@@ -157,11 +160,51 @@ public enum AgentScheduleSpec: Sendable, Equatable, Codable {
         case .once(let time):
             return time > date ? time : nil
         case .interval(let seconds):
-            let step = TimeInterval(seconds)
-            guard date >= anchor else { return anchor.addingTimeInterval(step) }
-            let steps = (date.timeIntervalSince(anchor) / step).rounded(.down) + 1
-            return anchor.addingTimeInterval(steps * step)
+            let steps = Self.steps(of: seconds, from: anchor, through: date) + 1
+            return anchor.addingTimeInterval(TimeInterval(steps * seconds))
         }
+    }
+
+    /// Counts the times that the schedule fires after `date` and up to `end`.
+    ///
+    /// The count has no limit. It does not go from firing to firing: an
+    /// interval is a calculation, and a cron expression counts each day.
+    ///
+    /// - Parameters:
+    ///   - date: The time to count after.
+    ///   - end: The last time that counts.
+    ///   - anchor: The time that an interval counts from.
+    ///   - timeZone: The time zone of the task.
+    /// - Returns: The count.
+    func firingCount(after date: Date, through end: Date, anchor: Date, timeZone: TimeZone) -> Int {
+        guard date < end else { return 0 }
+        switch self {
+        case .cron(let expression):
+            return expression.firingCount(after: date, through: end, in: timeZone)
+        case .once(let time):
+            return time > date && time <= end ? 1 : 0
+        case .interval(let seconds):
+            return Self.steps(of: seconds, from: anchor, through: end)
+                - Self.steps(of: seconds, from: anchor, through: date)
+        }
+    }
+
+    /// Counts the steps of an interval from `anchor` up to `date`.
+    ///
+    /// A `Date` is a floating-point number, thus the quotient can be one step
+    /// off at the time of a firing. The comparison with the times of the
+    /// steps corrects it.
+    ///
+    /// - Parameters:
+    ///   - seconds: The length of one step.
+    ///   - anchor: The time that the interval counts from.
+    ///   - date: The last time that counts.
+    /// - Returns: The count, or zero for a `date` before the first step.
+    private static func steps(of seconds: Int, from anchor: Date, through date: Date) -> Int {
+        let quotient = Int((date.timeIntervalSince(anchor) / TimeInterval(seconds)).rounded(.down))
+        let next = anchor.addingTimeInterval(TimeInterval((quotient + 1) * seconds))
+        let last = anchor.addingTimeInterval(TimeInterval(quotient * seconds))
+        return max(0, next <= date ? quotient + 1 : last > date ? quotient - 1 : quotient)
     }
 
     /// Gives the next `count` times after `date` that the schedule fires.

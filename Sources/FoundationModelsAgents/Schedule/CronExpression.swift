@@ -213,6 +213,58 @@ public struct CronExpression: Sendable, Equatable, Codable {
         return nil
     }
 
+    /// Counts the times that the expression fires after `date` and up to
+    /// `end`.
+    ///
+    /// - Parameters:
+    ///   - date: The time to count after.
+    ///   - end: The last time that counts.
+    ///   - timeZone: The time zone that the fields are read in.
+    /// - Returns: The count.
+    func firingCount(after date: Date, through end: Date, in timeZone: TimeZone) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var count = 0
+        var cursor = date
+        while cursor <= end, let day = calendar.dateInterval(of: .day, for: cursor) {
+            if matches(day: day.start, in: calendar) {
+                let isFull = day.start > date && day.end <= end && day.duration == TimeInterval(AgentScheduleSpec.secondsPerDay)
+                count += isFull
+                    ? hours.count * minutes.count
+                    : times(on: day.start, in: calendar).count { $0 > date && $0 <= end }
+            }
+            cursor = day.end
+        }
+        return count
+    }
+
+    /// Gives each time on `day` that the hour and minute rules match. Two
+    /// rules that give the same time, as in the hour that a clock change
+    /// skips, give it one time.
+    ///
+    /// - Parameters:
+    ///   - day: The start of the day.
+    ///   - calendar: The calendar in the time zone of the task.
+    /// - Returns: The times.
+    private func times(on day: Date, in calendar: Calendar) -> Set<Date> {
+        Set(hours.flatMap { hour in minutes.compactMap { time(hour: hour, minute: $0, on: day, in: calendar) } })
+    }
+
+    /// Gives the time on `day` of one hour and one minute.
+    ///
+    /// - Parameters:
+    ///   - hour: The hour.
+    ///   - minute: The minute.
+    ///   - day: The start of the day.
+    ///   - calendar: The calendar in the time zone of the task.
+    /// - Returns: The time, or `nil` when it is not on the day.
+    private func time(hour: Int, minute: Int, on day: Date, in calendar: Calendar) -> Date? {
+        let time = calendar.date(
+            bySettingHour: hour, minute: minute, second: 0, of: day, matchingPolicy: .nextTime,
+            repeatedTimePolicy: .first, direction: .forward)
+        return time.flatMap { calendar.isDate($0, inSameDayAs: day) ? $0 : nil }
+    }
+
     /// Tells whether the expression fires on the day that starts at `day`.
     ///
     /// - Parameters:
@@ -245,15 +297,7 @@ public struct CronExpression: Sendable, Equatable, Codable {
     private func firstTime(on day: Date, notBefore: Date, in calendar: Calendar) -> Date? {
         for hour in hours.sorted() {
             for minute in minutes.sorted() {
-                guard
-                    let time = calendar.date(
-                        bySettingHour: hour, minute: minute, second: 0, of: day, matchingPolicy: .nextTime,
-                        repeatedTimePolicy: .first, direction: .forward),
-                    calendar.isDate(time, inSameDayAs: day)
-                else {
-                    continue
-                }
-                if time >= notBefore {
+                if let time = time(hour: hour, minute: minute, on: day, in: calendar), time >= notBefore {
                     return time
                 }
             }

@@ -716,7 +716,10 @@ fires until it is cancelled or its session closes.
 `list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
 `resume schedule`, `start schedule` (`run schedule` by the verb alias: fire
 now) and `cancel schedule` work with the tasks of the calling session.
-`list schedules` with a `sessionId` lists the tasks of that session.
+`list schedules` with a `sessionId` lists the tasks of that session. It gives
+one line for each task, then the last results. When the host gives the room of
+the context (`ToolContext.modelTextBudget`), the last results are cut to that
+room, and a mark tells the model to call `show schedule` for the full result.
 `schedule agent` refuses a `sessionId` of a different session, because each
 result goes to the session that owns the task.
 
@@ -755,7 +758,8 @@ the runner as a restored child is: the caller is that session, on the mail
 route. The result of every firing is mailed to that session, with the task
 name, its id and the firing number. A firing that is due while the run of the
 previous firing still works is skipped and counted. The firings that a sleep
-or a down process missed run once, then the schedule goes on. A pending task
+or a down process missed run once, then the schedule goes on. The missed count
+of the task has each of them. A pending task
 holds no work in its session; a running firing holds one `childSession` lease
 in the work registry of its session.
 

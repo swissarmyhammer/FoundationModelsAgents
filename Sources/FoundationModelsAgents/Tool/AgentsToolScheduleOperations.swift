@@ -112,19 +112,24 @@ extension ListSchedules {
     /// `agents` endpoint reads (``AgentScheduleDirectory``).
     ///
     /// - Parameter context: The shared context of the tool.
-    /// - Returns: The lines, or the text that the session has no scheduled
-    ///   agents.
+    /// - Returns: The lines and the last results, or the text that the
+    ///   session has no scheduled agents.
+    /// - Throws: The error of the token counter of the host.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
+        let budget = ToolContext.current?.modelTextBudget
         guard let sessionId, AgentDefinitionRules.holdsText(sessionId) else {
             let tasks = await context.runner.scheduledTasks(owner: context.scheduleOwner)
-            return .success(AgentsToolScheduleText.listing(of: tasks, whenEmpty: AgentsToolScheduleText.noSchedules))
+            return .success(
+                try await AgentsToolScheduleText.listing(
+                    of: tasks, whenEmpty: AgentsToolScheduleText.noSchedules, in: budget))
         }
         var tasks: [AgentScheduledTask] = []
         if let session = ULID(writtenAs: sessionId) {
             tasks = await context.runner.registry.schedules.tasks(ofSession: session)
         }
         return .success(
-            AgentsToolScheduleText.listing(of: tasks, whenEmpty: AgentsToolScheduleText.noSchedules(ofSession: sessionId)))
+            try await AgentsToolScheduleText.listing(
+                of: tasks, whenEmpty: AgentsToolScheduleText.noSchedules(ofSession: sessionId), in: budget))
     }
 }
 
