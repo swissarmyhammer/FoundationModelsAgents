@@ -31,6 +31,24 @@ enum AgentsToolScheduleText {
         "No scheduled agent of yours has the id \(id). Use {\"op\": \"list schedules\"} to see your scheduled agents."
     }
 
+    /// The corrective of `schedule agent` for a `sessionId` that is not the
+    /// calling session.
+    ///
+    /// - Parameter session: The id that the model gave.
+    /// - Returns: The text.
+    static func otherSession(_ session: String) -> String {
+        "The session \(session) is not your session. You can schedule an agent only for your session, because each "
+            + "result goes to the session that owns the schedule. Leave out sessionId. No schedule was made."
+    }
+
+    /// The text for a change of a task that ended.
+    ///
+    /// - Parameter task: The task.
+    /// - Returns: The text.
+    static func endedSchedule(_ task: AgentScheduledTask) -> String {
+        "The scheduled agent \(task.id) has ended and cannot change. Make a new one."
+    }
+
     /// The corrective for a time zone that is not known.
     ///
     /// - Parameter identifier: The identifier that the model gave.
@@ -97,9 +115,9 @@ enum AgentsToolScheduleText {
         tasks.isEmpty ? emptyText : tasks.map(line(of:)).joined(separator: "\n")
     }
 
-    /// The answer of `show schedule`, `pause schedule`, `resume schedule` and
-    /// `cancel schedule`: the line of the task, its prompt and its full last
-    /// result.
+    /// The answer of `show schedule`, `edit schedule`, `pause schedule`,
+    /// `resume schedule` and `cancel schedule`: the line of the task, its
+    /// prompt and its full last result.
     ///
     /// - Parameter task: The task.
     /// - Returns: The text.

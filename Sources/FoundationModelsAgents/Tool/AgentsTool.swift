@@ -222,6 +222,7 @@ public struct AgentsTool: Tool {
             AnyOperation(ScheduleAgent.self),
             AnyOperation(ListSchedules.self),
             AnyOperation(ShowSchedule.self),
+            AnyOperation(EditSchedule.self),
             AnyOperation(PauseSchedule.self),
             AnyOperation(ResumeSchedule.self),
             AnyOperation(StartSchedule.self),
@@ -295,16 +296,15 @@ public struct AgentsTool: Tool {
     /// `enable agent` and `disable agent`, as
     /// ``compactOps(ofVerbs:nouns:)`` gives them. A verb alone is also such
     /// an op when the resolver accepts it: when only one operation has the
-    /// verb (``agentOnlyVerbs``). `show` and `get` alone are not, because they
-    /// also name `show schedule`, and the resolver refuses them.
+    /// verb (``agentOnlyVerbs``). `show` and `edit` alone, and their aliases,
+    /// are not, because they also name `show schedule` and `edit schedule`,
+    /// and the resolver refuses them.
     private static let agentIDOps = compactOps(
-        ofVerbs: [ShowAgent.verb] + agentOnlyVerbs, nouns: AgentsAliases.agent.allNouns
+        ofVerbs: [ShowAgent.verb, EditAgent.verb] + agentOnlyVerbs, nouns: AgentsAliases.agent.allNouns
     ).union(compactOps(ofVerbs: agentOnlyVerbs, nouns: [""]))
 
     /// The verbs of ``agentIDOps`` that no operation of a different noun has.
-    private static let agentOnlyVerbs = [
-        AddAgent.verb, EditAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb
-    ]
+    private static let agentOnlyVerbs = [AddAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb]
 
     /// The ops of `schedule agent`, as ``compactOps(ofVerbs:nouns:)`` gives
     /// them, with the verb alone.

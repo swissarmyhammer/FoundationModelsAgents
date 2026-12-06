@@ -1,12 +1,15 @@
 import Foundation
 import FoundationModels
 @testable import FoundationModelsAgents
+import FoundationModelsExtras
+import FoundationModelsRouter
 import Testing
 import ULID
 
 /// Pins the schedule operations of the `agents` tool: `schedule agent`,
-/// `list schedules`, `show schedule`, `pause schedule`, `resume schedule`,
-/// `cancel schedule` and `start schedule` (`run schedule` by the verb alias).
+/// `list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
+/// `resume schedule`, `cancel schedule` and `start schedule` (`run schedule` by
+/// the verb alias), and the catalog verbs that name them.
 @Suite("Schedule operations")
 struct ScheduleOperationsTests {
     /// A model-visible agent of the fixture library.
@@ -221,7 +224,7 @@ struct ScheduleOperationsTests {
         let other = await harness.runner.schedule(
             AgentScheduleRequest(agent: Self.agent, prompt: Self.prompt, spec: .interval(seconds: 600), owner: ULID()))
 
-        for operation in ["show schedule", "pause schedule", "resume schedule", "cancel schedule", "run schedule"] {
+        for operation in ["show schedule", "edit schedule", "pause schedule", "resume schedule", "cancel schedule", "run schedule"] {
             let answer = try await harness.call(operation, ["id": other.id.description])
             #expect(answer == AgentsToolScheduleText.unknownSchedule(other.id.description), "\(operation)")
         }
@@ -281,6 +284,189 @@ struct ScheduleOperationsTests {
         #expect(ownList.contains(own))
         #expect(!ownList.contains(other.id.description))
         await otherRunner.stop()
+    }
+
+    // MARK: - edit schedule
+
+    @Test("edit schedule changes the given fields only", arguments: [
+        "edit schedule", "update schedule", "change schedules", "edit_schedule", "editSchedule", "schedule-edit"
+    ])
+    func editSchedule(operation: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let id = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+
+        let answer = try await harness.call(
+            operation, ["scheduleId": id, "cron": "0 9 * * *", "task": "a new task", "tz": "UTC"])
+
+        let task = try #require(await harness.runner.scheduledTasks(owner: nil).first)
+        #expect(answer == AgentsToolScheduleText.detail(of: task))
+        #expect(task.schedule == "0 9 * * *")
+        #expect(task.prompt == "a new task")
+        #expect(task.agent == Self.agent)
+        #expect(task.name == "\(Self.agent) 0 9 * * *")
+    }
+
+    @Test("edit schedule gives the correctives of schedule agent, and changes nothing")
+    func editRefusals() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let id = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+        let before = await harness.runner.scheduledTasks(owner: nil)
+
+        let cases: [([String: String], String)] = [
+            (["schedule": "every 30 seconds"], "1 minute"),
+            (["prompt": " "], AgentsToolText.blankPrompt),
+            (["agent": "no-such-agent"], "No agent has the name no-such-agent."),
+            (["timeZone": "Mars/Base"], "Mars/Base"),
+            (["until": "2001-01-01T00:00:00Z"], "past")
+        ]
+        for (fields, expected) in cases {
+            let answer = try await harness.call("edit schedule", fields.merging(["id": id]) { given, _ in given })
+            #expect(answer.contains(expected), "\(fields) gave: \(answer)")
+        }
+
+        #expect(await harness.runner.scheduledTasks(owner: nil) == before)
+    }
+
+    @Test("edit schedule refuses an ended task")
+    func editOfAnEndedTask() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let id = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+        _ = try await harness.call("cancel schedule", ["id": id])
+
+        let answer = try await harness.call("edit schedule", ["id": id, "title": "again"])
+
+        let task = try #require(await harness.runner.scheduledTasks(owner: nil).first)
+        #expect(answer == AgentsToolScheduleText.endedSchedule(task))
+        #expect(task.name != "again")
+    }
+
+    // MARK: - The verbs of the catalog
+
+    @Test("add, create and new schedule are schedule agent", arguments: [
+        "add schedule", "create_schedule", "new schedules", "addSchedule", "create-schedules", "schedule add",
+        "scheduleAdd"
+    ])
+    func addVerbs(operation: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let answer = try await harness.call(
+            operation, ["schedule": "every 10 minutes", "agent": Self.agent, "prompt": Self.prompt])
+
+        #expect(answer.hasPrefix("Scheduled task"), "\(operation) gave: \(answer)")
+        #expect(await harness.runner.scheduledTasks(owner: nil).count == 1)
+    }
+
+    @Test(
+        "remove, delete, rm and del schedule end the task and remove no agent",
+        arguments: [
+            "remove schedule", "delete schedules", "rm schedule", "del schedule", "Schedule Remove", "remove_schedule",
+            "remove-schedule", "removeSchedule", "removeSchedules", "scheduleRemove", "deleteSchedule"
+        ])
+    func removeVerbs(operation: String) async throws {
+        let layer = try TemporaryLayer.make(holdingAgent: Self.agent)
+        defer { try? layer.delete() }
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        defer { try? harness.delete() }
+        let id = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+
+        let byAgentName = try await harness.call(operation, ["name": Self.agent])
+        let answer = try await harness.call(operation, ["id": id])
+
+        #expect(byAgentName == AgentsToolScheduleText.unknownSchedule(Self.agent))
+        #expect(answer.contains("ended"), "\(operation) gave: \(answer)")
+        #expect(harness.runHarness.registry.catalog().definition(named: Self.agent) != nil)
+    }
+
+    @Test(
+        "disable schedule pauses a task, enable schedule resumes it, and they change no agent",
+        arguments: [
+            ("disable schedule", "enable schedule"), ("disable_schedule", "enable_schedule"),
+            ("disable-schedule", "enable-schedule"), ("schedule disable", "schedule enable"),
+            ("disable schedules", "enable schedules"), ("disableSchedule", "enableSchedule"),
+            ("schedulesDisable", "schedulesEnable")
+        ])
+    func enableVerbs(disable: String, enable: String) async throws {
+        let layer = try TemporaryLayer.make(holdingAgent: Self.agent)
+        defer { try? layer.delete() }
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        defer { try? harness.delete() }
+        let id = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+        let files = try TemporaryLayer.snapshot(of: [layer])
+
+        let byAgentName = try await harness.call(disable, ["name": Self.agent])
+        let disabled = try await harness.call(disable, ["id": id])
+        let pausedState = await harness.runner.scheduledTasks(owner: nil).first?.state
+        let enabled = try await harness.call(enable, ["id": id])
+
+        #expect(byAgentName == AgentsToolScheduleText.unknownSchedule(Self.agent))
+        #expect(disabled.contains("paused"), "\(disabled)")
+        #expect(pausedState == .paused)
+        #expect(enabled.contains("active"), "\(enabled)")
+        #expect(await harness.runner.scheduledTasks(owner: nil).first?.state == .active)
+        #expect(try TemporaryLayer.snapshot(of: [layer]) == files)
+    }
+
+    @Test("all schedules is list schedules")
+    func allVerb() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        #expect(try await harness.call("all schedules") == AgentsToolScheduleText.noSchedules)
+    }
+
+    // MARK: - The session of a new task
+
+    @Test("schedule agent refuses the sessionId of a different session, and makes no task")
+    func scheduleForADifferentSession() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let session = ULID()
+        let known = await harness.runner.schedule(
+            AgentScheduleRequest(agent: Self.agent, prompt: Self.prompt, spec: .interval(seconds: 600), owner: session))
+
+        for sessionId in [session.description, ULID().description, "no id"] {
+            for operation in ["schedule agent", "add schedule"] {
+                let answer = try await Self.schedule(
+                    harness,
+                    ["op": operation, "schedule": "every 10 minutes", "agent": Self.agent, "sessionId": sessionId])
+                #expect(answer == AgentsToolScheduleText.otherSession(sessionId), "\(operation) with \(sessionId)")
+            }
+        }
+
+        #expect(await harness.runner.scheduler.allTasks().map(\.id) == [known.id])
+    }
+
+    @Test("schedule agent accepts the sessionId of the calling session")
+    func scheduleForTheCallingSession() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let session = ULID()
+        let call = ToolContext(
+            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
+            sink: DroppingSink(), tool: ToolVocabulary.agentsToolName, op: ScheduleAgent.opString,
+            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false })
+
+        let answers = try await ToolContext.$current.withValue(call) {
+            let own = try await Self.schedule(
+                harness, ["schedule": "every 10 minutes", "agent": Self.agent, "sessionId": session.description])
+            let other = try await Self.schedule(
+                harness, ["schedule": "every 10 minutes", "agent": Self.agent, "sessionId": ULID().description])
+            return [own, other]
+        }
+
+        let id = try Self.id(in: try #require(answers.first))
+        #expect(try #require(answers.last).contains("is not your session"))
+        #expect(await harness.runner.scheduler.allTasks().map(\.id.description) == [id])
+        #expect(await harness.runner.scheduledTasks(owner: session).map(\.id.description) == [id])
     }
 
     @Test("run schedule fires a task now")

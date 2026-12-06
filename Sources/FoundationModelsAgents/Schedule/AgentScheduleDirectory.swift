@@ -80,12 +80,46 @@ final class AgentScheduleDirectory: Sendable {
     /// - Parameter id: The id of the task.
     /// - Returns: The task, or `nil` when no runner holds it.
     func task(id: ULID) async -> AgentScheduledTask? {
+        await holder(ofTask: id)?.task
+    }
+
+    /// Gives the task with the id `id`, and the runner that holds it.
+    ///
+    /// - Parameter id: The id of the task.
+    /// - Returns: The task and its runner, or `nil` when no runner holds it.
+    func holder(ofTask id: ULID) async -> (runner: AgentRunner, task: AgentScheduledTask)? {
         for runner in runners {
             if let task = await runner.scheduler.task(id: id) {
-                return task
+                return (runner, task)
             }
         }
         return nil
+    }
+
+    /// Gives the runner that schedules an agent for a session.
+    ///
+    /// A runner does not know the root session of its host before that
+    /// session starts a run or a schedule. Thus the only runner of the
+    /// registry takes each session.
+    ///
+    /// - Parameter session: The session.
+    /// - Returns: The runner with the open run `session`, or else the runner
+    ///   that has a task or a work site of the session, or else the only
+    ///   runner. `nil` when no runner is left, or when no one of several
+    ///   runners knows the session.
+    func runner(ofSession session: ULID) async -> AgentRunner? {
+        let runners = runners
+        for runner in runners {
+            if await runner.openRuns[session] != nil {
+                return runner
+            }
+        }
+        for runner in runners {
+            if await runner.scheduler.knows(session: session) {
+                return runner
+            }
+        }
+        return runners.count == 1 ? runners.first : nil
     }
 }
 

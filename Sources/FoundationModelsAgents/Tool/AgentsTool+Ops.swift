@@ -6,7 +6,8 @@ import Operations
 //
 // The resolver reads a verb and a noun by themselves. It does not read the
 // other fields of the call to choose an operation, and it does not read an op
-// of two words with no separator.
+// of two words with no separator. A verb alias of the resolver applies to each
+// noun of the tool, thus `remove` cannot give `cancel` for a schedule only.
 
 extension AgentsTool {
     /// A noun of the tool that has an operation that lists its items and an
@@ -54,8 +55,30 @@ extension AgentsTool {
             idNames: AgentsAliases.agentNames),
         ShownNoun(
             AgentsAliases.schedule, listOp: ListSchedules.opString, showOp: ShowSchedule.opString,
-            idNames: AgentsAliases.schedule.parameters[AgentsAliases.idParameter, default: []])
+            idNames: AgentsAliases.scheduleNames)
     ]
+
+    /// The operation of each verb that writes an item of the catalog, for a
+    /// schedule: the op, by the op that a model writes, as
+    /// ``compactOps(ofVerbs:nouns:)`` gives it.
+    ///
+    /// `add schedule` is `schedule agent`, `remove schedule` is
+    /// `cancel schedule`, `enable schedule` is `resume schedule`, and
+    /// `disable schedule` is `pause schedule`. `edit schedule` is an operation
+    /// of its own. Thus no op with the noun `schedule` writes an agent.
+    private static let scheduleWriteOps: [String: String] = {
+        let operations = [
+            (AddAgent.verb, ScheduleAgent.opString),
+            (EditAgent.verb, EditSchedule.opString),
+            (RemoveAgent.verb, CancelSchedule.opString),
+            (EnableAgent.verb, ResumeSchedule.opString),
+            (DisableAgent.verb, PauseSchedule.opString)
+        ]
+        let pairs = operations.flatMap { verb, operation in
+            compactOps(ofVerbs: [verb], nouns: AgentsAliases.schedule.allNouns).map { op in (op, operation) }
+        }
+        return Dictionary(uniqueKeysWithValues: pairs)
+    }()
 
     /// The ops of the verb `show` with the noun `diagnostics`, in the two
     /// numbers. A diagnostic has no `id`, thus each op gives
@@ -65,6 +88,10 @@ extension AgentsTool {
 
     /// Gives the payload with the op of the operation that the tool runs, for
     /// the ops that need more than the resolver reads.
+    ///
+    /// The verbs `add`, `edit`, `remove`, `enable` and `disable` with the noun
+    /// `schedule` give the operations of ``scheduleWriteOps``, never an
+    /// operation on an agent.
     ///
     /// The rule of `show` is the same for each noun (D251):
     ///
@@ -91,6 +118,9 @@ extension AgentsTool {
         }
         if showDiagnosticsOps.contains(op) {
             return payload(of: properties, orderedKeys: orderedKeys, withOp: ListDiagnostics.opString)
+        }
+        if let scheduleOp = scheduleWriteOps[op] {
+            return payload(of: properties, orderedKeys: orderedKeys, withOp: scheduleOp)
         }
         guard let noun = shownNouns.first(where: { $0.singularOps.contains(op) || $0.pluralOps.contains(op) }) else {
             return arguments

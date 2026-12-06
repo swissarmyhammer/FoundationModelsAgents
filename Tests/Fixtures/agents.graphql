@@ -380,6 +380,84 @@ type ScheduleChange {
   removed: [ID!]!
 }
 
+"""What removeSchedule ended."""
+type RemoveSchedulePayload {
+  """The id of the ended schedule."""
+  id: ID!
+
+  """The ended schedule, or null when its session closed at the same time."""
+  schedule: Schedule
+}
+
+"""The fields of addSchedule."""
+input AddScheduleInput {
+  """The session that owns the schedule and gets the result of each firing."""
+  sessionId: ID!
+
+  """
+  When to run: a 5-field cron expression, one ISO date and time, an interval such as every 10 minutes, or plain English. The shortest schedule is 1 minute.
+  """
+  schedule: String!
+
+  """The full task of each firing. The agent sees only this text."""
+  prompt: String!
+
+  """The id of the agent to run. Omit it for the default agent."""
+  agent: ID
+
+  """
+  The time after which a recurring schedule stops. Omit it and count for 7 days.
+  """
+  until: DateTime
+
+  """The most firings of a recurring schedule."""
+  count: Int
+
+  """The name to show. Omit it for the agent and the schedule."""
+  title: String
+
+  """The IANA time zone of the schedule. Omit it for the local time zone."""
+  timeZone: String
+}
+
+"""The fields of updateSchedule. A field that you omit does not change."""
+input UpdateScheduleInput {
+  """The id of the schedule to change."""
+  id: ID!
+
+  """When to run, as in addSchedule. Omit it for no change."""
+  schedule: String
+
+  """The new task of each firing. Omit it for no change."""
+  prompt: String
+
+  """The id of the new agent. Omit it for no change."""
+  agent: ID
+
+  """The new end. Omit it for no change."""
+  until: DateTime
+
+  """The new count of firings. Omit it for no change."""
+  count: Int
+
+  """The new name to show. Omit it for no change."""
+  title: String
+
+  """The new IANA time zone. Omit it for no change."""
+  timeZone: String
+
+  """
+  False pauses the schedule, and true resumes it. The firings of the pause do not run. Omit it for no change.
+  """
+  enabled: Boolean
+}
+
+"""The fields of removeSchedule."""
+input RemoveScheduleInput {
+  """The id of the schedule to end."""
+  id: ID!
+}
+
 type Query {
   """
   The cursor of the newest change of the catalog that this call reads, for changes(after:).
@@ -440,6 +518,30 @@ type Mutation {
     """The agent to delete."""
     input: RemoveAgentInput!
   ): RemoveAgentPayload
+
+  """
+  Schedules an agent for a session. Gives the schedule, or NOT_FOUND for an unknown session, INVALID_SCHEDULE or EXTERNAL_CLIENT_READ_ONLY.
+  """
+  addSchedule(
+    """The new schedule."""
+    input: AddScheduleInput!
+  ): Schedule
+
+  """
+  Changes the given fields of a schedule, and pauses or resumes it with enabled. Gives the schedule, or NOT_FOUND, INVALID_SCHEDULE or EXTERNAL_CLIENT_READ_ONLY. An ended schedule cannot change.
+  """
+  updateSchedule(
+    """The schedule and its changes."""
+    input: UpdateScheduleInput!
+  ): Schedule
+
+  """
+  Ends a schedule for good. It stays in schedules with the state ENDED until its session closes, and a run that works now goes on. Gives NOT_FOUND or EXTERNAL_CLIENT_READ_ONLY.
+  """
+  removeSchedule(
+    """The schedule to end."""
+    input: RemoveScheduleInput!
+  ): RemoveSchedulePayload
 }
 
 type Subscription {

@@ -380,9 +380,24 @@ The endpoint also gives the scheduled agents (see "Scheduled agents" below):
   session.
 - `scheduleCursor` and `scheduleChanges(after:)` give the changes of the
   schedules, from a change log of their own. A new or restored schedule is in
-  `added`. A pause, a resume, a firing, a result and an end put the id in
-  `changed`. The close of the session and the end of the runner put it in
+  `added`. A pause, a resume, an edit, a firing, a result and an end put the id
+  in `changed`. The close of the session and the end of the runner put it in
   `removed`. A cursor that cannot resume gives `RESYNC_REQUIRED`.
+- `addSchedule` schedules an agent for the session `sessionId` of its input.
+  The only ``AgentRunner`` of a registry accepts each valid session id. With
+  several runners, the runner that knows the session gets the schedule, and a
+  session that no runner knows gives `NOT_FOUND`.
+- `updateSchedule` changes the given fields. `enabled` pauses and resumes the
+  schedule. An ended schedule cannot change.
+- `removeSchedule` ends a schedule, as `cancel schedule` does. The schedule
+  stays in `schedules` with the state `ENDED` until its session closes, and its
+  id is in `changed`.
+
+The mutations check the input with the check of `schedule agent` and
+`edit schedule`. The errors are `INVALID_SCHEDULE`, `NOT_FOUND` for a schedule
+or a session, and `EXTERNAL_CLIENT_READ_ONLY` for an `external` client.
+`createSchedule`, `editSchedule` and `deleteSchedule` are aliases, and each
+input field has the aliases of the parameter of the operation.
 
 `listSchedules` and `allSchedules` name `schedules`, `getSchedule` and
 `showSchedule` name `schedule`, and `schedulesChanges` names
@@ -631,12 +646,27 @@ The answer shows the normalized schedule, the time zone, the next 3 firings
 and the end. A recurring task with no `until` and no `count` ends after 7 days
 (``AgentScheduledTask/defaultLifetime``).
 
-`list schedules`, `show schedule`, `pause schedule`, `resume schedule`,
-`start schedule` (`run schedule` by the verb alias: fire now) and
-`cancel schedule` work with the tasks of the calling session. `list schedules`
-with a `sessionId` lists the tasks of that session. The `id` of a schedule has
-the aliases `scheduleID`, `taskID`, `jobID`, `schedule`, `task`, `name` and
-`scheduleName`.
+`list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
+`resume schedule`, `start schedule` (`run schedule` by the verb alias: fire
+now) and `cancel schedule` work with the tasks of the calling session.
+`list schedules` with a `sessionId` lists the tasks of that session.
+`schedule agent` refuses a `sessionId` of a different session, because each
+result goes to the session that owns the task.
+
+`edit schedule` changes only the fields that the call gives, and an ended task
+cannot change. The other verbs of a catalog name the operations too:
+
+- `add schedule`, `create schedule` and `new schedule` are `schedule agent`.
+- `remove schedule`, `delete schedule`, `rm schedule` and `del schedule` are
+  `cancel schedule`. They never remove an agent.
+- `enable schedule` is `resume schedule`, and `disable schedule` is
+  `pause schedule`. They never change an agent.
+
+The `id` of a schedule has the aliases `scheduleID`, `taskID`, `jobID`, `name`
+and `scheduleName`. The operations other than `edit schedule` also take
+`schedule` and `task` for it. In `edit schedule`, `schedule` is the schedule
+text and `task` is the prompt. `agentName` and the other names of an agent name
+the `agent`.
 
 Each firing is a child run of the session that made the task, started through
 the runner as a restored child is: the caller is that session, on the mail

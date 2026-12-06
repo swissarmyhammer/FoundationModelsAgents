@@ -27,22 +27,22 @@ public struct AgentScheduledTask: Sendable, Equatable, Codable {
 
     /// The name of the task: the name that the creator gave, or the agent
     /// and the schedule.
-    public let name: String
+    public internal(set) var name: String
 
     /// The id of the agent of each firing.
-    public let agent: String
+    public internal(set) var agent: String
 
     /// The task prompt of each firing.
-    public let prompt: String
+    public internal(set) var prompt: String
 
     /// When the task fires.
-    public let spec: AgentScheduleSpec
+    public internal(set) var spec: AgentScheduleSpec
 
     /// The English text that the normalizer read, or `nil` for a direct form.
-    public let english: String?
+    public internal(set) var english: String?
 
     /// The identifier of the time zone of the task.
-    public let timeZoneIdentifier: String
+    public internal(set) var timeZoneIdentifier: String
 
     /// The session that made the task, and that gets the result of each
     /// firing, or `nil` for the host.
@@ -56,10 +56,10 @@ public struct AgentScheduledTask: Sendable, Equatable, Codable {
     public let created: Date
 
     /// The time after which the task does not fire, or `nil` for none.
-    public let end: Date?
+    public internal(set) var end: Date?
 
     /// The most firings, or `nil` for no count.
-    public let maxRuns: Int?
+    public internal(set) var maxRuns: Int?
 
     /// The state of the task.
     public internal(set) var state: State = .active
@@ -113,18 +113,33 @@ public struct AgentScheduledTask: Sendable, Equatable, Codable {
         owner = request.owner
         workingDirectory = request.workingDirectory
         created = now
-        let givenName = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        name = givenName.isEmpty
-            ? "\(request.agent) \(request.spec.normalized(timeZone: request.timeZone))" : givenName
-        if request.spec.isRecurring {
-            end = request.until ?? (request.count == nil ? now.addingTimeInterval(Self.defaultLifetime) : nil)
-            maxRuns = request.count
-        } else {
-            end = nil
-            maxRuns = nil
+        name = request.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if name.isEmpty {
+            name = madeName
         }
+        setLimits(until: request.until, count: request.count, now: now)
         nextFiring = spec.next(after: now, anchor: now, timeZone: request.timeZone)
         endIfDone(at: now)
+    }
+
+    /// The name of a task whose creator gave none: the agent and the
+    /// schedule.
+    var madeName: String {
+        "\(agent) \(schedule)"
+    }
+
+    /// Sets the end and the count of the task. A one-time schedule has none.
+    /// A recurring schedule with none of the two gets the end
+    /// ``defaultLifetime`` after `now`.
+    ///
+    /// - Parameters:
+    ///   - until: The end, or `nil`.
+    ///   - count: The most firings, or `nil`.
+    ///   - now: The current time.
+    mutating func setLimits(until: Date?, count: Int?, now: Date) {
+        let defaultEnd = count == nil ? now.addingTimeInterval(Self.defaultLifetime) : nil
+        end = spec.isRecurring ? until ?? defaultEnd : nil
+        maxRuns = spec.isRecurring ? count : nil
     }
 
     /// The next firings after `date`, at most `count`, within the end and

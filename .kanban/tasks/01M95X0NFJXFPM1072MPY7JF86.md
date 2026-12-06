@@ -1,8 +1,8 @@
 ---
 depends_on:
 - 01M95X0N3VZ0K1ATYAAPDSTKQJ
-position_column: todo
-position_ordinal: '8980'
+position_column: done
+position_ordinal: ffaa80
 title: 'The schedules in the `agents` endpoint: the writes'
 ---
 - [ ] Mutations with one `input`: `addSchedule`, `updateSchedule`, `removeSchedule`. Pause and resume are `enabled` in `updateSchedule`.

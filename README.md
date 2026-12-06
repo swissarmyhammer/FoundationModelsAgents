@@ -266,7 +266,13 @@ The endpoint also gives the scheduled agents. `schedules` gives those of each
 `AgentRunner` over the registry, and `schedules(sessionId:)` gives those of
 one session. `schedule(id:)` gives one. A client follows them with
 `scheduleCursor` and `scheduleChanges(after:)`: one `ScheduleChange` for each
-change of a schedule, for example a pause, a firing or a result.
+change of a schedule, for example a pause, a firing or a result. The mutations
+`addSchedule`, `updateSchedule` and `removeSchedule` change them, with the
+input checks of the `agents` tool. `enabled` of `updateSchedule` pauses and
+resumes a schedule. `addSchedule` takes the `sessionId` of the session that gets
+each result: the only runner of a registry accepts each valid session id, and
+with several runners an unknown session gives `NOT_FOUND`. A client with the
+trust `external` cannot make a change.
 
 ### Messages to a run
 

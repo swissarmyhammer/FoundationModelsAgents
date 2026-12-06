@@ -63,7 +63,7 @@ enum AgentScheduleFiring: Sendable, Equatable {
 ///
 /// Each change of a task puts its id in one change of the change log of
 /// ``AgentScheduleDirectory``: an added or restored task in `added`, a pause,
-/// a resume, a firing, a result and an end in `changed`, and a task that the
+/// a resume, an edit, a firing, a result and an end in `changed`, and a task that the
 /// scheduler does not hold any more in `removed`. The task changes before
 /// its change is in the log. Thus a client that reads the cursor and then the
 /// tasks misses no change.
@@ -222,6 +222,33 @@ actor AgentScheduler {
             rearm()
         }
         return task
+    }
+
+    /// Changes the given parts of a task that has not ended, as one change.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the task.
+    ///   - edit: The checked changes.
+    /// - Returns: The task, or `nil` when no task has the id. An ended task
+    ///   does not change.
+    func edit(id: ULID, with edit: AgentScheduleEdit) async -> AgentScheduledTask? {
+        guard let current = tasks[id] else { return nil }
+        var task = current
+        task.apply(edit, now: clock.now)
+        if task != current {
+            tasks[id] = task
+            await commitChange(of: task)
+            rearm()
+        }
+        return task
+    }
+
+    /// Tells whether the scheduler has a task or a work site of a session.
+    ///
+    /// - Parameter session: The session.
+    /// - Returns: `true` when it has one.
+    func knows(session: ULID) -> Bool {
+        workSites[session] != nil || tasks.values.contains { $0.owner == session }
     }
 
     /// Ends each task of `owner`, because its session closed, and removes

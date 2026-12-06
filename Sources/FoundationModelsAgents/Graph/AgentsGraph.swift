@@ -64,10 +64,19 @@ import GraphQL
 /// - `Query.scheduleCursor` and `Subscription.scheduleChanges(after:)` give
 ///   the changes of the schedules, from a change log of their own: one
 ///   `ScheduleChange` for each change of a schedule. An added or restored
-///   schedule is in `added`. A pause, a resume, a firing, a result and an end
-///   put the id in `changed`. The close of the session, and the end of its
-///   runner, put the id in `removed`. `schedulesChanges` is an alias of
-///   `scheduleChanges`.
+///   schedule is in `added`. A pause, a resume, an edit, a firing, a result
+///   and an end put the id in `changed`. The close of the session, and the
+///   end of its runner, put the id in `removed`. `schedulesChanges` is an
+///   alias of `scheduleChanges`.
+/// - `Mutation.addSchedule`, `Mutation.updateSchedule` and
+///   `Mutation.removeSchedule` add, change and end a scheduled agent. They
+///   check the input with the check of `schedule agent` and `edit schedule`
+///   of the `agents` tool. `addSchedule` takes the `sessionId` of the session
+///   that gets each result. The only runner of a registry accepts each valid
+///   session id. With several runners, a session that no runner knows gives
+///   `NOT_FOUND`. `enabled` of `updateSchedule` pauses and resumes a
+///   schedule. An input that is not valid, or a change of an ended schedule,
+///   gives `INVALID_SCHEDULE`. An unknown schedule gives `NOT_FOUND`, and an `external` client gets `EXTERNAL_CLIENT_READ_ONLY`.
 ///
 /// Before the first `load()` of the registry, each query field of the
 /// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``. The

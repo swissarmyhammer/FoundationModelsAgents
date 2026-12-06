@@ -447,7 +447,7 @@ struct AgentsGraphMutationTests {
     ///
     /// - Parameter fields: The fields of the input.
     /// - Returns: The variables.
-    private static func input(_ fields: [String: Map]) -> [String: Map] {
+    static func input(_ fields: [String: Map]) -> [String: Map] {
         ["input": .dictionary(.init(uniqueKeysWithValues: fields.sorted { $0.key < $1.key }))]
     }
 

@@ -366,6 +366,36 @@ struct AgentsAliasesTests {
         #expect(answer == AgentsToolScheduleText.unknownSchedule(Self.unknownName))
     }
 
+    @Test("edit schedule takes each name of the id that is not the name of one of its fields")
+    func editScheduleTakesEachIDName() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        let corrective = AgentsToolScheduleText.unknownSchedule(Self.unknownName)
+
+        for key in ["id"] + Self.scheduleIDAliases where !["schedule", "task"].contains(key) {
+            let answer = try await fixture.harness.call(
+                "edit schedule", [key: Self.unknownName, "schedule": "every 10 minutes", "task": Self.prompt])
+            #expect(answer == corrective, "edit schedule with \(key)")
+        }
+    }
+
+    @Test("schedule agent and edit schedule have the same names for the prompt")
+    func thePromptHasOneSetOfNames() throws {
+        let prompt = try #require(ScheduleAgent.parameterMetadata.first { $0.name == "prompt" })
+
+        #expect(prompt.aliases == AgentsAliases.schedule.parameters["prompt"])
+    }
+
+    @Test("edit alone names two operations, thus it runs none", arguments: ["edit", "update"])
+    func editAloneIsUnknown(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(op, ["id": Self.id, "content": Self.agentText])
+
+        #expect(answer.hasPrefix("Unknown operation."), "\(answer)")
+    }
+
     // MARK: - The endpoint: root fields
 
     /// Each alias of `agents` gives the list.
@@ -504,6 +534,34 @@ struct AgentsAliasesTests {
 
         #expect(reply.codes.isEmpty, "\(reply.text)")
         #expect(layer["name"] as? String == "PROJECT")
+    }
+
+    /// In the inputs of a schedule, each name of an agent names the `agent`,
+    /// and never the `id`.
+    @Test(arguments: [("AddScheduleInput", "Mutation.addSchedule"), ("UpdateScheduleInput", "Mutation.updateSchedule")])
+    func anAgentNameNamesTheAgentOfASchedule(type: String, coordinate: String) {
+        let aliases = AgentsGraph.rules.aliases
+        let scope = AliasScope.inputField(type: type, coordinate: coordinate)
+        let names = Set(Self.agentIDAliases).subtracting(["agent", "agent_name", "subagent_type"])
+
+        #expect(names.isSubset(of: aliases.aliases(of: "agent", in: scope)))
+        #expect(names.isDisjoint(with: aliases.aliases(of: "id", in: scope)))
+    }
+
+    /// `name` and `scheduleName` name the `id` in the input of
+    /// `updateSchedule`. The input of `addSchedule` has no `id`, thus they
+    /// name the `agent` and the `title` there.
+    @Test func theNamesOfAScheduleInput() {
+        let aliases = AgentsGraph.rules.aliases
+        let add = AliasScope.inputField(type: "AddScheduleInput", coordinate: "Mutation.addSchedule")
+        let update = AliasScope.inputField(type: "UpdateScheduleInput", coordinate: "Mutation.updateSchedule")
+
+        #expect(aliases.aliases(of: "agent", in: add).contains("name"))
+        #expect(aliases.aliases(of: "title", in: add).contains("scheduleName"))
+        #expect(Set(aliases.aliases(of: "id", in: update)).isSuperset(of: ["name", "scheduleName"]))
+        #expect(!aliases.aliases(of: "agent", in: update).contains("name"))
+        #expect(!aliases.aliases(of: "title", in: update).contains("scheduleName"))
+        #expect(!aliases.aliases(of: "id", in: update).contains("task"))
     }
 
     // MARK: - The endpoint: the fields of the agents

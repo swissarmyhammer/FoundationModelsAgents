@@ -13,14 +13,14 @@ import ULID
     verb: "schedule", noun: "agent",
     description: "Run an agent on a schedule. Each firing is a new run, and its result comes to you as mail.")
 struct ScheduleAgent {
-    /// The schedule text.
+    /// The schedule text. The other names of this field and of `until`,
+    /// `count`, `title` and `timeZone` are in ``AgentsAliases/toolNouns``.
     @Guide(
         description: """
             When to run: a 5-field cron expression (0 9 * * 1-5), one ISO date and time \
             (2026-11-10T09:00), an interval (every 10 minutes), or plain English (weekdays at 9 AM). \
             The shortest schedule is 1 minute.
             """)
-    @OperationParam(aliases: ["cron", "when", "at", "every", "interval", "frequency", "recurrence", "spec", "expression", "time", "timing"])
     var schedule: String
 
     /// The task of each firing.
@@ -35,87 +35,62 @@ struct ScheduleAgent {
 
     /// The end of a recurring task, or `nil`.
     @Guide(description: "Optional. An ISO date and time after which the task stops. Default: 7 days.")
-    @OperationParam(aliases: ["end", "ends", "endAt", "endDate", "endTime", "expires", "expiresAt", "expiry", "stopAt", "deadline", "untilDate"])
     var until: String?
 
     /// The most firings of a recurring task, or `nil`.
     @Guide(description: "Optional. The most times to run.")
-    @OperationParam(aliases: ["times", "repeat", "repeats", "maxRuns", "runs", "occurrences", "iterations", "limit", "maxCount"])
     var count: Int?
 
     /// The name of the task, or `nil` for a made name.
     @Guide(description: "Optional. A short name for the scheduled task.")
-    @OperationParam(aliases: ["label", "taskName", "scheduleName", "description"])
     var title: String?
 
     /// The time zone, or `nil` for the local time zone.
     @Guide(description: "Optional. An IANA time zone, for example America/New_York. Default: the local time zone.")
-    @OperationParam(aliases: ["tz", "zone", "timezone", "timeZoneID", "timeZoneId", "timeZoneName"])
     var timeZone: String?
+
+    /// The session that owns the task: the calling session, or `nil` for it.
+    /// The operation refuses a different session.
+    ///
+    /// The schema of the tool has one `sessionId` field with this guide, thus
+    /// the guide also names the use of `list schedules`.
+    @Guide(description: "Optional. For list schedules: the id of the session that owns the scheduled agents. Leave it out for your session. schedule agent takes only the id of your session.")
+    var sessionId: String?
 }
 
 extension ScheduleAgent {
     /// Reads the schedule, checks the agent and the limits, and adds the
-    /// task for the calling session.
+    /// task for the calling session. The result of each firing goes to the
+    /// session that owns the task, thus the operation refuses a `sessionId` of
+    /// a different session and makes no task.
     ///
-    /// The agent must be one that `start agent` of this tool can start, or
-    /// the default agent. A schedule text in English goes to the flash slot
-    /// of the profile; an ambiguous text is refused, not guessed.
+    /// The check is ``AgentsToolContext/scheduleRequest(from:owner:)``, which
+    /// the `addSchedule` mutation of the `agents` endpoint uses too.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The new task with its normalized schedule, its time zone,
     ///   its next 3 firings and its end. A corrective for a blank prompt, an
     ///   agent that cannot run, a depth above the limit, a schedule that
     ///   cannot be read or is faster than 1 minute, a count below one, an
-    ///   unknown time zone, or an until that is not a later time.
+    ///   unknown time zone, an until that is not a later time, or a different
+    ///   session.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        guard AgentDefinitionRules.holdsText(prompt) else {
-            return .corrective(AgentsToolText.blankPrompt)
+        if let sessionId, !context.isCallingSession(sessionId) {
+            return .corrective(AgentsToolScheduleText.otherSession(sessionId))
         }
-        let agentName = agent.flatMap { AgentDefinitionRules.holdsText($0) ? $0 : nil } ?? AgentCatalog.defaultAgentID
-        if let corrective = context.scheduleCorrective(forAgent: agentName) {
-            return .corrective(corrective)
-        }
-        if let count, count < 1 {
-            return .corrective(AgentsToolScheduleText.countBelowOne)
-        }
-        let zone: TimeZone
-        if let timeZone, AgentDefinitionRules.holdsText(timeZone) {
-            guard let known = TimeZone(identifier: timeZone.trimmingCharacters(in: .whitespaces)) else {
-                return .corrective(AgentsToolScheduleText.unknownTimeZone(timeZone))
-            }
-            zone = known
-        } else {
-            zone = .current
+        let request: AgentScheduleRequest
+        do {
+            request = try await context.scheduleRequest(
+                from: AgentScheduleFields(
+                    schedule: schedule, prompt: prompt, agent: agent, until: until, count: count, title: title,
+                    timeZone: timeZone),
+                owner: context.scheduleOwner)
+        } catch {
+            return .corrective(error.message)
         }
         let runner = context.runner
-        let now = runner.scheduler.clock.now
-        var end: Date?
-        if let until, AgentDefinitionRules.holdsText(until) {
-            guard let date = AgentScheduleSpec.parseDate(until.trimmingCharacters(in: .whitespaces), timeZone: zone)
-            else {
-                return .corrective(AgentsToolScheduleText.badUntil(until))
-            }
-            guard date > now else {
-                return .corrective(AgentsToolScheduleText.pastUntil(until))
-            }
-            end = date
-        }
-        let reader = AgentScheduleReader(
-            normalizer: runner.environment.selectionModel.map { ModelScheduleNormalizer(model: $0) })
-        let read = await reader.read(schedule, timeZone: zone, now: now)
-        guard case .parsed(let spec, let english) = read else {
-            if case .refused(let reason) = read {
-                return .corrective(reason)
-            }
-            return .corrective(AgentScheduleReader.directForms)
-        }
-        let task = await runner.schedule(
-            AgentScheduleRequest(
-                agent: agentName, prompt: prompt, spec: spec, english: english, timeZone: zone, until: end,
-                count: count, name: title, owner: context.scheduleOwner, workingDirectory: context.parent?.workingDirectory),
-            workSite: context.scheduleWorkSite)
-        return .success(AgentsToolScheduleText.created(task, now: now))
+        let task = await runner.schedule(request, workSite: context.scheduleWorkSite)
+        return .success(AgentsToolScheduleText.created(task, now: runner.scheduler.clock.now))
     }
 }
 
@@ -158,8 +133,11 @@ extension ListSchedules {
 @Generable
 @Operation(verb: "show", noun: "schedule", description: "Show one scheduled agent, with its prompt and its last result.")
 struct ShowSchedule {
-    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``,
+    /// with `schedule` and `task` of this field
+    /// (``AgentsAliases/scheduleNames``).
     @Guide(description: "The id of the scheduled agent.")
+    @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
 
@@ -174,14 +152,93 @@ extension ShowSchedule {
     }
 }
 
+/// Changes one scheduled agent (`edit schedule`). The verb aliases `update`
+/// and `change` give `edit`.
+///
+/// The other names of each field are in ``AgentsAliases/schedule``. `name` and
+/// `scheduleName` name the `id` here, as in each other operation with the `id`
+/// of a task, thus they are not aliases of `agent` or `title`. `schedule` is
+/// the schedule text and `task` is the prompt, thus they do not name the `id`.
+@Generable
+@Operation(
+    verb: "edit", noun: "schedule",
+    description: "Change a scheduled agent. A field that you leave out does not change.")
+struct EditSchedule {
+    /// The id of the task.
+    @Guide(description: "The id of the scheduled agent.")
+    var id: String
+
+    /// The new schedule text, or `nil`.
+    @Guide(description: "Optional. When to run, as in schedule agent.")
+    var schedule: String?
+
+    /// The new task of each firing, or `nil`.
+    @Guide(description: "Optional. The full task of each firing. The agent sees only this text.")
+    var prompt: String?
+
+    /// The new agent of each firing, or `nil`.
+    @Guide(description: "Optional. The name of the agent to run.")
+    var agent: String?
+
+    /// The new end of a recurring task, or `nil`.
+    @Guide(description: "Optional. An ISO date and time after which the task stops.")
+    var until: String?
+
+    /// The new count of firings of a recurring task, or `nil`.
+    @Guide(description: "Optional. The most times to run.")
+    var count: Int?
+
+    /// The new name of the task, or `nil`.
+    @Guide(description: "Optional. A short name for the scheduled task.")
+    var title: String?
+
+    /// The new time zone, or `nil`.
+    @Guide(description: "Optional. An IANA time zone, for example America/New_York.")
+    var timeZone: String?
+
+    /// `true` to resume the task, `false` to pause it, or `nil`.
+    @Guide(description: "Optional. False pauses the scheduled agent, and true resumes it.")
+    var enabled: Bool?
+}
+
+extension EditSchedule {
+    /// Changes the given fields of the task `id` of the calling session.
+    ///
+    /// The check is ``AgentsToolContext/scheduleEdit(from:of:)``, which the
+    /// `updateSchedule` mutation of the `agents` endpoint uses too.
+    ///
+    /// - Parameter context: The shared context of the tool.
+    /// - Returns: The detail of the changed task. A corrective for an id that
+    ///   names no task of the session, for an ended task, or for a field that
+    ///   is not valid.
+    func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
+        await context.answer(forSchedule: id) { task in
+            do throws(AgentScheduleInputError) {
+                let edit = try await context.scheduleEdit(
+                    from: AgentScheduleFields(
+                        schedule: schedule, prompt: prompt, agent: agent, until: until, count: count, title: title,
+                        timeZone: timeZone, enabled: enabled),
+                    of: task)
+                let edited = await context.runner.scheduler.edit(id: task.id, with: edit) ?? task
+                return .success(AgentsToolScheduleText.detail(of: edited))
+            } catch {
+                return .corrective(error.message)
+            }
+        }
+    }
+}
+
 /// Ends one scheduled agent (`cancel schedule`).
 @Generable
 @Operation(
     verb: "cancel", noun: "schedule",
     description: "Stop a scheduled agent for good. A run that works now goes on.")
 struct CancelSchedule {
-    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``,
+    /// with `schedule` and `task` of this field
+    /// (``AgentsAliases/scheduleNames``).
     @Guide(description: "The id of the scheduled agent.")
+    @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
 
@@ -202,8 +259,11 @@ extension CancelSchedule {
 @Generable
 @Operation(verb: "pause", noun: "schedule", description: "Pause a scheduled agent until you resume it.")
 struct PauseSchedule {
-    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``,
+    /// with `schedule` and `task` of this field
+    /// (``AgentsAliases/scheduleNames``).
     @Guide(description: "The id of the scheduled agent.")
+    @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
 
@@ -226,8 +286,11 @@ extension PauseSchedule {
     verb: "resume", noun: "schedule",
     description: "Resume a paused scheduled agent. The firings of the pause do not run.")
 struct ResumeSchedule {
-    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``,
+    /// with `schedule` and `task` of this field
+    /// (``AgentsAliases/scheduleNames``).
     @Guide(description: "The id of the scheduled agent.")
+    @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
 
@@ -251,8 +314,11 @@ extension ResumeSchedule {
     verb: "start", noun: "schedule",
     description: "Run a scheduled agent now, one time. Its schedule does not change.")
 struct StartSchedule {
-    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``,
+    /// with `schedule` and `task` of this field
+    /// (``AgentsAliases/scheduleNames``).
     @Guide(description: "The id of the scheduled agent.")
+    @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
 
@@ -270,6 +336,18 @@ extension StartSchedule {
 }
 
 extension AgentsToolContext {
+    /// Tells if a `sessionId` names the calling session.
+    ///
+    /// - Parameter sessionId: The id that the model gave. `nil` and blank text
+    ///   are the calling session.
+    /// - Returns: `false` for a different session, for a text that is not an
+    ///   id, and for each id outside a Router session.
+    func isCallingSession(_ sessionId: String?) -> Bool {
+        guard let sessionId, AgentDefinitionRules.holdsText(sessionId) else { return true }
+        guard let session = ULID(writtenAs: sessionId) else { return false }
+        return session == scheduleOwner
+    }
+
     /// The session that owns the scheduled agents of this tool: the session
     /// of the call, or `nil` outside a Router session (the host).
     var scheduleOwner: ULID? {

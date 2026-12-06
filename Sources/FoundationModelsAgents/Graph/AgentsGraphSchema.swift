@@ -216,6 +216,10 @@ struct AgentsGraphAPI: API {
                 Self.scheduleStateEnum()
                 Self.scheduleType()
                 Self.scheduleChangeType()
+                Self.removeSchedulePayloadType()
+                Self.addScheduleInput()
+                Self.updateScheduleInput()
+                Self.removeScheduleInput()
             }
             .addQuery {
                 Self.scheduleCursorField()
@@ -226,6 +230,9 @@ struct AgentsGraphAPI: API {
                 Self.addAgentField()
                 Self.updateAgentField()
                 Self.removeAgentField()
+                Self.addScheduleField()
+                Self.updateScheduleField()
+                Self.removeScheduleField()
             }
             .addSubscription {
                 Self.changesField()
