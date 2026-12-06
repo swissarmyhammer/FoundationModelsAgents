@@ -10,8 +10,8 @@ depends_on:
 - 01M95X0KTWX79B2TMGE1H1QPT4
 - 01M95X0MQMH0K9A1QGWVA06SW7
 - 01M95X0NFJXFPM1072MPY7JF86
-position_column: doing
-position_ordinal: '80'
+position_column: done
+position_ordinal: ffae80
 title: Conformance of the `agents` tool and endpoint
 ---
 - [ ] Do this task after FoundationModelsExtras has the conformance checks.

@@ -21,27 +21,13 @@ struct CatalogConformanceTests {
             "filter", onlyIn: .tool, reason: "A client of the endpoint gets the whole catalog and filters it.")
     ]
 
-    /// The problems that the check gives for `name` of `enable agent` and
-    /// `disable agent`. There `name` is an alias of `id`. In `updateAgent`,
-    /// `name` is the display name.
-    private static let nameAliasProblems = ["enable", "disable"].map { verb in
-        "The alias name of the parameter id of \(verb) agent is not an alias of the input field id of "
-            + "Mutation.updateAgent."
-    }
-
-    /// The problems that the check gives for the noun `schedule`.
-    ///
-    /// The tool names the work of a schedule `schedule agent`,
-    /// `cancel schedule`, `resume schedule` and `pause schedule`, and its
-    /// resolver takes the four verbs of the contract too. The host makes the
-    /// id of a schedule. The second noun of an endpoint has its own
-    /// `scheduleChanges` field, not an alias of `changes`.
-    private static let scheduleProblems =
-        ["The field Mutation.addSchedule has no input field id."]
-        + ["add", "remove", "enable", "disable"].map { verb in "The tool has no operation \(verb) schedule." }
-        + ["scheduleChanges", "schedulesChanges"].map { alias in
-            "The field Subscription.changes has no alias \(alias)."
-        }
+    /// The operations that the tool gives its own name, by the name of the
+    /// contract. ``scheduleWritesHaveTheSameResult()`` calls each one by the
+    /// name of the contract.
+    private static let scheduleOperations = [
+        "add schedule": "schedule agent", "remove schedule": "cancel schedule", "enable schedule": "resume schedule",
+        "disable schedule": "pause schedule"
+    ]
 
     /// Gives the problems of one noun.
     ///
@@ -49,32 +35,37 @@ struct CatalogConformanceTests {
     ///   - noun: The alias table of the noun.
     ///   - columns: The columns that apply to the noun.
     ///   - oneSided: The names that only one side has. The default has none.
+    ///   - operations: The operations that the tool gives its own name. The
+    ///     default has none.
+    ///   - hostMakesKey: `true` when the add takes no `id`.
     /// - Returns: The problems.
     /// - Throws: The error of the harness, or of the endpoint.
     private static func problems(
-        of noun: NounAliasTable, columns: Set<GraphQLCatalogColumn>, oneSided: Set<GraphQLCatalogOneSidedName> = []
+        of noun: NounAliasTable, columns: Set<GraphQLCatalogColumn>, oneSided: Set<GraphQLCatalogOneSidedName> = [],
+        operations: [String: String] = [:], hostMakesKey: Bool = false
     ) async throws -> [String] {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
         return await GraphQLCatalogConformance.problems(
             tool: harness.tool.operationTool, endpoint: try harness.runHarness.registry.agentsGraph(),
-            rules: AgentsGraph.rules, noun: noun, columns: columns, oneSided: oneSided)
+            rules: AgentsGraph.rules, noun: noun, columns: columns, oneSided: oneSided,
+            operations: operations, hostMakesKey: hostMakesKey)
     }
 
-    @Test("the noun agent conforms, but for the two texts about name")
+    @Test("the noun agent conforms")
     func theAgentConforms() async throws {
         let problems = try await Self.problems(
             of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path],
             oneSided: Self.toolOnlyNames)
 
-        #expect(problems == Self.nameAliasProblems)
+        #expect(problems == [])
     }
 
-    @Test("the noun schedule conforms, but for the names that the tool gives to the same work")
+    @Test("the noun schedule conforms, with the operation names of the tool")
     func theScheduleConforms() async throws {
-        let problems = try await Self.problems(of: AgentsAliases.schedule, columns: [.enabled])
+        let problems = try await Self.problems(of: AgentsAliases.schedule, columns: [.enabled], operations: Self.scheduleOperations, hostMakesKey: true)
 
-        #expect(problems == Self.scheduleProblems)
+        #expect(problems == [])
     }
 
     @Test("an operation that runs work is not in the endpoint")
