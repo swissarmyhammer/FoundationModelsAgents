@@ -3,7 +3,6 @@ import FoundationModels
 import FoundationModelsExtras
 import FoundationModelsRouter
 import FoundationModelsSkills
-import Marketplace
 import Logging
 import Metrics
 import Tracing
@@ -428,48 +427,6 @@ public struct AgentEnvironment: Sendable {
             metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver,
             callerMail: callerMail, instructionsPreamble: instructionsPreamble,
             runTemplateContext: runTemplateContext)
-    }
-
-    /// Makes an environment, and does not read `skillsMarketplaces`.
-    ///
-    /// The `skills` tool has no marketplace operation. The `marketplaces` tool
-    /// and endpoint of FoundationModelsMarketplaces have them. Each other
-    /// parameter is as in
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``.
-    @available(
-        *, deprecated,
-        message: "`skillsMarketplaces` has no effect. Omit it, and use the `marketplaces` tool of FoundationModelsMarketplaces."
-    )
-    public static func make(
-        profile: LanguageModelProfile,
-        skills: SkillsRegistry,
-        skillsSelectionModel: (any FoundationModels.LanguageModel)? = nil,
-        skillsCatalogCharacterLimit: Int = SkillsTool.defaultCatalogCharacterLimit,
-        skillsVisibility: @escaping SkillsVisibility = defaultSkillsVisibility,
-        skillsMarketplaces _: MarketplaceRegistry?,
-        workingDirectory: URL = URL.currentDirectory(),
-        tools: ToolCatalog = ToolCatalog(),
-        defaultSlot: ModelSlot = .standard,
-        maxDepth: Int = defaultMaxDepth,
-        budget: @escaping BudgetFactory = defaultBudget,
-        tracer: (any Tracer)? = nil,
-        logger: Logger? = nil,
-        metricsFactory: (any MetricsFactory)? = nil,
-        inlineSettleGrace: TimeInterval = ToolMount.defaultInlineSettleGrace,
-        runEventObserver: RunEventObserver? = nil,
-        callerMail: CallerMail? = nil,
-        instructionsPreamble: String? = nil,
-        runTemplateContext: RunTemplateContext? = nil,
-        sandboxProbe: SandboxProbe = .live
-    ) async throws -> AgentEnvironment {
-        try await make(
-            profile: profile, skills: skills, skillsSelectionModel: skillsSelectionModel,
-            skillsCatalogCharacterLimit: skillsCatalogCharacterLimit, skillsVisibility: skillsVisibility,
-            workingDirectory: workingDirectory, tools: tools, defaultSlot: defaultSlot,
-            maxDepth: maxDepth, budget: budget, tracer: tracer, logger: logger, metricsFactory: metricsFactory,
-            inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver, callerMail: callerMail,
-            instructionsPreamble: instructionsPreamble, runTemplateContext: runTemplateContext,
-            sandboxProbe: sandboxProbe)
     }
 
     /// Makes the `skills` tool from `skills`.
