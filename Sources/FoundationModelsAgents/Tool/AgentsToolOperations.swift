@@ -17,25 +17,31 @@ typealias AgentsToolAnswer = CorrectiveOutcome<String>
 @Generable
 @Operation(verb: "list", noun: "agents", description: "List each agent, with its description. An agent with enabled: false is off and cannot start.")
 struct ListAgents {
-    /// Text that the name or the description of an agent must hold.
-    @Guide(description: "Case-insensitive text to find in the name or the description of an agent.")
+    /// The query of a search, or `nil` for each agent. A call with a filter is
+    /// `search agents`.
+    @Guide(description: SearchQuery.syntaxSummary)
     var filter: String?
 }
 
 extension ListAgents {
     /// Gives one `- name: description` line for each agent that the tool
-    /// can start and that matches `filter`, then the delegation sentence. An
-    /// agent that is off has a `- name (enabled: false): description` line.
+    /// can start, then the delegation sentence. An agent that is off has a
+    /// `- name (enabled: false): description` line. With a `filter` that holds
+    /// text, the answer is the answer of `search agents`.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The lines and the delegation sentence, or "No agents are
-    ///   available." when no agent matches. Both are a success.
+    ///   available." when there is no agent. Both are a success.
+    /// - Throws: The error of the search.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        let matches = context.listedAgents(matching: filter)
-        guard !matches.isEmpty else {
+        let agents = context.listedAgents()
+        if let filter, AgentDefinitionRules.holdsText(filter) {
+            return try await context.searchAnswer(query: filter, limit: nil, cursor: nil, among: agents)
+        }
+        guard !agents.isEmpty else {
             return .success(AgentsToolText.noAgents)
         }
-        return .success(AgentsToolText.listing(of: matches))
+        return .success(AgentsToolText.listing(of: agents))
     }
 }
 
@@ -51,8 +57,7 @@ struct ShowAgent {
     ///
     /// The schema of the tool has one `id` field with the guide of the first
     /// operation that declares it. Thus this guide names each use of the
-    /// field. It is one plain literal, because the `@Operation` macro reads
-    /// only a plain literal into the schema.
+    /// field.
     @Guide(description: "For show agent, add agent, edit agent, remove agent, enable agent and disable agent: the id of the agent, the name of its folder. For check agent, cancel agent and send agent: the id of the run. With no id, check agent gives each run that you started. For a schedule operation: the id of the scheduled agent.")
     @OperationParam(aliases: ["name"])
     var id: String
@@ -109,16 +114,14 @@ extension ListDiagnostics {
     verb: "find", noun: "agents",
     description: "Find the agents whose descriptions match a task. You get the best matches first.")
 struct FindAgents {
-    /// The task, or the kind of work, to find agents for.
-    @Guide(description: "The task, or the kind of work, to find an agent for.")
+    /// The task, or the kind of work, to find agents for. The metadata
+    /// registry gives the guide.
+    @Guide(description: SearchQuery.syntaxSummary)
     var query: String
 
-    /// The most agents to give, or `nil` for ``defaultLimit``.
-    @Guide(description: "Optional. The most agents to give. Leave it out to get the default count.")
+    /// The most agents to give, or `nil` for as many agents as fit.
+    @Guide(description: "Optional. The most agents to give. Leave it out to get as many agents as fit.")
     var limit: Int?
-
-    /// The count of agents that a call with no `limit` gives.
-    static let defaultLimit = 5
 }
 
 extension FindAgents {
@@ -126,40 +129,17 @@ extension FindAgents {
     /// finds for `query` and that the tool can start, best first, then the
     /// delegation sentence.
     ///
-    /// The search holds only the model-visible agents, thus an agent with no
-    /// description, or with `disable-model-invocation: true`, is never
-    /// found. The call then keeps only the agents that the tool can start now
+    /// The search covers only the agents that the tool can start now
     /// (``AgentsToolContext/startableAgents()``): not the agent of the run,
-    /// only the names of `Agent(a, b)`, and no agent that a reload removed.
-    /// The search ranks each agent of its index, and the call cuts the result
-    /// to `limit` after that filter. Thus a filter never gives fewer lines
-    /// than `limit` when more agents match.
+    /// only the names of `Agent(a, b)`, and no agent that is off or that the
+    /// model cannot see.
     ///
     /// - Parameter context: The shared context of the tool.
-    /// - Returns: The lines and the delegation sentence. "No agents are
-    ///   available." when the tool can start no agent, and "No agent matches
-    ///   this search." when the search finds none. A corrective for a blank
-    ///   query, or for a limit below one.
-    /// - Throws: The error of ``AgentSearch/search(query:limit:)``.
+    /// - Returns: The answer of
+    ///   ``AgentsToolContext/searchAnswer(query:limit:cursor:among:)``.
+    /// - Throws: The error of the search.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        guard AgentDefinitionRules.holdsText(query) else {
-            return .corrective(AgentsToolText.blankQuery)
-        }
-        let count = limit ?? Self.defaultLimit
-        guard count >= 1 else {
-            return .corrective(AgentsToolText.limitBelowOne)
-        }
-        let startable = context.startableAgents()
-        guard !startable.isEmpty else {
-            return .success(AgentsToolText.noAgents)
-        }
-        let catalogCount = context.runner.registry.catalog().definitions.count
-        let found = try await context.runner.agentSearch.search(query: query, limit: catalogCount)
-        let matches = found.compactMap { id in startable.first { $0.id == id } }.prefix(count)
-        guard !matches.isEmpty else {
-            return .success(AgentsToolText.noMatchingAgents)
-        }
-        return .success(AgentsToolText.listing(of: Array(matches)))
+        try await context.searchAnswer(query: query, limit: limit, cursor: nil, among: context.startableAgents())
     }
 }
 

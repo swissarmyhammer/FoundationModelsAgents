@@ -151,16 +151,15 @@ struct FindAgentsTests {
 
     // MARK: - The search
 
-    @Test("the search index holds each model-visible agent and no other")
-    func theIndexHoldsOnlyModelVisibleAgents() async throws {
+    @Test("the search gives each agent that the caller can see and no other")
+    func theSearchGivesOnlyVisibleAgents() async throws {
         let registry = AgentRegistry(stack: FixtureLibrary.stack())
         try await registry.load()
         let search = AgentSearch(registry: registry, selectionModel: nil, embedder: ScriptedEmbeddingContainer())
 
-        let found = try await search.search(query: Self.hiddenQuery, limit: Self.searchLimit)
+        let found = try await Self.ids(of: Self.hiddenQuery, in: search, visible: Self.visibleNames)
 
-        #expect(!found.contains(Self.hiddenName))
-        #expect(Set(found) == Self.visibleNames, "the constant embedding ranks each indexed agent")
+        #expect(Set(found) == Self.visibleNames, "the constant embedding ranks each agent that the caller can see")
     }
 
     @Test("the selection model picks among the agents")
@@ -169,7 +168,7 @@ struct FindAgentsTests {
         let search = try await Self.fixtureSearch(
             selectionModel: SelectionProbeModel(calls: calls, answer: Self.reviewerSelection))
 
-        let found = try await search.search(query: Self.testQuery, limit: Self.searchLimit)
+        let found = try await Self.ids(of: Self.testQuery, in: search, visible: Self.visibleNames)
 
         #expect(found == [Self.reviewerName])
         #expect(calls.count > 0)
@@ -180,7 +179,7 @@ struct FindAgentsTests {
         let calls = SelectionProbeCalls()
         let search = try await Self.fixtureSearch(selectionModel: SelectionProbeModel(calls: calls))
 
-        let found = try await search.search(query: Self.testQuery, limit: Self.searchLimit)
+        let found = try await Self.ids(of: Self.testQuery, in: search, visible: Self.visibleNames)
 
         #expect(found.first == Self.testWriterName)
         #expect(calls.count > 0)
@@ -205,10 +204,23 @@ struct FindAgentsTests {
             break
         }
 
-        #expect(try await search.search(query: Self.laterQuery, limit: Self.searchLimit).first == Self.laterName)
+        #expect(try await Self.ids(of: Self.laterQuery, in: search, visible: [Self.firstName, Self.laterName]).first == Self.laterName)
     }
 
     // MARK: - Support
+
+    /// Searches with a query of plain words.
+    ///
+    /// - Parameters:
+    ///   - query: The text of the query.
+    ///   - search: The search.
+    ///   - visible: The ids of the agents that the caller can see.
+    /// - Returns: The ids of the matches, best first.
+    /// - Throws: The error of the parser or of the search.
+    private static func ids(of query: String, in search: AgentSearch, visible: Set<String>) async throws -> [String] {
+        let input = try AgentSearchInput(query: query, cursor: nil)
+        return try await search.search(query: input.query, limit: searchLimit, visible: visible.contains).hits.map(\.id)
+    }
 
     /// Makes a search over the loaded fixture library, with the scripted
     /// embedding.

@@ -380,7 +380,7 @@ public final class AgentRegistry: Sendable {
                 number: number,
                 marketplaceLayers: marketplaceLayers,
                 catalog: AgentCatalogBuilder.build(marketplaceLayers: marketplaceLayers, localLayers: localLayers)
-                    .readingConflicts(from: conflictVersions))
+                    .readingConflicts(from: conflictVersions).readingFileDates())
         }
     }
 }

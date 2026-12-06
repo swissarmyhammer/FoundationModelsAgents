@@ -38,7 +38,7 @@
 /// - `FoundationModelsRouter`: the `LanguageModelProfile` slots,
 ///   `RoutedSession`, `ToolContext`, and the recording.
 /// - `FoundationModelsSkills`: `SkillsRegistry`, and the search and selection
-///   seam that `find agents` uses (`MetadataSearcher`, `SelectionConfig`).
+///   seam that the search of the agents uses (`MetadataSearcher`, `SelectionConfig`).
 ///
 /// The host makes the dependencies: the `DotfolderStack`, the
 /// `MarketplaceStore`, the `Router` and its resolved `LanguageModelProfile`,

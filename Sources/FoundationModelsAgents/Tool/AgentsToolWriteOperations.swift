@@ -59,9 +59,7 @@ struct AddAgent {
     var content: String?
 
     /// The layer to write, `user` or `project`, or `nil` for `user`. The
-    /// guide text is one plain literal, because the `@Operation` macro reads
-    /// only a plain literal into the schema. The text is the same in each
-    /// write operation, because the fused schema has one `layer` field.
+    /// guide text is the same in each write operation, because the fused schema has one `layer` field.
     @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
     var layer: String?
 }
@@ -147,9 +145,7 @@ struct EditAgent {
 
     /// The layer to write, `user` or `project`, or `nil` for the writable
     /// layer of the highest precedence that holds the agent. The guide text is
-    /// one plain literal, because the `@Operation` macro reads only a plain
-    /// literal into the schema. The text is the same in each write operation,
-    /// because the fused schema has one `layer` field.
+    /// the same in each write operation, because the fused schema has one `layer` field.
     @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
     var layer: String?
 }
@@ -203,9 +199,7 @@ struct RemoveAgent {
 
     /// The layer to write, `user` or `project`, or `nil` for the writable
     /// layer of the highest precedence that holds the agent. The guide text is
-    /// one plain literal, because the `@Operation` macro reads only a plain
-    /// literal into the schema. The text is the same in each write operation,
-    /// because the fused schema has one `layer` field.
+    /// the same in each write operation, because the fused schema has one `layer` field.
     @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
     var layer: String?
 }

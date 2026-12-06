@@ -104,11 +104,9 @@ with one model. With no selection model, the call gives the rank of the
 search.
 
 The search uses the selection parts of FoundationModelsSkills again, and does
-not copy them: `MetadataSearcher` in `.auto` mode with a `SelectionConfig`,
-and a second `MetadataSearcher` in `.retrieval` mode as the fallback. When the
-answer of the selection model does not decode, the fallback ranks the query,
-and the call does not fail. This is the assembly of
-`SkillsTool.make(registry:model:)`.
+not copy them: `MetadataSearcher` in `.auto` mode with a `SelectionConfig`.
+When the answer of the selection model does not decode, the searcher gives the
+rank of its retrieval tier, and the call does not fail.
 
 - The index holds only the agents that the model can see
   (`AgentDefinition.isModelVisible`). Thus an agent with no valid description,

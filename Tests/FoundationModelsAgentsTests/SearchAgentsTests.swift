@@ -1,0 +1,325 @@
+import Foundation
+import FoundationModels
+import FoundationModelsExtras
+import FoundationModelsSkills
+import GraphQL
+import Testing
+import ULID
+
+@testable import FoundationModelsAgents
+
+/// Pins `search agents` of the tool and `searchAgents` of the endpoint: the
+/// one search of the metadata registry over the metadata of the agents.
+@Suite("search agents")
+struct SearchAgentsTests {
+    // MARK: - Constants
+
+    /// The op string of the operation.
+    private static let searchOp = "search agents"
+
+    /// The query of the endpoint.
+    private static let document = """
+        query ($query: String!, $first: Int!, $after: String) {
+          searchAgents(query: $query, first: $first, after: $after) {
+            items { item { id } snippets } nextCursor unknownKeys } }
+        """
+
+    /// A limit above the count of the agents of the layer.
+    private static let largeLimit = 100
+
+    /// The agents of the layer: the frontmatter lines after `name`, by id.
+    private static let agents = [
+        "alpha": "description: Reviews the login code.\ntags: [security, review]\nmodel: flash\ntools: Read, Grep\ncreated: 2026-01-10\nupdated: 2026-02-10",
+        "beta": "description: Writes the login tests.\ntags: [testing]\nmodel: standard\ncreated: 2026-03-10\nupdated: 2026-04-10",
+        "gamma": "description: Code for the login screen.\nmetadata:\n  author: me\nupdated: 2026-06-10",
+        "delta": "description: Reviews old login code.\nenabled: false\nupdated: 2026-05-10"
+    ]
+
+    /// Each query with the ids that it gives, as a set.
+    static let queries: [(String, Set<String>)] = [
+        ("\"login code\"", ["alpha", "delta"]),
+        ("\"login code\" -old", ["alpha"]),
+        ("#security", ["alpha"]),
+        ("#security || #testing", ["alpha", "beta"]),
+        ("model:flash", ["alpha"]),
+        ("tools:Grep", ["alpha"]),
+        ("metadata.author:me", ["gamma"]),
+        ("^beta", ["beta"]),
+        ("name:gamma", ["gamma"]),
+        ("layer:project", ["alpha", "beta", "gamma", "delta"]),
+        ("not:enabled", ["delta"]),
+        ("updated:2026-04-01..2026-05-31", ["beta", "delta"]),
+        ("created:2026-01-10", ["alpha"]),
+        ("after:2026-06-01", ["gamma"])
+    ]
+
+    // MARK: - Support
+
+    /// The tool and the endpoint over one layer.
+    private struct Setup {
+        /// The tool harness.
+        let harness: AgentsToolHarness
+
+        /// The layer of the agents.
+        let layer: TemporaryLayer
+
+        /// Deletes the files.
+        func delete() {
+            try? harness.delete()
+            try? layer.delete()
+        }
+
+        /// Calls `search agents`.
+        ///
+        /// - Parameters:
+        ///   - query: The query.
+        ///   - limit: The limit, or `nil` for none.
+        ///   - cursor: The cursor, or `nil` for none.
+        /// - Returns: The answer.
+        func search(_ query: String, limit: Int? = nil, cursor: String? = nil) async throws -> String {
+            var fields: [(String, any ConvertibleToGeneratedContent)] = [("op", searchOp), ("query", query)]
+            if let limit { fields.append(("limit", limit)) }
+            if let cursor { fields.append(("cursor", cursor)) }
+            return try await harness.tool.call(
+                arguments: GeneratedContent(properties: fields, uniquingKeysWith: { _, last in last }))
+        }
+
+        /// Sends `searchAgents`.
+        ///
+        /// - Parameters:
+        ///   - query: The query.
+        ///   - first: The size of the page.
+        ///   - after: The cursor, or `nil` for none.
+        /// - Returns: The response as a JSON object.
+        func send(_ query: String, first: Int = largeLimit, after: String? = nil) async throws -> [String: Any] {
+            var variables: [String: Map] = ["query": .string(query), "first": .int(first)]
+            variables["after"] = after.map(Map.string)
+            let text = try await harness.runHarness.registry.agentsGraph().execute(
+                query: document, variables: variables, operationName: nil, viewer: nil)
+            return try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        }
+
+        /// Sends `searchAgents`, and gives its page.
+        ///
+        /// - Returns: The ids, the snippets, the cursor and the unknown keys.
+        func page(
+            _ query: String, first: Int = largeLimit, after: String? = nil
+        ) async throws -> (ids: [String], snippets: [[String]], next: String?, unknownKeys: [String]) {
+            let response = try await send(query, first: first, after: after)
+            let data = try #require(response["data"] as? [String: Any], "\(response)")
+            let page = try #require(data["searchAgents"] as? [String: Any], "\(response)")
+            let items = try #require(page["items"] as? [[String: Any]])
+            return (
+                items.compactMap { ($0["item"] as? [String: Any])?["id"] as? String },
+                items.compactMap { $0["snippets"] as? [String] }, page["nextCursor"] as? String,
+                try #require(page["unknownKeys"] as? [String])
+            )
+        }
+    }
+
+    /// Makes the layer and the harness.
+    ///
+    /// - Returns: The setup. The test deletes it.
+    private static func makeSetup() async throws -> Setup {
+        let files = agents.map { id, lines in
+            (AgentDocumentPath.of(id), "---\nname: \(id)\n\(lines)\n---\nDo the work.\n")
+        }
+        let layer = try TemporaryLayer.make(holding: Dictionary(uniqueKeysWithValues: files))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        return Setup(harness: harness, layer: layer)
+    }
+
+    /// The ids of the agent lines of an answer, in order.
+    ///
+    /// - Parameter answer: The answer of the tool.
+    /// - Returns: The ids.
+    private static func ids(in answer: String) -> [String] {
+        answer.split(separator: "\n").filter { $0.hasPrefix("- ") }.map { line in
+            String(line.dropFirst(2).prefix { $0.isLetter || $0.isNumber || $0 == "-" })
+        }
+    }
+
+    /// The cursor of an answer, or `nil` on the last page.
+    ///
+    /// - Parameter answer: The answer of the tool.
+    /// - Returns: The cursor.
+    private static func cursor(in answer: String) -> String? {
+        let prefix = "nextCursor: "
+        return answer.split(separator: "\n").first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
+    }
+
+    // MARK: - The query
+
+    @Test("the tool and the endpoint give the same agents for the same query", arguments: queries)
+    func theTwoSidesGiveTheSameAgents(query: String, expected: Set<String>) async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let answer = try await setup.search(query)
+        let page = try await setup.page(query)
+
+        #expect(Set(page.ids) == expected)
+        #expect(Self.ids(in: answer) == page.ids)
+        #expect(page.next == nil)
+    }
+
+    @Test("the filter of list agents is the search")
+    func theFilterIsTheSearch() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let listed = try await setup.harness.call("list agents", ["filter": "#security || #testing"])
+
+        #expect(try await setup.search("#security || #testing") == listed)
+    }
+
+    @Test("find agents gives no agent that is off")
+    func findGivesOnlyStartableAgents() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let answer = try await setup.harness.call("find agents", ["query": "\"login code\""])
+
+        #expect(Self.ids(in: answer) == ["alpha"])
+    }
+
+    @Test("an agent with no date in its frontmatter has the dates of its file")
+    func theFileGivesTheDates() async throws {
+        let layer = try TemporaryLayer.make(holding: [
+            AgentDocumentPath.of("plain"): AgentFolderFixture.agentText(name: "plain")
+        ])
+        defer { try? layer.delete() }
+        let url = layer.layer.root.appendingPathComponent(AgentDocumentPath.of("plain"))
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes(
+            [.creationDate: date, .modificationDate: date], ofItemAtPath: url.path)
+        let registry = AgentRegistry(layers: [layer.layer])
+        try await registry.load()
+
+        let entry = try #require(AgentSearchEntry.entries(of: registry.catalog()).first)
+
+        #expect(entry.searchMetadata["created"] == [.date(date)])
+        #expect(entry.searchMetadata["updated"] == [.date(date)])
+    }
+
+    @Test("a search with no runner uses the keyword rank of the catalog")
+    func theEndpointSearchesWithNoRunner() async throws {
+        let layer = try TemporaryLayer.make(holding: [
+            AgentDocumentPath.of("plain"): AgentFolderFixture.agentText(name: "plain", description: "Reads the maps.")
+        ])
+        defer { try? layer.delete() }
+        let registry = AgentRegistry(layers: [layer.layer])
+        try await registry.load()
+
+        let text = try await registry.agentsGraph().execute(
+            query: Self.document, variables: ["query": "maps", "first": 1], operationName: nil, viewer: nil)
+
+        #expect(text.contains("\"id\":\"plain\""), "\(text)")
+        #expect(text.contains("Reads the maps."), "\(text)")
+    }
+
+    @Test("a marketplace agent refers to its marketplace")
+    func aMarketplaceAgentRefersToItsMarketplace() async throws {
+        let provider = try await FixtureMarketplaceProvider.make()
+        defer { try? provider.delete() }
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []))
+        try await registry.load()
+        let search = AgentSearch(catalog: registry.catalog())
+
+        for query in ["@", "marketplace:"].map({ "\($0)\"\(FixtureMarketplaceProvider.marketplaceID)\"" }) {
+            let input = try AgentSearchInput(query: query, cursor: nil)
+            let page = try await search.search(query: input.query, limit: Self.largeLimit, visible: { _ in true })
+            #expect(Set(page.hits.map(\.id)) == Set(FixtureMarketplaceProvider.agentIDs), "\(query)")
+        }
+    }
+
+    // MARK: - The pages
+
+    @Test("the pages of the two sides give each agent one time")
+    func thePagesGiveEachAgentOnce() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+        let all = try await setup.page("layer:project").ids
+        var toolIDs: [String] = []
+        var endpointIDs: [String] = []
+        var toolCursor: String?
+        var endpointCursor: String?
+
+        repeat {
+            let answer = try await setup.search("layer:project", limit: 3, cursor: toolCursor)
+            toolIDs += Self.ids(in: answer)
+            toolCursor = Self.cursor(in: answer)
+        } while toolCursor != nil
+        repeat {
+            let page = try await setup.page("layer:project", first: 3, after: endpointCursor)
+            endpointIDs += page.ids
+            endpointCursor = page.next
+        } while endpointCursor != nil
+
+        #expect(all.count == Self.agents.count)
+        #expect(toolIDs == all)
+        #expect(endpointIDs == all)
+    }
+
+    @Test("with no limit, a page has the agents that fit the budget, and the cursor gives the rest")
+    func aPageFitsTheBudget() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+        let full = try await setup.search("layer:project")
+        // One agent line is one token.
+        let countTokens: @Sendable (String) -> Int = { Self.ids(in: $0).count }
+        let room = 3
+        let session = ULID()
+        let call = ToolContext(
+            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
+            sink: DroppingSink(), tool: ToolVocabulary.agentsToolName, op: Self.searchOp,
+            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false },
+            modelTextBudget: ModelTextBudget(tokensLeft: { room }, countTokens: countTokens))
+
+        let (first, rest) = try await ToolContext.$current.withValue(call) {
+            let first = try await setup.search("layer:project")
+            return (first, try await setup.search("layer:project", cursor: Self.cursor(in: first)))
+        }
+
+        #expect(Self.cursor(in: full) == nil)
+        #expect(Self.cursor(in: first) != nil)
+        #expect(Self.ids(in: first).count == room)
+        #expect(!first.contains("[cut:"))
+        #expect(Self.ids(in: first) + Self.ids(in: rest) == Self.ids(in: full))
+    }
+
+    // MARK: - The problems
+
+    @Test("a query, a limit and a cursor that are not valid give the problem on the two sides")
+    func problems() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+        let otherCursor = try #require(try await setup.page("layer:project", first: 1).next)
+
+        for (query, cursor, message) in [
+            ("updated:yesterday", nil, "YYYY-MM-DD"), ("(login", nil, "has no ')'"),
+            ("login", "no cursor", AgentSearchInput.wrongCursor), ("login", otherCursor, AgentSearchInput.wrongCursor)
+        ] as [(String, String?, String)] {
+            let answer = try await setup.search(query, cursor: cursor)
+            let response = "\(try await setup.send(query, after: cursor))"
+            #expect(answer.contains(message), "\(query): \(answer)")
+            #expect(response.contains("INVALID_AGENT"), "\(query): \(response)")
+        }
+        #expect(try await setup.search("login", limit: 0) == AgentsToolText.limitBelowOne)
+        #expect("\(try await setup.send("login", first: 0))".contains("INVALID_AGENT"))
+    }
+
+    @Test("a key that no agent has matches nothing, and the two sides name it")
+    func unknownKeys() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let answer = try await setup.search("flavor:sweet")
+        let page = try await setup.page("flavor:sweet")
+
+        #expect(answer == AgentsToolText.noMatchingAgents(unknownKeys: ["flavor"]))
+        #expect(answer.contains("flavor"))
+        #expect(page.ids.isEmpty)
+        #expect(page.unknownKeys == ["flavor"])
+    }
+}

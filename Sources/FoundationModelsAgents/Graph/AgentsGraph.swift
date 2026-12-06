@@ -28,6 +28,9 @@ import GraphQL
 ///   one agent, for example a sync service version from a different device
 ///   (``AgentConflictVersionSource``). A new version or a resolve puts the id
 ///   of the agent in `changed` of an `AgentChange`.
+/// - `Query.searchAgents(query:first:after:)` gives one page of the search of
+///   the metadata registry, over each agent of the catalog. A query, a `first`
+///   or a cursor that is not valid gives `INVALID_AGENT`.
 /// - `Query.cursor` and `Subscription.changes(after:)` give the changes of
 ///   the catalog (EXTRAS-9 rule 9): one `AgentChange` for each reload that
 ///   adds, changes or removes an agent, with the ids in `added`, `changed`

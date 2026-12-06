@@ -39,9 +39,9 @@ struct AgentsToolOperationsTests {
     /// An id that no run has.
     private static let unknownID = "no-such-run"
 
-    /// A filter that only the description of the project copy of
+    /// A filter with a phrase that only the description of the project copy of
     /// code-reviewer holds, in a different case.
-    private static let qualityFilter = "QUALITY"
+    private static let qualityFilter = "\"QUALITY and best\""
 
     /// The line of the project copy of code-reviewer.
     private static let reviewerLine =
@@ -54,8 +54,8 @@ struct AgentsToolOperationsTests {
     /// the delegation sentence.
     private static let listParagraphCount = 2
 
-    /// A filter that no agent holds.
-    private static let unmatchedFilter = "no-agent-holds-this-text"
+    /// A filter with a phrase that no agent holds.
+    private static let unmatchedFilter = "\"no agent holds this text\""
 
     /// The text between the agent lines and the delegation sentence.
     private static let paragraphBreak = "\n\n"
@@ -156,8 +156,8 @@ struct AgentsToolOperationsTests {
         #expect(answer == Self.reviewerLine + Self.paragraphBreak + AgentsToolDescription.delegationSentence)
     }
 
-    @Test("list agents with no match, and over an empty catalog, is the success No agents are available.")
-    func listWithNoMatchGivesNoAgents() async throws {
+    @Test("list agents with no match, and over an empty catalog, is a success that tells it")
+    func listWithNoMatchTellsIt() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
         let (emptyHarness, layer) = try await AgentsToolHarness.makeEmpty()
@@ -166,7 +166,7 @@ struct AgentsToolOperationsTests {
             try? layer.delete()
         }
 
-        #expect(try await harness.call("list agents", ["filter": Self.unmatchedFilter]) == "No agents are available.")
+        #expect(try await harness.call("list agents", ["filter": Self.unmatchedFilter]) == AgentsToolText.noMatchingAgents)
         #expect(try await emptyHarness.call("list agents") == "No agents are available.")
     }
 

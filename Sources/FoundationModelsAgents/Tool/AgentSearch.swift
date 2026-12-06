@@ -1,30 +1,32 @@
+import Foundation
 import FoundationModels
 import FoundationModelsRouter
 import FoundationModelsSkills
 
-/// One agent of the search index of `find agents`: the id and the
-/// description of a model-visible agent.
+/// One agent of the search index: its id, its description and its metadata.
 ///
-/// The search ranks this text and the selection model reads it. It holds no
-/// body, thus a search never shows the system prompt of an agent.
+/// The search ranks the id and the description, and the selection model reads
+/// them. The entry holds no body, thus a search never shows the system prompt
+/// of an agent.
 struct AgentSearchEntry: SearchableMetadata {
     /// The id of the agent.
     let id: String
 
-    /// The description of the agent.
-    let description: String
+    /// The description of the agent, or `nil` when the file has none.
+    let description: String?
 
-    /// Makes the entry of `definition`, or `nil` when the model cannot see
-    /// the agent. Thus an agent with no valid description, and an agent with
-    /// `disable-model-invocation: true`, are never in the index.
+    /// The frontmatter, the facts and the marketplace of the agent.
+    let searchMetadata: SearchMetadata
+
+    /// Makes the entry of an agent.
     ///
-    /// - Parameter definition: An agent of the catalog.
-    init?(_ definition: AgentDefinition) {
-        guard definition.isModelVisible, let description = definition.description else {
-            return nil
-        }
+    /// - Parameters:
+    ///   - definition: An agent of the catalog.
+    ///   - catalog: The catalog, which has the dates of the file.
+    init(_ definition: AgentDefinition, in catalog: AgentCatalog) {
         id = definition.id
-        self.description = description
+        description = definition.description
+        searchMetadata = SearchMetadata(definition, dates: catalog.fileDates(of: definition.id))
     }
 
     /// Gives the text that the search ranks, embeds, and shows to the
@@ -32,15 +34,16 @@ struct AgentSearchEntry: SearchableMetadata {
     ///
     /// - Returns: The text of the entry.
     func renderBlock() -> String {
-        id + "\n" + description
+        [id, description].compactMap(\.self).joined(separator: "\n")
     }
 
-    /// Gives the entries of the model-visible agents of `catalog`.
+    /// Gives the entry of each agent of `catalog`. A search gives only the
+    /// agents that its caller can see (``AgentSearch/search(query:limit:cursor:snippetLength:visible:)``).
     ///
     /// - Parameter catalog: A catalog of the registry.
-    /// - Returns: One entry for each model-visible agent, in catalog order.
+    /// - Returns: The entries, in catalog order.
     static func entries(of catalog: AgentCatalog) -> [AgentSearchEntry] {
-        catalog.definitions.compactMap(AgentSearchEntry.init)
+        catalog.definitions.map { AgentSearchEntry($0, in: catalog) }
     }
 }
 
@@ -63,27 +66,23 @@ struct ProfileEmbedding: PooledEmbedding {
     }
 }
 
-/// The search of `find agents` over the model-visible agents of one
-/// registry.
+/// The search over the agents of one registry: the one search of the metadata
+/// registry (`MetadataSearcher`), with the query syntax of its `QUERY.md`.
 ///
-/// The search uses the selection parts of FoundationModelsSkills, as
-/// `SkillsTool.make(registry:model:)` assembles them for the `skills` tool:
+/// `find agents`, `search agents` and the `filter` of `list agents` of the
+/// tool, and `searchAgents` of the endpoint, all use it. This package has no
+/// query parser and no filter after the search.
 ///
-/// - A `MetadataSearcher` ranks the descriptions with keywords and with the
-///   cosine of the embedding (the retrieval tier).
-/// - With a selection model, the searcher is in `.auto` mode with a
-///   `SelectionConfig`: the selection model picks among the candidate
-///   agents. A second searcher in `.retrieval` mode is the fallback. When the
-///   answer of the selection model does not decode, the fallback ranks the
-///   query, thus the call does not fail. The `search` span of the first
-///   searcher records the error.
-/// - With no selection model, the one searcher is in `.retrieval` mode.
+/// With a selection model, the searcher is in `.auto` mode: the selection
+/// model picks among the candidate agents, and the retrieval rank (keywords
+/// and the cosine of the embedding) answers when the model fails. With no
+/// selection model, the searcher is in `.retrieval` mode.
 ///
-/// The init subscribes to `AgentRegistry.onReload` first, then reads the
-/// seed catalog. Thus no catalog of a reload between the two reads is lost.
-/// One task follows the subscription, and gives each new catalog to the
-/// searchers (`MetadataSearcher.update(items:)`). The task holds the stream
-/// and the searchers, and never `self`. The `deinit` cancels it.
+/// The init over a registry subscribes to `AgentRegistry.onReload` first, then
+/// reads the seed catalog. Thus no catalog of a reload between the two reads
+/// is lost. One task follows the subscription, and gives each new catalog to
+/// the searcher. The task holds the stream and the searcher, and never `self`.
+/// The `deinit` cancels it.
 ///
 /// `final class ... Sendable`: each stored property is an immutable `let` of
 /// a `Sendable` type, thus the class needs no lock.
@@ -91,16 +90,12 @@ final class AgentSearch: Sendable {
     /// The searcher that answers each search.
     private let searcher: MetadataSearcher<AgentSearchEntry>
 
-    /// The searcher in `.retrieval` mode that ranks a query when the
-    /// selection tier of ``searcher`` throws, or `nil` when ``searcher`` has
-    /// no selection tier.
-    private let retrievalFallback: MetadataSearcher<AgentSearchEntry>?
+    /// The task that gives each catalog of `onReload` to the searcher, or
+    /// `nil` for a search over one catalog.
+    private let following: Task<Void, Never>?
 
-    /// The task that gives each catalog of `onReload` to the searchers.
-    private let following: Task<Void, Never>
-
-    /// Makes the search over the model-visible agents of `registry`, and
-    /// starts to follow its reloads.
+    /// Makes the search over the agents of `registry`, and starts to follow
+    /// its reloads.
     ///
     /// The init embeds nothing. With an `embedder`, the first search embeds
     /// the seed catalog, and each reload embeds the entries that it changed.
@@ -116,49 +111,93 @@ final class AgentSearch: Sendable {
         embedder: (any PooledEmbedding)?
     ) {
         let reloads = registry.onReload
-        let index = MetadataIndex(items: AgentSearchEntry.entries(of: registry.catalog()))
         let searcher = MetadataSearcher(
-            index: index, mode: selectionModel == nil ? .retrieval : .auto, embedder: embedder,
+            index: MetadataIndex(items: AgentSearchEntry.entries(of: registry.catalog())),
+            mode: selectionModel == nil ? .retrieval : .auto, embedder: embedder,
             selection: selectionModel.map { SelectionConfig(model: $0) })
-        let retrievalFallback = selectionModel.map { _ in
-            MetadataSearcher(index: index, mode: .retrieval, embedder: embedder)
-        }
         self.searcher = searcher
-        self.retrievalFallback = retrievalFallback
         following = Task {
             for await catalog in reloads {
-                let entries = AgentSearchEntry.entries(of: catalog)
-                await searcher.update(items: entries)
-                await retrievalFallback?.update(items: entries)
+                await searcher.update(items: AgentSearchEntry.entries(of: catalog))
             }
         }
+    }
+
+    /// Makes a search over one catalog, with the keyword rank. The endpoint
+    /// uses it for a registry with no runner, which has no model.
+    ///
+    /// - Parameter catalog: The catalog.
+    init(catalog: AgentCatalog) {
+        searcher = MetadataSearcher(
+            index: MetadataIndex(items: AgentSearchEntry.entries(of: catalog)), mode: .retrieval)
+        following = nil
     }
 
     /// Cancels the task that follows the reloads.
     deinit {
-        following.cancel()
+        following?.cancel()
     }
 
-    /// Searches the model-visible agents for `query`.
-    ///
-    /// When the selection tier fails and a retrieval fallback is there, the
-    /// fallback ranks `query`. A cancellation is not a failure of the model,
-    /// thus it always goes to the caller.
+    /// Searches the agents.
     ///
     /// - Parameters:
-    ///   - query: The text of the search.
-    ///   - limit: The most agents to give.
-    /// - Returns: The ids of the matching agents, best first.
-    /// - Throws: A cancellation, or the error of the retrieval fallback. With
-    ///   no fallback, the error of the searcher.
-    func search(query: String, limit: Int) async throws -> [String] {
+    ///   - query: The query.
+    ///   - limit: The most agents of the page.
+    ///   - cursor: The cursor of the page before, or `nil` for the first page.
+    ///   - snippetLength: The most characters of a snippet, or `nil` for no
+    ///     snippets.
+    ///   - visible: Tells if the caller can see the agent with an id.
+    /// - Returns: The page.
+    /// - Throws: `SearchCursorMismatch` for a cursor of a different query, a
+    ///   cancellation, or the error of the embedder.
+    func search(
+        query: SearchQuery, limit: Int, cursor: SearchCursor? = nil, snippetLength: Int? = nil,
+        visible: @escaping @Sendable (String) -> Bool
+    ) async throws -> SearchPage<AgentSearchEntry> {
+        try await searcher.search(
+            query: query, limit: limit, snippetLength: snippetLength, cursor: cursor, visible: visible)
+    }
+}
+
+/// The text of one search, after the check of its query and its cursor. The
+/// tool and the endpoint read their text here, thus they accept the same
+/// queries.
+struct AgentSearchInput: Sendable {
+    /// Why a search cannot start.
+    struct Problem: Error, Equatable {
+        /// What is wrong, and how to correct it.
+        let message: String
+    }
+
+    /// The message for a cursor that is not a cursor of the query.
+    static let wrongCursor = "The cursor is not a cursor of this query. Leave it out to get the first page."
+
+    /// The query.
+    let query: SearchQuery
+
+    /// The cursor of the page, or `nil` for the first page.
+    let cursor: SearchCursor?
+
+    /// Reads the text of a search.
+    ///
+    /// - Parameters:
+    ///   - query: The text of the query. The metadata registry parses it.
+    ///   - cursor: The text of the cursor. `nil` or a blank text is the first
+    ///     page.
+    /// - Throws: ``Problem``.
+    init(query: String, cursor: String?) throws(Problem) {
         do {
-            return try await searcher.search(intent: query, limit: limit).map(\.id)
+            self.query = try SearchQuery(parsing: query, timeZone: .current)
         } catch {
-            guard let retrievalFallback, !(error is CancellationError), !Task.isCancelled else {
-                throw error
-            }
-            return try await retrievalFallback.search(intent: query, limit: limit).map(\.id)
+            throw Problem(message: error.localizedDescription)
         }
+        guard let cursor, AgentDefinitionRules.holdsText(cursor) else {
+            self.cursor = nil
+            return
+        }
+        guard let place = SearchCursor(cursor) else {
+            throw Problem(message: Self.wrongCursor)
+        }
+        self.cursor = place
     }
 }

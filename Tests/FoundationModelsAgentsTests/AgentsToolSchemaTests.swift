@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import FoundationModelsSkills
 import Operations
 import Testing
 
@@ -17,8 +18,8 @@ struct AgentsToolSchemaTests {
 
     /// The op strings of the operations, in tool order.
     private static let opStrings = [
-        "list agents", "show agent", "find agents", "start agent", "check agent", "cancel agent", "add agent",
-        "edit agent", "remove agent", "enable agent", "disable agent", "list diagnostics", "send agent", "send caller",
+        "list agents", "show agent", "find agents", "search agents", "start agent", "check agent", "cancel agent",
+        "add agent", "edit agent", "remove agent", "enable agent", "disable agent", "list diagnostics", "send agent", "send caller",
         "schedule agent", "list schedules", "show schedule", "edit schedule", "pause schedule", "resume schedule",
         "start schedule", "cancel schedule"
     ]
@@ -90,6 +91,7 @@ struct AgentsToolSchemaTests {
                 "list agents": ["filter?"],
                 "show agent": ["id"],
                 "find agents": ["query", "limit?"],
+                "search agents": ["query", "limit?", "cursor?"],
                 "start agent": ["name", "prompt", "workingDirectory?"],
                 "check agent": ["id?"],
                 "cancel agent": ["id"],
@@ -129,7 +131,7 @@ struct AgentsToolSchemaTests {
         #expect(
             Set(properties.keys)
                 == [
-                    OperationKeys.opFieldName, "filter", "query", "limit", "name", "prompt", "workingDirectory", "id",
+                    OperationKeys.opFieldName, "filter", "query", "limit", "cursor", "name", "prompt", "workingDirectory", "id",
                     "message", "schedule", "agent", "until", "count", "title", "timeZone", "sessionId", "enabled",
                     "description", "model", "color", "background", "body", "content", "path", "layer"
                 ])
@@ -143,6 +145,31 @@ struct AgentsToolSchemaTests {
         let layerProperty = try Self.property(named: "layer", in: harness.tool.parameters)
 
         #expect(layerProperty["description"] as? String == Self.layerGuide)
+    }
+
+    @Test(
+        "a guide of several lines is in the schema",
+        arguments: [
+            ("workingDirectory", "A relative path starts from your working folder."),
+            ("schedule", "The shortest schedule is 1 minute.")
+        ])
+    func aGuideOfSeveralLinesIsInTheSchema(name: String, sentence: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let property = try Self.property(named: name, in: harness.tool.parameters)
+
+        #expect((property["description"] as? String)?.hasSuffix(sentence) == true, "\(property)")
+    }
+
+    @Test("each query field has the text of the metadata registry", arguments: ["query", "filter"])
+    func theQueryFieldsHaveTheTextOfTheRegistry(name: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let property = try Self.property(named: name, in: harness.tool.parameters)
+
+        #expect(property["description"] as? String == SearchQuery.syntaxSummary)
     }
 
     @Test("the guide of the one enabled field names add agent and edit schedule")

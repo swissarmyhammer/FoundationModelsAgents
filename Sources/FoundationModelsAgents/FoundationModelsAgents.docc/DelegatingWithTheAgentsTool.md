@@ -11,9 +11,10 @@ operations on agents and on runs. The schedule operations are in
 
 | Operation | Parameters | Answer |
 |---|---|---|
-| `list agents` | `filter?` | One `- name: description` line for each agent that matches: the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. |
+| `list agents` | `filter?` | One `- name: description` line for each agent, or for each match of the query `filter`: the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. |
 | `show agent` | `id` | The fields of one agent of the catalog. See "Show an agent" below. |
-| `find agents` | `query`, `limit?` | One `- name: description` line for each agent that the search finds, best first. The default `limit` is 5. |
+| `find agents` | `query`, `limit?` | One `- name: description` line for each agent that the search finds, best first. With no `limit`, as many agents as fit. |
+| `search agents` | `query`, `limit?`, `cursor?` | One page of the agents that match the query, best first, and the `nextCursor` of the next page. |
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
 | `check agent` | `id?` | At once: the state of the run. With no `id`, one block for each run of the caller. |
 | `cancel agent` | `id` | What the cancel did. |
@@ -96,7 +97,7 @@ for example in `id` and `name`, gives a corrective too.
 
 ### Find an agent
 
-`find agents` selects agents by a search of their descriptions (decision D61).
+`find agents` selects agents by a search of them (decision D61).
 A model calls it with the task, or the kind of work, as the query:
 
 ```json
@@ -116,13 +117,50 @@ The search does the same steps as the `search skill` operation of the
    of the selection model does not decode, the rank of step 1 answers the call,
    and the call does not fail.
 
-The index holds only the model-visible agents, thus an agent with no valid
-description, and an agent with `disable-model-invocation: true`, are never
-found. The call then keeps only the agents that the tool can start: the tool of
-a run does not give the agent of that run, and `Agent(a, b)` gives only `a` and
-`b`. The answer has one `- name: description` line for each match, best first,
-then the sentence that tells how to start an agent. With no match, the answer is
-"No agent matches this search. Do the task yourself."
+The search covers only the agents that the tool can start: not an agent that is
+off or that the model cannot see, not the agent of the run that holds the tool,
+and only `a` and `b` for `Agent(a, b)`. The answer has one
+`- name: description` line for each match, best first, then the sentence that
+tells how to start an agent. With no match, the answer is
+"No agent matches this search. Do the task yourself." The query has the same
+syntax as the query of `search agents`.
+
+### Search the agents
+
+`search agents` searches each agent that `list agents` shows, also an agent that
+is off. `list agents` with a `filter` is the same search, with the `filter` as
+the query.
+
+```json
+{"op": "search agents", "query": "model:flash", "limit": 10}
+```
+
+FoundationModelsMetadataRegistry owns the search and the query syntax: see
+`QUERY.md` of that package. This package gives it the metadata of each agent:
+
+- Each key of the frontmatter with its value. `tools`, `disallowedTools` and
+  `skills` are lists.
+- `name`, the name to show, `layer`, and `enabled`.
+- `created` and `updated`: the dates of the file when the frontmatter has none.
+- The cross reference to the marketplace of the agent.
+
+With no `limit`, the answer has the agents that fit the text budget of the call
+(`ToolContext.modelTextBudget`). A call with no budget gives each match. When
+more agents match, the answer has a `nextCursor`. Give it as the `cursor` of the
+next call, with the same query. A key of the query that no agent has matches
+nothing, and an answer with no match names the key.
+
+`text` and `q` are aliases of `query`, `first` is an alias of `limit`, and
+`after` is an alias of `cursor`.
+
+The endpoint has the same search as `searchAgents(query:first:after:)`, over
+each agent that `agents` gives. `first` is required, `limit` is an alias of it,
+and `cursor` is an alias of `after`. The page has `items`, each with the `item`
+and its `snippets`, the `nextCursor`, and the `unknownKeys` of the query. An
+item has no score. A query, a `first` or a cursor that is not valid gives
+`INVALID_AGENT`. The endpoint uses the search of a runner of the registry, thus
+the tool and the endpoint rank in the same way. A registry with no runner has no
+model, and its search ranks with keywords only.
 
 ``AgentRunner`` holds one index for the tools of the host session and of each
 run. The index follows each catalog of `AgentRegistry.onReload`, thus an agent
@@ -207,7 +245,7 @@ result, or else it does nothing. The tool description does not tell the model
 to call `check agent` for a run in the background.
 The final message comes to the calling session as mail. The session injects
 it as a new message, and that message starts the model again (see
-<doc:TheFinalMessage>). `list agents`, `show agent`, `find agents`, `check agent`,
+<doc:TheFinalMessage>). `list agents`, `show agent`, `find agents`, `search agents`, `check agent`,
 `cancel agent`, `add agent`, `edit agent`, `remove agent`, `enable agent`,
 `disable agent`, `list diagnostics`, `send agent`, and `send caller` are synchronous: each
 call gives its real answer in the same answer of the model.
@@ -412,7 +450,7 @@ The errors of the agents:
 | `NOT_FOUND` | No layer holds the agent of `updateAgent` or `removeAgent`. |
 | `AGENT_EXISTS` | The layer already holds the agent of `addAgent`. |
 | `AGENT_READ_ONLY` | Only a read-only layer holds the agent, or the input names a read-only layer. |
-| `INVALID_AGENT` | The input or the new file is not valid. |
+| `INVALID_AGENT` | The input or the new file is not valid, or the query, the `first` or the cursor of `searchAgents` is not valid. |
 | `EXTERNAL_CLIENT_READ_ONLY` | An `external` client sent a mutation. |
 
 The endpoint also gives the scheduled agents (see "Scheduled agents" below):
@@ -462,7 +500,8 @@ wrong and what it can do now:
 - An unknown or removed name, with the names that the model can start.
 - A name outside `Agent(a, b)`.
 - A blank prompt.
-- A blank query of `find agents`, or a `limit` below one.
+- A search with a blank query, a query that does not parse, a `limit` below one,
+  or a cursor of a different query.
 - A start that makes a run deeper than ``AgentEnvironment/maxDepth``. A
   host-started run has depth one, and a child has the depth of its parent
   plus one.

@@ -48,7 +48,7 @@ public actor AgentRunner {
     /// Renders the body of each agent.
     let renderer: AgentBodyRenderer
 
-    /// The search of `find agents` over the model-visible agents of
+    /// The search of the tool and of the endpoint over the agents of
     /// ``registry``. It follows each catalog of `onReload`, and it chooses
     /// with ``AgentEnvironment/selectionModel``.
     ///

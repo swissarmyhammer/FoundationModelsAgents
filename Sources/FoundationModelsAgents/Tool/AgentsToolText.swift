@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModelsExtras
 import FoundationModelsRouter
+import FoundationModelsSkills
 import ULID
 
 /// The plain-text answers of the `agents` tool.
@@ -12,19 +13,84 @@ enum AgentsToolText {
     /// corrective when the tool can start no agent.
     static let noAgents = "No agents are available."
 
-    /// The answer of `find agents` when the search finds no agent that the
-    /// tool can start.
+    /// The answer of a search that finds no agent.
     static let noMatchingAgents = "No agent matches this search. Do the task yourself."
 
-    /// The corrective of `find agents` with a query that holds no text.
+    /// Gives the answer of a search that finds no agent.
+    ///
+    /// - Parameter unknownKeys: The keys of the query that no agent has.
+    /// - Returns: ``noMatchingAgents``, and a line with the keys when there
+    ///   are some.
+    static func noMatchingAgents(unknownKeys: [String]) -> String {
+        guard !unknownKeys.isEmpty else { return noMatchingAgents }
+        return noMatchingAgents + "\nNo agent has these keys of the query: "
+            + unknownKeys.joined(separator: listSeparator) + "."
+    }
+
+    /// The corrective for a cursor that is not a cursor of the query.
+    static let wrongCursor = AgentSearchInput.wrongCursor
+
+    /// Gives the text of one page of a search, with no cut.
+    ///
+    /// - Parameters:
+    ///   - agents: The agents of the page. It is not empty.
+    ///   - next: The cursor of the next page, or `nil` on the last page.
+    /// - Returns: The line of each agent, the cursor, and the delegation
+    ///   sentence.
+    static func searchPage(_ agents: [AgentDefinition], next: SearchCursor?) -> String {
+        agentLines(agents) + searchPageEnd(next: next)
+    }
+
+    /// Gives one `- name: description` line for each agent.
+    ///
+    /// - Parameter agents: The agents, in answer order.
+    /// - Returns: The lines.
+    private static func agentLines(_ agents: [AgentDefinition]) -> String {
+        AgentsToolDescription.lines(for: agents.map(AgentsToolDescription.Entry.init))
+    }
+
+    /// Gives the text of one page of a search. Lines that do not fit the
+    /// budget have a cut with a mark. The cursor and the delegation sentence
+    /// are always complete.
+    ///
+    /// - Parameters:
+    ///   - agents: The agents of the page. It is not empty.
+    ///   - next: The cursor of the next page, or `nil` on the last page.
+    ///   - budget: The text budget of the call, or `nil` for no limit.
+    /// - Returns: The text.
+    /// - Throws: The error of the token counter of the host.
+    static func searchPage(
+        _ agents: [AgentDefinition], next: SearchCursor?, in budget: ModelTextBudget?
+    ) async throws -> String {
+        let end = searchPageEnd(next: next)
+        let fitted = try await ModelText.fitted(agentLines(agents), beside: end, in: budget) { _ in
+            "Call search agents with a smaller limit to read the rest in pages."
+        }
+        return fitted.text + end
+    }
+
+    /// Gives the text after the lines of a page: the cursor of the next page,
+    /// and the delegation sentence.
+    ///
+    /// - Parameter next: The cursor of the next page, or `nil`.
+    /// - Returns: The text.
+    private static func searchPageEnd(next: SearchCursor?) -> String {
+        let cursor = next.map { cursor in
+            "nextCursor: \(cursor)\nMore agents match. To get them, call search agents with the same query and this cursor."
+        }
+        return blockSeparator
+            + [cursor, AgentsToolDescription.delegationSentence].compactMap(\.self).joined(separator: blockSeparator)
+    }
+
+    /// The corrective of a search with a query that holds no text.
     static let blankQuery = """
         The query is blank. Put the task, or the kind of work, that you want an agent for in the query.
         """
 
-    /// The corrective of `find agents` with a limit below one.
-    static let limitBelowOne = "The limit must be one or more. Leave it out to get the default count."
+    /// The corrective of a search with a limit below one.
+    static let limitBelowOne = "The limit must be one or more. Leave it out to get as many agents as fit."
 
-    /// Gives the answer of `list agents` and `find agents`: one
+    /// Gives the answer of `list agents`: one
     /// `- name: description` line for each agent, then the delegation
     /// sentence.
     ///
@@ -33,8 +99,7 @@ enum AgentsToolText {
     /// - Returns: The lines, a blank line, and
     ///   ``AgentsToolDescription/delegationSentence``.
     static func listing(of agents: [AgentDefinition]) -> String {
-        AgentsToolDescription.lines(for: agents.map(AgentsToolDescription.Entry.init))
-            + blockSeparator + AgentsToolDescription.delegationSentence
+        searchPage(agents, next: nil)
     }
 
     /// The answer of `list diagnostics` for a catalog with no diagnostic.

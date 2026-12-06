@@ -250,23 +250,13 @@ public struct AgentsToolContext: Sendable {
         runner.registry.catalog().definitions.filter(canStart)
     }
 
-    /// Gives the agents that `list agents` shows and that match `filter`: the
-    /// agents that the tool can start now, and the agents that are off
-    /// (``showsAsDisabled(_:)``).
+    /// Gives the agents that `list agents` shows and that `search agents`
+    /// covers: the agents that the tool can start now, and the agents that are
+    /// off (``showsAsDisabled(_:)``).
     ///
-    /// The `list agents` operation of the tool uses this function.
-    ///
-    /// - Parameter filter: Text that the name or the description of an agent
-    ///   must hold. The case of the letters does not matter. A `nil` or blank
-    ///   filter matches each agent.
-    /// - Returns: Each such agent that matches, in catalog order.
-    func listedAgents(matching filter: String?) -> [AgentDefinition] {
-        let text = filter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let listed = runner.registry.catalog().definitions.filter { canStart($0) || showsAsDisabled($0) }
-        return listed.filter { agent in
-            text.isEmpty || agent.id.localizedCaseInsensitiveContains(text)
-                || agent.description?.localizedCaseInsensitiveContains(text) == true
-        }
+    /// - Returns: The agents, in catalog order.
+    func listedAgents() -> [AgentDefinition] {
+        runner.registry.catalog().definitions.filter { canStart($0) || showsAsDisabled($0) }
     }
 
     /// Waits for `run`, and gives its final message text.

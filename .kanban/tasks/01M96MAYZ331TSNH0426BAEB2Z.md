@@ -1,6 +1,6 @@
 ---
-position_column: todo
-position_ordinal: 8c80
+position_column: done
+position_ordinal: ffb280
 title: Agent search uses the one search of the registry
 ---
 ## Context

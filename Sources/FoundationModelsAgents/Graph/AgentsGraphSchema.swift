@@ -200,6 +200,8 @@ struct AgentsGraphAPI: API {
                 Self.marketplaceType()
                 Self.agentType()
                 Self.conflictType()
+                Self.searchItemType()
+                Self.searchPageType()
                 Self.changeType()
                 Self.removePayloadType()
                 Self.addInput()
@@ -210,6 +212,7 @@ struct AgentsGraphAPI: API {
                 Self.cursorField()
                 Self.agentsField()
                 Self.agentField()
+                Self.searchAgentsField()
             }
             .addDiagnostics(at: AgentsGraphResolver.diagnostics)
             .add {

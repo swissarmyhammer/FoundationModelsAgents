@@ -102,6 +102,10 @@ public struct AgentDefinition: Sendable {
     /// `user-invocable` is not `false`, and the agent is not the default agent.
     public let isUserInvocable: Bool
 
+    /// The decoded frontmatter. The search gets its keys and values
+    /// (``AgentSearchEntry``).
+    let frontmatter: AgentFrontmatter
+
     /// The layer that gave the file.
     public let layer: DotfolderStack.Layer
 
@@ -271,6 +275,7 @@ public struct AgentDefinition: Sendable {
         self.isListedAsDisabled = !isEnabled && permitsModel
         self.isModelVisible = isEnabled && hasValidDescription && permitsModel
         self.isUserInvocable = isEnabled && frontmatter.userInvocable != false && !isDefaultAgent
+        self.frontmatter = frontmatter
         self.layer = layer
         self.provenance = provenance
         self.marketplaceLayer = marketplaceLayer

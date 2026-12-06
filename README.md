@@ -14,8 +14,8 @@ An agent run is a new Router session in the same process. The run gets a task,
 works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
 messages to each other. The caller keeps its own context. A model starts
-agents through one tool, `agents`, with fourteen operations on agents and runs:
-`list agents`, `show agent`, `find agents`, `start agent`, `check agent`, `cancel agent`,
+agents through one tool, `agents`, with fifteen operations on agents and runs:
+`list agents`, `show agent`, `find agents`, `search agents`, `start agent`, `check agent`, `cancel agent`,
 `add agent`, `edit agent`, `remove agent`, `enable agent`, `disable agent`,
 `list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
 call). The tool also has the schedule operations.
@@ -26,8 +26,10 @@ the project copy first. `enable agent` and `disable agent` turn an agent on
 and off. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `show agents` with no `id` gives the
 list, as `list agents` does. `find agents` searches the
-descriptions of the agents, and a small model picks the best matches, as the
-`search skill` operation of the `skills` tool does. An agent whose `tools` key
+agents that can start, and a small model picks the best matches, as the
+`search skill` operation of the `skills` tool does. `search agents` gives the
+same search in pages, over each agent that `list agents` shows. The query
+syntax is in `QUERY.md` of FoundationModelsMetadataRegistry. An agent whose `tools` key
 lists `Agent` gets each operation, thus agents can start agents. Each other
 run that a `start agent` call started gets only `send agent` and
 `send caller`.
@@ -212,8 +214,8 @@ register a `skills` tool in the `ToolCatalog` of the host: that is a
 programmer error, and it stops the process. `AgentEnvironment.make` is
 `async throws` because it builds the search index of the tool. Its
 `skillsSelectionModel`, `skillsCatalogCharacterLimit`, and
-`skillsVisibility` parameters go to `SkillsTool.make`. The `find agents`
-operation of the `agents` tool chooses with the same `skillsSelectionModel`.
+`skillsVisibility` parameters go to `SkillsTool.make`. Each search
+of the `agents` tool chooses with the same `skillsSelectionModel`.
 
 The registry reads the files in `load()`, not in its init. Call `load()` after
 `market.start()`, thus the catalog holds the agents of the marketplace. With

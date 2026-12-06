@@ -55,7 +55,7 @@ struct CatalogConformanceTests {
     @Test("the noun agent conforms")
     func theAgentConforms() async throws {
         let problems = try await Self.problems(
-            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path],
+            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search],
             oneSided: Self.toolOnlyNames)
 
         #expect(problems == [])

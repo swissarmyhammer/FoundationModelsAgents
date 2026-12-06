@@ -299,9 +299,9 @@ struct AgentsAliasesTests {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let answer = try await fixture.harness.call("show agents", ["filter": Self.unknownName])
+        let answer = try await fixture.harness.call("show agents", ["filter": "^\(Self.unknownName)"])
 
-        #expect(answer == AgentsToolText.noAgents)
+        #expect(answer == AgentsToolText.noMatchingAgents)
     }
 
     @Test(

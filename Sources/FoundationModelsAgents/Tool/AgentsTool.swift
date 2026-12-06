@@ -50,7 +50,7 @@ import Operations
 /// run that continues gives the pending envelope of the Router, and its
 /// final message comes to the caller as mail when the run ends. The tool
 /// states no `inlineSettleGrace` of its own. `list agents`, `show agent`,
-/// `find agents`, `check agent`, `cancel agent`, `add agent`, `edit agent`,
+/// `find agents`, `search agents`, `check agent`, `cancel agent`, `add agent`, `edit agent`,
 /// `remove agent`, `enable agent`, `disable agent`, `list diagnostics`,
 /// `send agent`, and `send caller` are synchronous calls: their real answer
 /// comes back in band.
@@ -235,6 +235,7 @@ public struct AgentsTool: Tool {
                 AnyOperation(ListAgents.self),
                 AnyOperation(ShowAgent.self),
                 AnyOperation(FindAgents.self),
+                AnyOperation(SearchAgents.self),
                 AnyOperation(StartAgent.self),
                 AnyOperation(CheckAgent.self),
                 AnyOperation(CancelAgent.self),
@@ -285,11 +286,11 @@ public struct AgentsTool: Tool {
         return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
     }
 
-    /// The ops of `list agents` and `find agents` with the singular and the
-    /// plural noun, as ``compactOps(ofVerbs:nouns:)`` gives them. These
+    /// The ops of `list agents`, `find agents` and `search agents` with the
+    /// singular and the plural noun, as ``compactOps(ofVerbs:nouns:)`` gives them. These
     /// operations take no agent.
     private static let allAgentsOps = compactOps(
-        ofVerbs: [ListAgents.verb, FindAgents.verb], nouns: AgentsAliases.agent.allNouns)
+        ofVerbs: [ListAgents.verb, FindAgents.verb, SearchAgents.verb], nouns: AgentsAliases.agent.allNouns)
 
     /// The ops whose `id` is the id of an agent of the catalog:
     /// `show agent`, `add agent`, `edit agent`, `remove agent`,
@@ -479,7 +480,7 @@ extension AgentsTool: BackgroundTool {
     /// on its `@Operation`.
     ///
     /// `start agent` is background, with no timeout, because a run can take
-    /// any time. `list agents`, `show agent`, `find agents`, `check agent`,
+    /// any time. `list agents`, `show agent`, `find agents`, `search agents`, `check agent`,
     /// `cancel agent`, `add agent`, `edit agent`, `remove agent`,
     /// `enable agent`, `disable agent`, `list diagnostics`,
     /// `send agent`, `send caller`, and an op that names no operation are synchronous.
