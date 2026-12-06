@@ -469,12 +469,19 @@ struct RestoreEndToEndTests {
     /// The Router passes over an `index.md` that does not read (Router a6830069), thus the
     /// list of the children does not fail. The tree load of the child above the damaged record
     /// reads that record, thus the restore of that child fails, and the report names the cause.
+    ///
+    /// The Router writes the `index.md` of a session again at the end of each answer. Thus the
+    /// test waits for the end of the first answer of the middle run before it damages the file.
     @Test("a corrupt record fails the restore of the child above it; the report says so, and the call does not throw")
     func facadeReportsCorruptRecording() async throws {
         let cut = try await Self.cutChain(continuing: true)
         defer {
             try? cut.harness.delete()
             try? cut.layer.delete()
+        }
+        let middleRun = try await NestedRunTests.onlyRun(of: cut.harness.runner, caller: cut.callerID)
+        try await NestedRunTests.waitUntil(middleRun) { run in
+            !run.answers.isAnswerOpen && run.answers.lastReply == NestedRunTests.startedText
         }
         let folder = try #require(cut.middleFolder)
         for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
