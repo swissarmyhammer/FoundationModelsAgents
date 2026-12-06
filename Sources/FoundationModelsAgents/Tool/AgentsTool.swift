@@ -49,8 +49,8 @@ import Operations
 /// session gives its final message to the model as the answer of the call. A
 /// run that continues gives the pending envelope of the Router, and its
 /// final message comes to the caller as mail when the run ends. The tool
-/// states no `inlineSettleGrace` of its own. `list agents`, `find agents`,
-/// `check agent`, `cancel agent`, `add agent`, `edit agent`,
+/// states no `inlineSettleGrace` of its own. `list agents`, `show agent`,
+/// `find agents`, `check agent`, `cancel agent`, `add agent`, `edit agent`,
 /// `remove agent`, `list diagnostics`, `send agent`, and `send caller` are
 /// synchronous calls: their real answer comes back in band.
 ///
@@ -209,8 +209,8 @@ public struct AgentsTool: Tool {
     /// - Parameter grant: The grant of the tool.
     /// - Returns: The message operations for
     ///   ``AgentsToolContext/Grant/messagingOnly``. For
-    ///   ``AgentsToolContext/Grant/full``, the operations that list, find,
-    ///   start, check, and cancel agents, then the operations that add, edit,
+    ///   ``AgentsToolContext/Grant/full``, the operations that list, show,
+    ///   find, start, check, and cancel agents, then the operations that add, edit,
     ///   and remove agents, then the operation that lists the diagnostics of
     ///   the catalog, then the message operations, then the schedule
     ///   operations. A child run with an `Agent` grant has the full grant,
@@ -231,6 +231,7 @@ public struct AgentsTool: Tool {
         case .full:
             return [
                 AnyOperation(ListAgents.self),
+                AnyOperation(ShowAgent.self),
                 AnyOperation(FindAgents.self),
                 AnyOperation(StartAgent.self),
                 AnyOperation(CheckAgent.self),
@@ -285,6 +286,21 @@ public struct AgentsTool: Tool {
     private static let allAgentsVerbs = Set(
         [FindAgents.verb, ListAgents.verb] + AgentsAliases.agent.verbs[ListAgents.verb, default: []])
 
+    /// The verbs of `show agent`: `show` and its aliases.
+    private static let showAgentVerbs = Set(
+        [ShowAgent.verb] + AgentsAliases.agent.verbs[ShowAgent.verb, default: []])
+
+    /// The field of `show agent` that holds the id of the agent.
+    private static let showAgentField = "id"
+
+    /// The words of an op, in lowercase.
+    ///
+    /// - Parameter op: The op of the payload.
+    /// - Returns: The words.
+    private static func words(of op: String) -> [String] {
+        op.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
     /// Tells whether the names of the agent in a call of `op` must agree.
     ///
     /// The resolver accepts the singular and the plural of the noun, thus
@@ -295,7 +311,7 @@ public struct AgentsTool: Tool {
     /// - Returns: `true` when the op ends with the singular of the noun, or
     ///   with its plural after a verb that is not in ``allAgentsVerbs``.
     private static func takesAgent(_ op: String) -> Bool {
-        let words = op.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = Self.words(of: op)
         guard let verb = words.first, let noun = words.last else { return false }
         return noun == AgentsAliases.agent.singular
             || (noun == AgentsAliases.agent.plural && !allAgentsVerbs.contains(verb))
@@ -306,9 +322,11 @@ public struct AgentsTool: Tool {
     /// operations takes the canonical key and drops the alias, thus without
     /// this check the call would run the agent that the model did not mean.
     ///
-    /// The keys are ``AgentsAliases/agentNames``, and for `schedule agent`
-    /// also ``AgentsAliases/workerName``. Each is compared with case, `_` and
-    /// `-` removed, as the resolver of the operations compares keys.
+    /// The keys are ``AgentsAliases/agentNames``. `show agent` also has `id`,
+    /// and `schedule agent` also has ``AgentsAliases/workerName``. The `id` of
+    /// `check agent`, `cancel agent` and `send agent` is the id of a run, thus
+    /// it is not a key for them. Each key is compared with case, `_` and `-`
+    /// removed, as the resolver of the operations compares keys.
     ///
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The corrective, or `nil` when the call names at most one
@@ -322,9 +340,16 @@ public struct AgentsTool: Tool {
         }
         let valuesByKey = Dictionary(
             properties.map { (normalizedKey($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
-        let isSchedule = op.lowercased().contains(ScheduleAgent.verb)
+        let verb = words(of: op).first ?? ""
+        let isShowAgent = showAgentVerbs.contains(verb)
+        var keys = AgentsAliases.agentNames
+        if isShowAgent {
+            keys.insert(showAgentField, at: 0)
+        } else if verb == ScheduleAgent.verb {
+            keys.append(AgentsAliases.workerName)
+        }
         var names: [String] = []
-        for key in AgentsAliases.agentNames + (isSchedule ? [AgentsAliases.workerName] : []) {
+        for key in keys {
             guard case .string(let text)? = valuesByKey[normalizedKey(key)]?.kind else { continue }
             let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !name.isEmpty, !names.contains(name) {
@@ -332,7 +357,9 @@ public struct AgentsTool: Tool {
             }
         }
         guard names.count > 1 else { return nil }
-        return AgentsToolText.conflictingAgentNames(names[0], names[1])
+        return isShowAgent
+            ? AgentsToolText.conflictingAgentNames(names[0], names[1], field: showAgentField)
+            : AgentsToolText.conflictingAgentNames(names[0], names[1])
     }
 
     /// The keys of `start agent`: its fields and the aliases of its agent
@@ -410,8 +437,8 @@ extension AgentsTool: BackgroundTool {
     /// on its `@Operation`.
     ///
     /// `start agent` is background, with no timeout, because a run can take
-    /// any time. `list agents`, `find agents`, `check agent`, `cancel agent`,
-    /// `add agent`, `edit agent`, `remove agent`, `list diagnostics`,
+    /// any time. `list agents`, `show agent`, `find agents`, `check agent`,
+    /// `cancel agent`, `add agent`, `edit agent`, `remove agent`, `list diagnostics`,
     /// `send agent`, `send caller`, and an op that names no operation are synchronous.
     ///
     /// - Parameter arguments: The payload of the model.

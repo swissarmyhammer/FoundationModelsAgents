@@ -1,8 +1,8 @@
 ---
 depends_on:
 - 01M95X0J70103GHT17R9RFC00N
-position_column: todo
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ffa680
 title: '`show agent` in the `agents` tool'
 ---
 The tool has `list agents` and `find agents` today, but no read of one agent.

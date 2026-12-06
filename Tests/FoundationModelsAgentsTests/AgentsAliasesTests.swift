@@ -101,21 +101,52 @@ struct AgentsAliasesTests {
         #expect(answer.hasPrefix("Added the agent `\(Self.id)` to the project layer"), "\(answer)")
     }
 
-    @Test("all and show give list, with the singular and the plural of the noun")
+    @Test("all gives list, and show gives list schedules, with the singular and the plural of the noun")
     func listAliases() async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
         let agents = try await fixture.harness.call("list agents")
         let schedules = try await fixture.harness.call("list schedules")
 
-        for verb in ["list", "all", "show"] {
+        for verb in ["list", "all"] {
             #expect(try await fixture.harness.call("\(verb) agent") == agents, "\(verb) agent")
             #expect(try await fixture.harness.call("\(verb) agents") == agents, "\(verb) agents")
+        }
+        for verb in ["list", "all", "show"] {
             #expect(try await fixture.harness.call("\(verb) schedule") == schedules, "\(verb) schedule")
             #expect(try await fixture.harness.call("\(verb) schedules") == schedules, "\(verb) schedules")
         }
         #expect(agents.contains(Self.id))
         #expect(schedules == AgentsToolScheduleText.noSchedules)
+    }
+
+    @Test("show agent takes each name of the id", arguments: ["id", "name"] + agentIDAliases)
+    func showAgentTakesEachIDName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call("show agent", [key: Self.id])
+
+        #expect(answer.hasPrefix("id: \(Self.id)\n"), "\(answer)")
+    }
+
+    @Test("show and get give show agent, with the singular and the plural of the noun")
+    func showAgentAliases() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        for op in ["show agent", "show agents", "get agent", "get agents"] {
+            let answer = try await fixture.harness.call(op, ["id": Self.id])
+            #expect(answer.hasPrefix("id: \(Self.id)\n"), "\(op): \(answer)")
+        }
+    }
+
+    /// `ShowAgent` declares its aliases, thus this test holds them to the
+    /// names of the table.
+    @Test func showAgentDeclaresTheNamesOfTheTable() throws {
+        let parameter = try #require(ShowAgent.parameterMetadata.first { $0.name == "id" })
+
+        #expect(Set(parameter.aliases) == Set(AgentsAliases.agentNames))
     }
 
     @Test("each operation on one agent takes the plural of the noun")

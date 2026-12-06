@@ -12,6 +12,7 @@ operations on agents and on runs. The schedule operations are in
 | Operation | Parameters | Answer |
 |---|---|---|
 | `list agents` | `filter?` | One `- name: description` line for each model-visible agent that matches. |
+| `show agent` | `id` | The fields of one agent of the catalog. See "Show an agent" below. |
 | `find agents` | `query`, `limit?` | One `- name: description` line for each agent that the search finds, best first. The default `limit` is 5. |
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
 | `check agent` | `id?` | At once: the state of the run. With no `id`, one block for each run of the caller. |
@@ -24,14 +25,17 @@ operations on agents and on runs. The schedule operations are in
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
 
 The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
-`check`, `all` and `show` for `list`, `create` and `new` for `add`, `update` and
-`change` for `edit`, and `delete`, `rm` and `del` for `remove`. The noun alias is `parent` for `caller`.
+`check`, `all` for `list`, `get` for `show`, `create` and `new` for `add`, `update` and
+`change` for `edit`, and `delete`, `rm` and `del` for `remove`. `show schedules` is the same call as
+`list schedules`. The noun alias is `parent` for `caller`.
 `send parent` is the same call as `send caller`.
 
 Each operation takes the singular and the plural of its noun: `list agent` is
-the same call as `list agents`. The `name` of an agent has the aliases `agent`,
+the same call as `list agents`, and `show agents` is the same call as
+`show agent`. The `name` of an agent has the aliases `agent`,
 `agentName`, `agentId`, `agentID`, `agentType`, `subagent` and `subagentType`,
 `layer` has `source` and `target`, and `content` has `text`. The `id` of
+`show agent` is the id of an agent, and has `name` and these same aliases. The `id` of
 `check agent`, `cancel agent` and `send agent` is the id of a run, and has no
 alias. The `agents` endpoint takes the same aliases for the `id` of an agent
 and for `layer`.
@@ -43,6 +47,40 @@ parent, and a run that a host session starts, when that session is not a run,
 works in ``AgentEnvironment/workingDirectory``. A relative path starts from
 that same folder. The new run never works in the folder of its agent by
 default. See "The working folder of a run" in <doc:RunningAnAgent>.
+
+### Show an agent
+
+`show agent` gives the fields of one agent, as the `agent(id:)` query of the
+endpoint reads them:
+
+```json
+{"op": "show agent", "id": "reviewer"}
+```
+
+```text
+id: reviewer
+name: Code Reviewer
+description: Reviews a change.
+model: flash
+color: blue
+path: /path/agents/reviewer/AGENT.md
+layer: project (root: /path)
+enabled: true
+diagnostics: none
+body:
+You are a code reviewer.
+```
+
+An agent with no `description`, `model` or `color` has no line for that field.
+The `layer` is `defaults`, `user`, `project` or `marketplace`. The diagnostics
+of the agent are lines of the form that `list diagnostics` gives. The body is
+last, and it is as the file has it, not rendered.
+
+The operation reads the catalog. Thus it also gives an agent that the tool
+cannot start: an agent that is off, the default agent, and the agent of the
+run. An id that no agent has gives the corrective "NOT_FOUND: No agent has the
+id `id`." with the ids of the catalog. A call that names two different agents,
+for example in `id` and `name`, gives a corrective too.
 
 ### Find an agent
 
@@ -157,7 +195,7 @@ result, or else it does nothing. The tool description does not tell the model
 to call `check agent` for a run in the background.
 The final message comes to the calling session as mail. The session injects
 it as a new message, and that message starts the model again (see
-<doc:TheFinalMessage>). `list agents`, `find agents`, `check agent`,
+<doc:TheFinalMessage>). `list agents`, `show agent`, `find agents`, `check agent`,
 `cancel agent`, `add agent`, `edit agent`, `remove agent`,
 `list diagnostics`, `send agent`, and `send caller` are synchronous: each
 call gives its real answer in the same answer of the model.

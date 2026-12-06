@@ -17,8 +17,8 @@ struct AgentsToolSchemaTests {
 
     /// The op strings of the operations, in tool order.
     private static let opStrings = [
-        "list agents", "find agents", "start agent", "check agent", "cancel agent", "add agent", "edit agent",
-        "remove agent", "list diagnostics", "send agent", "send caller", "schedule agent", "list schedules",
+        "list agents", "show agent", "find agents", "start agent", "check agent", "cancel agent", "add agent",
+        "edit agent", "remove agent", "list diagnostics", "send agent", "send caller", "schedule agent", "list schedules",
         "get schedule", "pause schedule", "resume schedule", "start schedule", "cancel schedule"
     ]
 
@@ -87,6 +87,7 @@ struct AgentsToolSchemaTests {
         #expect(
             parameters == [
                 "list agents": ["filter?"],
+                "show agent": ["id"],
                 "find agents": ["query", "limit?"],
                 "start agent": ["name", "prompt", "workingDirectory?"],
                 "check agent": ["id?"],
@@ -129,6 +130,19 @@ struct AgentsToolSchemaTests {
         let layerProperty = try Self.property(named: "layer", in: harness.tool.parameters)
 
         #expect(layerProperty["description"] as? String == Self.layerGuide)
+    }
+
+    @Test("the guide of the one id field names an agent, a run and a scheduled agent")
+    func theIDFieldNamesEachUse() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let idProperty = try Self.property(named: "id", in: harness.tool.parameters)
+        let guide = try #require(idProperty["description"] as? String)
+
+        #expect(guide.contains("the id of the agent"))
+        #expect(guide.contains("the id of the run"))
+        #expect(guide.contains("the id of the scheduled agent"))
     }
 
     // MARK: - The name field

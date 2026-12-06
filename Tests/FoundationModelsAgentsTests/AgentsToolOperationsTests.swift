@@ -268,13 +268,13 @@ struct AgentsToolOperationsTests {
         #expect(answer.ranges(of: "Agent \(Self.reviewer)").count == 1)
     }
 
-    @Test("each verb alias reaches its operation: show, run, status, stop")
+    @Test("each verb alias reaches its operation: all, run, status, stop")
     func verbAliasesReachOperations() async throws {
         let gate = ScriptedGate()
         let harness = try await AgentsToolHarness.make(script: Self.script([.wait(gate), .finalText(Self.finalText)]))
         defer { try? harness.delete() }
 
-        let shown = try await harness.call("show agents")
+        let listed = try await harness.call("all agents")
         let (started, run) = try await Self.startGatedRun(in: harness, gate: gate, operation: "run agent")
         let status = try await harness.call("status agent", Self.idFields(run))
         let stopped = try await harness.call("stop agent", Self.idFields(run))
@@ -282,7 +282,7 @@ struct AgentsToolOperationsTests {
         // not get the cancel finishes, thus the wait ends also then.
         gate.open()
 
-        #expect(shown == (try await harness.call("list agents")))
+        #expect(listed == (try await harness.call("list agents")))
         #expect(started.hasPrefix("Agent code-reviewer started with the id \(run.id)."))
         #expect(status == Self.gatedReport(of: run))
         #expect(stopped.hasPrefix("The cancel of Agent code-reviewer (\(run.id)) was sent"))

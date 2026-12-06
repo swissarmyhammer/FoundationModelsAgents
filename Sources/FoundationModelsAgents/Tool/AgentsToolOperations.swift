@@ -39,6 +39,45 @@ extension ListAgents {
     }
 }
 
+/// Shows one agent of the catalog (`show agent`, D251).
+@Generable
+@Operation(
+    verb: "show", noun: "agent",
+    description: "Show one agent: its settings, its file, its diagnostics and its full instructions.")
+struct ShowAgent {
+    /// The id of the agent. `name` is an alias, because the operation has no
+    /// display name. The other aliases are the names of
+    /// ``AgentsAliases/agentNames``.
+    ///
+    /// The schema of the tool has one `id` field with the guide of the first
+    /// operation that declares it. Thus this guide names each use of the
+    /// field. It is one plain literal, because the `@Operation` macro reads
+    /// only a plain literal into the schema.
+    @Guide(description: "For show agent: the id of the agent. For check agent, cancel agent and send agent: the id of the run. With no id, check agent gives each run that you started. For a schedule operation: the id of the scheduled agent.")
+    @OperationParam(aliases: ["name", "agent", "agentName", "agentId", "agentID", "agentType", "subagent", "subagentType"])
+    var id: String
+}
+
+extension ShowAgent {
+    /// Gives the fields of the agent with the id ``id``, as the `agent(id:)`
+    /// query of the `agents` endpoint (``AgentsGraph``) reads them.
+    ///
+    /// The operation reads the catalog, thus the agents that the tool can
+    /// start do not limit it. It also gives an agent that is off, the default
+    /// agent, and the agent of the run that holds the tool.
+    ///
+    /// - Parameter context: The shared context of the tool.
+    /// - Returns: The fields, or the `NOT_FOUND` corrective with the ids of
+    ///   the catalog when no agent has the id.
+    func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
+        let catalog = context.runner.registry.catalog()
+        guard let definition = catalog.definition(named: id) else {
+            return .corrective(AgentsToolText.agentNotFound(id, ids: catalog.definitions.map(\.id)))
+        }
+        return .success(AgentsToolText.details(of: definition, in: catalog))
+    }
+}
+
 /// Lists the diagnostics of the catalog (`list diagnostics`, D251).
 @Generable
 @Operation(

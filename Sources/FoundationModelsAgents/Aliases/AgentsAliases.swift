@@ -25,9 +25,7 @@ enum AgentsAliases {
     static let workerName = "worker"
 
     /// The other names of the verbs that run work, for the two nouns.
-    /// `show` gives `list`, because the tool has no `show` operation.
     private static let sharedVerbs: [String: [String]] = [
-        "list": ["show"],
         "start": ["run"],
         "cancel": ["stop"],
     ]
@@ -61,9 +59,15 @@ enum AgentsAliases {
     /// The names of the schedule operations come before the names of the
     /// contract in the aliases of the `id`. Thus a call with `taskID` and a
     /// `name` finds the schedule by its `taskID`.
+    ///
+    /// `show` gives `list`, because the tool has no `show schedule`. The
+    /// resolver reads the verbs of each table for each noun, but an operation
+    /// with the verb as given comes first. Thus `show agent` is the operation
+    /// `show agent`.
     static let schedule: NounAliasTable = {
         var table = NounAliasTable.makeCatalog(singular: "schedule", plural: "schedules")
         table.addVerbs(sharedVerbs)
+        table.addVerbs(["list": ["show"]])
         let scheduleNames = ["scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId"]
         let catalogNames = table.parameters[idParameter, default: []].filter { !scheduleNames.contains($0) }
         table.parameters[idParameter] = scheduleNames + catalogNames
@@ -89,7 +93,8 @@ enum AgentsAliases {
     /// `schedule agent`. Thus the aliases of the `id` go to these two
     /// parameters. The `id` of `check agent`, `cancel agent` and `send agent`
     /// is the id of a run, not of an agent. It gets no alias, thus the name of
-    /// an agent is never read as a run.
+    /// an agent is never read as a run. The `id` of `show agent` is the id of
+    /// an agent, and ``ShowAgent`` declares its aliases.
     static let toolNouns: [NounAliasTable] = {
         var table = agent
         table.parameters[idParameter] = nil

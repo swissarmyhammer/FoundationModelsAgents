@@ -60,6 +60,51 @@ enum AgentsToolText {
         }.joined(separator: "\n")
     }
 
+    /// Gives the answer of `show agent`: one `field: value` line for each
+    /// field of the agent, with the field names of the catalog contract
+    /// (D251).
+    ///
+    /// The body is last, because it is a text of many lines.
+    ///
+    /// - Parameters:
+    ///   - definition: The agent.
+    ///   - catalog: The catalog that holds the agent. It gives the
+    ///     diagnostics of the agent.
+    /// - Returns: The lines. An agent with no `description`, `model` or
+    ///   `color` has no line for that field. The diagnostics are the lines of
+    ///   ``diagnosticsListing(of:)``, or `none`. The body is as the file has
+    ///   it, not rendered.
+    static func details(of definition: AgentDefinition, in catalog: AgentCatalog) -> String {
+        let diagnostics = catalog.diagnostics.filter { $0.agent == definition.id }
+        let lines: [String?] = [
+            "id: \(definition.id)",
+            "name: \(definition.displayName)",
+            definition.description.map { "description: \($0)" },
+            definition.model.map { "model: \($0)" },
+            definition.color.map { "color: \($0)" },
+            "path: \(definition.url.path)",
+            "layer: \(definition.layer.source) (root: \(definition.layer.root.path))",
+            "enabled: \(definition.isEnabled)",
+            diagnostics.isEmpty ? "diagnostics: none" : "diagnostics:\n\(diagnosticsListing(of: diagnostics))",
+            "body:\n\(definition.body)"
+        ]
+        return lines.compactMap(\.self).joined(separator: "\n")
+    }
+
+    /// Gives the corrective of `show agent` with an id that no agent of the
+    /// catalog has.
+    ///
+    /// - Parameters:
+    ///   - id: The id that the model gave.
+    ///   - ids: The id of each agent of the catalog.
+    /// - Returns: The corrective, which starts with the code `NOT_FOUND` of
+    ///   the catalog contract and ends with the ids.
+    static func agentNotFound(_ id: String, ids: [String]) -> String {
+        let code = GraphQLToolkitError.notFound(kind: ShowAgent.noun, id: id).code
+        return "\(code): No agent has the id \(id). "
+            + sentence(listing: ids, after: "The ids of the agents are:", whenEmpty: noAgents)
+    }
+
     /// The corrective of `start agent` with a prompt that holds no text.
     static let blankPrompt = """
         The prompt is blank. An agent sees only its prompt, so put the full task in the prompt.
@@ -227,16 +272,18 @@ enum AgentsToolText {
         return "\(subject): \(cut)"
     }
 
-    /// Gives the corrective of `start agent` or `schedule agent` with two
-    /// different agents: one in `name` and one in `agent` or another agent
-    /// key (``AgentsAliases/agentNames``).
+    /// Gives the corrective of an operation on one agent with two different
+    /// agents: one in `name` and one in `agent` or another agent key
+    /// (``AgentsAliases/agentNames``).
     ///
     /// - Parameters:
     ///   - first: The first agent that the call names.
     ///   - second: The second agent that the call names.
+    ///   - field: The field that the model must give the agent in. The
+    ///     default is `name`. It is `id` for `show agent`.
     /// - Returns: The corrective.
-    static func conflictingAgentNames(_ first: String, _ second: String) -> String {
-        "The call names two agents, \(first) and \(second). Give the agent one time, in the name field."
+    static func conflictingAgentNames(_ first: String, _ second: String, field: String = "name") -> String {
+        "The call names two agents, \(first) and \(second). Give the agent one time, in the \(field) field."
     }
 
     /// Gives the corrective of `start agent` with a name that the catalog
@@ -302,10 +349,7 @@ enum AgentsToolText {
     ///   - ids: The ids of the runs of the caller.
     /// - Returns: The corrective, with the ids of the caller.
     static func unknownRun(_ id: String, ids: [String]) -> String {
-        let known = ids.isEmpty
-            ? noRuns
-            : "The ids of your runs are: \(ids.joined(separator: listSeparator))."
-        return "\(noRun(id)) \(known)"
+        "\(noRun(id)) " + sentence(listing: ids, after: "The ids of your runs are:", whenEmpty: noRuns)
     }
 
     /// Gives the corrective of `check agent`, `cancel agent`, or
@@ -402,8 +446,17 @@ enum AgentsToolText {
     /// - Parameter names: The names, in catalog order.
     /// - Returns: The names, or ``noAgents`` when there are none.
     private static func availability(_ names: [String]) -> String {
-        names.isEmpty
-            ? noAgents
-            : "The agents that you can start are: \(names.joined(separator: listSeparator))."
+        sentence(listing: names, after: "The agents that you can start are:", whenEmpty: noAgents)
+    }
+
+    /// Gives one sentence that lists names or ids.
+    ///
+    /// - Parameters:
+    ///   - items: The names or ids, in their order.
+    ///   - lead: The start of the sentence, with its colon.
+    ///   - emptyText: The text when there are no items.
+    /// - Returns: The sentence, or `emptyText`.
+    private static func sentence(listing items: [String], after lead: String, whenEmpty emptyText: String) -> String {
+        items.isEmpty ? emptyText : "\(lead) \(items.joined(separator: listSeparator))."
     }
 }

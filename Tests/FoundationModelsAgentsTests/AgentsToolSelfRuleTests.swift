@@ -86,6 +86,15 @@ struct AgentsToolSelfRuleTests {
         #expect(answer.contains("- \(Self.otherAgent): "))
     }
 
+    @Test func showAgentInTheToolOfARunGivesItsOwnAgent() async throws {
+        let harness = try await Self.makeRunToolHarness()
+        defer { try? harness.delete() }
+
+        let answer = try await harness.call("show agent", ["id": Self.ownAgent])
+
+        #expect(answer.hasPrefix("id: \(Self.ownAgent)\n"), "\(answer)")
+    }
+
     @Test func startAgentWithTheOwnAgentGivesTheOwnAgentCorrectiveAndStartsNoRun() async throws {
         let harness = try await Self.makeRunToolHarness()
         defer { try? harness.delete() }

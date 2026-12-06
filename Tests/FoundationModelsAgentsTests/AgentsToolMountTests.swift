@@ -60,6 +60,8 @@ struct AgentsToolMountTests {
         ("start agent", .background),
         ("run agent", .background),
         ("list agents", .runToCompletion),
+        ("show agent", .runToCompletion),
+        ("get agent", .runToCompletion),
         ("list diagnostics", .runToCompletion),
         ("check agent", .runToCompletion),
         ("status agent", .runToCompletion),
@@ -86,7 +88,7 @@ struct AgentsToolMountTests {
         #"{"op": "\#(operation)", "id": "\#(run.id)"}"#
     }
 
-    @Test("start agent is background, and list, check, cancel, add, edit, and remove agent are synchronous", arguments: modes)
+    @Test("start agent is background, and list, show, check, cancel, add, edit, and remove agent are synchronous", arguments: modes)
     func mountOfEachOperation(_ call: (op: String, mode: ToolMount.Mode)) async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }

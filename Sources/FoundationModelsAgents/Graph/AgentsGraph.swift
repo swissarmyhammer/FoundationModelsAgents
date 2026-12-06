@@ -13,7 +13,8 @@ import GraphQL
 ///
 /// - `Query.agents` gives each agent of the catalog, sorted by id.
 /// - `Query.agent(id:)` gives one agent, or `null` for an id that no agent
-///   has. The id is the id that `start agent` takes.
+///   has. The id is the id that `start agent` takes. The `show agent`
+///   operation of the `agents` tool reads the same agent.
 /// - `Query.diagnostics` gives each finding of the load, also of a file that
 ///   gave no agent, and `Agent.diagnostics` gives the findings of one agent.
 ///   Each is the shared `Diagnostic` type of the catalog contract (D251): an
