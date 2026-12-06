@@ -106,6 +106,10 @@ public actor AgentRunner {
 
     /// Makes a runner. It stores its inputs and does no I/O.
     ///
+    /// The init registers the runner with `registry`, thus the `agents`
+    /// endpoint of the registry gives the scheduled agents of the runner. The
+    /// registry keeps only a weak reference to the runner.
+    ///
     /// The init also makes `agentSearch` over the current catalog of
     /// `registry`. The search embeds nothing here, and starts one task that
     /// follows `registry.onReload`. Thus a runner made before the first
@@ -127,7 +131,8 @@ public actor AgentRunner {
     ///   - scheduleClock: The time source of the scheduled agents.
     init(registry: AgentRegistry, environment: AgentEnvironment, scheduleClock: any AgentScheduleClock) {
         let reference = AgentRunnerReference()
-        self.scheduler = AgentScheduler(clock: scheduleClock, runnerReference: reference)
+        self.scheduler = AgentScheduler(
+            clock: scheduleClock, runnerReference: reference, directory: registry.schedules)
         self.registry = registry
         self.environment = environment
         self.renderer = AgentBodyRenderer(registry: registry)
@@ -135,6 +140,7 @@ public actor AgentRunner {
             registry: registry, selectionModel: environment.selectionModel,
             embedder: ProfileEmbedding(model: environment.profile.embedding))
         reference.set(self)
+        registry.schedules.register(reference)
     }
 
     /// The runs whose turn is in operation, sorted by id.
@@ -553,7 +559,9 @@ public actor AgentRunner {
     /// call waits until the setup of each such start ends, then cancels the
     /// run. After this call, the runner starts no run:
     /// ``start(_:prompt:)`` throws ``AgentRunnerError/stopped``, and
-    /// `start agent` gives a corrective.
+    /// `start agent` gives a corrective. The `agents` endpoint of the registry
+    /// does not give the scheduled agents of the runner any more. Their saved
+    /// copies stay.
     public func stop() async {
         isStopped = true
         await scheduler.stop()

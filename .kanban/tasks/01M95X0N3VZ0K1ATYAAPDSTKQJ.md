@@ -11,8 +11,8 @@ comments:
   timestamp: 2026-12-06T16:24:37.786745+00:00
 depends_on:
 - 01M95X0J70103GHT17R9RFC00N
-position_column: todo
-position_ordinal: '8880'
+position_column: done
+position_ordinal: ffa980
 title: 'The schedules in the `agents` endpoint: the reads'
 ---
 The schedules are items with a list and a state, but they are only in the tool today.

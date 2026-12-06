@@ -82,18 +82,20 @@ struct AgentsGraphFixture {
         try await run(Self.agentQuery, variables: ["id": .string(id)])
     }
 
-    /// Runs one document against an endpoint with no viewer.
+    /// Runs one document against an endpoint.
     ///
     /// - Parameters:
     ///   - document: The GraphQL document.
     ///   - variables: The values of its variables.
     ///   - graph: The endpoint.
+    ///   - viewer: The client, or `nil` for the agent.
     /// - Returns: The parsed response.
     /// - Throws: The fault of the endpoint, or a failed requirement when the
     ///   response is not a JSON object.
     static func run(
-        _ document: String, variables: [String: Map] = [:], on graph: AgentsGraph
+        _ document: String, variables: [String: Map] = [:], on graph: AgentsGraph, viewer: GraphQLViewer? = nil
     ) async throws -> GraphQLReply {
-        try GraphQLReply(await graph.execute(query: document, variables: variables, operationName: nil, viewer: nil))
+        try GraphQLReply(
+            await graph.execute(query: document, variables: variables, operationName: nil, viewer: viewer))
     }
 }

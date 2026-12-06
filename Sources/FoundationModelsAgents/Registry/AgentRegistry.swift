@@ -76,6 +76,10 @@ public final class AgentRegistry: Sendable {
     /// endpoint of the registry reads its catalog here.
     let currentBuild = CurrentBuild()
 
+    /// The scheduled agents of each runner over the registry, with their one
+    /// change log. The `agents` endpoint of the registry reads them here.
+    let schedules = AgentScheduleDirectory()
+
     /// The one `agents` endpoint of the registry (EXTRAS-9 rule 1).
     private let graphPort: AgentsGraphPort
 
@@ -473,21 +477,7 @@ extension AgentRegistry {
                 return change.map(changeFeed.enqueue)
             }
             guard let appended else { return }
-            await Self.wait(for: appended)
-        }
-
-        /// Waits until a stream of ``AgentChangeFeed/enqueue(_:)`` ends,
-        /// whether or not the task of the caller is cancelled.
-        ///
-        /// The iteration of a stream ends at once on a cancelled task. Thus
-        /// the iteration runs on a task of its own, which the cancellation of
-        /// the caller does not reach, and the caller waits for its value. The
-        /// stream ends when the feed appends the change, thus the task ends.
-        ///
-        /// - Parameter appended: The stream that ends when the change is in
-        ///   the change log.
-        private static func wait(for appended: AsyncStream<Void>) async {
-            await Task { for await _ in appended {} }.value
+            await AgentChangeFeed.wait(for: appended)
         }
     }
 }

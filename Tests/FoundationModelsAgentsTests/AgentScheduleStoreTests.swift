@@ -26,11 +26,7 @@ struct AgentScheduleStoreTests {
     private static func runner(
         _ harness: AgentRunHarness, clock: ManualScheduleClock, store: MemoryScheduleStore
     ) async -> AgentRunner {
-        let runner = AgentRunner(
-            registry: harness.registry,
-            environment: harness.environment(
-                maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, callerMail: { _, _, _ in MailID() }),
-            scheduleClock: clock)
+        let runner = ScheduleGraphFixture.makeRunner(harness, clock: clock)
         await runner.useScheduleStore(store)
         return runner
     }

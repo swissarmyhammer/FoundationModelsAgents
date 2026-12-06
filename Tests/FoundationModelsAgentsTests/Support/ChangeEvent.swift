@@ -3,18 +3,28 @@ import Testing
 
 @testable import FoundationModelsAgents
 
-/// One event of the `changes` subscription of the `agents` endpoint, read
-/// from a response, and the reads of the endpoint that give the events.
+/// One event of the `changes` or the `scheduleChanges` subscription of the
+/// `agents` endpoint, read from a response, and the reads of the endpoint that
+/// give the events.
 ///
 /// ``AgentsGraphChangesTests`` and ``AgentsToolWriteTests`` read the change
 /// log of a registry through these helpers. Thus the two suites read the
 /// cursor and the events with one copy of the GraphQL documents.
 struct ChangeEvent {
-    /// The selection of each field of an `AgentChange`.
+    /// The selection of each field of an `AgentChange` or a `ScheduleChange`.
     static let eventFields = "cursor at added changed removed"
 
     /// The response key of the `changes` subscription.
     static let changesKey = "changes"
+
+    /// The response key of the root `cursor` of the agents.
+    static let cursorKey = "cursor"
+
+    /// The response key of the `scheduleChanges` subscription.
+    static let scheduleChangesKey = "scheduleChanges"
+
+    /// The response key of the root `scheduleCursor`.
+    static let scheduleCursorKey = "scheduleCursor"
 
     /// The cursor that resumes after the event.
     let cursor: String
@@ -38,16 +48,18 @@ struct ChangeEvent {
             removed: event["removed"] as? [String] ?? [])
     }
 
-    /// Queries the root `cursor` of an endpoint.
+    /// Queries a root cursor of an endpoint.
     ///
-    /// - Parameter endpoint: The endpoint.
+    /// - Parameters:
+    ///   - endpoint: The endpoint.
+    ///   - field: The field of the cursor.
     /// - Returns: The cursor of the newest change.
     /// - Throws: The fault of the endpoint, or a failed requirement when the
     ///   response has no cursor.
-    static func cursor(of endpoint: any GraphQLEndpoint) async throws -> String {
+    static func cursor(of endpoint: any GraphQLEndpoint, field: String = cursorKey) async throws -> String {
         let reply = try GraphQLReply(
-            await endpoint.execute(query: "{ cursor }", variables: [:], operationName: nil, viewer: nil))
-        return try #require(reply.data?["cursor"] as? String, "no cursor in \(reply.text)")
+            await endpoint.execute(query: "{ \(field) }", variables: [:], operationName: nil, viewer: nil))
+        return try #require(reply.data?[field] as? String, "no cursor in \(reply.text)")
     }
 
     /// Gives the first event after a cursor.
@@ -59,14 +71,17 @@ struct ChangeEvent {
     /// - Parameters:
     ///   - start: The cursor to resume after.
     ///   - endpoint: The endpoint.
+    ///   - field: The field of the subscription.
     /// - Returns: The first event after the cursor.
     /// - Throws: The fault of the endpoint, or a failed requirement when the
     ///   stream ends with no event.
-    static func first(after start: String, of endpoint: any GraphQLEndpoint) async throws -> ChangeEvent {
+    static func first(
+        after start: String, of endpoint: any GraphQLEndpoint, field: String = changesKey
+    ) async throws -> ChangeEvent {
         var responses = try await endpoint.subscribe(
-            query: "subscription { \(changesKey)(after: \"\(start)\") { \(eventFields) } }", variables: [:],
+            query: "subscription { \(field)(after: \"\(start)\") { \(eventFields) } }", variables: [:],
             operationName: nil, viewer: nil
         ).makeAsyncIterator()
-        return try ChangeEvent(response: try #require(try await responses.next()), at: changesKey)
+        return try ChangeEvent(response: try #require(try await responses.next()), at: field)
     }
 }

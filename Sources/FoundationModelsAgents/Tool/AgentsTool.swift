@@ -221,7 +221,7 @@ public struct AgentsTool: Tool {
         let scheduleOperations = [
             AnyOperation(ScheduleAgent.self),
             AnyOperation(ListSchedules.self),
-            AnyOperation(GetSchedule.self),
+            AnyOperation(ShowSchedule.self),
             AnyOperation(PauseSchedule.self),
             AnyOperation(ResumeSchedule.self),
             AnyOperation(StartSchedule.self),
@@ -257,7 +257,7 @@ public struct AgentsTool: Tool {
     ]
 
     /// Resolves `arguments` to one operation and dispatches it through
-    /// `operationTool`.
+    /// `operationTool`. ``resolvingOp(in:)`` reads the op first.
     ///
     /// Each operation gives plain text, and `OperationTool` encodes it as a
     /// JSON string. This call decodes that string, thus the model reads the
@@ -276,6 +276,7 @@ public struct AgentsTool: Tool {
                 context.startedRuns.close(call: call.completionToken)
             }
         }
+        let arguments = Self.resolvingOp(in: arguments)
         if let conflict = Self.agentNameConflict(in: arguments) {
             return conflict
         }
@@ -292,15 +293,18 @@ public struct AgentsTool: Tool {
     /// The ops whose `id` is the id of an agent of the catalog:
     /// `show agent`, `add agent`, `edit agent`, `remove agent`,
     /// `enable agent` and `disable agent`, as
-    /// ``compactOps(ofVerbs:nouns:)`` gives them. The verb alone is also such
-    /// an op, because the resolver accepts it. `get` alone is not: the
-    /// resolver reads it as `get schedule`.
+    /// ``compactOps(ofVerbs:nouns:)`` gives them. A verb alone is also such
+    /// an op when the resolver accepts it: when only one operation has the
+    /// verb (``agentOnlyVerbs``). `show` and `get` alone are not, because they
+    /// also name `show schedule`, and the resolver refuses them.
     private static let agentIDOps = compactOps(
-        ofVerbs: [
-            ShowAgent.verb, AddAgent.verb, EditAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb
-        ],
-        nouns: AgentsAliases.agent.allNouns + [""]
-    ).subtracting([GetSchedule.verb])
+        ofVerbs: [ShowAgent.verb] + agentOnlyVerbs, nouns: AgentsAliases.agent.allNouns
+    ).union(compactOps(ofVerbs: agentOnlyVerbs, nouns: [""]))
+
+    /// The verbs of ``agentIDOps`` that no operation of a different noun has.
+    private static let agentOnlyVerbs = [
+        AddAgent.verb, EditAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb
+    ]
 
     /// The ops of `schedule agent`, as ``compactOps(ofVerbs:nouns:)`` gives
     /// them, with the verb alone.
@@ -312,12 +316,22 @@ public struct AgentsTool: Tool {
     ///
     /// - Parameters:
     ///   - verbs: The canonical verbs. The aliases of each verb in
-    ///     ``AgentsAliases/agent`` are included.
+    ///     ``AgentsAliases/agent`` are included. ``AgentsAliases/schedule``
+    ///     has the same aliases for the verbs of the catalog contract.
     ///   - nouns: The nouns.
     /// - Returns: The ops, for example `removeagent` and `agentremove`.
-    private static func compactOps(ofVerbs verbs: [String], nouns: [String]) -> Set<String> {
+    static func compactOps(ofVerbs verbs: [String], nouns: [String]) -> Set<String> {
         let words = verbs.flatMap { verb in [verb] + AgentsAliases.agent.verbs[verb, default: []] }
         return Set(words.flatMap { verb in nouns.flatMap { noun in [verb + noun, noun + verb] } })
+    }
+
+    /// Gives an op as ``compactOps(ofVerbs:nouns:)`` writes it: in lowercase,
+    /// with no separator.
+    ///
+    /// - Parameter op: The op of a payload, for example `Remove_Agent`.
+    /// - Returns: The op, for example `removeagent`.
+    static func compactOp(_ op: String) -> String {
+        normalizedKey(op).filter { !$0.isWhitespace }
     }
 
     /// Gives the keys that name the agent in a call of `op`. Two different
@@ -331,7 +345,7 @@ public struct AgentsTool: Tool {
     /// - Parameter op: The op of the payload.
     /// - Returns: The keys, or `nil` when the op takes no agent.
     private static func agentKeys(ofOp op: String) -> [String]? {
-        let compactOp = normalizedKey(op).filter { !$0.isWhitespace }
+        let compactOp = Self.compactOp(op)
         guard !agentIDOps.contains(compactOp) else {
             return [AgentsAliases.idParameter] + AgentsAliases.agentNames
         }
@@ -431,7 +445,7 @@ public struct AgentsTool: Tool {
     ///
     /// - Parameter properties: The fields of the payload.
     /// - Returns: The op.
-    private static func explicitOp(of properties: [String: GeneratedContent]) -> String? {
+    static func explicitOp(of properties: [String: GeneratedContent]) -> String? {
         guard case .string(let op)? = properties[OperationKeys.opFieldName]?.kind,
             !op.trimmingCharacters(in: .whitespaces).isEmpty
         else {
@@ -444,7 +458,7 @@ public struct AgentsTool: Tool {
     ///
     /// - Parameter key: The key.
     /// - Returns: The normalized key.
-    private static func normalizedKey(_ key: String) -> String {
+    static func normalizedKey(_ key: String) -> String {
         key.lowercased().filter { $0 != "_" && $0 != "-" }
     }
 }
@@ -462,7 +476,7 @@ extension AgentsTool: BackgroundTool {
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The mount of the operation that `arguments` names.
     public func mount(for arguments: GeneratedContent) -> ToolMount? {
-        operationTool.mount(for: arguments)
+        operationTool.mount(for: Self.resolvingOp(in: arguments))
     }
 
     /// Gives the short description that the pending text names a background

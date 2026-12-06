@@ -5,7 +5,7 @@ import Testing
 import ULID
 
 /// Pins the schedule operations of the `agents` tool: `schedule agent`,
-/// `list schedules`, `get schedule`, `pause schedule`, `resume schedule`,
+/// `list schedules`, `show schedule`, `pause schedule`, `resume schedule`,
 /// `cancel schedule` and `start schedule` (`run schedule` by the verb alias).
 @Suite("Schedule operations")
 struct ScheduleOperationsTests {
@@ -36,6 +36,13 @@ struct ScheduleOperationsTests {
         return try await harness.tool.call(
             arguments: GeneratedContent(properties: properties, uniquingKeysWith: { _, last in last }))
     }
+
+    /// The forms of `show schedules`: the aliases of the verb, the
+    /// separators, no separator, and the reverse order.
+    private static let showSchedulesForms = [
+        "show schedules", "get schedules", "read schedules", "show_schedules", "Show-Schedules", "showSchedules",
+        "schedules show", "schedulesShow"
+    ]
 
     /// The id in the first line of a `schedule agent` answer.
     ///
@@ -186,14 +193,14 @@ struct ScheduleOperationsTests {
         #expect(listed.contains("last: none"))
     }
 
-    @Test("get, pause, resume and cancel schedule change and show one task")
+    @Test("show, pause, resume and cancel schedule change and show one task")
     func lifecycle() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
         let id = try Self.id(
             in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
 
-        let got = try await harness.call("get schedule", ["id": id])
+        let got = try await harness.call("show schedule", ["id": id])
         let paused = try await harness.call("pause schedule", ["id": id])
         let pausedState = await harness.runner.scheduledTasks(owner: nil).first?.state
         let resumed = try await harness.call("resume schedule", ["id": id])
@@ -214,10 +221,66 @@ struct ScheduleOperationsTests {
         let other = await harness.runner.schedule(
             AgentScheduleRequest(agent: Self.agent, prompt: Self.prompt, spec: .interval(seconds: 600), owner: ULID()))
 
-        for operation in ["get schedule", "pause schedule", "resume schedule", "cancel schedule", "run schedule"] {
+        for operation in ["show schedule", "pause schedule", "resume schedule", "cancel schedule", "run schedule"] {
             let answer = try await harness.call(operation, ["id": other.id.description])
             #expect(answer == AgentsToolScheduleText.unknownSchedule(other.id.description), "\(operation)")
         }
+    }
+
+    @Test(
+        "each verb of a read, and the two numbers of the noun, reach show schedule",
+        arguments: ["show schedule", "showSchedule", "get schedule", "read schedule", "fetch schedule"]
+            + showSchedulesForms)
+    func readVerbsReachShowSchedule(operation: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let id = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+
+        let shown = try await harness.call(operation, ["id": id])
+
+        #expect(shown.contains("Prompt: \(Self.prompt)"), "\(operation) gave: \(shown)")
+    }
+
+    @Test("show schedules with no id gives the list", arguments: showSchedulesForms)
+    func showSchedulesWithNoIDGivesTheList(operation: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let id = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+        let list = try await harness.call("list schedules")
+        let session = ULID().description
+
+        #expect(try await harness.call(operation) == list)
+        #expect(try await harness.call(operation, ["id": " ", "taskID": ""]) == list, "a blank id is no id")
+        #expect(
+            try await harness.call(operation, ["sessionId": session])
+                == AgentsToolScheduleText.noSchedules(ofSession: session))
+        #expect(list.contains(id))
+    }
+
+    @Test("list schedules with a sessionId lists that session, also when a different runner holds its tasks")
+    func listSchedulesOfASession() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let session = ULID()
+        let own = try Self.id(
+            in: try await Self.schedule(harness, ["schedule": "every 10 minutes", "agent": Self.agent]))
+        let otherRunner = harness.runHarness.makeRunner()
+        let other = await otherRunner.schedule(
+            AgentScheduleRequest(agent: Self.agent, prompt: Self.prompt, spec: .interval(seconds: 600), owner: session))
+
+        let listed = try await harness.call("list schedules", ["sessionId": session.description])
+        let unknown = ULID().description
+        let empty = try await harness.call("list schedules", ["sessionId": unknown])
+        let ownList = try await harness.call("list schedules")
+
+        #expect(listed.contains(other.id.description))
+        #expect(!listed.contains(own))
+        #expect(empty == AgentsToolScheduleText.noSchedules(ofSession: unknown))
+        #expect(ownList.contains(own))
+        #expect(!ownList.contains(other.id.description))
+        await otherRunner.stop()
     }
 
     @Test("run schedule fires a task now")

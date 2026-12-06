@@ -1,0 +1,136 @@
+import FoundationModels
+import FoundationModelsExtras
+import Operations
+
+// The ops that the `agents` tool reads before the resolver of the operations.
+//
+// The resolver reads a verb and a noun by themselves. It does not read the
+// other fields of the call to choose an operation, and it does not read an op
+// of two words with no separator.
+
+extension AgentsTool {
+    /// A noun of the tool that has an operation that lists its items and an
+    /// operation that shows one item.
+    private struct ShownNoun {
+        /// The op that lists the items.
+        let listOp: String
+
+        /// The op that shows one item.
+        let showOp: String
+
+        /// The ops of the verb `show` with the singular, as
+        /// ``AgentsTool/compactOps(ofVerbs:nouns:)`` gives them.
+        let singularOps: Set<String>
+
+        /// The ops of the verb `show` with the plural, as
+        /// ``AgentsTool/compactOps(ofVerbs:nouns:)`` gives them.
+        let pluralOps: Set<String>
+
+        /// The keys that name one item, normalized
+        /// (``AgentsTool/normalizedKey(_:)``).
+        let idKeys: Set<String>
+
+        /// Makes the value of one noun.
+        ///
+        /// - Parameters:
+        ///   - table: The alias table of the noun.
+        ///   - listOp: The op that lists the items.
+        ///   - showOp: The op that shows one item.
+        ///   - idNames: The aliases of the `id` of the operation that shows
+        ///     one item.
+        init(_ table: NounAliasTable, listOp: String, showOp: String, idNames: [String]) {
+            self.listOp = listOp
+            self.showOp = showOp
+            singularOps = AgentsTool.compactOps(ofVerbs: [ShowAgent.verb], nouns: [table.singular])
+            pluralOps = AgentsTool.compactOps(ofVerbs: [ShowAgent.verb], nouns: [table.plural])
+            idKeys = Set(([AgentsAliases.idParameter] + idNames).map(AgentsTool.normalizedKey))
+        }
+    }
+
+    /// The nouns whose items the tool lists and shows.
+    private static let shownNouns = [
+        ShownNoun(
+            AgentsAliases.agent, listOp: ListAgents.opString, showOp: ShowAgent.opString,
+            idNames: AgentsAliases.agentNames),
+        ShownNoun(
+            AgentsAliases.schedule, listOp: ListSchedules.opString, showOp: ShowSchedule.opString,
+            idNames: AgentsAliases.schedule.parameters[AgentsAliases.idParameter, default: []])
+    ]
+
+    /// The ops of the verb `show` with the noun `diagnostics`, in the two
+    /// numbers. A diagnostic has no `id`, thus each op gives
+    /// `list diagnostics`.
+    private static let showDiagnosticsOps = compactOps(
+        ofVerbs: [ShowAgent.verb], nouns: ["diagnostic", ListDiagnostics.noun])
+
+    /// Gives the payload with the op of the operation that the tool runs, for
+    /// the ops that need more than the resolver reads.
+    ///
+    /// The rule of `show` is the same for each noun (D251):
+    ///
+    /// - The plural with no `id` gives the list: `show agents` is
+    ///   `list agents`, and `show schedules` is `list schedules`.
+    /// - The plural with an `id` gives the item: `show agents` is then
+    ///   `show agent`.
+    /// - The singular gives the item. With no `id`, the call gets the
+    ///   corrective of the missing `id`.
+    /// - `show diagnostics` is `list diagnostics`.
+    ///
+    /// The aliases of the verb and of the `id`, the reverse word order, and
+    /// each separator or none follow the same rule. A blank `id` is no `id`:
+    /// the payload loses it, thus an alias with a value names the item.
+    ///
+    /// - Parameter arguments: The payload of the model.
+    /// - Returns: The payload with the op of the operation, or `arguments`
+    ///   with no change.
+    static func resolvingOp(in arguments: GeneratedContent) -> GeneratedContent {
+        guard case .structure(let properties, let orderedKeys) = arguments.kind,
+            let op = explicitOp(of: properties).map(compactOp)
+        else {
+            return arguments
+        }
+        if showDiagnosticsOps.contains(op) {
+            return payload(of: properties, orderedKeys: orderedKeys, withOp: ListDiagnostics.opString)
+        }
+        guard let noun = shownNouns.first(where: { $0.singularOps.contains(op) || $0.pluralOps.contains(op) }) else {
+            return arguments
+        }
+        let fields = properties.filter { key, value in !(noun.idKeys.contains(normalizedKey(key)) && isBlank(value)) }
+        let namesItem = fields.keys.contains { key in noun.idKeys.contains(normalizedKey(key)) }
+        let givesList = noun.pluralOps.contains(op) && !namesItem
+        return payload(of: fields, orderedKeys: orderedKeys, withOp: givesList ? noun.listOp : noun.showOp)
+    }
+
+    /// Makes a payload with a different op.
+    ///
+    /// - Parameters:
+    ///   - properties: The fields of the payload.
+    ///   - orderedKeys: The order of the keys. A key with no field is left
+    ///     out.
+    ///   - op: The op of the new payload.
+    /// - Returns: The payload.
+    private static func payload(
+        of properties: [String: GeneratedContent], orderedKeys: [String], withOp op: String
+    ) -> GeneratedContent {
+        var fields = properties
+        fields[OperationKeys.opFieldName] = GeneratedContent(op)
+        return GeneratedContent(
+            kind: .structure(properties: fields, orderedKeys: orderedKeys.filter { fields[$0] != nil }))
+    }
+
+    /// Tells if a field of a payload gives no value: `null`, or a string with
+    /// no text.
+    ///
+    /// - Parameter value: The value of the field.
+    /// - Returns: `true` for a field with no value.
+    private static func isBlank(_ value: GeneratedContent) -> Bool {
+        switch value.kind {
+        case .null:
+            true
+        case .string(let text):
+            !AgentDefinitionRules.holdsText(text)
+        default:
+            false
+        }
+    }
+}

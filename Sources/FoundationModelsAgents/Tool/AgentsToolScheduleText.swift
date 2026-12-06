@@ -11,6 +11,15 @@ enum AgentsToolScheduleText {
     /// The answer of `list schedules` with no task.
     static let noSchedules = "You have no scheduled agents."
 
+    /// The answer of `list schedules` with a `sessionId` whose session has no
+    /// task.
+    ///
+    /// - Parameter session: The id that the model gave.
+    /// - Returns: The text.
+    static func noSchedules(ofSession session: String) -> String {
+        "The session \(session) has no scheduled agents."
+    }
+
     /// The corrective for a `count` below one.
     static let countBelowOne = "The count must be 1 or more. Leave it out for no count."
 
@@ -80,13 +89,15 @@ enum AgentsToolScheduleText {
 
     /// The answer of `list schedules`.
     ///
-    /// - Parameter tasks: The tasks of the session.
+    /// - Parameters:
+    ///   - tasks: The tasks of the session.
+    ///   - emptyText: The text for a session with no task.
     /// - Returns: The text.
-    static func listing(of tasks: [AgentScheduledTask]) -> String {
-        tasks.isEmpty ? noSchedules : tasks.map(line(of:)).joined(separator: "\n")
+    static func listing(of tasks: [AgentScheduledTask], whenEmpty emptyText: String) -> String {
+        tasks.isEmpty ? emptyText : tasks.map(line(of:)).joined(separator: "\n")
     }
 
-    /// The answer of `get schedule`, `pause schedule`, `resume schedule` and
+    /// The answer of `show schedule`, `pause schedule`, `resume schedule` and
     /// `cancel schedule`: the line of the task, its prompt and its full last
     /// result.
     ///

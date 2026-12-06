@@ -276,6 +276,110 @@ type Diagnostic {
   message: String!
 }
 
+"""The state of a schedule."""
+enum ScheduleState {
+  """The schedule fires."""
+  ACTIVE
+
+  """The schedule does not fire until it is enabled."""
+  PAUSED
+
+  """The schedule does not fire again."""
+  ENDED
+}
+
+"""
+One scheduled agent: an agent, a prompt and a schedule. It belongs to one session.
+"""
+type Schedule {
+  """The id of the schedule."""
+  id: ID!
+
+  """The session that gets the result of each firing, or null for the host."""
+  sessionId: ID
+
+  """The name to show. The agent and the schedule when no title was given."""
+  title: String!
+
+  """The id of the agent of each firing."""
+  agent: ID!
+
+  """The full task of each firing."""
+  prompt: String!
+
+  """
+  When the schedule fires: a cron expression, one date and time, or an interval.
+  """
+  schedule: String!
+
+  """The IANA time zone of the schedule."""
+  timeZone: String!
+
+  """The time after which the schedule stops, or null."""
+  until: DateTime
+
+  """The most firings, or null."""
+  count: Int
+
+  """
+  True when the state is ACTIVE. False for a paused or an ended schedule.
+  """
+  enabled: Boolean!
+
+  """The state of the schedule."""
+  state: ScheduleState!
+
+  """Why the schedule ended, or null while it has not ended."""
+  endReason: String
+
+  """
+  The time of the next firing, or null after the end. A paused schedule does not fire at it.
+  """
+  nextFiring: DateTime
+
+  """The count of firings that started a run."""
+  runCount: Int!
+
+  """
+  The count of firings that were skipped, because the run before still worked.
+  """
+  skippedCount: Int!
+
+  """
+  The count of firings that were missed while the computer slept or the process was down.
+  """
+  missedCount: Int!
+
+  """
+  The full result of the last firing that ended, or null before the first.
+  """
+  lastResult: String
+}
+
+"""
+One change of the schedules: an add, a pause, a resume, a firing, a result, an end or a restore.
+"""
+type ScheduleChange {
+  """The cursor that resumes after this change."""
+  cursor: String!
+
+  """The time of the change."""
+  at: DateTime!
+
+  """
+  The ids of the added or restored schedules. Query schedule(id:) for each.
+  """
+  added: [ID!]!
+
+  """The ids of the changed schedules. Query schedule(id:) for each."""
+  changed: [ID!]!
+
+  """
+  The ids of the schedules whose session or runner closed. They need no query.
+  """
+  removed: [ID!]!
+}
+
 type Query {
   """
   The cursor of the newest change of the catalog that this call reads, for changes(after:).
@@ -293,6 +397,23 @@ type Query {
 
   """Each finding of the load of the catalog."""
   diagnostics: [Diagnostic!]!
+
+  """
+  The cursor of the newest change of the schedules, for scheduleChanges(after:).
+  """
+  scheduleCursor: String!
+
+  """Each schedule of each session, oldest first."""
+  schedules(
+    """The session whose schedules to give. Omit it for each session."""
+    sessionId: ID
+  ): [Schedule!]!
+
+  """One schedule, or null when no schedule has the id."""
+  schedule(
+    """The id of the schedule."""
+    id: ID!
+  ): Schedule
 }
 
 type Mutation {
@@ -331,4 +452,14 @@ type Subscription {
     """
     after: String
   ): AgentChange!
+
+  """
+  One change for each change of a schedule. A cursor that cannot resume gives RESYNC_REQUIRED.
+  """
+  scheduleChanges(
+    """
+    The cursor to resume after, from scheduleCursor or a change. Omit it for the new changes only.
+    """
+    after: String
+  ): ScheduleChange!
 }

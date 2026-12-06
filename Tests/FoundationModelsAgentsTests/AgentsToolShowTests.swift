@@ -153,7 +153,7 @@ struct AgentsToolShowTests {
     }
 
     @Test("a call that names two agents is refused, by each form of the op", arguments: [
-        "show agent", "show agents", "get agent", "get agents", "show_agent", "agent show", "show"
+        "show agent", "show agents", "get agent", "get agents", "show_agent", "agent show", "showAgent", "showAgents"
     ])
     func twoAgentsAreRefused(_ operation: String) async throws {
         let (harness, layer) = try await AgentsToolHarness.makeEmpty()

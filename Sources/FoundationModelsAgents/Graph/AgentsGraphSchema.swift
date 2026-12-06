@@ -16,13 +16,19 @@ import GraphQL
 /// catalog in, thus each change up to the cursor is in the catalog: a client
 /// that reads `agents` and `cursor`, then subscribes to `changes(after:)`
 /// with that cursor, misses no change (EXTRAS-9 rule 9). A change can come
-/// one time more, never one time less.
+/// one time more, never one time less. The call reads the cursor of the
+/// change log of the schedules too, and each field reads the schedules after
+/// it, thus the same holds for `scheduleCursor` and `scheduleChanges(after:)`.
 struct AgentsGraphContext: GraphQLRunContext {
     /// The warnings of the call.
     let warnings = ResponseWarnings()
 
     /// The cursor of the newest change when the call started.
     let cursor: String
+
+    /// The cursor of the newest change of the schedules when the call
+    /// started.
+    let scheduleCursor: String
 
     /// The client that makes the call, or `nil` for the agent. A mutation
     /// refuses an external client.
@@ -32,14 +38,18 @@ struct AgentsGraphContext: GraphQLRunContext {
     /// registry.
     private let catalog: AgentCatalog?
 
-    /// Reads the cursor, then the catalog, of the current build of a
+    /// Reads the cursors, then the catalog of the current build of a
     /// registry.
     ///
     /// - Parameters:
     ///   - build: The current build of the registry.
+    ///   - schedules: The schedules of the registry.
     ///   - viewer: The client that makes the call, or `nil` for the agent.
-    init(reading build: AgentRegistry.CurrentBuild, viewer: GraphQLViewer?) async {
+    init(
+        reading build: AgentRegistry.CurrentBuild, schedules: AgentScheduleDirectory, viewer: GraphQLViewer?
+    ) async {
         cursor = await build.changeLog.cursor
+        scheduleCursor = await schedules.changeLog.cursor
         catalog = build.loadedCatalog()
         self.viewer = viewer
     }
@@ -65,11 +75,14 @@ struct AgentsGraphContext: GraphQLRunContext {
 /// `list agents` operation of the `agents` tool reads the same `catalog()`.
 /// Each query field reads the catalog of its call, ``AgentsGraphContext``,
 /// thus each field of one call reads one build. The resolver holds the
-/// change log of the registry, and a weak reference to the registry for the
-/// writes and the reload of a mutation.
+/// change log of the registry, the schedules of its runners, and a weak
+/// reference to the registry for the writes and the reload of a mutation.
 struct AgentsGraphResolver: Sendable {
     /// The change log of the registry of the catalog of the session folder.
     let changeLog: ChangeLog<ChangedIDs>
+
+    /// The schedules of each runner of the registry.
+    let directory: AgentScheduleDirectory
 
     /// The registry that a mutation writes and reloads.
     let registryReference: AgentsGraphRegistryReference
@@ -169,10 +182,15 @@ struct AgentsGraphAPI: API {
     ///
     /// - Parameters:
     ///   - changeLog: The change log of the registry of the catalog.
+    ///   - schedules: The schedules of each runner of the registry.
     ///   - registryReference: The registry that a mutation writes.
     /// - Throws: An error of the schema builder.
-    init(changeLog: ChangeLog<ChangedIDs>, registryReference: AgentsGraphRegistryReference) throws {
-        resolver = AgentsGraphResolver(changeLog: changeLog, registryReference: registryReference)
+    init(
+        changeLog: ChangeLog<ChangedIDs>, schedules: AgentScheduleDirectory,
+        registryReference: AgentsGraphRegistryReference
+    ) throws {
+        resolver = AgentsGraphResolver(
+            changeLog: changeLog, directory: schedules, registryReference: registryReference)
         schema = try SchemaBuilder(AgentsGraphResolver.self, AgentsGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
@@ -194,6 +212,16 @@ struct AgentsGraphAPI: API {
                 Self.agentField()
             }
             .addDiagnostics(at: AgentsGraphResolver.diagnostics)
+            .add {
+                Self.scheduleStateEnum()
+                Self.scheduleType()
+                Self.scheduleChangeType()
+            }
+            .addQuery {
+                Self.scheduleCursorField()
+                Self.schedulesField()
+                Self.scheduleField()
+            }
             .addMutation {
                 Self.addAgentField()
                 Self.updateAgentField()
@@ -201,6 +229,7 @@ struct AgentsGraphAPI: API {
             }
             .addSubscription {
                 Self.changesField()
+                Self.scheduleChangesField()
             }
             .build()
     }

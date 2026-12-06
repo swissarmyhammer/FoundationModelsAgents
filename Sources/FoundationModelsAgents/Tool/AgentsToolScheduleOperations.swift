@@ -122,28 +122,48 @@ extension ScheduleAgent {
 /// Lists the scheduled agents of the session (`list schedules`).
 @Generable
 @Operation(verb: "list", noun: "schedules", description: "List each scheduled agent that you made, with its state.")
-struct ListSchedules {}
+struct ListSchedules {
+    /// The session whose tasks to list, or `nil` for the calling session.
+    @Guide(description: "Optional. The id of the session that owns the scheduled agents. Leave it out for your session.")
+    var sessionId: String?
+}
 
 extension ListSchedules {
-    /// Gives one line for each task of the calling session.
+    /// Gives one line for each task of the calling session, or of the
+    /// session `sessionId`.
+    ///
+    /// The tasks of a different session can be in a different runner, thus
+    /// they come from the schedules of the registry, the same source that the
+    /// `agents` endpoint reads (``AgentScheduleDirectory``).
     ///
     /// - Parameter context: The shared context of the tool.
-    /// - Returns: The lines, or "You have no scheduled agents.".
+    /// - Returns: The lines, or the text that the session has no scheduled
+    ///   agents.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        .success(AgentsToolScheduleText.listing(of: await context.runner.scheduledTasks(owner: context.scheduleOwner)))
+        guard let sessionId, AgentDefinitionRules.holdsText(sessionId) else {
+            let tasks = await context.runner.scheduledTasks(owner: context.scheduleOwner)
+            return .success(AgentsToolScheduleText.listing(of: tasks, whenEmpty: AgentsToolScheduleText.noSchedules))
+        }
+        var tasks: [AgentScheduledTask] = []
+        if let session = ULID(writtenAs: sessionId) {
+            tasks = await context.runner.registry.schedules.tasks(ofSession: session)
+        }
+        return .success(
+            AgentsToolScheduleText.listing(of: tasks, whenEmpty: AgentsToolScheduleText.noSchedules(ofSession: sessionId)))
     }
 }
 
-/// Shows one scheduled agent (`get schedule`).
+/// Shows one scheduled agent (`show schedule`). The verb alias `get` gives
+/// `show`, thus `get schedule` is this operation too.
 @Generable
-@Operation(verb: "get", noun: "schedule", description: "Show one scheduled agent, with its prompt and its last result.")
-struct GetSchedule {
+@Operation(verb: "show", noun: "schedule", description: "Show one scheduled agent, with its prompt and its last result.")
+struct ShowSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``.
     @Guide(description: "The id of the scheduled agent.")
     var id: String
 }
 
-extension GetSchedule {
+extension ShowSchedule {
     /// Gives the detail of the task `id` of the calling session.
     ///
     /// - Parameter context: The shared context of the tool.
@@ -302,8 +322,7 @@ extension AgentsToolContext {
     func answer(
         forSchedule id: String, _ body: (AgentScheduledTask) async -> AgentsToolAnswer
     ) async -> AgentsToolAnswer {
-        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let taskID = ULID(ulidString: trimmed.uppercased()),
+        guard let taskID = ULID(writtenAs: id),
             let task = await runner.scheduledTask(id: taskID), task.owner == scheduleOwner
         else {
             return .corrective(AgentsToolScheduleText.unknownSchedule(id))

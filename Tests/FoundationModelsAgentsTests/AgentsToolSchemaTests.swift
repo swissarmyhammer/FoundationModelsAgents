@@ -19,7 +19,7 @@ struct AgentsToolSchemaTests {
     private static let opStrings = [
         "list agents", "show agent", "find agents", "start agent", "check agent", "cancel agent", "add agent",
         "edit agent", "remove agent", "enable agent", "disable agent", "list diagnostics", "send agent", "send caller",
-        "schedule agent", "list schedules", "get schedule", "pause schedule", "resume schedule", "start schedule", "cancel schedule"
+        "schedule agent", "list schedules", "show schedule", "pause schedule", "resume schedule", "start schedule", "cancel schedule"
     ]
 
     /// The op strings of a tool with the messaging grant, in tool order.
@@ -101,8 +101,8 @@ struct AgentsToolSchemaTests {
                 "send agent": ["id", "message"],
                 "send caller": ["message"],
                 "schedule agent": ["schedule", "prompt", "agent?", "until?", "count?", "title?", "timeZone?"],
-                "list schedules": [],
-                "get schedule": ["id"],
+                "list schedules": ["sessionId?"],
+                "show schedule": ["id"],
                 "pause schedule": ["id"],
                 "resume schedule": ["id"],
                 "start schedule": ["id"],
@@ -120,7 +120,8 @@ struct AgentsToolSchemaTests {
             Set(properties.keys)
                 == [
                     OperationKeys.opFieldName, "filter", "query", "limit", "name", "prompt", "workingDirectory", "id",
-                    "message", "schedule", "agent", "until", "count", "title", "timeZone", "content", "document", "layer"
+                    "message", "schedule", "agent", "until", "count", "title", "timeZone", "sessionId", "content",
+                    "document", "layer"
                 ])
     }
 

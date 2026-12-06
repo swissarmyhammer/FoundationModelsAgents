@@ -25,8 +25,11 @@ enum AgentsAliases {
     /// The one name of the agent that only `schedule agent` takes.
     static let workerName = "worker"
 
-    /// The other names of the verbs that run work, for the two nouns.
+    /// The other names that the catalog contract does not have, for the two
+    /// nouns: those of the verbs that run work, and `read` and `fetch` for
+    /// `show`.
     private static let sharedVerbs: [String: [String]] = [
+        "show": ["read", "fetch"],
         "start": ["run"],
         "cancel": ["stop"],
     ]
@@ -60,15 +63,9 @@ enum AgentsAliases {
     /// The names of the schedule operations come before the names of the
     /// contract in the aliases of the `id`. Thus a call with `taskID` and a
     /// `name` finds the schedule by its `taskID`.
-    ///
-    /// `show` gives `list`, because the tool has no `show schedule`. The
-    /// resolver reads the verbs of each table for each noun, but an operation
-    /// with the verb as given comes first. Thus `show agent` is the operation
-    /// `show agent`.
     static let schedule: NounAliasTable = {
         var table = NounAliasTable.makeCatalog(singular: "schedule", plural: "schedules")
         table.addVerbs(sharedVerbs)
-        table.addVerbs(["list": ["show"]])
         let scheduleNames = ["scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId"]
         let catalogNames = table.parameters[idParameter, default: []].filter { !scheduleNames.contains($0) }
         table.parameters[idParameter] = scheduleNames + catalogNames

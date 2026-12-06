@@ -1,6 +1,7 @@
 import Foundation
 @testable import FoundationModelsAgents
 import FoundationModelsExtras
+import Operations
 import Testing
 
 /// Pins the alias tables of the nouns `agent` and `schedule`: each alias
@@ -42,6 +43,13 @@ struct AgentsAliasesTests {
     private static let scheduleIDAliases = [
         "scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId", "name", "scheduleName",
         "schedule_id"
+    ]
+
+    /// The forms of `show agents`: the aliases of the verb, the separators,
+    /// no separator, and the reverse order.
+    private static let showAgentsForms = [
+        "show agents", "get agents", "read agents", "fetch agents", "show_agents", "Show-Agents", "showAgents",
+        "getAgents", "agents show", "agentsShow"
     ]
 
     /// The aliases of the layer.
@@ -113,7 +121,7 @@ struct AgentsAliasesTests {
         #expect(answer.hasPrefix("Added the agent `\(Self.id)` to the project layer"), "\(answer)")
     }
 
-    @Test("all gives list, and show gives list schedules, with the singular and the plural of the noun")
+    @Test("all gives list, with the singular and the plural of the noun")
     func listAliases() async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
@@ -124,7 +132,7 @@ struct AgentsAliasesTests {
             #expect(try await fixture.harness.call("\(verb) agent") == agents, "\(verb) agent")
             #expect(try await fixture.harness.call("\(verb) agents") == agents, "\(verb) agents")
         }
-        for verb in ["list", "all", "show"] {
+        for verb in ["list", "all"] {
             #expect(try await fixture.harness.call("\(verb) schedule") == schedules, "\(verb) schedule")
             #expect(try await fixture.harness.call("\(verb) schedules") == schedules, "\(verb) schedules")
         }
@@ -142,15 +150,74 @@ struct AgentsAliasesTests {
         #expect(answer.hasPrefix("id: \(Self.id)\n"), "\(answer)")
     }
 
-    @Test("show and get give show agent, with the singular and the plural of the noun")
-    func showAgentAliases() async throws {
+    @Test(
+        "each verb of a read gives show agent for a call with an id, with the singular and the plural of the noun",
+        arguments: ["show agent", "showAgent", "get agent", "read agent", "fetch agent"] + showAgentsForms)
+    func showWithAnIDGivesTheAgent(op: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        for op in ["show agent", "show agents", "get agent", "get agents"] {
-            let answer = try await fixture.harness.call(op, ["id": Self.id])
-            #expect(answer.hasPrefix("id: \(Self.id)\n"), "\(op): \(answer)")
-        }
+        let byID = try await fixture.harness.call(op, ["id": Self.id])
+        let byName = try await fixture.harness.call(op, ["id": " ", "agentName": Self.id])
+
+        #expect(byID.hasPrefix("id: \(Self.id)\n"), "\(byID)")
+        #expect(byName == byID, "a blank id does not hide its alias")
+    }
+
+    @Test("show agents with no id gives the list", arguments: showAgentsForms)
+    func showAgentsWithNoIDGivesTheList(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+        let list = try await fixture.harness.call("list agents")
+
+        #expect(try await fixture.harness.call(op) == list)
+        #expect(try await fixture.harness.call(op, ["id": ""]) == list, "a blank id is no id")
+        #expect(try await fixture.harness.call(op, ["name": " ", "agent": ""]) == list, "a blank alias is no id")
+        #expect(list.contains(Self.id))
+    }
+
+    @Test("show agents with no id keeps the filter of list agents")
+    func showAgentsKeepsTheFilter() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call("show agents", ["filter": Self.unknownName])
+
+        #expect(answer == AgentsToolText.noAgents)
+    }
+
+    @Test(
+        "show with the singular and no id gives the corrective of the missing id",
+        arguments: ["show agent", "showAgent", "get agent", "show schedule", "showSchedule", "get schedule"])
+    func showWithTheSingularNeedsAnID(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+        let corrective = OperationError.missingRequired(["id"]).description
+
+        #expect(try await fixture.harness.call(op) == corrective)
+        #expect(try await fixture.harness.call(op, ["id": " "]) == corrective, "a blank id is no id")
+    }
+
+    @Test("show alone names two operations, thus it runs none", arguments: ["show", "get"])
+    func showAloneIsUnknown(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(op, ["id": Self.id, "name": Self.otherName])
+
+        #expect(answer.hasPrefix("Unknown operation."), "\(answer)")
+    }
+
+    @Test(
+        "show diagnostics gives list diagnostics",
+        arguments: ["show diagnostics", "show diagnostic", "get diagnostics", "show_diagnostics", "showDiagnostics"])
+    func showDiagnosticsGivesTheList(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(op)
+
+        #expect(answer == "The catalog has no diagnostics.")
     }
 
     @Test("each operation on one agent takes the plural of the noun")
@@ -278,7 +345,7 @@ struct AgentsAliasesTests {
         defer { fixture.delete() }
         let corrective = AgentsToolScheduleText.unknownSchedule(Self.unknownName)
 
-        for verb in ["get", "pause", "resume", "start", "run", "cancel", "stop"] {
+        for verb in ["show", "get", "read", "fetch", "pause", "resume", "start", "run", "cancel", "stop"] {
             for key in ["id"] + Self.scheduleIDAliases {
                 let answer = try await fixture.harness.call("\(verb) schedule", [key: Self.unknownName])
                 #expect(answer == corrective, "\(verb) schedule with \(key)")

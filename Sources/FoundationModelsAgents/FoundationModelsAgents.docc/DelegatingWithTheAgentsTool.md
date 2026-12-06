@@ -27,14 +27,17 @@ operations on agents and on runs. The schedule operations are in
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
 
 The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
-`check`, `all` for `list`, `get` for `show`, `create` and `new` for `add`, `update` and
-`change` for `edit`, and `delete`, `rm` and `del` for `remove`. `show schedules` is the same call as
-`list schedules`. The noun alias is `parent` for `caller`.
+`check`, `all` for `list`, `get`, `read` and `fetch` for `show`, `create` and
+`new` for `add`, `update` and `change` for `edit`, and `delete`, `rm` and `del`
+for `remove`. The noun alias is `parent` for `caller`.
 `send parent` is the same call as `send caller`.
 
 Each operation takes the singular and the plural of its noun: `list agent` is
-the same call as `list agents`, and `show agents` is the same call as
-`show agent`. The `name` of `start agent` and the `id` of `show agent`,
+the same call as `list agents`, and `remove agents` is the same call as
+`remove agent`. `show` is different: `show agents` with no `id` is
+`list agents`, and with an `id` it is `show agent`. `show schedules` follows the
+same rule. A blank `id` is no `id`. `show agent` with no `id` gives a
+corrective. `show diagnostics` is `list diagnostics`. The `name` of `start agent` and the `id` of `show agent`,
 `add agent`, `edit agent`, `remove agent`, `enable agent` and `disable agent`
 have the aliases `agent`, `agentName`, `agentId`, `agentID`, `agentType`,
 `subagent` and `subagentType`. That `id` also has the alias `name`. `layer` has
@@ -366,6 +369,26 @@ the host, a cursor that is too old for the log, or a cursor after the newest
 change gives `RESYNC_REQUIRED`. `agentChanges` and `agentsChanges` name
 `changes`, and `since` names `after`.
 
+The endpoint also gives the scheduled agents (see "Scheduled agents" below):
+
+- `schedules(sessionId:)` gives the schedules of each ``AgentRunner`` over the
+  registry, oldest first, or only those of one session. A runner registers
+  itself with its registry when it is made, and it leaves when the host stops
+  it or releases it.
+- `schedule(id:)` gives one schedule, or `null`. A `Schedule` has the state and
+  the last result that `show schedule` gives, and the `sessionId` of its
+  session.
+- `scheduleCursor` and `scheduleChanges(after:)` give the changes of the
+  schedules, from a change log of their own. A new or restored schedule is in
+  `added`. A pause, a resume, a firing, a result and an end put the id in
+  `changed`. The close of the session and the end of the runner put it in
+  `removed`. A cursor that cannot resume gives `RESYNC_REQUIRED`.
+
+`listSchedules` and `allSchedules` name `schedules`, `getSchedule` and
+`showSchedule` name `schedule`, and `schedulesChanges` names
+`scheduleChanges`. The `id` of `schedule` has the aliases of the `id` of
+`show schedule`.
+
 The model sends no GraphQL text to the tool. The name, the description, and
 the schema of the tool do not change.
 
@@ -608,11 +631,12 @@ The answer shows the normalized schedule, the time zone, the next 3 firings
 and the end. A recurring task with no `until` and no `count` ends after 7 days
 (``AgentScheduledTask/defaultLifetime``).
 
-`list schedules`, `get schedule`, `pause schedule`, `resume schedule`,
+`list schedules`, `show schedule`, `pause schedule`, `resume schedule`,
 `start schedule` (`run schedule` by the verb alias: fire now) and
-`cancel schedule` see only the tasks of the calling session. The `id` of a
-schedule has the aliases `scheduleID`, `taskID`, `jobID`, `schedule`, `task`,
-`name` and `scheduleName`.
+`cancel schedule` work with the tasks of the calling session. `list schedules`
+with a `sessionId` lists the tasks of that session. The `id` of a schedule has
+the aliases `scheduleID`, `taskID`, `jobID`, `schedule`, `task`, `name` and
+`scheduleName`.
 
 Each firing is a child run of the session that made the task, started through
 the runner as a restored child is: the caller is that session, on the mail

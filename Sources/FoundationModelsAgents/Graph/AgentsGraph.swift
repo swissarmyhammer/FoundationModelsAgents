@@ -54,8 +54,24 @@ import GraphQL
 ///   write. An `external` client gets `EXTERNAL_CLIENT_READ_ONLY`. The other
 ///   errors are `NOT_FOUND`, `AGENT_EXISTS` and `AGENT_READ_ONLY`.
 ///
+/// - `Query.schedules(sessionId:)` gives the scheduled agents of each runner
+///   of the registry, oldest first, or only those of one session. Each
+///   ``AgentRunner`` registers itself with its registry when it is made.
+///   `Query.schedule(id:)` gives one scheduled agent, or `null`. A `Schedule`
+///   has the state and the last result that `list schedules` and
+///   `show schedule` of the `agents` tool give, and `sessionId`, the session
+///   that owns it.
+/// - `Query.scheduleCursor` and `Subscription.scheduleChanges(after:)` give
+///   the changes of the schedules, from a change log of their own: one
+///   `ScheduleChange` for each change of a schedule. An added or restored
+///   schedule is in `added`. A pause, a resume, a firing, a result and an end
+///   put the id in `changed`. The close of the session, and the end of its
+///   runner, put the id in `removed`. `schedulesChanges` is an alias of
+///   `scheduleChanges`.
+///
 /// Before the first `load()` of the registry, each query field of the
-/// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``.
+/// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``. The
+/// queries of the schedules do not read the catalog.
 ///
 /// The endpoint is a reference type: the registry makes one endpoint, and
 /// each ``AgentsTool`` over the registry gives that same instance in its
@@ -95,6 +111,9 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// that each call reads.
     private let build: AgentRegistry.CurrentBuild
 
+    /// The schedules of each runner of the registry, and their change log.
+    private let schedules: AgentScheduleDirectory
+
     /// The Graphiti engine of the endpoint.
     private let api: AgentsGraphAPI
 
@@ -129,8 +148,10 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// - Throws: An error of the schema builder.
     init(build: AgentRegistry.CurrentBuild, registry: AgentRegistry) throws {
         self.build = build
+        schedules = registry.schedules
         api = try AgentsGraphAPI(
-            changeLog: build.changeLog, registryReference: AgentsGraphRegistryReference(registry))
+            changeLog: build.changeLog, schedules: registry.schedules,
+            registryReference: AgentsGraphRegistryReference(registry))
     }
 
     /// The schema of the endpoint in SDL.
@@ -155,7 +176,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        let context = await AgentsGraphContext(reading: build, viewer: viewer)
+        let context = await AgentsGraphContext(reading: build, schedules: schedules, viewer: viewer)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)
@@ -163,9 +184,10 @@ public final class AgentsGraph: GraphQLEndpoint {
 
     /// Starts one GraphQL subscription.
     ///
-    /// `changes(after:)` gives one response for each change after the
-    /// cursor. A cursor that the change log cannot resume after gives one
-    /// final response with `RESYNC_REQUIRED`, and the stream then ends.
+    /// `changes(after:)` and `scheduleChanges(after:)` give one response for
+    /// each change after the cursor. A cursor that the change log cannot
+    /// resume after gives one final response with `RESYNC_REQUIRED`, and the
+    /// stream then ends.
     ///
     /// - Parameters:
     ///   - query: The subscription document.
@@ -177,7 +199,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func subscribe(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> AsyncThrowingStream<String, Error> {
-        let context = await AgentsGraphContext(reading: build, viewer: viewer)
+        let context = await AgentsGraphContext(reading: build, schedules: schedules, viewer: viewer)
         return try await api.subscribe(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)
