@@ -206,7 +206,7 @@ enum AgentsToolText {
 
     /// Gives the corrective of `start agent` or `schedule agent` with two
     /// different agents: one in `name` and one in `agent` or another agent
-    /// key (``AgentsTool/agentNameKeys``).
+    /// key (``AgentsAliases/agentNames``).
     ///
     /// - Parameters:
     ///   - first: The first agent that the call names.

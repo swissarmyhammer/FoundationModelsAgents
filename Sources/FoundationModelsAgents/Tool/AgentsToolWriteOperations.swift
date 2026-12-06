@@ -15,9 +15,8 @@ import Operations
     mount: ToolMount(mode: .runToCompletion))
 struct AddAgent {
     /// The id of the new agent: the name of its folder. The other names are
-    /// those of `start agent` (``AgentsTool/agentNameKeys``).
+    /// those of `start agent` (``AgentsAliases/agentNames``).
     @Guide(description: "The name of the agent: the name of its folder.")
-    @OperationParam(aliases: ["agent", "agentName", "agentID", "agentId", "agentType", "subagent", "subagentType"])
     var name: String
 
     /// The full text of the agent document.
@@ -63,9 +62,8 @@ extension AddAgent {
     mount: ToolMount(mode: .runToCompletion))
 struct EditAgent {
     /// The id of the agent. The other names are those of `start agent`
-    /// (``AgentsTool/agentNameKeys``).
+    /// (``AgentsAliases/agentNames``).
     @Guide(description: "The name of the agent: the name of its folder.")
-    @OperationParam(aliases: ["agent", "agentName", "agentID", "agentId", "agentType", "subagent", "subagentType"])
     var name: String
 
     /// The full new text of the document.
@@ -117,9 +115,8 @@ extension EditAgent {
     mount: ToolMount(mode: .runToCompletion))
 struct RemoveAgent {
     /// The id of the agent. The other names are those of `start agent`
-    /// (``AgentsTool/agentNameKeys``).
+    /// (``AgentsAliases/agentNames``).
     @Guide(description: "The name of the agent: the name of its folder.")
-    @OperationParam(aliases: ["agent", "agentName", "agentID", "agentId", "agentType", "subagent", "subagentType"])
     var name: String
 
     /// The layer to write, `user` or `project`, or `nil` for `user`. The

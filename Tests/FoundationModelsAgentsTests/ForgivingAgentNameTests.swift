@@ -101,13 +101,15 @@ struct ForgivingAgentNameTests {
         #expect(await harness.runner.scheduledTasks(owner: nil).isEmpty)
     }
 
-    @Test("the description of a pending start agent call reads the agent key too")
-    func callDescriptionReadsAgent() async throws {
+    @Test(
+        "the description of a pending start agent call reads each form of the agent key",
+        arguments: ["agent", "agent_name", "Agent-Name"])
+    func callDescriptionReadsAgent(_ key: String) async throws {
         let harness = try await Self.harness()
         defer { try? harness.delete() }
 
         let description = harness.tool.callDescription(
-            for: GeneratedContent(properties: ["op": "start agent", "agent": Self.agent, "prompt": Self.prompt]))
+            for: GeneratedContent(properties: ["op": "start agent", key: Self.agent, "prompt": Self.prompt]))
 
         #expect(description == AgentsToolText.callDescription(agent: Self.agent, prompt: Self.prompt))
     }

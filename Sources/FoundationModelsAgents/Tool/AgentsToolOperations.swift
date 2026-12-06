@@ -118,9 +118,8 @@ extension FindAgents {
 struct StartAgent {
     /// The name of the agent to start. The other names are those of the
     /// agent field of `schedule agent` and of other agent tools, thus a model
-    /// that mixes them still starts the agent (``AgentsTool/agentNameKeys``).
+    /// that mixes them still starts the agent (``AgentsAliases/agentNames``).
     @Guide(description: "The name of the agent to start.")
-    @OperationParam(aliases: ["agent", "agentName", "agentID", "agentId", "agentType", "subagent", "subagentType"])
     var name: String
 
     /// The full task for the agent.

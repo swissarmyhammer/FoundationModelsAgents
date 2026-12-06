@@ -23,9 +23,17 @@ operations on agents and on runs. The schedule operations are in
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
 
 The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
-`check`, `show` for `list`, `create` and `new` for `add`, `update` and
+`check`, `all` and `show` for `list`, `create` and `new` for `add`, `update` and
 `change` for `edit`, and `delete`, `rm` and `del` for `remove`. The noun alias is `parent` for `caller`.
 `send parent` is the same call as `send caller`.
+
+Each operation takes the singular and the plural of its noun: `list agent` is
+the same call as `list agents`. The `name` of an agent has the aliases `agent`,
+`agentName`, `agentId`, `agentID`, `agentType`, `subagent` and `subagentType`,
+`layer` has `source` and `target`, and `content` has `text`. The `id` of
+`check agent`, `cancel agent` and `send agent` is the id of a run, and has no
+alias. The `agents` endpoint takes the same aliases for the `id` of an agent
+and for `layer`.
 
 The `workingDirectory` field of `start agent` names the working folder of the
 new run. With no field, the new run works in the folder of its creator, the
@@ -507,7 +515,9 @@ and the end. A recurring task with no `until` and no `count` ends after 7 days
 
 `list schedules`, `get schedule`, `pause schedule`, `resume schedule`,
 `start schedule` (`run schedule` by the verb alias: fire now) and
-`cancel schedule` see only the tasks of the calling session.
+`cancel schedule` see only the tasks of the calling session. The `id` of a
+schedule has the aliases `scheduleID`, `taskID`, `jobID`, `schedule`, `task`,
+`name` and `scheduleName`.
 
 Each firing is a child run of the session that made the task, started through
 the runner as a restored child is: the caller is that session, on the mail

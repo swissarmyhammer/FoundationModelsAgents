@@ -28,9 +28,9 @@ struct ScheduleAgent {
     @OperationParam(aliases: ["task", "message", "instructions", "instruction", "text", "query", "job"])
     var prompt: String
 
-    /// The agent of each firing, or `nil` for the default agent.
+    /// The agent of each firing, or `nil` for the default agent. The other
+    /// names are in ``AgentsAliases/toolNouns``.
     @Guide(description: "Optional. The name of the agent to run. Leave it out to run the default agent.")
-    @OperationParam(aliases: ["name", "agentName", "agentID", "agentId", "subagent", "subagentType", "agentType", "worker"])
     var agent: String?
 
     /// The end of a recurring task, or `nil`.
@@ -138,9 +138,8 @@ extension ListSchedules {
 @Generable
 @Operation(verb: "get", noun: "schedule", description: "Show one scheduled agent, with its prompt and its last result.")
 struct GetSchedule {
-    /// The id of the task.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
     @Guide(description: "The id of the scheduled agent.")
-    @OperationParam(aliases: ["scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId"])
     var id: String
 }
 
@@ -161,9 +160,8 @@ extension GetSchedule {
     verb: "cancel", noun: "schedule",
     description: "Stop a scheduled agent for good. A run that works now goes on.")
 struct CancelSchedule {
-    /// The id of the task.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
     @Guide(description: "The id of the scheduled agent.")
-    @OperationParam(aliases: ["scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId"])
     var id: String
 }
 
@@ -184,9 +182,8 @@ extension CancelSchedule {
 @Generable
 @Operation(verb: "pause", noun: "schedule", description: "Pause a scheduled agent until you resume it.")
 struct PauseSchedule {
-    /// The id of the task.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
     @Guide(description: "The id of the scheduled agent.")
-    @OperationParam(aliases: ["scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId"])
     var id: String
 }
 
@@ -209,9 +206,8 @@ extension PauseSchedule {
     verb: "resume", noun: "schedule",
     description: "Resume a paused scheduled agent. The firings of the pause do not run.")
 struct ResumeSchedule {
-    /// The id of the task.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
     @Guide(description: "The id of the scheduled agent.")
-    @OperationParam(aliases: ["scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId"])
     var id: String
 }
 
@@ -235,9 +231,8 @@ extension ResumeSchedule {
     verb: "start", noun: "schedule",
     description: "Run a scheduled agent now, one time. Its schedule does not change.")
 struct StartSchedule {
-    /// The id of the task.
+    /// The id of the task. The other names are in ``AgentsAliases/schedule``.
     @Guide(description: "The id of the scheduled agent.")
-    @OperationParam(aliases: ["scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId"])
     var id: String
 }
 

@@ -1,0 +1,434 @@
+import Foundation
+@testable import FoundationModelsAgents
+import FoundationModelsExtras
+import Testing
+
+/// Pins the alias tables of the nouns `agent` and `schedule`: each alias
+/// resolves in the `agents` tool and in the `agents` endpoint (D250, D251).
+///
+/// Each expected name is a literal of this suite, not a read of
+/// `AgentsAliases`. Thus a name that a table loses fails a case here.
+@Suite("Agents aliases")
+struct AgentsAliasesTests {
+    // MARK: - Constants
+
+    /// The id of the agent that the tests read and write.
+    private static let id = AgentFolderFixture.helperID
+
+    /// A name that no agent and no run has.
+    private static let unknownName = "nobody"
+
+    /// A second name that no agent has.
+    private static let otherName = "somebody"
+
+    /// The display name that a call gives in `name`. It is not a valid id.
+    private static let displayName = AgentFolderFixture.displayName
+
+    /// The prompt of a call. No test starts a run.
+    private static let prompt = "aliases: review the change"
+
+    /// The text of a valid `AGENT.md` of ``id``.
+    private static let agentText = AgentFolderFixture.agentText(name: id)
+
+    /// The aliases of the id of an agent, in the tool and in each input of
+    /// the endpoint. `name` is not in the list: it is the display name in
+    /// two inputs.
+    private static let agentIDAliases = [
+        "agent", "agentName", "agentID", "agentId", "agentType", "subagent", "subagentType", "agent_name",
+        "subagent_type"
+    ]
+
+    /// The aliases of the id of a schedule.
+    private static let scheduleIDAliases = [
+        "scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId", "name", "scheduleName",
+        "schedule_id"
+    ]
+
+    /// The aliases of the layer.
+    private static let layerAliases = ["source", "target"]
+
+    // MARK: - The tool: agents
+
+    @Test("add, edit and remove agent take each name of the id", arguments: ["name"] + agentIDAliases)
+    func writeOperationsTakeEachIDName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let added = try await fixture.harness.call("add agent", [key: Self.id, "content": Self.agentText])
+        let edited = try await fixture.harness.call("edit agent", [key: Self.id, "content": Self.agentText])
+        let removed = try await fixture.harness.call("remove agent", [key: Self.id])
+
+        #expect(added.hasPrefix("Added the agent `\(Self.id)`"), "\(added)")
+        #expect(edited.hasPrefix("Edited the agent `\(Self.id)`"), "\(edited)")
+        #expect(removed.hasPrefix("Removed the agent `\(Self.id)`"), "\(removed)")
+    }
+
+    @Test("start agent and schedule agent take each name of the id")
+    func startAndScheduleTakeEachIDName() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        let corrective = AgentsToolText.unknownAgent(Self.unknownName, available: [])
+
+        for key in ["name"] + Self.agentIDAliases {
+            let started = try await fixture.harness.call("start agent", [key: Self.unknownName, "prompt": Self.prompt])
+            let scheduled = try await fixture.harness.call(
+                "schedule agent", [key: Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
+
+            #expect(started == corrective, "start agent with \(key)")
+            #expect(scheduled == corrective, "schedule agent with \(key)")
+        }
+    }
+
+    @Test("schedule agent takes worker for its agent")
+    func scheduleAgentTakesWorker() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            "schedule agent", ["worker": Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
+
+        #expect(answer == AgentsToolText.unknownAgent(Self.unknownName, available: []))
+    }
+
+    @Test("a write operation takes source and target for layer, and text for content", arguments: layerAliases)
+    func writeOperationTakesTheLayerAndContentAliases(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            "add agent", ["name": Self.id, "text": Self.agentText, key: AgentWriteLayer.project.rawValue])
+
+        #expect(answer.hasPrefix("Added the agent `\(Self.id)` to the project layer"), "\(answer)")
+    }
+
+    @Test("all and show give list, with the singular and the plural of the noun")
+    func listAliases() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+        let agents = try await fixture.harness.call("list agents")
+        let schedules = try await fixture.harness.call("list schedules")
+
+        for verb in ["list", "all", "show"] {
+            #expect(try await fixture.harness.call("\(verb) agent") == agents, "\(verb) agent")
+            #expect(try await fixture.harness.call("\(verb) agents") == agents, "\(verb) agents")
+            #expect(try await fixture.harness.call("\(verb) schedule") == schedules, "\(verb) schedule")
+            #expect(try await fixture.harness.call("\(verb) schedules") == schedules, "\(verb) schedules")
+        }
+        #expect(agents.contains(Self.id))
+        #expect(schedules == AgentsToolScheduleText.noSchedules)
+    }
+
+    @Test("each operation on one agent takes the plural of the noun")
+    func agentOperationsTakeThePlural() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        let unknownRun = AgentsToolText.unknownRun(Self.unknownName, ids: [])
+        let unknownAgent = AgentsToolText.unknownAgent(Self.unknownName, available: [])
+        let harness = fixture.harness
+
+        let added = try await harness.call("add agents", ["name": Self.id, "content": Self.agentText])
+        let edited = try await harness.call("edit agents", ["name": Self.id, "content": Self.agentText])
+        let removed = try await harness.call("remove agents", ["name": Self.id])
+        let started = try await harness.call("start agents", ["name": Self.unknownName, "prompt": Self.prompt])
+        let scheduled = try await harness.call(
+            "schedule agents", ["name": Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
+        let checked = try await harness.call("check agents", ["id": Self.unknownName])
+        let cancelled = try await harness.call("cancel agents", ["id": Self.unknownName])
+        let sent = try await harness.call("send agents", ["id": Self.unknownName, "message": Self.prompt])
+
+        #expect(added.hasPrefix("Added"), "\(added)")
+        #expect(edited.hasPrefix("Edited"), "\(edited)")
+        #expect(removed.hasPrefix("Removed"), "\(removed)")
+        #expect([started, scheduled] == [unknownAgent, unknownAgent])
+        #expect([checked, cancelled, sent] == [unknownRun, unknownRun, unknownRun])
+    }
+
+    @Test("an op with the plural noun that names two agents is refused, and writes nothing")
+    func pluralOperationWithTwoAgentsIsRefused() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call("remove agents", ["name": Self.id, "agent": Self.otherName])
+
+        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName))
+        #expect(fixture.harness.runHarness.registry.catalog().definition(named: Self.id) != nil)
+    }
+
+    @Test("schedule agent with a worker and a different agent is refused", arguments: ["name", "agent"])
+    func scheduleAgentWithTwoAgentsIsRefused(_ key: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            "schedule agent",
+            [key: Self.id, "worker": Self.otherName, "schedule": "every 10 minutes", "prompt": Self.prompt])
+
+        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName))
+        #expect(try await fixture.harness.call("list schedules") == AgentsToolScheduleText.noSchedules)
+    }
+
+    @Test("list agents takes no agent, thus two agent names do not stop it")
+    func listAgentsIgnoresAgentNames() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            "list agents", ["name": Self.unknownName, "agent": Self.otherName])
+
+        #expect(answer == (try await fixture.harness.call("list agents")))
+    }
+
+    // MARK: - The tool: the id of a run
+
+    @Test("the names of an agent are not the id of a run", arguments: ["name"] + agentIDAliases)
+    func agentNamesAreNotARunID(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let checked = try await fixture.harness.call("check agent", [key: Self.unknownName])
+        let cancelled = try await fixture.harness.call("cancel agent", [key: Self.unknownName])
+        let sent = try await fixture.harness.call("send agent", [key: Self.unknownName, "message": Self.prompt])
+
+        #expect(checked == AgentsToolText.noRuns)
+        #expect(cancelled.contains("Missing required parameter(s): id."), "\(cancelled)")
+        #expect(sent.contains("Missing required parameter(s): id."), "\(sent)")
+    }
+
+    // MARK: - The tool: schedules
+
+    @Test("each operation on one schedule takes each name of the id, and the plural of the noun")
+    func scheduleOperationsTakeEachIDName() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        let corrective = AgentsToolScheduleText.unknownSchedule(Self.unknownName)
+
+        for verb in ["get", "pause", "resume", "start", "run", "cancel", "stop"] {
+            for key in ["id"] + Self.scheduleIDAliases {
+                let answer = try await fixture.harness.call("\(verb) schedule", [key: Self.unknownName])
+                #expect(answer == corrective, "\(verb) schedule with \(key)")
+            }
+            let plural = try await fixture.harness.call("\(verb) schedules", ["id": Self.unknownName])
+            #expect(plural == corrective, "\(verb) schedules")
+        }
+    }
+
+    @Test("a name does not hide the taskID of a schedule")
+    func taskIDComesBeforeName() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            "get schedule", ["name": Self.otherName, "taskID": Self.unknownName])
+
+        #expect(answer == AgentsToolScheduleText.unknownSchedule(Self.unknownName))
+    }
+
+    // MARK: - The endpoint: root fields
+
+    /// Each alias of `agents` gives the list.
+    @Test(arguments: ["listAgents", "allAgents", "findAgents"])
+    func aliasOfAgentsGivesTheList(_ alias: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run("{ \(alias) { id } }")
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.objects(alias).map { $0["id"] as? String } == [Self.id])
+    }
+
+    /// Each alias of `agent` gives one agent.
+    @Test(arguments: ["getAgent", "showAgent", "findAgent"])
+    func aliasOfAgentGivesOneAgent(_ alias: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run("{ \(alias)(id: \"\(Self.id)\") { id } }")
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.object(alias)["id"] as? String == Self.id)
+    }
+
+    /// `listDiagnostics` gives the diagnostics.
+    @Test func listDiagnosticsGivesTheDiagnostics() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run("{ listDiagnostics { code } }")
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.objects("listDiagnostics").isEmpty)
+    }
+
+    /// `createAgent`, `editAgent` and `deleteAgent` give the three mutations.
+    @Test func aliasesOfTheMutationsWrite() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        for (alias, fields) in [
+            ("createAgent", ", description: \"\(AgentFolderFixture.description)\""), ("editAgent", ""),
+            ("deleteAgent", "")
+        ] {
+            let reply = try await fixture.run("mutation { \(alias)(input: {id: \"\(Self.id)\"\(fields)}) { id } }")
+
+            #expect(reply.codes.isEmpty, "\(reply.text)")
+            #expect(try reply.object(alias)["id"] as? String == Self.id)
+        }
+    }
+
+    // MARK: - The endpoint: arguments and input fields
+
+    /// `agent(id:)` takes each name of the id, and `name`.
+    @Test(arguments: ["name"] + agentIDAliases)
+    func agentQueryTakesEachIDName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run("{ agent(\(key): \"\(Self.id)\") { id } }")
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.object("agent")["id"] as? String == Self.id)
+    }
+
+    /// Each input takes each name of the id.
+    @Test(arguments: agentIDAliases)
+    func inputsTakeEachIDName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        for (mutation, fields) in [
+            ("addAgent", ", description: \"\(AgentFolderFixture.description)\""), ("updateAgent", ""),
+            ("removeAgent", "")
+        ] {
+            let reply = try await fixture.run("mutation { \(mutation)(input: {\(key): \"\(Self.id)\"\(fields)}) { id } }")
+
+            #expect(reply.codes.isEmpty, "\(reply.text)")
+            #expect(try reply.object(mutation)["id"] as? String == Self.id)
+        }
+    }
+
+    /// The input of `removeAgent` has no display name, thus it takes `name`
+    /// for the id.
+    @Test func removeAgentTakesName() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run("mutation { removeAgent(input: {name: \"\(Self.id)\"}) { id } }")
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.object("removeAgent")["id"] as? String == Self.id)
+    }
+
+    /// `name` is the display name in the input of `updateAgent`, next to an
+    /// alias of the id.
+    @Test func nameIsTheDisplayNameInUpdateAgent() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        try fixture.user.write(Self.agentText, at: AgentDocumentPath.documentName)
+        try await fixture.harness.runHarness.registry.reload()
+
+        let reply = try await fixture.run(
+            """
+            mutation { updateAgent(input: {agentName: "\(AgentFolderFixture.defaultAgentID)", \
+            name: "\(Self.displayName)"}) { id name } }
+            """)
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(try reply.object("updateAgent")["id"] as? String == AgentFolderFixture.defaultAgentID)
+        #expect(try reply.object("updateAgent")["name"] as? String == Self.displayName)
+    }
+
+    /// `name` is not an alias of `id` in the inputs that have a display name.
+    @Test(arguments: [("AddAgentInput", "Mutation.addAgent"), ("UpdateAgentInput", "Mutation.updateAgent")])
+    func nameIsNotAnIDWhereItIsTheDisplayName(type: String, coordinate: String) {
+        let aliases = AgentsGraph.rules.aliases.aliases(of: "id", in: .inputField(type: type, coordinate: coordinate))
+
+        #expect(!aliases.contains("name"))
+    }
+
+    /// The input of a mutation takes `source` and `target` for `layer`.
+    @Test(arguments: layerAliases)
+    func inputTakesTheLayerAliases(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run(
+            """
+            mutation { addAgent(input: {id: "\(Self.id)", description: "\(AgentFolderFixture.description)", \
+            \(key): PROJECT}) { layer { name } } }
+            """)
+        let layer = try #require(try reply.object("addAgent")["layer"] as? [String: Any])
+
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(layer["name"] as? String == "PROJECT")
+    }
+
+    // MARK: - The endpoint: the fields of the agents
+
+    /// `changes` has only the aliases of the agents, and takes `since` for
+    /// `after`. The suite `AgentsGraphChangesTests` runs the subscription.
+    @Test func changesHasOnlyTheAliasesOfTheAgents() {
+        let aliases = AgentsGraph.rules.aliases
+
+        #expect(aliases.aliases(of: "changes", in: .selection(type: "Subscription")) == ["agentChanges", "agentsChanges"])
+        #expect(aliases.aliases(of: "after", in: .argument(coordinate: "Subscription.changes")) == ["since"])
+    }
+
+    /// The table of the schedules adds no alias to a field of the agents.
+    @Test(arguments: ["Query.diagnostics", "Query.cursor", "Subscription.changes"])
+    func schedulesAddNoNameToTheFieldsOfTheAgents(_ coordinate: String) {
+        let aliases = AgentsGraph.rules.aliases.aliases(of: "id", in: .argument(coordinate: coordinate))
+
+        #expect(Set(aliases).isDisjoint(with: Self.scheduleIDAliases))
+    }
+}
+
+/// An `agents` tool and the endpoint of its registry, over a
+/// `user < project` stack in temporary folders.
+private struct ToolFixture {
+    /// The user layer.
+    let user: TemporaryLayer
+
+    /// The project layer.
+    let project: TemporaryLayer
+
+    /// The tool and its runner.
+    let harness: AgentsToolHarness
+
+    /// Makes the two layers, and a tool over a loaded registry of them. The
+    /// registry does not watch its layers.
+    ///
+    /// - Parameter ids: The ids of the agents of the user layer. The default
+    ///   is none.
+    /// - Returns: The fixture. The test deletes it.
+    /// - Throws: The error of the file system, or of the harness.
+    static func make(holding ids: [String] = []) async throws -> ToolFixture {
+        let user = try AgentsGraphTests.makeLayer(ids: ids)
+        let project = try TemporaryLayer.makeEmpty()
+        do {
+            let harness = try await AgentsToolHarness.make(
+                registry: AgentRegistry(layers: [user.userLayer, project.layer], watch: false))
+            return ToolFixture(user: user, project: project, harness: harness)
+        } catch {
+            try? user.delete()
+            try? project.delete()
+            throw error
+        }
+    }
+
+    /// Runs one document against the endpoint of the registry of the tool.
+    ///
+    /// - Parameter document: The GraphQL document.
+    /// - Returns: The parsed response.
+    /// - Throws: The fault of the endpoint.
+    func run(_ document: String) async throws -> GraphQLReply {
+        try await AgentsGraphFixture.run(document, on: try harness.runHarness.registry.agentsGraph())
+    }
+
+    /// Deletes the folders of the fixture.
+    func delete() {
+        try? harness.delete()
+        try? user.delete()
+        try? project.delete()
+    }
+}

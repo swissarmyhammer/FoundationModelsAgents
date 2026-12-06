@@ -197,7 +197,7 @@ public struct AgentsTool: Tool {
             context: context,
             operations: operations(of: context.grant),
             resolver: OperationResolver(
-                verbAliases: verbAliases, nounAliases: nounAliases, inferOp: resolverProposal(of:))
+                nouns: AgentsAliases.toolNouns, nounAliases: nounAliases, inferOp: resolverProposal(of:))
         )
         return try AgentsTool(
             operationTool: operationTool, context: context, notices: notices,
@@ -243,26 +243,8 @@ public struct AgentsTool: Tool {
         }
     }
 
-    /// The verb aliases of the tool: `stop` → `cancel`, `run` → `start`,
-    /// `status` → `check`, `show` → `list`, `remove`, `delete`, `rm` and
-    /// `del` → `remove`, `update` and `change` → `edit`. The resolver puts
-    /// them over its default aliases, thus `show` gives `list`, not the
-    /// default `get`, and `remove` gives `remove`, not the default `delete`.
-    /// `create` and `new` → `add` come from the default aliases.
-    static let verbAliases: [String: String] = [
-        "stop": CancelAgent.verb,
-        "run": StartAgent.verb,
-        "status": CheckAgent.verb,
-        "show": ListAgents.verb,
-        "remove": RemoveAgent.verb,
-        "delete": RemoveAgent.verb,
-        "rm": RemoveAgent.verb,
-        "del": RemoveAgent.verb,
-        "update": EditAgent.verb,
-        "change": EditAgent.verb
-    ]
-
-    /// The noun aliases of the tool: `parent` → `caller`. Thus
+    /// The noun aliases of the tool that no table of
+    /// ``AgentsAliases/toolNouns`` gives: `parent` → `caller`. Thus
     /// `send parent` gives `send caller`.
     static let nounAliases: [String: String] = [
         "parent": SendCaller.noun
@@ -295,18 +277,36 @@ public struct AgentsTool: Tool {
         return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
     }
 
-    /// The keys that name the agent of `start agent`, `schedule agent`, and
-    /// the write operations: the field of each op and the aliases of each. Each is compared with
-    /// case, `_` and `-` removed, as the resolver of the operations compares
-    /// keys.
-    static let agentNameKeys = [
-        "name", "agent", "agentName", "agentID", "agentType", "subagent", "subagentType"
-    ]
+    /// The verbs of the operations on all the agents, `list agents` and
+    /// `find agents`, with the aliases of `list`. These operations take no
+    /// agent.
+    private static let allAgentsVerbs = Set(
+        [FindAgents.verb, ListAgents.verb] + AgentsAliases.agent.verbs[ListAgents.verb, default: []])
 
-    /// Gives the corrective for a call of an `… agent` op that names two
+    /// Tells whether the names of the agent in a call of `op` must agree.
+    ///
+    /// The resolver accepts the singular and the plural of the noun, thus
+    /// `start agents` takes an agent too. `list agents` and `find agents` do
+    /// not.
+    ///
+    /// - Parameter op: The op of the payload.
+    /// - Returns: `true` when the op ends with the singular of the noun, or
+    ///   with its plural after a verb that is not in ``allAgentsVerbs``.
+    private static func takesAgent(_ op: String) -> Bool {
+        let words = op.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        guard let verb = words.first, let noun = words.last else { return false }
+        return noun == AgentsAliases.agent.singular
+            || (noun == AgentsAliases.agent.plural && !allAgentsVerbs.contains(verb))
+    }
+
+    /// Gives the corrective for a call of an op on one agent that names two
     /// different agents, for example `name` and `agent`. The resolver of the
     /// operations takes the canonical key and drops the alias, thus without
     /// this check the call would run the agent that the model did not mean.
+    ///
+    /// The keys are ``AgentsAliases/agentNames``, and for `schedule agent`
+    /// also ``AgentsAliases/workerName``. Each is compared with case, `_` and
+    /// `-` removed, as the resolver of the operations compares keys.
     ///
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The corrective, or `nil` when the call names at most one
@@ -314,14 +314,15 @@ public struct AgentsTool: Tool {
     static func agentNameConflict(in arguments: GeneratedContent) -> String? {
         guard case .structure(let properties, _) = arguments.kind,
             let op = explicitOp(of: properties) ?? inferredOp(of: arguments),
-            op.split(whereSeparator: \.isWhitespace).last?.lowercased() == StartAgent.noun
+            takesAgent(op)
         else {
             return nil
         }
         let valuesByKey = Dictionary(
             properties.map { (normalizedKey($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+        let isSchedule = op.lowercased().contains(ScheduleAgent.verb)
         var names: [String] = []
-        for key in agentNameKeys {
+        for key in AgentsAliases.agentNames + (isSchedule ? [AgentsAliases.workerName] : []) {
             guard case .string(let text)? = valuesByKey[normalizedKey(key)]?.kind else { continue }
             let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !name.isEmpty, !names.contains(name) {
@@ -334,7 +335,8 @@ public struct AgentsTool: Tool {
 
     /// The keys of `start agent`: its fields and the aliases of its agent
     /// field, normalized (``normalizedKey(_:)``).
-    private static let startAgentKeys = Set((agentNameKeys + ["prompt", "workingDirectory"]).map(normalizedKey))
+    private static let startAgentKeys = Set(
+        (AgentsAliases.agentNames + ["prompt", "workingDirectory"]).map(normalizedKey))
 
     /// Gives the op of a payload with no `op` whose fields fit one op alone:
     /// `start agent` for a `prompt` and an agent name, with no field that
@@ -351,7 +353,7 @@ public struct AgentsTool: Tool {
         }
         let keys = Set(properties.keys.map(normalizedKey))
         guard keys.isSubset(of: startAgentKeys), keys.contains(normalizedKey("prompt")),
-            !keys.isDisjoint(with: agentNameKeys.map(normalizedKey))
+            !keys.isDisjoint(with: AgentsAliases.agentNames.map(normalizedKey))
         else {
             return nil
         }
@@ -436,23 +438,28 @@ extension AgentsTool: BackgroundTool {
     ///   `nil` for each other call, which is then named by its op.
     public func callDescription(for arguments: GeneratedContent) -> String? {
         guard mount(for: arguments)?.mode == .background,
-            let name = Self.agentNameKeys.lazy.compactMap({ Self.string($0, of: arguments) }).first
+            let name = AgentsAliases.agentNames.lazy.compactMap({ Self.string($0, of: arguments) }).first
         else {
             return nil
         }
         return AgentsToolText.callDescription(agent: name, prompt: Self.string("prompt", of: arguments) ?? "")
     }
 
-    /// The string field `field` of `arguments`, or `nil`.
+    /// The string field `field` of `arguments`, or `nil`. The key is compared
+    /// with case, `_` and `-` removed, as the resolver of the operations
+    /// compares keys. A key that is equal to `field` comes first.
     ///
     /// - Parameters:
     ///   - field: The name of the field.
     ///   - arguments: The payload of the model.
     /// - Returns: The value, when it is a string.
     private static func string(_ field: String, of arguments: GeneratedContent) -> String? {
-        guard case .structure(let properties, _) = arguments.kind,
-            case .string(let value)? = properties[field]?.kind
-        else {
+        guard case .structure(let properties, _) = arguments.kind else {
+            return nil
+        }
+        let property =
+            properties[field] ?? properties.first { key, _ in normalizedKey(key) == normalizedKey(field) }?.value
+        guard case .string(let value)? = property?.kind else {
             return nil
         }
         return value

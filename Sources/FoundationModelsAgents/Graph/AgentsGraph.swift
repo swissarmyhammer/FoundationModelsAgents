@@ -60,29 +60,15 @@ public final class AgentsGraph: GraphQLEndpoint {
     public static let endpointName = "agents"
 
     /// The other names that a call can write for the names of the schema
-    /// (D86).
+    /// (D86): the alias tables that the `agents` tool reads too
+    /// (``AgentsAliases``).
     ///
     /// The standard query verb `find` gives the plural field, thus
     /// `findAgent` would give `agents`. The rules leave `find` out of the
-    /// query verbs, and the alias tables give `findAgent` to `agent` and
-    /// `findAgents` to `agents`. The subscription takes the noun forms
-    /// `agentChanges` and `agentsChanges`, and its cursor takes `since`.
+    /// query verbs, and the table of the agents gives `findAgent` to `agent`
+    /// and `findAgents` to `agents`.
     static let rules = GraphQLNameRules(
-        aliases: GraphQLAliasTable(
-            inEachInput: ["id": ["name", "agentName"]],
-            byType: [
-                "Query": [
-                    "agents": ["listAgents", "allAgents", "findAgents"],
-                    "agent": ["getAgent", "findAgent"],
-                ],
-                "Subscription": [
-                    "changes": ["agentChanges", "agentsChanges"]
-                ],
-            ],
-            byField: [
-                "Query.agent": ["id": ["name", "agentName"]],
-                "Subscription.changes": ["after": ["since"]],
-            ]),
+        nouns: AgentsAliases.endpointNouns,
         queryVerbs: GraphQLNameRules.standardQueryVerbs.filter { verb, _ in verb != "find" }
     )
 
