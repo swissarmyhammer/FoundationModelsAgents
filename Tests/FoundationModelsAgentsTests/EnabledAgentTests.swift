@@ -210,7 +210,7 @@ struct EnabledAgentTests {
 
         #expect(started == refusal)
         #expect(scheduled == refusal)
-        #expect(refusal.contains("enabled: true"))
+        #expect(refusal.contains("use the op \"enable agent\""))
         await #expect(throws: AgentRunnerError.disabledAgent(name: Self.offAgent)) {
             try await harness.runner.start(Self.offAgent, prompt: "check the text")
         }

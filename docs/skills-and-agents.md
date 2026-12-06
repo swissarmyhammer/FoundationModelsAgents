@@ -53,7 +53,7 @@ started has a caller, thus it gets an `agents` tool with `send agent` and
 run has no caller, and with no `Agent` entry it gets no `agents` tool.
 `disallowedTools: Agent` removes the tool in each case. A run with an
 `Agent` entry under the depth limit gets each operation, also `add agent`,
-`edit agent`, and `remove agent`, thus it can write agents. The table of the
+`edit agent`, `remove agent`, `enable agent`, and `disable agent`, thus it can write agents. The table of the
 operations of the tool of a run is in
 [DelegatingWithTheAgentsTool.md](../Sources/FoundationModelsAgents/FoundationModelsAgents.docc/DelegatingWithTheAgentsTool.md).
 

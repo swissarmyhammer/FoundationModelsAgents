@@ -211,10 +211,10 @@ for await catalog in agents.onReload {
 
 ### Writes of the agents tool
 
-The `add agent`, `edit agent`, and `remove agent` operations of the `agents`
-tool write into the local layers of the registry: the user layer or the
+The `add agent`, `edit agent`, `remove agent`, `enable agent`, and
+`disable agent` operations of the `agents` tool write into the local layers of the registry: the user layer or the
 project layer (``AgentWriteLayer``). With no `layer`, an add writes the user
-layer, and an edit or a remove writes the highest of the two layers that holds
+layer, and each other write goes to the highest of the two layers that holds
 the agent. A
 `.defaults` layer and a marketplace layer are read-only. The registry
 reloads after each write, thus the next `catalog()` holds the change, and
@@ -242,7 +242,7 @@ An agent whose winning copy has `enabled: false` is off. It is in
 ``AgentCatalog/definitions`` with ``AgentDefinition/isEnabled`` `false`, and
 `list agents` shows it with `(enabled: false)`. It is not in `find agents` or in
 the slash commands, and `start agent` and `schedule agent` give an error that
-tells how to turn it on. ``AgentCatalog/defaultAgent`` is `nil` when the default
+tells the model to turn it on with `enable agent`. ``AgentCatalog/defaultAgent`` is `nil` when the default
 agent is off. One `advisory` diagnostic tells that the agent is turned off.
 `FrontmatterEnablement` of FoundationModelsExtras reads the key: a value that is
 not `true` or `false` also turns the agent off, and a `warning` gives the

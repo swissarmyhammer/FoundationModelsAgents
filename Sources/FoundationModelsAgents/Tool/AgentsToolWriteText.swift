@@ -2,10 +2,11 @@ import Foundation
 import FoundationModelsExtras
 
 /// The answers of the write operations of the `agents` tool: `add agent`,
-/// `edit agent` and `remove agent`.
+/// `edit agent`, `remove agent`, `enable agent` and `disable agent`.
 ///
-/// The words of the first sentence are the same as the write operations of
-/// the `skills` tool (SK-6), with `agent` in place of `skill`.
+/// The words of the first sentence of an add, an edit and a remove are the
+/// same as the write operations of the `skills` tool (SK-6), with `agent` in
+/// place of `skill`.
 enum AgentsToolWriteText {
     /// The first sentence of a successful write: what the write did, to
     /// which agent, in which layer, and each file or folder that changed.
@@ -18,6 +19,12 @@ enum AgentsToolWriteText {
 
         /// The sentence of `remove agent`.
         static let removed = Sentence(action: "Removed", preposition: "from")
+
+        /// The sentence of `enable agent`.
+        static let enabled = Sentence(action: "Enabled", preposition: "in")
+
+        /// The sentence of `disable agent`.
+        static let disabled = Sentence(action: "Disabled", preposition: "in")
 
         /// The first word of the sentence: what the write did.
         let action: String
@@ -47,6 +54,17 @@ enum AgentsToolWriteText {
     /// The answer part of a write that does not change the catalog content
     /// of the agent.
     static let catalogUnchanged = "The catalog did not change."
+
+    /// Gives the answer of `enable agent` or `disable agent` for an agent
+    /// that already has the state. The call wrote no file.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - isEnabled: `true` when the agent is on.
+    /// - Returns: The text.
+    static func alreadySwitched(_ id: String, isEnabled: Bool) -> String {
+        "The agent `\(id)` is already \(isEnabled ? "on" : "off"). No file changed."
+    }
 
     /// Gives the corrective for a `layer` value that is not a write layer.
     ///

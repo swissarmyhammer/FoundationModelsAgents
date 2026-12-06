@@ -114,7 +114,7 @@ struct DocumentationTests {
     /// The operations of the `agents` tool, in tool order.
     private static let toolOperations = [
         "list agents", "show agent", "find agents", "start agent", "check agent", "cancel agent", "add agent",
-        "edit agent", "remove agent", "list diagnostics", "send agent", "send caller"
+        "edit agent", "remove agent", "enable agent", "disable agent", "list diagnostics", "send agent", "send caller"
     ]
 
     /// The rule of the mount of `start agent`.

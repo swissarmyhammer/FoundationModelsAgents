@@ -46,7 +46,9 @@ import GraphQL
 ///   `edit agent` and `remove agent` operations of the `agents` tool, and then
 ///   the registry reloads, thus `changes` gives one `AgentChange` for it.
 ///   `updateAgent` writes only the fields that the input gives, and each
-///   other key of the frontmatter stays. A mutation that would give the file
+///   other key of the frontmatter stays. Its `enabled` turns an agent on or
+///   off, as `enable agent` and `disable agent` of the tool do. An update
+///   that changes nothing writes no file and gives no change. A mutation that would give the file
 ///   a new finding of the severity `WARNING` or `ERROR` gives `INVALID_AGENT`
 ///   and writes nothing. The agent (no viewer) and a device of the user can
 ///   write. An `external` client gets `EXTERNAL_CLIENT_READ_ONLY`. The other

@@ -49,7 +49,7 @@ struct AgentsToolMountTests {
     private static let startArguments = #"{"op": "start agent", "name": "code-reviewer", "prompt": "\#(childPrompt)"}"#
 
     /// The op strings of the write operations.
-    private static let writeOps = ["add agent", "edit agent", "remove agent"]
+    private static let writeOps = ["add agent", "edit agent", "remove agent", "enable agent", "disable agent"]
 
     /// A completion token of a `start agent` call.
     private static let completionToken = "01M3N00000000000000000TOKN"
@@ -75,7 +75,9 @@ struct AgentsToolMountTests {
         ("remove agent", .runToCompletion),
         ("delete agent", .runToCompletion),
         ("rm agent", .runToCompletion),
-        ("del agent", .runToCompletion)
+        ("del agent", .runToCompletion),
+        ("enable agent", .runToCompletion),
+        ("disable agent", .runToCompletion)
     ]
 
     /// The JSON arguments of a scripted call that names the run `run`.
@@ -88,7 +90,7 @@ struct AgentsToolMountTests {
         #"{"op": "\#(operation)", "id": "\#(run.id)"}"#
     }
 
-    @Test("start agent is background, and list, show, check, cancel, add, edit, and remove agent are synchronous", arguments: modes)
+    @Test("start agent is background, and each other operation on an agent is synchronous", arguments: modes)
     func mountOfEachOperation(_ call: (op: String, mode: ToolMount.Mode)) async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }

@@ -14,15 +14,16 @@ An agent run is a new Router session in the same process. The run gets a task,
 works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
 messages to each other. The caller keeps its own context. A model starts
-agents through one tool, `agents`, with twelve operations on agents and runs:
+agents through one tool, `agents`, with fourteen operations on agents and runs:
 `list agents`, `show agent`, `find agents`, `start agent`, `check agent`, `cancel agent`,
-`add agent`, `edit agent`, `remove agent`, `list diagnostics`, `send agent`,
-and `send caller` (`send parent` is the same call). The tool also has the
-schedule operations.
+`add agent`, `edit agent`, `remove agent`, `enable agent`, `disable agent`,
+`list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
+call). The tool also has the schedule operations.
 `add agent`, `edit agent`, and `remove agent` write an agent folder in the
 user layer or the project layer, and the registry reloads after each write.
 With no `layer`, an add writes the user layer, and an edit or a remove writes
-the project copy first. `show agent` gives the fields and the body of one
+the project copy first. `enable agent` and `disable agent` turn an agent on
+and off. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `find agents` searches the
 descriptions of the agents, and a small model picks the best matches, as the
 `search skill` operation of the `skills` tool does. An agent whose `tools` key

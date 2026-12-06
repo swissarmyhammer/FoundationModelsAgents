@@ -53,7 +53,7 @@ struct ShowAgent {
     /// operation that declares it. Thus this guide names each use of the
     /// field. It is one plain literal, because the `@Operation` macro reads
     /// only a plain literal into the schema.
-    @Guide(description: "For show agent, add agent, edit agent and remove agent: the id of the agent, the name of its folder. For check agent, cancel agent and send agent: the id of the run. With no id, check agent gives each run that you started. For a schedule operation: the id of the scheduled agent.")
+    @Guide(description: "For show agent, add agent, edit agent, remove agent, enable agent and disable agent: the id of the agent, the name of its folder. For check agent, cancel agent and send agent: the id of the run. With no id, check agent gives each run that you started. For a schedule operation: the id of the scheduled agent.")
     @OperationParam(aliases: ["name"])
     var id: String
 }

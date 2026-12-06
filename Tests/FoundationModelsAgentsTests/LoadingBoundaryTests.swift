@@ -192,10 +192,11 @@ struct LoadingBoundaryTests {
         Rule(
             name: "FrontmatterDocument.split",
             reason: "FrontmatterDocumentStack of Extras splits the frontmatter from the body",
-            // The agent mutations of the `agents` endpoint (D190) split the
-            // text that they write, to change some keys and keep the others.
-            // The text comes from the stack of Extras; this is not a load.
-            exemptFiles: ["Sources/FoundationModelsAgents/Graph/AgentsGraphMutations.swift"]),
+            // The writer splits the text that it writes, to change some keys
+            // and keep the others, for the `agents` endpoint (D190) and the
+            // `agents` tool. The text comes from the stack of Extras; this is
+            // not a load.
+            exemptFiles: ["Sources/FoundationModelsAgents/Registry/AgentWriter+Fields.swift"]),
         Rule(
             name: "TemplateEngine",
             reason: "StenciledDotfolderStack of Extras runs each render",

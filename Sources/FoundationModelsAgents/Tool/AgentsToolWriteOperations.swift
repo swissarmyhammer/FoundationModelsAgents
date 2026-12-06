@@ -153,8 +153,8 @@ extension RemoveAgent {
     }
 }
 
-/// The steps that `add agent`, `edit agent` and `remove agent` share: read
-/// the layer, write, reload, and give the answer.
+/// The steps that the write operations share: read the layer, write, reload,
+/// and give the answer.
 struct AgentsToolWrite {
     /// The id of the agent.
     let id: String
@@ -186,13 +186,16 @@ struct AgentsToolWrite {
     ///
     /// - Parameters:
     ///   - context: The shared context of the tool.
+    ///   - nothingToWrite: The answer when the write changed no file. The
+    ///     registry then does not reload. The default is `nil`, for a write
+    ///     that always changes a file.
     ///   - write: The write, with the writer of the registry and the layer.
     ///     It gives each file or folder that it changed.
     /// - Returns: The answer, or a corrective for a bad layer or a refused
     ///   write. A refused write changes no file.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func run(
-        in context: AgentsToolContext,
+        in context: AgentsToolContext, nothingToWrite: String? = nil,
         _ write: (AgentWriter, AgentWriteLayer) throws(AgentWriterError) -> [URL]
     ) async throws -> AgentsToolAnswer {
         let registry = context.runner.registry
@@ -214,6 +217,9 @@ struct AgentsToolWrite {
             changed = try write(writer, layer)
         } catch {
             return .corrective(error.message)
+        }
+        if changed.isEmpty, let nothingToWrite {
+            return .success(nothingToWrite)
         }
         try await registry.reload()
         let after = registry.catalog()

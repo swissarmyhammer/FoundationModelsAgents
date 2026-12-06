@@ -58,6 +58,8 @@ extension AgentsGraphAPI {
             InputField("model", at: \.model).description("The new model key. Omit it for no change.")
             InputField("color", at: \.color).description("The new color key. Omit it for no change.")
             InputField("background", at: \.background).description("The new background key. Omit it for no change.")
+            InputField("enabled", at: \.enabled)
+                .description("The new enabled key: false disables the agent. Omit it for no change.")
             InputField("body", at: \.body).description("The new Markdown body. Omit it for no change.")
             InputField("layer", at: \.layer).description(heldLayerDescription)
         }

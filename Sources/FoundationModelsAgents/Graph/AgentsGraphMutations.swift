@@ -2,8 +2,9 @@ import FoundationModelsExtras
 
 // The agent mutations of the `agents` endpoint (D190): `addAgent`,
 // `updateAgent` and `removeAgent`. Each write goes to `AgentWriter`, the same
-// writer as the `add agent`, `edit agent` and `remove agent` operations of the
-// `agents` tool, and then the registry reloads. Thus the `changes`
+// writer as the write operations of the `agents` tool, and then the registry
+// reloads. `enabled` in the input of `updateAgent` turns an agent on or off, as
+// `enable agent` and `disable agent` of the tool do. Thus the `changes`
 // subscription gives one `AgentChange` for each mutation that changes the
 // catalog.
 
@@ -64,6 +65,10 @@ struct UpdateAgentInput: Codable, Sendable {
     /// The new `background` key, or `nil` for no change.
     let background: Bool?
 
+    /// The new `enabled` key, or `nil` for no change. `false` turns the agent
+    /// off.
+    let enabled: Bool?
+
     /// The new Markdown body, or `nil` for no change.
     let body: String?
 
@@ -74,12 +79,8 @@ struct UpdateAgentInput: Codable, Sendable {
     /// The fields that the update writes.
     var fields: AgentFileFields {
         AgentFileFields(
-            name: name, description: description, model: model, color: color, background: background, body: body)
-    }
-
-    /// `true` when the input changes no field.
-    var changesNothing: Bool {
-        name == nil && description == nil && model == nil && color == nil && background == nil && body == nil
+            name: name, description: description, model: model, color: color, background: background,
+            enabled: enabled, body: body)
     }
 }
 
@@ -214,15 +215,17 @@ extension AgentsGraphResolver {
             name: input.name ?? id, description: input.description, model: input.model, color: input.color,
             background: input.background, body: input.body ?? "")
         let text = try AgentFileText.make(fields)
-        try Self.validate(text, of: id, replacing: nil)
         try Self.perform { () throws(AgentWriterError) in
+            try AgentWriter.checkFindings(of: text, id: id, replacing: nil)
             _ = try writer.add(id: id, content: text, layer: layer)
         }
         return try await reloaded(registry, giving: id)
     }
 
     /// Resolves `Mutation.updateAgent`: writes the given fields into the
-    /// `AGENT.md` of an agent. Each other frontmatter key stays.
+    /// `AGENT.md` of an agent. Each other frontmatter key stays. An input that
+    /// changes nothing, for example the `enabled` state that the agent has,
+    /// writes no file and gives no change.
     ///
     /// - Parameters:
     ///   - context: The context of the call.
@@ -240,20 +243,11 @@ extension AgentsGraphResolver {
         let id = input.id.text
         let writer = AgentWriter(registry: registry)
         let layer = try writableLayer(of: writer, holding: id, requested: input.layer, in: registry)
-        guard !input.changesNothing else {
+        let changed = try Self.performing { () throws(AgentWriterError) in
+            try writer.change(id: id, with: input.fields, in: layer)
+        }
+        guard !changed.isEmpty else {
             return Self.agent(id, in: registry.catalog())
-        }
-        let current = try Self.performing { () throws(AgentWriterError) in
-            try writer.documentText(of: id, in: layer)
-        }
-        guard let text = try AgentFileText.changed(FrontmatterDocument.split(text: current), with: input.fields) else {
-            throw AgentsGraphWriteError.invalidAgent(
-                message: "The frontmatter of the AGENT.md of \"\(id)\" is not a YAML mapping, thus a key cannot "
-                    + "change. Ask the agent to correct the file.")
-        }
-        try Self.validate(text, of: id, replacing: current)
-        try Self.perform { () throws(AgentWriterError) in
-            _ = try writer.edit(id: id, content: text, layer: layer)
         }
         return try await reloaded(registry, giving: id)
     }
@@ -369,40 +363,6 @@ extension AgentsGraphResolver {
         catalog.definition(named: id).map { AgentsGraphAgent($0, in: catalog) }
     }
 
-    /// Refuses a new file that the rule table gives a finding of the
-    /// severity `warning` or `skip` for, when the current file does not have
-    /// the same finding. Thus a mutation does not break a valid agent, and a
-    /// finding that the file had before does not stop a different change.
-    ///
-    /// - Parameters:
-    ///   - text: The full text of the new file.
-    ///   - id: The id of the agent.
-    ///   - current: The full text of the current file, or `nil` for a new
-    ///     agent.
-    /// - Throws: ``AgentsGraphWriteError/invalidAgent(message:)`` with each
-    ///   new finding.
-    private static func validate(_ text: String, of id: String, replacing current: String?) throws {
-        let isDefault = id == AgentCatalog.defaultAgentID
-        guard isDefault || AgentDefinitionRules.isValidID(id) else {
-            throw AgentsGraphWriteError.invalidAgent(message: AgentWriterError.invalidID(id).message)
-        }
-        let findings = { (text: String) -> [AgentFinding]? in
-            FrontmatterDocument.split(text: text).frontmatter.flatMap(AgentFrontmatter.decode).map { frontmatter in
-                AgentDefinitionRules.findings(id: id, frontmatter: frontmatter, checksName: !isDefault)
-                    .filter { $0.severity != .advisory }
-            }
-        }
-        guard let new = findings(text) else {
-            throw AgentsGraphWriteError.invalidAgent(message: "The frontmatter of the new AGENT.md cannot be read.")
-        }
-        let old = Set((current.flatMap(findings) ?? []).map(\.code))
-        let added = new.filter { !old.contains($0.code) }
-        guard added.isEmpty else {
-            throw AgentsGraphWriteError.invalidAgent(
-                message: "The agent \"\(id)\" is not valid: " + added.map(\.message).joined(separator: "; ") + ".")
-        }
-    }
-
     /// Runs a write of the writer, and gives its refusal as a GraphQL error.
     ///
     /// - Parameter write: The write.
@@ -432,7 +392,11 @@ extension AgentsGraphResolver {
                 throw GraphQLToolkitError.notFound(kind: notFoundKind, id: id)
             case .coordinationFailed, .writeFailed:
                 throw GraphQLToolkitError.internalFailure(detail: error.message)
-            case .invalidID, .reservedID, .unsafeDocument, .cannotRemoveDefault, .layerUnavailable:
+            case .unreadableFrontmatter(let id):
+                throw AgentsGraphWriteError.invalidAgent(
+                    message: "The frontmatter of the AGENT.md of \"\(id)\" is absent or is not a YAML mapping, thus a "
+                        + "key cannot change. Ask the agent of your session to correct the file.")
+            case .invalidID, .reservedID, .unsafeDocument, .invalidFile, .cannotRemoveDefault, .layerUnavailable:
                 throw AgentsGraphWriteError.invalidAgent(message: error.message)
             }
         }

@@ -173,6 +173,7 @@ struct AgentsGraphTests {
         #expect(agent["model"] as? String == Self.model)
         #expect(agent["color"] as? String == Self.color)
         #expect(agent["background"] as? Bool == true)
+        #expect(agent["enabled"] as? Bool == true)
         #expect(agent["isModelVisible"] as? Bool == false)
         #expect(agent["isUserInvocable"] as? Bool == false)
         #expect(agent["isDefault"] as? Bool == false)

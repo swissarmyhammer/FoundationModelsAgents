@@ -77,12 +77,17 @@ type Agent {
   """The Markdown body of the AGENT.md, not rendered."""
   body: String!
 
+  """True when the agent is on. An agent that is off cannot start."""
+  enabled: Boolean!
+
   """
-  True when the model can see and start the agent: it has a description, and disable-model-invocation is not true.
+  True when the model can see and start the agent: it is on, it has a description, and disable-model-invocation is not true.
   """
   isModelVisible: Boolean!
 
-  """True when the agent is a slash command: user-invocable is not false."""
+  """
+  True when the agent is a slash command: it is on, and user-invocable is not false.
+  """
   isUserInvocable: Boolean!
 
   """
@@ -217,6 +222,9 @@ input UpdateAgentInput {
 
   """The new background key. Omit it for no change."""
   background: Boolean
+
+  """The new enabled key: false disables the agent. Omit it for no change."""
+  enabled: Boolean
 
   """The new Markdown body. Omit it for no change."""
   body: String

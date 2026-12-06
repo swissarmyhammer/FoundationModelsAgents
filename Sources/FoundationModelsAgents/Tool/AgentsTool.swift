@@ -51,8 +51,9 @@ import Operations
 /// final message comes to the caller as mail when the run ends. The tool
 /// states no `inlineSettleGrace` of its own. `list agents`, `show agent`,
 /// `find agents`, `check agent`, `cancel agent`, `add agent`, `edit agent`,
-/// `remove agent`, `list diagnostics`, `send agent`, and `send caller` are
-/// synchronous calls: their real answer comes back in band.
+/// `remove agent`, `enable agent`, `disable agent`, `list diagnostics`,
+/// `send agent`, and `send caller` are synchronous calls: their real answer
+/// comes back in band.
 ///
 /// This tool is not a code-mode surface. A host registers it directly on
 /// its session.
@@ -211,7 +212,7 @@ public struct AgentsTool: Tool {
     ///   ``AgentsToolContext/Grant/messagingOnly``. For
     ///   ``AgentsToolContext/Grant/full``, the operations that list, show,
     ///   find, start, check, and cancel agents, then the operations that add, edit,
-    ///   and remove agents, then the operation that lists the diagnostics of
+    ///   remove, enable, and disable agents, then the operation that lists the diagnostics of
     ///   the catalog, then the message operations, then the schedule
     ///   operations. A child run with an `Agent` grant has the full grant,
     ///   thus it can write agents too: AG-9 and D87 put no gate on the
@@ -239,6 +240,8 @@ public struct AgentsTool: Tool {
                 AnyOperation(AddAgent.self),
                 AnyOperation(EditAgent.self),
                 AnyOperation(RemoveAgent.self),
+                AnyOperation(EnableAgent.self),
+                AnyOperation(DisableAgent.self),
                 AnyOperation(ListDiagnostics.self)
             ] + messageOperations + scheduleOperations
         case .messagingOnly:
@@ -287,12 +290,15 @@ public struct AgentsTool: Tool {
         ofVerbs: [ListAgents.verb, FindAgents.verb], nouns: AgentsAliases.agent.allNouns)
 
     /// The ops whose `id` is the id of an agent of the catalog:
-    /// `show agent`, `add agent`, `edit agent` and `remove agent`, as
+    /// `show agent`, `add agent`, `edit agent`, `remove agent`,
+    /// `enable agent` and `disable agent`, as
     /// ``compactOps(ofVerbs:nouns:)`` gives them. The verb alone is also such
     /// an op, because the resolver accepts it. `get` alone is not: the
     /// resolver reads it as `get schedule`.
     private static let agentIDOps = compactOps(
-        ofVerbs: [ShowAgent.verb, AddAgent.verb, EditAgent.verb, RemoveAgent.verb],
+        ofVerbs: [
+            ShowAgent.verb, AddAgent.verb, EditAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb
+        ],
         nouns: AgentsAliases.agent.allNouns + [""]
     ).subtracting([GetSchedule.verb])
 
@@ -449,7 +455,8 @@ extension AgentsTool: BackgroundTool {
     ///
     /// `start agent` is background, with no timeout, because a run can take
     /// any time. `list agents`, `show agent`, `find agents`, `check agent`,
-    /// `cancel agent`, `add agent`, `edit agent`, `remove agent`, `list diagnostics`,
+    /// `cancel agent`, `add agent`, `edit agent`, `remove agent`,
+    /// `enable agent`, `disable agent`, `list diagnostics`,
     /// `send agent`, `send caller`, and an op that names no operation are synchronous.
     ///
     /// - Parameter arguments: The payload of the model.

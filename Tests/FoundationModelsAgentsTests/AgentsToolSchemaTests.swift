@@ -18,8 +18,8 @@ struct AgentsToolSchemaTests {
     /// The op strings of the operations, in tool order.
     private static let opStrings = [
         "list agents", "show agent", "find agents", "start agent", "check agent", "cancel agent", "add agent",
-        "edit agent", "remove agent", "list diagnostics", "send agent", "send caller", "schedule agent", "list schedules",
-        "get schedule", "pause schedule", "resume schedule", "start schedule", "cancel schedule"
+        "edit agent", "remove agent", "enable agent", "disable agent", "list diagnostics", "send agent", "send caller",
+        "schedule agent", "list schedules", "get schedule", "pause schedule", "resume schedule", "start schedule", "cancel schedule"
     ]
 
     /// The op strings of a tool with the messaging grant, in tool order.
@@ -95,6 +95,8 @@ struct AgentsToolSchemaTests {
                 "add agent": ["id", "content", "layer?"],
                 "edit agent": ["id", "content", "document?", "layer?"],
                 "remove agent": ["id", "layer?"],
+                "enable agent": ["id"],
+                "disable agent": ["id"],
                 "list diagnostics": [],
                 "send agent": ["id", "message"],
                 "send caller": ["message"],

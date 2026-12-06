@@ -189,6 +189,9 @@ struct AgentsGraphAgent: Equatable, Sendable {
     /// The Markdown body of the `AGENT.md`, not rendered.
     let body: String
 
+    /// `true` when the agent is on, ``AgentDefinition/isEnabled``.
+    let enabled: Bool
+
     /// `true` when the model can see and start the agent.
     let isModelVisible: Bool
 
@@ -227,6 +230,7 @@ struct AgentsGraphAgent: Equatable, Sendable {
         color = definition.color
         background = definition.background
         body = definition.body
+        enabled = definition.isEnabled
         isModelVisible = definition.isModelVisible
         isUserInvocable = definition.isUserInvocable
         isDefault = definition.id == AgentCatalog.defaultAgentID

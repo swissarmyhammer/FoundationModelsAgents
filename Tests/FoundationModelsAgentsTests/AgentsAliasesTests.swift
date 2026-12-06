@@ -63,6 +63,18 @@ struct AgentsAliasesTests {
         #expect(removed.hasPrefix("Removed the agent `\(Self.id)`"), "\(removed)")
     }
 
+    @Test("enable and disable agent take each name of the id", arguments: ["id", "name"] + agentIDAliases)
+    func switchOperationsTakeEachIDName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let disabled = try await fixture.harness.call("disable agent", [key: Self.id])
+        let enabled = try await fixture.harness.call("enable agents", [key: Self.id])
+
+        #expect(disabled.hasPrefix("Disabled the agent `\(Self.id)`"), "\(disabled)")
+        #expect(enabled.hasPrefix("Enabled the agent `\(Self.id)`"), "\(enabled)")
+    }
+
     @Test("start agent and schedule agent take each name of the id")
     func startAndScheduleTakeEachIDName() async throws {
         let fixture = try await ToolFixture.make()
@@ -167,19 +179,21 @@ struct AgentsAliasesTests {
     }
 
     @Test(
-        "a remove that names two agents is refused, and removes nothing",
+        "a write that names two agents is refused, and changes no file",
         arguments: [
-            "remove agent", "remove agents", "delete agent", "remove_agent", "removeAgent", "agent remove", "remove"
+            "remove agent", "remove agents", "delete agent", "remove_agent", "removeAgent", "agent remove", "remove",
+            "enable agent", "disable agent", "disable agents", "disable_agent", "disable"
         ],
         ["name", "agent"])
-    func removeWithTwoAgentsIsRefused(op: String, key: String) async throws {
+    func writeWithTwoAgentsIsRefused(op: String, key: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
+        let before = try TemporaryLayer.snapshot(of: [fixture.user, fixture.project])
 
         let answer = try await fixture.harness.call(op, ["id": Self.id, key: Self.otherName])
 
         #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id"))
-        #expect(fixture.harness.runHarness.registry.catalog().definition(named: Self.id) != nil)
+        #expect(try TemporaryLayer.snapshot(of: [fixture.user, fixture.project]) == before)
     }
 
     @Test(

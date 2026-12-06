@@ -30,6 +30,14 @@ enum AgentWriterError: Error, Equatable {
     /// of the agent folder, or goes into the folder of a different item.
     case unsafeDocument(String)
 
+    /// The frontmatter of the `AGENT.md` of the agent is absent or is not a
+    /// YAML mapping, thus a key of it cannot change.
+    case unreadableFrontmatter(String)
+
+    /// The change gives the `AGENT.md` new findings of the severity `warning`
+    /// or `skip`. `findings` holds the text of each one.
+    case invalidFile(id: String, findings: [String])
+
     /// The agent `default` has the layer root as its folder, thus a remove
     /// cannot delete it.
     case cannotRemoveDefault
@@ -68,6 +76,11 @@ enum AgentWriterError: Error, Equatable {
             "The document path '\(document)' is not safe. Use a relative path in the agent folder with no '..' "
                 + "component, for example '\(MarketplaceLayer.agentDocumentName)' or 'notes/plan.md'. A document "
                 + "of the agent '\(AgentCatalog.defaultAgentID)' cannot go into the folder of a different item."
+        case .unreadableFrontmatter(let id):
+            "The frontmatter of the AGENT.md of '\(id)' is absent or is not a YAML mapping, thus a key cannot change. "
+                + "Use 'edit agent' to correct the file."
+        case .invalidFile(let id, let findings):
+            "The agent '\(id)' is not valid: \(findings.joined(separator: "; "))."
         case .cannotRemoveDefault:
             "You cannot remove the agent '\(AgentCatalog.defaultAgentID)', because its folder is the layer root. "
                 + "Use 'edit agent' to change its \(MarketplaceLayer.agentDocumentName)."

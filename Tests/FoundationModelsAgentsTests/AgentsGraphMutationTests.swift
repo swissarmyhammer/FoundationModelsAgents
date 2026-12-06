@@ -39,7 +39,7 @@ struct AgentsGraphMutationTests {
     private static let displayName = "Default"
 
     /// The fields of an `Agent` that each mutation selects.
-    private static let agentFields = "{ id name description model color body layer { name root } }"
+    private static let agentFields = "{ id name description model color body enabled layer { name root } }"
 
     /// The `addAgent` mutation.
     private static let addMutation =
@@ -236,6 +236,61 @@ struct AgentsGraphMutationTests {
 
         #expect(reply.codes == ["INVALID_AGENT"], "\(reply.text)")
         #expect(try String(contentsOf: url, encoding: .utf8) == before)
+    }
+
+    /// `updateAgent` with `enabled` turns the agent off and on again. Each
+    /// call gives one change, and the body stays.
+    @Test func updateAgentTurnsTheAgentOffAndOn() async throws {
+        let layers = try Layers.make(user: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+        let current = try await fixture.run("{ agent(id: \"\(Self.id)\") { body } }")
+        let body = try #require(try current.object("agent")["body"] as? String)
+
+        for enabled in [false, true] {
+            let start = try await ChangeEvent.cursor(of: fixture.graph)
+            let reply = try await fixture.run(
+                Self.updateMutation, variables: Self.input(["id": .string(Self.id), "enabled": .bool(enabled)]))
+            let end = try await ChangeEvent.cursor(of: fixture.graph)
+            try #require(end != start, "\(reply.text)")
+            let event = try await ChangeEvent.first(after: start, of: fixture.graph)
+
+            #expect(reply.codes.isEmpty, "\(reply.text)")
+            #expect(try reply.object("updateAgent")["enabled"] as? Bool == enabled)
+            #expect(try reply.object("updateAgent")["body"] as? String == body)
+            #expect(event.ids.changed == [Self.id])
+            #expect(event.cursor == end)
+        }
+    }
+
+    /// `updateAgent` with the state that the agent has writes no file and
+    /// gives no change.
+    @Test func updateAgentToTheSameStateWritesNothing() async throws {
+        let layers = try Layers.make(user: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+        let before = try TemporaryLayer.snapshot(of: [layers.user])
+        let start = try await ChangeEvent.cursor(of: fixture.graph)
+
+        let reply = try await fixture.run(
+            Self.updateMutation, variables: Self.input(["id": .string(Self.id), "enabled": .bool(true)]))
+
+        #expect(try reply.object("updateAgent")["enabled"] as? Bool == true)
+        #expect(try TemporaryLayer.snapshot(of: [layers.user]) == before)
+        #expect(try await ChangeEvent.cursor(of: fixture.graph) == start)
+    }
+
+    /// `updateAgent` with `enabled` of an agent that only the defaults layer
+    /// holds gives `AGENT_READ_ONLY`.
+    @Test func updateAgentCannotTurnOffADefaultsAgent() async throws {
+        let layers = try Layers.make(defaults: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+
+        let reply = try await fixture.run(
+            Self.updateMutation, variables: Self.input(["id": .string(Self.id), "enabled": .bool(false)]))
+
+        #expect(reply.codes == ["AGENT_READ_ONLY"])
     }
 
     // MARK: - removeAgent

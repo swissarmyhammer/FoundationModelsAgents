@@ -16,7 +16,7 @@ struct AgentsGraphFixture {
 
     /// The fields of an `Agent` that each document selects.
     static let agentFields = """
-        { id name description model color background isModelVisible isUserInvocable isDefault \
+        { id name description model color background enabled isModelVisible isUserInvocable isDefault \
         path layer { name root } marketplace { id sha } diagnostics \(diagnosticFields) }
         """
 

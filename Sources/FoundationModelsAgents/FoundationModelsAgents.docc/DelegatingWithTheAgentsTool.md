@@ -11,7 +11,7 @@ operations on agents and on runs. The schedule operations are in
 
 | Operation | Parameters | Answer |
 |---|---|---|
-| `list agents` | `filter?` | One `- name: description` line for each model-visible agent that matches. |
+| `list agents` | `filter?` | One `- name: description` line for each agent that matches: the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. |
 | `show agent` | `id` | The fields of one agent of the catalog. See "Show an agent" below. |
 | `find agents` | `query`, `limit?` | One `- name: description` line for each agent that the search finds, best first. The default `limit` is 5. |
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
@@ -20,6 +20,8 @@ operations on agents and on runs. The schedule operations are in
 | `add agent` | `id`, `content`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
 | `edit agent` | `id`, `content`, `document?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
 | `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
+| `enable agent` | `id` | The file that the call changed and its layer, then the diagnostics of the agent. When the agent is already on, a sentence that says so. |
+| `disable agent` | `id` | The same for an agent that goes off. The agent stays in `list agents`, but it cannot start. |
 | `list diagnostics` | none | One line for each diagnostic of the catalog. See "List the diagnostics" below. |
 | `send agent` | `id`, `message` | At once: "The message was sent to Agent `name` (`id`)." The run answers the message before it ends. |
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
@@ -33,9 +35,9 @@ The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
 Each operation takes the singular and the plural of its noun: `list agent` is
 the same call as `list agents`, and `show agents` is the same call as
 `show agent`. The `name` of `start agent` and the `id` of `show agent`,
-`add agent`, `edit agent` and `remove agent` have the aliases `agent`,
-`agentName`, `agentId`, `agentID`, `agentType`, `subagent` and `subagentType`.
-That `id` also has the alias `name`. `layer` has
+`add agent`, `edit agent`, `remove agent`, `enable agent` and `disable agent`
+have the aliases `agent`, `agentName`, `agentId`, `agentID`, `agentType`,
+`subagent` and `subagentType`. That `id` also has the alias `name`. `layer` has
 `source` and `target`, and `content` has `text`. The `agents` endpoint takes
 the same aliases for `layer`, and for the `id` of an agent. In the inputs of
 `addAgent` and `updateAgent`, `name` is the display name, not the `id`.
@@ -200,8 +202,8 @@ to call `check agent` for a run in the background.
 The final message comes to the calling session as mail. The session injects
 it as a new message, and that message starts the model again (see
 <doc:TheFinalMessage>). `list agents`, `show agent`, `find agents`, `check agent`,
-`cancel agent`, `add agent`, `edit agent`, `remove agent`,
-`list diagnostics`, `send agent`, and `send caller` are synchronous: each
+`cancel agent`, `add agent`, `edit agent`, `remove agent`, `enable agent`,
+`disable agent`, `list diagnostics`, `send agent`, and `send caller` are synchronous: each
 call gives its real answer in the same answer of the model.
 
 ### The work of a run in the calling session
@@ -405,7 +407,8 @@ of the tool of a run:
 | No `Agent` entry, and a caller | `send agent` and `send caller` |
 | Each other case, for example a host-started run with no `Agent` entry | No `agents` tool |
 
-Each operation includes `add agent`, `edit agent`, and `remove agent`. Thus a
+Each operation includes `add agent`, `edit agent`, `remove agent`,
+`enable agent`, and `disable agent`. Thus a
 run with an `Agent` entry under the depth limit can write agents too. No gate
 stands in front of a write (D87).
 
@@ -462,11 +465,14 @@ runner. After each write that the writer does, the registry reloads. Thus a
 | `add agent` | `id`, `content`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md` with `content` as its full text. |
 | `edit agent` | `id`, `content`, `document?`, `layer?` | Replaces the full text of one document of the agent with `content`. |
 | `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
+| `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
+| `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
 
 ```json
 {"op": "add agent", "id": "reviewer", "content": "---\nname: reviewer\ndescription: Reviews code.\n---\n\nYou review code."}
 {"op": "edit agent", "id": "reviewer", "document": "checklist.md", "content": "- Check the error paths."}
 {"op": "remove agent", "id": "reviewer", "layer": "project"}
+{"op": "disable agent", "id": "reviewer"}
 ```
 
 The fields:
@@ -536,6 +542,23 @@ The rules of a write:
 Each write and each delete is a coordinated access (`NSFileCoordinator`),
 thus a sync service sees the change.
 
+### Enable and disable an agent
+
+`enable agent` and `disable agent` write the `enabled` key of the `AGENT.md` of
+the agent as a boolean. Each other key and the body stay. The two operations
+take no `layer`: they write the writable layer of the highest precedence that
+holds the agent. When only a read-only layer holds the agent, the corrective
+tells the model to add an override.
+
+An agent with no `enabled` key is on. When the agent already has the state, the
+call writes no file and gives no change event, and the answer says "The agent
+`reviewer` is already on. No file changed." A value of the key that is not
+`true` or `false` also turns an agent off. Each of the two operations then
+writes the key, thus the file is correct after the call.
+
+In the endpoint, `enabled` of `Agent` gives the state, and `enabled` in the
+input of `updateAgent` changes it with the same rules.
+
 ### The default agent
 
 The agent `default` is the root `AGENT.md` of the layer, and its folder is
@@ -558,7 +581,7 @@ the model can correct the file with `edit agent`.
 The reload gives one change event in the `changes(after:)` subscription of
 the `agents` endpoint (see "The GraphQL endpoint" above): `add agent` puts
 the id in `added`, `remove agent` puts it in `removed`, and an edit of the
-winning `AGENT.md` puts it in `changed`. A write that does not change the
+winning `AGENT.md`, an enable or a disable puts it in `changed`. A write that does not change the
 catalog content of the id gives no change event:
 
 - An edit of a document that is not `AGENT.md`.

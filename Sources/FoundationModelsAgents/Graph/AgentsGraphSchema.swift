@@ -264,12 +264,14 @@ struct AgentsGraphAPI: API {
             Field("color", at: \.color).description("The color key, or null when the key is absent.")
             Field("background", at: \.background).description("The background key, or null when the key is absent.")
             Field("body", at: \.body).description("The Markdown body of the AGENT.md, not rendered.")
+            Field("enabled", at: \.enabled)
+                .description("True when the agent is on. An agent that is off cannot start.")
             Field("isModelVisible", at: \.isModelVisible)
                 .description(
-                    "True when the model can see and start the agent: it has a description, and "
+                    "True when the model can see and start the agent: it is on, it has a description, and "
                         + "disable-model-invocation is not true.")
             Field("isUserInvocable", at: \.isUserInvocable)
-                .description("True when the agent is a slash command: user-invocable is not false.")
+                .description("True when the agent is a slash command: it is on, and user-invocable is not false.")
             Field("isDefault", at: \.isDefault)
                 .description("True for the default agent, the root AGENT.md of a layer, with the id default.")
             Field("layer", at: \.layer).description("The layer that gave the agent.")
