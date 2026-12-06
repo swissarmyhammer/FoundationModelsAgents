@@ -320,11 +320,16 @@ enum AgentsToolDescription {
 }
 
 extension AgentsToolDescription.Entry {
+    /// The text after the name of an agent that is off.
+    private static let disabledMark = " (enabled: false)"
+
     /// Makes the entry of an agent of the catalog: its id and its
-    /// description.
+    /// description. The name of an agent that is off ends with
+    /// ` (enabled: false)`.
     ///
     /// - Parameter definition: The agent.
     init(_ definition: AgentDefinition) {
-        self.init(name: definition.id, description: definition.description)
+        self.init(
+            name: definition.id + (definition.isEnabled ? "" : Self.disabledMark), description: definition.description)
     }
 }

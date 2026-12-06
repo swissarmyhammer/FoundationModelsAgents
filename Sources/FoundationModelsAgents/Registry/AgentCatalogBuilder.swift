@@ -19,10 +19,6 @@ enum AgentCatalogBuilder {
     static let notLocalMessage =
         "the agent document is not local yet; the next build loads it when the file is local"
 
-    /// The text of the skip for an agent whose winning copy has
-    /// `enabled: false`.
-    static let disabledMessage = "the agent is turned off ('\(FrontmatterEnablement.key): false')"
-
     /// Builds the catalog of the marketplace layers and the local layers.
     ///
     /// The layers are `marketplace[0] < … < marketplace[n]`, then the local
@@ -207,8 +203,9 @@ enum AgentCatalogBuilder {
     /// table.
     ///
     /// The read is the read of the winning copy of a build: the coordinated
-    /// read, the not-local skip, the `enabled` rule and the rule table. There
-    /// is no other copy, thus no advisory for a hidden copy.
+    /// read, the not-local skip and the rule table. There is no other copy,
+    /// thus no advisory for a hidden copy. A document that is off gives no
+    /// agent: a host must not start a session from it.
     ///
     /// - Parameters:
     ///   - copy: The copy of the root `AGENT.md`, or of its placeholder.
@@ -220,7 +217,8 @@ enum AgentCatalogBuilder {
         let provenance = AgentDiagnostic.Provenance(
             layerIndex: copy.layerIndex, layerRoot: layer.layer.root, url: url(of: copy, in: layer))
         let read = readWinner(copy, of: layer, provenance: provenance, marketplaceLayer: nil)
-        return RootAgentLoad(definition: read.definition, diagnostics: read.diagnostics)
+        let definition = read.definition.flatMap { $0.isEnabled ? $0 : nil }
+        return RootAgentLoad(definition: definition, diagnostics: read.diagnostics)
     }
 
     /// Reads the winning copy of one agent, and applies the rule table.
@@ -259,10 +257,10 @@ enum AgentCatalogBuilder {
                 AgentFinding(code: .notLocal, severity: .skip, message: notLocalMessage),
                 agent: agent, provenance: provenance)
         }
-        if let enablement = document?.value.enablement, !enablement.isEnabled {
-            return skip(offFinding(enablement), agent: agent, provenance: provenance)
-        }
-        var diagnostics = decodeFailures.removeAll().map { failure in
+        // The only failure of a document that is off is its `enabled` value,
+        // and the rule table gives the finding of that value.
+        let failures = document?.value.isEnabled == false ? [] : decodeFailures.removeAll()
+        var diagnostics = failures.map { failure in
             AgentDiagnostic(
                 code: .decodeFailure, severity: .advisory, agent: agent, provenance: provenance,
                 message: failure.message)
@@ -271,20 +269,6 @@ enum AgentCatalogBuilder {
             id: winner.id, document: document, provenance: provenance, marketplaceLayer: marketplaceLayer,
             kind: winner.kind, diagnostics: &diagnostics)
         return AgentFolderLoad(definition: definition, diagnostics: diagnostics)
-    }
-
-    /// Gives the skip for an agent that is off.
-    ///
-    /// - Parameter enablement: The enablement of the winning copy. It is not
-    ///   `.enabled`.
-    /// - Returns: `DISABLED_AGENT` with ``disabledMessage`` for
-    ///   `enabled: false`, or `INVALID_ENABLED` with the message of
-    ///   FoundationModelsExtras for a value that is not `true` or `false`.
-    private static func offFinding(_ enablement: FrontmatterEnablement) -> AgentFinding {
-        if case .invalid(let message) = enablement {
-            return AgentFinding(code: .invalidEnabled, severity: .skip, message: message)
-        }
-        return AgentFinding(code: .disabledAgent, severity: .skip, message: disabledMessage)
     }
 
     /// A coordinated read that the file coordinator could not do.

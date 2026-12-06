@@ -190,9 +190,10 @@ public actor AgentRunner {
     /// - Returns: The run. Its setup is done, thus it has its id.
     /// - Throws: ``AgentRunnerError/stopped`` after ``stop()``,
     ///   ``AgentRunnerError/catalogNotLoaded`` before the first
-    ///   `AgentRegistry.load()`, or
+    ///   `AgentRegistry.load()`,
     ///   ``AgentRunnerError/unknownAgent(name:available:)`` when the catalog
-    ///   has no agent with the id `name`.
+    ///   has no agent with the id `name`, or
+    ///   ``AgentRunnerError/disabledAgent(name:)`` when the agent is off.
     public func start(
         _ name: String, prompt: String, workingDirectory: URL?
     ) async throws(AgentRunnerError) -> AgentRun {
@@ -274,7 +275,7 @@ public actor AgentRunner {
             switch error {
             case .stopped: throw .stopped
             case .catalogNotLoaded: throw .catalogNotLoaded
-            case .unknownAgent: throw .unknownAgent(child.agentID)
+            case .unknownAgent, .disabledAgent: throw .unknownAgent(child.agentID)
             }
         }
         retireEndedRuns()
@@ -363,8 +364,9 @@ public actor AgentRunner {
     /// - Parameter name: The id of the agent in the catalog of the registry.
     /// - Returns: The definition.
     /// - Throws: ``AgentRunnerError/stopped``,
-    ///   ``AgentRunnerError/catalogNotLoaded``, or
-    ///   ``AgentRunnerError/unknownAgent(name:available:)``.
+    ///   ``AgentRunnerError/catalogNotLoaded``,
+    ///   ``AgentRunnerError/unknownAgent(name:available:)``, or
+    ///   ``AgentRunnerError/disabledAgent(name:)``.
     private func startableDefinition(named name: String) throws(AgentRunnerError) -> AgentDefinition {
         guard !isStopped else {
             throw .stopped
@@ -374,7 +376,10 @@ public actor AgentRunner {
         }
         let catalog = registry.catalog()
         guard let definition = catalog.definition(named: name) else {
-            throw .unknownAgent(name: name, available: catalog.definitions.map(\.id))
+            throw .unknownAgent(name: name, available: catalog.definitions.filter(\.isEnabled).map(\.id))
+        }
+        guard definition.isEnabled else {
+            throw .disabledAgent(name: name)
         }
         return definition
     }
@@ -521,7 +526,7 @@ public actor AgentRunner {
     /// Gives the catalog of the registry with the warnings that need the
     /// environment.
     ///
-    /// The catalog adds, for each agent in id order, the warning of a
+    /// The catalog adds, for each agent that is on, in id order, the warning of a
     /// `model` value that matches no slot of the profile, then the warnings
     /// of the `tools` and `disallowedTools` entries that match no tool, then
     /// the warnings of the `skills` entries that name no skill or a skill
@@ -536,7 +541,7 @@ public actor AgentRunner {
     /// - Returns: The catalog. It is empty before `registry.load()`.
     public nonisolated func catalog() -> AgentCatalog {
         let base = registry.catalog()
-        let warnings = base.definitions.flatMap { definition in runWarnings(of: definition) }
+        let warnings = base.definitions.filter(\.isEnabled).flatMap { definition in runWarnings(of: definition) }
         return base.replacingDiagnostics(with: base.diagnostics + warnings)
     }
 

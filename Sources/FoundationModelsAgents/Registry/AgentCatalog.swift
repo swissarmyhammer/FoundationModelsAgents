@@ -12,7 +12,8 @@ public struct AgentCatalog: Sendable {
     /// of the layers applies to the default agent as to each other agent.
     public static let defaultAgentID = "default"
 
-    /// Each agent that loaded, sorted by id.
+    /// Each agent that loaded, sorted by id. An agent that its `enabled` key
+    /// turns off is here too, with ``AgentDefinition/isEnabled`` `false`.
     public let definitions: [AgentDefinition]
 
     /// Each diagnostic of the load. First the diagnostics of the agent
@@ -39,14 +40,14 @@ public struct AgentCatalog: Sendable {
     }
 
     /// The default agent: the agent with the id ``defaultAgentID``, or `nil`
-    /// when no layer gives it.
+    /// when no layer gives it or when its `enabled` key turns it off.
     ///
     /// A host starts its root session from this agent when it is present,
     /// and uses its own instructions when it is `nil`. Thus the root
     /// `AGENT.md` of the root settings folder replaces the built-in
     /// instructions of the host.
     public var defaultAgent: AgentDefinition? {
-        definition(named: Self.defaultAgentID)
+        definition(named: Self.defaultAgentID).flatMap { $0.isEnabled ? $0 : nil }
     }
 
     /// Each agent that the user can start as a slash command, sorted by id.

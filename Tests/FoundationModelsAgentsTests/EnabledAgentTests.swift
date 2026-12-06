@@ -5,11 +5,11 @@ import Testing
 
 /// Pins the `enabled` key of an agent file.
 ///
-/// `enabled: false` turns an agent off: it is gone from each surface of the
-/// model and the user (the catalog, the `agents` tool, `find agents`, and the
-/// slash commands), and only one diagnostic of the catalog names it. A value
-/// that is not `true` or `false` fails closed. FoundationModelsExtras reads the
-/// key (`FrontmatterEnablement`). The scan of Agents applies it after its own
+/// `enabled: false` turns an agent off: it stays in the catalog and in
+/// `list agents`, with `enabled` false, but it cannot start, and it is not in
+/// `find agents` or the slash commands. A value that is not `true` or `false`
+/// fails closed. FoundationModelsExtras reads the key
+/// (`FrontmatterEnablement`). The scan of Agents applies it after its own
 /// shadowing: the nearest copy wins, and when it is off, the agent is off.
 @Suite("The enabled key of an agent")
 struct EnabledAgentTests {
@@ -72,8 +72,8 @@ struct EnabledAgentTests {
         catalog.diagnostics.filter { $0.agent == agent }
     }
 
-    @Test("enabled: false leaves the agent out of the catalog, with one skip that tells why")
-    func disabledAgentIsNotInTheCatalog() async throws {
+    @Test("enabled: false keeps the agent in the catalog, off, with one advisory that tells why")
+    func disabledAgentIsInTheCatalog() async throws {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
         try Self.write(Self.onAgent, in: layer)
@@ -82,9 +82,38 @@ struct EnabledAgentTests {
         let catalog = try await Self.catalog(of: [layer])
         let diagnostics = Self.diagnostics(of: Self.offAgent, in: catalog)
 
-        #expect(catalog.definitions.map(\.id) == [Self.onAgent])
-        #expect(diagnostics.map(\.severity) == [.skip])
-        #expect(diagnostics.map(\.message) == [AgentCatalogBuilder.disabledMessage])
+        let definition = try #require(catalog.definition(named: Self.offAgent))
+        #expect(catalog.definitions.map(\.id) == [Self.offAgent, Self.onAgent])
+        #expect(catalog.listing.map(\.isEnabled) == [false, true])
+        #expect(!definition.isModelVisible)
+        #expect(!definition.isUserInvocable)
+        #expect(diagnostics.map(\.severity) == [.advisory])
+        #expect(diagnostics.map(\.message) == [AgentDefinitionRules.disabledMessage])
+    }
+
+    @Test("an unquoted colon in the description does not hide enabled: false")
+    func colonRetryReadsTheKey() async throws {
+        let layer = try TemporaryLayer.makeEmpty()
+        defer { try? layer.delete() }
+        try layer.write(
+            "---\nname: \(Self.offAgent)\ndescription: Deploy: run the tests\nenabled: false\n---\nDeploy.\n",
+            at: AgentDocumentPath.of(Self.offAgent))
+
+        let catalog = try await Self.catalog(of: [layer])
+
+        #expect(catalog.definition(named: Self.offAgent)?.isEnabled == false)
+    }
+
+    @Test("a default agent that is off is not the default agent of the catalog")
+    func disabledDefaultAgent() async throws {
+        let layer = try TemporaryLayer.makeEmpty()
+        defer { try? layer.delete() }
+        try Self.write(AgentCatalog.defaultAgentID, in: layer, enabled: "false")
+
+        let catalog = try await Self.catalog(of: [layer])
+
+        #expect(catalog.definition(named: AgentCatalog.defaultAgentID)?.isEnabled == false)
+        #expect(catalog.defaultAgent == nil)
     }
 
     @Test("enabled: true loads the agent, and the key is not an unknown key")
@@ -99,7 +128,7 @@ struct EnabledAgentTests {
         #expect(Self.diagnostics(of: Self.onAgent, in: catalog).isEmpty)
     }
 
-    @Test("an enabled value that is not true or false fails closed, with one skip", arguments: [#""false""#, "0", "[no]"])
+    @Test("an enabled value that is not true or false fails closed, with one warning", arguments: [#""false""#, "0", "[no]"])
     func invalidValueFailsClosed(value: String) async throws {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
@@ -108,8 +137,8 @@ struct EnabledAgentTests {
         let catalog = try await Self.catalog(of: [layer])
         let diagnostics = Self.diagnostics(of: Self.offAgent, in: catalog)
 
-        #expect(catalog.definitions.isEmpty)
-        #expect(diagnostics.map(\.severity) == [.skip])
+        #expect(catalog.definitions.map(\.isEnabled) == [false])
+        #expect(diagnostics.map(\.severity) == [.warning])
         #expect(diagnostics.first?.message.contains(FrontmatterEnablement.key) == true)
     }
 
@@ -127,9 +156,8 @@ struct EnabledAgentTests {
         let catalog = try await Self.catalog(of: [far, near])
         let diagnostics = Self.diagnostics(of: Self.offAgent, in: catalog)
 
-        #expect(catalog.definitions.isEmpty)
-        #expect(diagnostics.map(\.severity) == [.skip, .advisory], "the skip, then the advisory of the hidden copy")
-        #expect(diagnostics.first?.message == AgentCatalogBuilder.disabledMessage)
+        #expect(catalog.definitions.map(\.isEnabled) == [false])
+        #expect(diagnostics.map(\.code) == [.disabledAgent, .hiddenCopy])
     }
 
     @Test("a nearer enabled copy wins over a farther disabled copy")
@@ -148,8 +176,8 @@ struct EnabledAgentTests {
         #expect(catalog.definitions.map(\.id) == [Self.onAgent])
     }
 
-    @Test("a disabled agent is not in the tool description, list agents, or find agents, and start agent corrects it")
-    func disabledAgentIsGoneFromTheTool() async throws {
+    @Test("a disabled agent is in list agents as off, and not in the tool description or find agents")
+    func disabledAgentIsListedAsOff() async throws {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
         try Self.write(Self.onAgent, in: layer)
@@ -159,12 +187,33 @@ struct EnabledAgentTests {
 
         let listed = try await harness.call("list agents")
         let found = try await harness.call("find agents", ["query": Self.description])
-        let started = try await harness.call("start agent", ["name": Self.offAgent, "prompt": "check the text"])
 
         #expect(!harness.tool.description.contains(Self.offAgent))
-        #expect(!listed.contains(Self.offAgent))
+        #expect(listed.contains("- \(Self.offAgent) (enabled: false): \(Self.description)"))
+        #expect(listed.contains("- \(Self.onAgent): \(Self.description)"))
         #expect(!found.contains(Self.offAgent))
-        #expect(started == AgentsToolText.unknownAgent(Self.offAgent, available: [Self.onAgent]))
+    }
+
+    @Test("start agent and schedule agent refuse a disabled agent, and tell how to enable it")
+    func disabledAgentCannotStart() async throws {
+        let layer = try TemporaryLayer.makeEmpty()
+        defer { try? layer.delete() }
+        try Self.write(Self.onAgent, in: layer)
+        try Self.write(Self.offAgent, in: layer, enabled: "false")
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        defer { try? harness.delete() }
+        let refusal = AgentsToolText.disabledAgent(Self.offAgent, available: [Self.onAgent])
+
+        let started = try await harness.call("start agent", ["name": Self.offAgent, "prompt": "check the text"])
+        let scheduled = try await harness.call(
+            "schedule agent", ["agent": Self.offAgent, "prompt": "check the text", "schedule": "every 10 minutes"])
+
+        #expect(started == refusal)
+        #expect(scheduled == refusal)
+        #expect(refusal.contains("enabled: true"))
+        await #expect(throws: AgentRunnerError.disabledAgent(name: Self.offAgent)) {
+            try await harness.runner.start(Self.offAgent, prompt: "check the text")
+        }
         #expect(await harness.runner.runs.isEmpty)
     }
 

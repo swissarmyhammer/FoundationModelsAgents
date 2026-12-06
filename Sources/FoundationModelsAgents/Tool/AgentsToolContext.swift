@@ -166,8 +166,47 @@ public struct AgentsToolContext: Sendable {
     /// - Returns: `true` when the model can see the agent, the allowed names,
     ///   if any, hold its id, and it is not the agent of the run.
     func canStart(_ definition: AgentDefinition) -> Bool {
-        definition.isModelVisible && (allowedNames?.contains(definition.id) ?? true)
-            && !isOwnAgent(definition.id)
+        definition.isModelVisible && permits(definition)
+    }
+
+    /// Tells whether the tool shows `definition` as an agent that is off. The
+    /// tool cannot start it, and it could when the agent is on.
+    ///
+    /// - Parameter definition: An agent of the catalog.
+    /// - Returns: `true` when the agent is off, the model can know it, the
+    ///   allowed names, if any, hold its id, and it is not the agent of the
+    ///   run.
+    func showsAsDisabled(_ definition: AgentDefinition) -> Bool {
+        definition.isListedAsDisabled && permits(definition)
+    }
+
+    /// Gives the corrective for an agent that is off.
+    ///
+    /// - Parameters:
+    ///   - name: The name of the agent.
+    ///   - startable: The names of the agents that the tool can start now.
+    ///   - includesDefault: Whether the caller can run the default agent. The
+    ///     default is `false`.
+    /// - Returns: The text that tells how to enable the agent, or `nil` when
+    ///   the agent is not off, or the tool does not show it.
+    func disabledCorrective(
+        forAgent name: String, startable: [String], includesDefault: Bool = false
+    ) -> String? {
+        guard let definition = runner.registry.catalog().definition(named: name), !definition.isEnabled,
+            showsAsDisabled(definition) || (includesDefault && name == AgentCatalog.defaultAgentID)
+        else {
+            return nil
+        }
+        return AgentsToolText.disabledAgent(name, available: startable)
+    }
+
+    /// Tells whether the grant of the tool holds `definition`.
+    ///
+    /// - Parameter definition: An agent of the catalog.
+    /// - Returns: `true` when the allowed names, if any, hold its id, and it
+    ///   is not the agent of the run.
+    private func permits(_ definition: AgentDefinition) -> Bool {
+        (allowedNames?.contains(definition.id) ?? true) && !isOwnAgent(definition.id)
     }
 
     /// Tells whether `name` is the agent of the run whose session holds the
@@ -211,18 +250,20 @@ public struct AgentsToolContext: Sendable {
         runner.registry.catalog().definitions.filter(canStart)
     }
 
-    /// Gives the agents that the tool can start now and that match `filter`.
+    /// Gives the agents that `list agents` shows and that match `filter`: the
+    /// agents that the tool can start now, and the agents that are off
+    /// (``showsAsDisabled(_:)``).
     ///
     /// The `list agents` operation of the tool uses this function.
     ///
     /// - Parameter filter: Text that the name or the description of an agent
     ///   must hold. The case of the letters does not matter. A `nil` or blank
     ///   filter matches each agent.
-    /// - Returns: Each agent of ``startableAgents()`` that matches, in catalog
-    ///   order.
-    func startableAgents(matching filter: String?) -> [AgentDefinition] {
+    /// - Returns: Each such agent that matches, in catalog order.
+    func listedAgents(matching filter: String?) -> [AgentDefinition] {
         let text = filter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return startableAgents().filter { agent in
+        let listed = runner.registry.catalog().definitions.filter { canStart($0) || showsAsDisabled($0) }
+        return listed.filter { agent in
             text.isEmpty || agent.id.localizedCaseInsensitiveContains(text)
                 || agent.description?.localizedCaseInsensitiveContains(text) == true
         }

@@ -115,6 +115,10 @@ extension AgentRunner {
             let available = registry.catalog().modelVisible.map(\.id)
             return .failed(AgentsToolText.unknownAgent(task.agent, available: available))
         }
+        guard definition.isEnabled else {
+            let available = registry.catalog().modelVisible.map(\.id)
+            return .failed(AgentsToolText.disabledAgent(task.agent, available: available))
+        }
         retireEndedRuns()
         let ownerRun = task.owner.flatMap { openRuns[$0] }
         let depth = ownerRun.map { $0.depth + 1 } ?? Self.hostDepth

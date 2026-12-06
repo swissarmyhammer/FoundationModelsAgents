@@ -4,8 +4,14 @@ public enum AgentRunnerError: Error, Sendable, Equatable {
     ///
     /// - Parameters:
     ///   - name: The name that the caller gave.
-    ///   - available: The id of each agent of the catalog, sorted.
+    ///   - available: The id of each agent of the catalog that is on, sorted.
     case unknownAgent(name: String, available: [String])
+
+    /// The `enabled` key of the agent turns it off, thus no run of it can
+    /// start.
+    ///
+    /// - Parameter name: The name that the caller gave.
+    case disabledAgent(name: String)
 
     /// The host called ``AgentRunner/stop()``. After that call, the runner
     /// starts no run.

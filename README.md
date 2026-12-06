@@ -81,8 +81,9 @@ You are a code reviewer. Read the code and give specific feedback.
   the fold prompt of the agent.
 - `disable-model-invocation: true` removes the agent from the `agents` tool.
   `user-invocable: false` removes its slash command.
-- `enabled: false` turns the agent off: it is not in the catalog, the
-  `agents` tool, or the slash commands. A value that is not `true` or `false`
+- `enabled: false` turns the agent off: it stays in the catalog and in
+  `list agents`, but it cannot start, and it is not in `find agents` or the
+  slash commands. A value that is not `true` or `false`
   turns it off too. The nearest layer wins, thus a nearer `AGENT.md` with only
   `enabled: false` in its frontmatter turns off the agent of a farther layer.
 - `$ARGUMENTS` in the body is the prompt of the run. The body can include

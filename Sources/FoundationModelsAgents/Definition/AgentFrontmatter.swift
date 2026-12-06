@@ -46,6 +46,10 @@ public struct AgentFrontmatter: Sendable, Equatable {
     /// The `background` key (tier 2, data only).
     public var background: Bool?
 
+    /// The `enabled` key: whether the agent is on. It is on when the key is
+    /// absent. A value that is not `true` or `false` turns the agent off.
+    public var enablement: FrontmatterEnablement
+
     /// The tier 3 keys that the file writes, with their values. This package
     /// does not support them. They are kept for the advisories.
     public var unsupportedFields: [String: YAMLValue]
@@ -76,6 +80,7 @@ public struct AgentFrontmatter: Sendable, Equatable {
     ///   - userInvocable: The `user-invocable` key.
     ///   - color: The `color` key.
     ///   - background: The `background` key.
+    ///   - enablement: The `enabled` key. The default is on.
     ///   - unsupportedFields: The tier 3 keys with their values.
     ///   - unknownFields: The unknown keys with their values.
     ///   - wrongTypeKeys: The keys whose value has the wrong type.
@@ -93,6 +98,7 @@ public struct AgentFrontmatter: Sendable, Equatable {
         userInvocable: Bool? = nil,
         color: String? = nil,
         background: Bool? = nil,
+        enablement: FrontmatterEnablement = .enabled,
         unsupportedFields: [String: YAMLValue] = [:],
         unknownFields: [String: YAMLValue] = [:],
         wrongTypeKeys: [String] = [],
@@ -110,6 +116,7 @@ public struct AgentFrontmatter: Sendable, Equatable {
         self.userInvocable = userInvocable
         self.color = color
         self.background = background
+        self.enablement = enablement
         self.unsupportedFields = unsupportedFields
         self.unknownFields = unknownFields
         self.wrongTypeKeys = wrongTypeKeys

@@ -12,9 +12,10 @@ import Operations
 /// makes of the answer, thus the model reads plain text.
 typealias AgentsToolAnswer = CorrectiveOutcome<String>
 
-/// Lists the agents that the model can start (`list agents`).
+/// Lists the agents that the model can start, and the agents that are off
+/// (`list agents`).
 @Generable
-@Operation(verb: "list", noun: "agents", description: "List each agent that you can start, with its description.")
+@Operation(verb: "list", noun: "agents", description: "List each agent, with its description. An agent with enabled: false is off and cannot start.")
 struct ListAgents {
     /// Text that the name or the description of an agent must hold.
     @Guide(description: "Case-insensitive text to find in the name or the description of an agent.")
@@ -23,13 +24,14 @@ struct ListAgents {
 
 extension ListAgents {
     /// Gives one `- name: description` line for each agent that the tool
-    /// can start and that matches `filter`, then the delegation sentence.
+    /// can start and that matches `filter`, then the delegation sentence. An
+    /// agent that is off has a `- name (enabled: false): description` line.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The lines and the delegation sentence, or "No agents are
     ///   available." when no agent matches. Both are a success.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        let matches = context.startableAgents(matching: filter)
+        let matches = context.listedAgents(matching: filter)
         guard !matches.isEmpty else {
             return .success(AgentsToolText.noAgents)
         }
@@ -239,12 +241,16 @@ extension StartAgent {
     ///   - startable: The names of the agents that the tool can start now.
     ///   - context: The shared context of the tool.
     /// - Returns: The own-agent corrective when `name` is the agent of the
-    ///   run that holds the tool. The not-permitted corrective when the
+    ///   run that holds the tool. The disabled corrective when the agent is
+    ///   off. The not-permitted corrective when the
     ///   catalog has a model-visible agent `name` that `Agent(a, b)` does not
     ///   permit. Otherwise the unknown-agent corrective.
     private func unavailableText(startable: [String], in context: AgentsToolContext) -> String {
         guard !context.isOwnAgent(name) else {
             return AgentsToolText.ownAgent(name, available: startable)
+        }
+        if let corrective = context.disabledCorrective(forAgent: name, startable: startable) {
+            return corrective
         }
         let isVisible = context.runner.registry.catalog().definition(named: name)?.isModelVisible == true
         return isVisible

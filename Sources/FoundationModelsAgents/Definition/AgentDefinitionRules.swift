@@ -40,6 +40,9 @@ enum AgentDefinitionRules {
     /// Two hyphens in sequence, which an id must not hold.
     static let doubledHyphen = "\(hyphen)\(hyphen)"
 
+    /// The text of the advisory for an agent with `enabled: false`.
+    static let disabledMessage = "the agent is turned off ('\(FrontmatterEnablement.key): false')"
+
     /// The frontmatter rules, in the order of their findings: the warnings
     /// first, then the advisories. The access key warnings come before each
     /// other warning, thus an incorrect `disallowedTools` is the first
@@ -60,7 +63,8 @@ enum AgentDefinitionRules {
         backgroundFindings,
         wrongTypeFindings,
         noteFindings,
-        unknownKeyFindings
+        unknownKeyFindings,
+        enabledFindings
     ]
 
     /// The skip for a file with no frontmatter block, or with a frontmatter
@@ -196,6 +200,17 @@ enum AgentDefinitionRules {
     /// The unknown key rule: each unknown key is an advisory.
     private static func unknownKeyFindings(id: String, frontmatter: AgentFrontmatter) -> [AgentFinding] {
         keyFindings(frontmatter.unknownFields, code: .unknownKey, reason: "is not known; the key is kept as data on the listing")
+    }
+
+    /// The `enabled` rule: `false` is an advisory, because the agent is in the
+    /// catalog as the file asks. A value that is not `true` or `false` is a
+    /// warning, because it also turns the agent off.
+    static func enabledFindings(id: String, frontmatter: AgentFrontmatter) -> [AgentFinding] {
+        switch frontmatter.enablement {
+        case .enabled: []
+        case .disabled: [AgentFinding(code: .disabledAgent, severity: .advisory, message: disabledMessage)]
+        case .invalid(let message): [AgentFinding(code: .invalidEnabled, severity: .warning, message: message)]
+        }
     }
 
     /// The `background` rule: `background: false` is an advisory, because

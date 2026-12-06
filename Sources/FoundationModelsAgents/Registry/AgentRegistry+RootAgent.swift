@@ -7,7 +7,8 @@ import Marketplace
 /// ``AgentRegistry/rootAgent(in:id:)`` gives it.
 public struct RootAgentLoad: Sendable {
     /// The agent of the folder, or `nil` when the folder has no root
-    /// `AGENT.md`, or when the read or the rule table skipped it.
+    /// `AGENT.md`, when the read or the rule table skipped it, or when its
+    /// `enabled` key turns it off.
     public let definition: AgentDefinition?
 
     /// The diagnostics of the read and of the rule table, in order. Empty
@@ -43,7 +44,8 @@ extension AgentRegistry {
     /// - Returns: The definition with no diagnostic for a valid file. No
     ///   definition and no diagnostic when the folder has no `AGENT.md`. No
     ///   definition and the diagnostics of the file for a file that is not
-    ///   valid, or for a placeholder of a sync engine. No definition and one
+    ///   valid, for a file that its `enabled` key turns off, or for a
+    ///   placeholder of a sync engine. No definition and one
     ///   `invalidID` diagnostic for an id that is not valid.
     public static func rootAgent(in folder: URL, id: String = AgentCatalog.defaultAgentID) -> RootAgentLoad {
         let layer = AgentCatalogLayer(layer: DotfolderStack.Layer(source: .project, root: folder), layout: .local)

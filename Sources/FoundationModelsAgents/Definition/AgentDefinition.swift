@@ -75,9 +75,22 @@ public struct AgentDefinition: Sendable {
     /// The keys that this package does not know, with their values.
     public let unknownFields: [String: YAMLValue]
 
-    /// `true` when the model can see and start the agent: the description is
-    /// valid, `disable-model-invocation` is not `true`, and the agent is not
-    /// the default agent.
+    /// `true` when the agent is on. `false` when the `enabled` key is `false`,
+    /// or is not `true` or `false`.
+    ///
+    /// An agent that is off stays in the catalog. It is not model-visible and
+    /// not a slash command, and no run of it can start.
+    public let isEnabled: Bool
+
+    /// `true` when `list agents` shows the agent while it is off: the agent is
+    /// off, `disable-model-invocation` is not `true`, and the agent is not the
+    /// default agent. The description can be absent: a nearer `AGENT.md` with
+    /// only `enabled: false` turns off the agent of a farther layer.
+    let isListedAsDisabled: Bool
+
+    /// `true` when the model can see and start the agent: the agent is on, the
+    /// description is valid, `disable-model-invocation` is not `true`, and the
+    /// agent is not the default agent.
     ///
     /// The default agent (``AgentCatalog/defaultAgentID``) is the main
     /// session of the host, thus it is never model-visible, whatever its
@@ -85,8 +98,8 @@ public struct AgentDefinition: Sendable {
     /// copy of itself.
     public let isModelVisible: Bool
 
-    /// `true` when the agent is a slash command: `user-invocable` is not
-    /// `false`, and the agent is not the default agent.
+    /// `true` when the agent is a slash command: the agent is on,
+    /// `user-invocable` is not `false`, and the agent is not the default agent.
     public let isUserInvocable: Bool
 
     /// The layer that gave the file.
@@ -142,7 +155,8 @@ public struct AgentDefinition: Sendable {
     ///
     /// A folder name that is not a valid id, a missing document, and a
     /// frontmatter that did not decode each give one `skip` and `nil`. Each
-    /// other rule adds a `warning` or an `advisory`, and the agent loads.
+    /// other rule adds a `warning` or an `advisory`, and the agent loads. An
+    /// agent that is off gets only the finding of its `enabled` key.
     ///
     /// - Parameters:
     ///   - id: The name of the agent folder.
@@ -200,7 +214,10 @@ public struct AgentDefinition: Sendable {
                 AgentDefinitionRules.noFrontmatterFinding.diagnostic(agent: id, provenance: provenance))
             return nil
         }
-        let findings = AgentDefinitionRules.findings(id: id, frontmatter: frontmatter, checksName: kind.checksName)
+        let findings =
+            frontmatter.enablement.isEnabled
+            ? AgentDefinitionRules.findings(id: id, frontmatter: frontmatter, checksName: kind.checksName)
+            : AgentDefinitionRules.enabledFindings(id: id, frontmatter: frontmatter)
         diagnostics += findings.map { finding in
             finding.diagnostic(agent: id, provenance: provenance)
         }
@@ -248,8 +265,12 @@ public struct AgentDefinition: Sendable {
         self.background = frontmatter.background
         self.unknownFields = frontmatter.unknownFields
         let isDefaultAgent = id == AgentCatalog.defaultAgentID
-        self.isModelVisible = hasValidDescription && frontmatter.disableModelInvocation != true && !isDefaultAgent
-        self.isUserInvocable = frontmatter.userInvocable != false && !isDefaultAgent
+        let isEnabled = frontmatter.enablement.isEnabled
+        let permitsModel = frontmatter.disableModelInvocation != true && !isDefaultAgent
+        self.isEnabled = isEnabled
+        self.isListedAsDisabled = !isEnabled && permitsModel
+        self.isModelVisible = isEnabled && hasValidDescription && permitsModel
+        self.isUserInvocable = isEnabled && frontmatter.userInvocable != false && !isDefaultAgent
         self.layer = layer
         self.provenance = provenance
         self.marketplaceLayer = marketplaceLayer

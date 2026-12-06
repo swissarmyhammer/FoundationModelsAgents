@@ -227,6 +227,18 @@ enum AgentsToolText {
         "No agent has the name \(name). \(availability(available))"
     }
 
+    /// Gives the corrective of `start agent` and `schedule agent` with the
+    /// name of an agent that is off. The text tells how to turn it on.
+    ///
+    /// - Parameters:
+    ///   - name: The name that the model gave.
+    ///   - available: The names of the agents that the tool can start now.
+    /// - Returns: The corrective, with the available names.
+    static func disabledAgent(_ name: String, available: [String]) -> String {
+        "The agent \(name) is off (`enabled: false`), and it cannot start. To enable it, set `enabled: true` in the "
+            + "frontmatter of its AGENT.md with the op \"edit agent\". \(availability(available))"
+    }
+
     /// Gives the corrective of `start agent` with the name of an agent that
     /// `Agent(a, b)` does not permit.
     ///

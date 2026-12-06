@@ -23,6 +23,9 @@ public struct AgentListing: Sendable, Equatable {
     /// The keys that this package does not know, with their values.
     public let unknownFields: [String: YAMLValue]
 
+    /// `true` when the agent is on (``AgentDefinition/isEnabled``).
+    public let isEnabled: Bool
+
     /// `true` when the model can see and start the agent.
     public let isModelVisible: Bool
 
@@ -43,6 +46,7 @@ public struct AgentListing: Sendable, Equatable {
         self.color = definition.color
         self.background = definition.background
         self.unknownFields = definition.unknownFields
+        self.isEnabled = definition.isEnabled
         self.isModelVisible = definition.isModelVisible
         self.isUserInvocable = definition.isUserInvocable
         self.provenance = definition.provenance

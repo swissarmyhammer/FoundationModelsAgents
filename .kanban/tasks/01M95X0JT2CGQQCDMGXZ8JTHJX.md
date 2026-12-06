@@ -1,6 +1,6 @@
 ---
-position_column: todo
-position_ordinal: '8380'
+position_column: done
+position_ordinal: ffa380
 title: The `enabled` key of an agent
 ---
 - [ ] AGENT.md gets the key `enabled`, true when the key is absent (`AgentFrontmatter`, `AgentDefinitionRules`).

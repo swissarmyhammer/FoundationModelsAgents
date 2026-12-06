@@ -272,15 +272,22 @@ extension AgentsToolContext {
     /// or `nil` when it can.
     ///
     /// The agent must be one that `start agent` of this tool can start, or
-    /// the default agent of the catalog. The depth of a firing must be within
+    /// the default agent of the catalog. An agent that is off gives the text
+    /// that tells how to turn it on. The depth of a firing must be within
     /// ``AgentEnvironment/maxDepth``.
     ///
     /// - Parameter name: The name of the agent.
     /// - Returns: The corrective, or `nil`.
     func scheduleCorrective(forAgent name: String) -> String? {
         let startable = startableAgents()
-        let isDefault = name == AgentCatalog.defaultAgentID && runner.registry.catalog().defaultAgent != nil
-        guard isDefault || startable.contains(where: { $0.id == name }) else {
+        let catalog = runner.registry.catalog()
+        let isDefault = name == AgentCatalog.defaultAgentID
+        if let corrective = disabledCorrective(
+            forAgent: name, startable: startable.map(\.id), includesDefault: true)
+        {
+            return corrective
+        }
+        guard (isDefault && catalog.defaultAgent != nil) || startable.contains(where: { $0.id == name }) else {
             return AgentsToolText.unknownAgent(name, available: startable.map(\.id))
         }
         let maxDepth = runner.environment.maxDepth

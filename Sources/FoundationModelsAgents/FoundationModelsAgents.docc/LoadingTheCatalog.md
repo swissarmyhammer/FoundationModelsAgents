@@ -235,12 +235,15 @@ in <doc:DelegatingWithTheAgentsTool>.
 - ``AgentCatalog/userInvocable``: the agents that are slash commands. An agent
   is user-invocable when `user-invocable` is not `false`.
 
-An agent whose winning copy has `enabled: false` is off: it is not in
-``AgentCatalog/definitions``, thus it is not in the `agents` tool, in
-`find agents`, or in the slash commands. One `skip` diagnostic tells that it is
-turned off. `FrontmatterEnablement` of FoundationModelsExtras reads the key: a
-value that is not `true` or `false` also turns the agent off, and its `skip`
-gives the reason. The scan applies the key after its own shadowing: the
+An agent whose winning copy has `enabled: false` is off. It is in
+``AgentCatalog/definitions`` with ``AgentDefinition/isEnabled`` `false`, and
+`list agents` shows it with `(enabled: false)`. It is not in `find agents` or in
+the slash commands, and `start agent` and `schedule agent` give an error that
+tells how to turn it on. ``AgentCatalog/defaultAgent`` is `nil` when the default
+agent is off. One `advisory` diagnostic tells that the agent is turned off.
+`FrontmatterEnablement` of FoundationModelsExtras reads the key: a value that is
+not `true` or `false` also turns the agent off, and a `warning` gives the
+reason. The scan applies the key after its own shadowing: the
 nearest copy wins, and when it is off, the agent is off. A farther copy does
 not come back. Thus a nearer `AGENT.md` with only `enabled: false` in its
 frontmatter turns off an agent of a marketplace. A change of `enabled` reloads

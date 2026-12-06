@@ -33,11 +33,12 @@ extension AgentDiagnostic {
         /// skipped.
         case failedRead = "FAILED_READ"
 
-        /// The winning copy has `enabled: false`. The agent is off.
+        /// The winning copy has `enabled: false`. The agent is in the catalog,
+        /// and it is off.
         case disabledAgent = "DISABLED_AGENT"
 
         /// The `enabled` value of the winning copy is not `true` or `false`.
-        /// The agent is off.
+        /// The agent is in the catalog, and it is off.
         case invalidEnabled = "INVALID_ENABLED"
 
         // MARK: The layers

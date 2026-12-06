@@ -1,4 +1,14 @@
 ---
+comments:
+- actor: claude-code
+  id: 01m962qw4t8fr0sstjvtsyd6yk
+  text: |-
+    Two questions for the TestudoApp coordinator. The contract does not cover these cases.
+
+    1. The name of the change feed of the schedules. The `agents` endpoint has one `Subscription.changes(after:)` and one `Query.cursor`, and they are for the agents. The contract gives `<noun>Changes` only as an alias of `changes`. Proposal: a second subscription `scheduleChanges(after:)` with the alias `schedulesChanges`, the type `ScheduleChange` (the `IDChange` shape), and a second query `scheduleCursor`.
+
+    2. The schedules that the endpoint gives. A schedule belongs to one session (`AgentScheduledTask.owner`) and is in the `AgentRunner`. The endpoint belongs to the `AgentRegistry` of the session folder, and a call has no session id. Proposal: `schedules` gives each schedule of each runner over the registry, with the owner session in a field `sessionId`. A mutation can change each of them, and `addSchedule` has a `sessionId` input field for the owner.
+  timestamp: 2026-12-06T16:24:37.786745+00:00
 depends_on:
 - 01M95X0J70103GHT17R9RFC00N
 position_column: todo

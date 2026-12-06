@@ -5,9 +5,8 @@ import FoundationModelsExtras
 /// `AgentFrontmatter`.
 ///
 /// The reader puts each tier 1 and tier 2 key into its field, each tier 3
-/// key into `unsupportedFields`, and each other key into `unknownFields`. It
-/// skips `enabled`: `FrontmatterDocumentStack` reads that key into the
-/// enablement of the document, and the catalog builder applies it. A
+/// key into `unsupportedFields`, and each other key into `unknownFields`.
+/// `FrontmatterEnablement` of FoundationModelsExtras reads `enabled`. A
 /// value of the wrong type is left out, and the reader records its key in
 /// `wrongTypeKeys`. The reader reads the keys in sorted order, thus the
 /// recorded keys are in sorted order.
@@ -22,6 +21,7 @@ struct AgentFrontmatterReader {
     ///   type in `wrongTypeKeys`.
     static func read(_ fields: [String: YAMLValue]) -> AgentFrontmatter {
         var reader = AgentFrontmatterReader()
+        reader.frontmatter.enablement = FrontmatterEnablement(mapping: .dictionary(fields))
         for (key, value) in fields.sorted(by: { $0.key < $1.key }) {
             reader.read(value, forKey: key)
         }
@@ -75,8 +75,7 @@ struct AgentFrontmatterReader {
         } else if AgentFrontmatter.unsupportedKeys.contains(key) {
             frontmatter.unsupportedFields[key] = value
         } else if key == FrontmatterEnablement.key {
-            // FrontmatterDocumentStack reads `enabled` into the enablement
-            // of the document, and the catalog builder applies it.
+            // `read(_:)` reads `enabled` with the rule of Extras.
         } else {
             frontmatter.unknownFields[key] = value
         }

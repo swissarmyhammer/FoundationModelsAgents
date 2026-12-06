@@ -77,7 +77,8 @@ public enum AgentRunRestoreError: Error, Sendable, Equatable {
     /// restore.
     case catalogNotLoaded
 
-    /// The catalog has no agent with the agent id of the child.
+    /// The catalog has no agent with the agent id of the child, or the agent
+    /// is off.
     case unknownAgent(String)
 
     /// The depth of the child is more than ``AgentEnvironment/maxDepth``.
