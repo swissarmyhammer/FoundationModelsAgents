@@ -77,7 +77,7 @@ struct InstructionsPreambleTests {
     /// - Throws: The failure of the setup, or the error of `#require`.
     private static func runInstructions(preamble: String?, in harness: AgentRunHarness) async throws -> String {
         let environment = harness.environment(
-            maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, instructionsPreamble: preamble)
+            instructionsPreamble: preamble)
         let setup = try await AgentSessionMaker(
             environment: environment, renderer: AgentBodyRenderer(registry: harness.registry)
         ).resolveSetup(for: harness.request(agentID, prompt: prompt), family: ParentRun.Family())

@@ -34,7 +34,7 @@ struct ScheduleAgent {
     var agent: String?
 
     /// The end of a recurring task, or `nil`.
-    @Guide(description: "Optional. An ISO date and time after which the task stops. Default: 7 days.")
+    @Guide(description: "Optional. An ISO date and time after which the task stops. Default: no end.")
     var until: String?
 
     /// The most firings of a recurring task, or `nil`.

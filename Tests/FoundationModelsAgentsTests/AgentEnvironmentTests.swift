@@ -47,10 +47,8 @@ struct AgentEnvironmentTests {
         #expect(environment.workingDirectory == URL.currentDirectory())
         #expect(environment.tools.names == [Self.skillsToolName])
         #expect(environment.defaultSlot == .standard)
-        #expect(environment.maxConcurrentAgents == AgentEnvironment.defaultMaxConcurrentAgents)
         #expect(environment.maxDepth == AgentEnvironment.defaultMaxDepth)
         #expect(environment.maxDepth == Self.expectedMaxDepth)
-        #expect(environment.maxRetainedRuns == AgentEnvironment.defaultMaxRetainedRuns)
         #expect(environment.budget(Self.contextTokens) == TokenBudget(limit: Self.contextTokens))
     }
 
@@ -64,32 +62,25 @@ struct AgentEnvironmentTests {
 
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry.makeEmpty(), workingDirectory: directory,
-            tools: tools, defaultSlot: .flash, maxConcurrentAgents: Self.customLimit,
-            maxDepth: Self.customLimit, maxRetainedRuns: Self.customLimit,
+            tools: tools, defaultSlot: .flash, maxDepth: Self.customLimit,
             budget: { _ in nil })
 
         #expect(environment.workingDirectory == directory)
         #expect(environment.tools.names == [Self.probeToolName, Self.skillsToolName])
         #expect(environment.defaultSlot == .flash)
-        #expect(environment.maxConcurrentAgents == Self.customLimit)
         #expect(environment.maxDepth == Self.customLimit)
-        #expect(environment.maxRetainedRuns == Self.customLimit)
         #expect(environment.budget(Self.contextTokens) == nil)
     }
 
-    /// The lowest valid value of each limit makes an environment: one
-    /// running agent, depth one, and no retained run record.
-    @Test("The lowest valid limits make an environment")
-    func lowestValidLimitsMakeAnEnvironment() async throws {
+    /// Depth one is the lowest valid depth: a host-started run has it.
+    @Test("The lowest valid depth makes an environment")
+    func lowestValidDepthMakesAnEnvironment() async throws {
         let profile = try await Self.makeProfile()
 
         let environment = try await AgentEnvironment.make(
-            profile: profile, skills: SkillsRegistry.makeEmpty(), maxConcurrentAgents: 1,
-            maxDepth: 1, maxRetainedRuns: 0)
+            profile: profile, skills: SkillsRegistry.makeEmpty(), maxDepth: 1)
 
-        #expect(environment.maxConcurrentAgents == 1)
         #expect(environment.maxDepth == 1)
-        #expect(environment.maxRetainedRuns == 0)
     }
 
     /// A registry in the open mode cannot work in a sandboxed process, thus
@@ -148,33 +139,12 @@ struct AgentEnvironmentTests {
         }
     }
 
-    /// Zero running agents would stop each start, thus it is not a limit.
-    @Test("maxConcurrentAgents is at least one")
-    func zeroConcurrentAgentsStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            let profile = try await Self.makeProfile()
-            _ = try await AgentEnvironment.make(
-                profile: profile, skills: SkillsRegistry.makeEmpty(), maxConcurrentAgents: 0)
-        }
-    }
-
     /// A host-started run has depth one, thus a depth of zero is not a limit.
     @Test("maxDepth is at least one")
     func zeroDepthStopsTheProcess() async {
         await #expect(processExitsWith: .failure) {
             let profile = try await Self.makeProfile()
             _ = try await AgentEnvironment.make(profile: profile, skills: SkillsRegistry.makeEmpty(), maxDepth: 0)
-        }
-    }
-
-    /// A negative count of retained runs is not a limit.
-    @Test("maxRetainedRuns is not negative")
-    func negativeRetainedRunsStopsTheProcess() async {
-        await #expect(processExitsWith: .failure) {
-            let profile = try await Self.makeProfile()
-            _ = try await AgentEnvironment.make(
-                profile: profile, skills: SkillsRegistry.makeEmpty(),
-                maxRetainedRuns: Self.limitBelowRange)
         }
     }
 }

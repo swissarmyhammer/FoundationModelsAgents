@@ -123,7 +123,7 @@ struct RunRecordingRootTests {
             .appendingPathComponent("run-root-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let environment = harness.environment(maxRetainedRuns: 10).withRecordingRoot(root)
+        let environment = harness.environment().withRecordingRoot(root)
         let runner = AgentRunner(registry: harness.registry, environment: environment)
 
         let run = try await runner.start(AgentRunTests.reviewer, prompt: AgentRunTests.prompt)

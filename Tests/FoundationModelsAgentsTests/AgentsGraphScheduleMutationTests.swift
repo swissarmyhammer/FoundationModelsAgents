@@ -178,7 +178,7 @@ struct AgentsGraphScheduleMutationTests {
         #expect(try await fixture.cursor() == cursor)
     }
 
-    @Test("a change to one time clears the end and the count, and a change back gives the default end")
+    @Test("a change to one time clears the end and the count, and a change back gives no end")
     func limitsFollowTheSchedule() async throws {
         let fixture = try await ScheduleGraphFixture.make()
         defer { fixture.delete() }
@@ -191,9 +191,10 @@ struct AgentsGraphScheduleMutationTests {
 
         #expect(try single.object(Mutation.update.field)["count"] is NSNull)
         #expect(try single.object(Mutation.update.field)["until"] is NSNull)
-        #expect(try recurring.object(Mutation.update.field)["until"] is String)
+        #expect(try recurring.object(Mutation.update.field)["until"] is NSNull)
         let after = try #require(await fixture.runner.scheduledTask(id: task.id))
-        #expect(after.end == ScheduleGraphFixture.start.addingTimeInterval(AgentScheduledTask.defaultLifetime))
+        #expect(after.end == nil)
+        #expect(after.state == .active)
     }
 
     @Test("updateSchedule refuses an ended schedule and an invalid field")

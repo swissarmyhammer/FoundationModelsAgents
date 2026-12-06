@@ -126,7 +126,7 @@ struct RunTemplateContextTests {
             skills: skills)
         defer { try? harness.delete() }
         let environment = harness.environment(
-            maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, runTemplateContext: runTemplateContext)
+            runTemplateContext: runTemplateContext)
         let setup = try await AgentSessionMaker(
             environment: environment, renderer: AgentBodyRenderer(registry: harness.registry)
         ).resolveSetup(for: harness.request(agentID, prompt: prompt), family: ParentRun.Family())

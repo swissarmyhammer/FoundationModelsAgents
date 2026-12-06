@@ -345,14 +345,6 @@ public final class AgentRun: Sendable {
         storage.withLock { $0.idleHooks }
     }
 
-    /// `true` when the run holds a place in the run limit: it is in
-    /// operation and does not wait for its children.
-    var isWorking: Bool {
-        storage.withLock { storage in
-            storage.state == .running && storage.progress.phase != .waitingForChildren
-        }
-    }
-
     /// Makes a run.
     ///
     /// - Parameters:
@@ -783,10 +775,6 @@ public final class AgentRun: Sendable {
     /// the order. A held message keeps the run from the idle end as a
     /// message on its way to the queue does. A run that is cancelled before
     /// it mails the task prompt does not mail its held messages.
-    ///
-    /// The answer of a message to a run that waits for its children starts
-    /// with no check against ``AgentEnvironment/maxConcurrentAgents``. An
-    /// answer to the final message of a child does the same.
     ///
     /// - Parameters:
     ///   - message: The text of the caller.

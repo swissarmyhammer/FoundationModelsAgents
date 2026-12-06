@@ -2,8 +2,8 @@
 import FoundationModelsRouter
 import Testing
 
-/// Pins the scheduling rules of the runner and the `agents` tool: the run
-/// limit of `start agent`, the isolation of the callers, `check agent` with no
+/// Pins the scheduling rules of the runner and the `agents` tool: the starts
+/// with no limit on the runs at the same time, the isolation of the callers, `check agent` with no
 /// id, `cancelRuns(caller:)`, and the cancel of an open run when its caller
 /// session closes.
 ///
@@ -14,11 +14,8 @@ import Testing
 /// test-writer on `standard`.
 @Suite("Agent scheduling")
 struct AgentSchedulingTests {
-    /// The run limit of the limit tests.
-    private static let limit = 2
-
-    /// The limit of the host-start test.
-    private static let singleLimit = 1
+    /// The count of runs that work at the same time.
+    private static let concurrentRunCount = 12
 
     /// The count of runs that root session A starts in the no-id test.
     private static let runCountOfA = 2
@@ -33,14 +30,8 @@ struct AgentSchedulingTests {
     /// The agent on the `standard` slot.
     private static let testWriter = AgentRunTests.testWriter
 
-    /// The key of the play of the first gated run of the limit test.
-    private static let firstKey = "scheduling-first-run"
-
-    /// The key of the play of the second gated run of the limit test.
-    private static let secondKey = "scheduling-second-run"
-
-    /// The key of the play of a run that answers at once.
-    private static let quickKey = "scheduling-quick-run"
+    /// The key of the play of each gated run that works at the same time.
+    private static let gatedKey = "scheduling-gated-run"
 
     /// The key of the play of the child of caller A.
     private static let childAKey = "scheduling-child-of-a"
@@ -68,12 +59,6 @@ struct AgentSchedulingTests {
 
     /// The text between two blocks of a `check agent` answer with no id.
     private static let blockSeparator = "\n\n"
-
-    /// The corrective of `start agent` at a limit of two.
-    private static let limitText = """
-        2 agents are working now, and that is the limit. \
-        Do this part of the task yourself, or start the agent when one of them finishes.
-        """
 
     /// The answer of `check agent` with no id for a caller with no run.
     private static let noRunsText = "You have no runs."
@@ -139,61 +124,30 @@ struct AgentSchedulingTests {
         return try #require(runs.first)
     }
 
-    @Test(
-        "at a limit of two with two gated runs, a third start agent is the corrective; after one ends, a start works")
-    func limitRefusesThirdStartUntilOneFinishes() async throws {
-        let flashGate = ScriptedGate()
-        let standardGate = ScriptedGate()
+    @Test("start agent starts each run while the others work: there is no limit on the runs at the same time")
+    func eachStartWorksWhileTheOthersWork() async throws {
+        let gate = ScriptedGate()
         let script = ScriptedAgentScript([
-            ScriptedAgentPlay(key: Self.firstKey, steps: [.wait(flashGate), .finalText(Self.childText)]),
-            ScriptedAgentPlay(key: Self.secondKey, steps: [.wait(standardGate), .finalText(Self.childText)]),
-            ScriptedAgentPlay(key: Self.quickKey, steps: [.finalText(Self.childText)])
+            ScriptedAgentPlay(key: Self.gatedKey, steps: [.wait(gate), .finalText(Self.childText)])
         ])
-        let harness = try await AgentsToolHarness.make(script: script, maxConcurrentAgents: Self.limit)
+        let harness = try await AgentsToolHarness.make(script: script)
         defer { try? harness.delete() }
 
-        _ = try await harness.call("start agent", Self.startFields(Self.reviewer, prompt: Self.firstKey))
-        _ = try await harness.call("start agent", Self.startFields(Self.testWriter, prompt: Self.secondKey))
-        let workingAtLimit = await harness.runner.runs
-        let first = try #require(workingAtLimit.first { $0.agent.id == Self.reviewer })
-        let second = try #require(workingAtLimit.first { $0.agent.id == Self.testWriter })
-        await flashGate.waitForArrival()
-        await standardGate.waitForArrival()
-        let refused = try await harness.call("start agent", Self.startFields(Self.reviewer, prompt: Self.quickKey))
-        flashGate.open()
-        _ = try await first.result()
-        let later = try await harness.call("start agent", Self.startFields(Self.reviewer, prompt: Self.quickKey))
-        let laterRun = try #require(await harness.runner.runs.first { $0 !== second })
-        standardGate.open()
+        var answers: [String] = []
+        for _ in 0..<Self.concurrentRunCount {
+            answers.append(
+                try await harness.call("start agent", Self.startFields(Self.reviewer, prompt: Self.gatedKey)))
+        }
+        await gate.waitForArrival()
+        let runs = await harness.runner.runs
+        let states = runs.map(\.state)
+        gate.open()
 
-        #expect(refused == Self.limitText)
-        #expect(workingAtLimit.count == Self.limit)
-        #expect(later == "Agent code-reviewer started with the id \(laterRun.id). \(Self.checkHint(laterRun))")
-        #expect(try await laterRun.result() == Self.childText)
-        #expect(try await second.result() == Self.childText)
-    }
-
-    @Test("a host-driven start does not check the limit, and start agent at the limit is the corrective")
-    func hostStartIgnoresLimit() async throws {
-        let flashGate = ScriptedGate()
-        let script = ScriptedAgentScript([
-            ScriptedAgentPlay(key: Self.firstKey, steps: [.wait(flashGate), .finalText(Self.childText)]),
-            ScriptedAgentPlay(key: Self.quickKey, steps: [.finalText(Self.childText)])
-        ])
-        let harness = try await AgentsToolHarness.make(script: script, maxConcurrentAgents: Self.singleLimit)
-        defer { try? harness.delete() }
-
-        _ = try await harness.call("start agent", Self.startFields(Self.reviewer, prompt: Self.firstKey))
-        let gated = try #require(await harness.runner.runs.first)
-        await flashGate.waitForArrival()
-        let refused = try await harness.call("start agent", Self.startFields(Self.testWriter, prompt: Self.quickKey))
-        let host = try await harness.runner.start(Self.testWriter, prompt: Self.quickKey)
-        let hostResult = try await host.result()
-        flashGate.open()
-
-        #expect(refused.hasPrefix("1 agents are working now, and that is the limit."))
-        #expect(hostResult == Self.childText)
-        #expect(try await gated.result() == Self.childText)
+        #expect(answers.allSatisfy { $0.hasPrefix("Agent code-reviewer started with the id ") }, "\(answers)")
+        #expect(states == Array(repeating: .running, count: Self.concurrentRunCount))
+        for run in runs {
+            #expect(try await run.result() == Self.childText)
+        }
     }
 
     @Test("caller B cannot check or cancel a run of caller A: each gives the unknown-id corrective")
@@ -335,13 +289,5 @@ struct AgentSchedulingTests {
         #expect(record?.id == run.id)
         #expect(record?.state == .cancelled)
         #expect(await harness.runner.runs.isEmpty)
-    }
-
-    /// The end of the `start agent` answer outside a Router session.
-    ///
-    /// - Parameter run: The run that the call started.
-    /// - Returns: The sentence that tells how to ask about the run.
-    private static func checkHint(_ run: AgentRun) -> String {
-        #"Ask about it with {"op": "check agent", "id": "\#(run.id)"}."#
     }
 }

@@ -236,9 +236,7 @@ extension AgentScheduledTask {
     ///
     /// Only the given parts change. The next firing is found again after a
     /// change of the schedule or of the time zone. A made name follows the
-    /// agent and the schedule. A one-time schedule has no end and no count. A
-    /// recurring schedule with no end and no count ends after
-    /// ``defaultLifetime``, as a new one does.
+    /// agent and the schedule. A one-time schedule has no end and no count.
     ///
     /// - Parameters:
     ///   - edit: The changes.
@@ -254,7 +252,7 @@ extension AgentScheduledTask {
             english = timing.english
         }
         name = edit.title ?? (hasMadeName ? madeName : name)
-        setLimits(until: edit.until ?? end, count: edit.count ?? maxRuns, now: now)
+        setLimits(until: edit.until ?? end, count: edit.count ?? maxRuns)
         if edit.timing != nil || edit.timeZone != nil {
             nextFiring = spec.next(after: now, anchor: created, timeZone: timeZone)
         }

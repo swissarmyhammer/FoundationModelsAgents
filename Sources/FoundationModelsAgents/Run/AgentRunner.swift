@@ -24,8 +24,7 @@ import ULID
 /// ```
 ///
 /// An ended run moves from the runs in operation to the records at the next
-/// call on the runner. ``AgentEnvironment/maxRetainedRuns`` limits the
-/// records, and the runner removes the oldest record first.
+/// call on the runner. The runner keeps each record as long as it lives.
 public actor AgentRunner {
     /// One start whose setup is in operation. The run of such a start is not
     /// in the index yet.
@@ -35,21 +34,6 @@ public actor AgentRunner {
 
         /// The cancel calls that wait for the end of the setup.
         var waiters: [CheckedContinuation<Void, Never>] = []
-    }
-
-    /// The outcome of a start that checks
-    /// ``AgentEnvironment/maxConcurrentAgents``.
-    enum LimitedStart {
-        /// The runner started the run and put it in the index.
-        case started(AgentRun)
-
-        /// The limit is full: `working` runs have a turn in operation, and
-        /// the runner started no run.
-        case atLimit(working: Int)
-
-        /// The host called ``AgentRunner/stop()``, and the runner started no
-        /// run.
-        case stopped
     }
 
     /// The depth of a host-started run.
@@ -85,11 +69,6 @@ public actor AgentRunner {
     /// The finished runs, oldest first. Each run holds its id, its agent,
     /// and its final state with the final text.
     var records: [AgentRun] = []
-
-    /// The count of limited starts whose setup is in operation. The actor
-    /// can run a second call while a setup waits, thus the limit counts
-    /// these starts too.
-    private var limitedStartsInSetup = 0
 
     /// The starts whose setup is in operation, by a key of each start.
     /// ``cancelRuns(caller:)`` and ``stop()`` wait for these setups.
@@ -227,7 +206,6 @@ public actor AgentRunner {
     /// tools and instructions come from the current definition and catalog
     /// (`AgentSessionMaker.resolveSetup(for:family:)`). The run has the mail
     /// route to its caller: the caller session need not be live. The restore
-    /// does not count against ``AgentEnvironment/maxConcurrentAgents``, and it
     /// checks ``AgentEnvironment/maxDepth``. The depth of the child is the
     /// depth of its caller run when the runner holds that run, else two.
     ///
@@ -433,41 +411,17 @@ public actor AgentRunner {
         }
     }
 
-    /// Starts the run of `request` when fewer than
-    /// ``AgentEnvironment/maxConcurrentAgents`` runs are working.
+    /// Starts the run of `request`, unless the host stopped the runner.
     ///
-    /// Only `start agent` calls it. A host-driven ``start(_:prompt:)`` and an
-    /// answer to a final message do not check the limit. There is no queue:
-    /// at the limit, the runner starts no run.
-    ///
-    /// The count holds each run in operation that does not wait for its
-    /// children (``AgentRun/isWorking``), and not the calling run: after its
-    /// answer the calling run waits for the new child, and a run that waits
-    /// holds no place. Thus a fan-out of siblings does not block their
-    /// children.
+    /// `start agent` and the firing of a scheduled agent call it.
     ///
     /// - Parameter request: The inputs of the run.
-    /// - Returns: ``LimitedStart/started(_:)`` with the run,
-    ///   ``LimitedStart/atLimit(working:)`` with the count of working runs,
-    ///   or ``LimitedStart/stopped`` after ``stop()``.
-    func startWithinLimit(_ request: AgentRunRequest) async -> LimitedStart {
+    /// - Returns: The run, or `nil` after ``stop()``.
+    func startUnlessStopped(_ request: AgentRunRequest) async -> AgentRun? {
         guard !isStopped else {
-            return .stopped
+            return nil
         }
-        retireEndedRuns()
-        let callerID = request.context?.sessionID
-        // The limit does not count the calling run: the calling run is the
-        // run whose session is the caller session. Do not compare with
-        // `caller`, because that removes the children of the caller and
-        // counts the calling run.
-        let working = openRuns.values.count(where: { $0.isWorking && $0.sessionID != callerID })
-            + limitedStartsInSetup
-        guard working < environment.maxConcurrentAgents else {
-            return .atLimit(working: working)
-        }
-        limitedStartsInSetup += 1
-        defer { limitedStartsInSetup -= 1 }
-        return .started(await start(request))
+        return await start(request)
     }
 
     /// Finds a run by the completion token of its `start agent` call, in
@@ -484,8 +438,7 @@ public actor AgentRunner {
     /// Finds a run in operation or the record of a finished run.
     ///
     /// - Parameter id: The id of the run.
-    /// - Returns: The run, or `nil` when the id is not known or the runner
-    ///   removed its record.
+    /// - Returns: The run, or `nil` when the id is not known.
     public func run(id: ULID) -> AgentRun? {
         retireEndedRuns()
         return openRuns[id] ?? records.first { $0.id == id }
@@ -678,16 +631,12 @@ public actor AgentRunner {
     }
 
     /// Moves each ended run from the runs in operation to the records, in
-    /// id order, then removes the oldest records above
-    /// ``AgentEnvironment/maxRetainedRuns``.
+    /// id order.
     func retireEndedRuns() {
         let ended = openRuns.values.filter { $0.state != .running }.sorted { $0.id < $1.id }
         for run in ended {
             openRuns[run.id] = nil
         }
         records += ended
-        let excess = records.count - environment.maxRetainedRuns
-        guard excess > 0 else { return }
-        records.removeFirst(excess)
     }
 }

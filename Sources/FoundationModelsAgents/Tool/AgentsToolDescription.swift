@@ -14,7 +14,8 @@ import ULID
 /// four forms in order and uses the first one that fits the limit:
 ///
 /// 1. One `- name: description` line for each agent.
-/// 2. The same lines, with each description cut to 200 characters.
+/// 2. The same lines, with each long description cut to the longest length
+///    that fits the limit. The ellipsis marks each cut.
 /// 3. The names only, on one comma-separated line.
 /// 4. As many names as fit, then a line with the count of the names that are
 ///    not listed and the `list agents` call that shows them.
@@ -146,10 +147,6 @@ enum AgentsToolDescription {
     /// agents` call that shows the agents that are not listed.
     private static let notListedNote = "more agents are not listed. To see them, \(callPrefix) \(listCall)."
 
-    /// The most characters that a description of form 2 has, with the
-    /// ellipsis.
-    private static let cutDescriptionLength = 200
-
     /// The character at the end of a cut description.
     private static let ellipsis = "…"
 
@@ -239,10 +236,31 @@ enum AgentsToolDescription {
         let oneLineAgents = oneLineEntries(agents)
         let names = agents.map(\.name)
         let fullList = describedList(oneLineAgents)
-        let cutList = describedList(oneLineAgents.map { Entry(name: $0.name, description: $0.description.map(cut)) })
+        guard fullList.count > characterLimit else { return fullList }
+        if let cutList = cutList(of: oneLineAgents, characterLimit: characterLimit) { return cutList }
         let nameLine = names.joined(separator: nameSeparator)
-        let fitting = [fullList, cutList, nameLine].first { $0.count <= characterLimit }
-        return fitting ?? partialNameList(names, characterLimit: characterLimit)
+        return nameLine.count <= characterLimit ? nameLine : partialNameList(names, characterLimit: characterLimit)
+    }
+
+    /// Gives the described list with the long descriptions cut to one length:
+    /// the longest length that fits `characterLimit`.
+    ///
+    /// - Parameters:
+    ///   - agents: The agents, each description on one line.
+    ///   - characterLimit: The most characters that the list can have.
+    /// - Returns: The list, or `nil` when no character of a cut description
+    ///   fits beside its ellipsis.
+    private static func cutList(of agents: [Entry], characterLimit: Int) -> String? {
+        let lengths = agents.map { $0.description?.count ?? 0 }
+        let room = characterLimit - (describedList(agents).count - lengths.reduce(0, +))
+        let candidates = ellipsis.count + 1..<max(ellipsis.count + 1, lengths.max() ?? 0)
+        guard
+            let length = candidates.last(where: { length in
+                lengths.reduce(0) { $0 + min($1, length) } <= room
+            })
+        else { return nil }
+        return describedList(
+            agents.map { agent in Entry(name: agent.name, description: agent.description.map { cut($0, to: length) }) })
     }
 
     /// Gives one line for each agent: `- name: description`, or `- name`
@@ -265,16 +283,18 @@ enum AgentsToolDescription {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    /// Cuts `text` to `cutDescriptionLength` characters.
+    /// Cuts `text` to `length` characters.
     ///
-    /// - Parameter text: A description on one line.
+    /// - Parameters:
+    ///   - text: A description on one line.
+    ///   - length: The most characters of the result, with the ellipsis.
     /// - Returns: `text` when it fits, otherwise its first characters and the
-    ///   ellipsis, `cutDescriptionLength` characters in all.
-    private static func cut(_ text: String) -> String {
-        guard text.count > cutDescriptionLength else {
+    ///   ellipsis, `length` characters in all.
+    private static func cut(_ text: String, to length: Int) -> String {
+        guard text.count > length else {
             return text
         }
-        return text.prefix(cutDescriptionLength - ellipsis.count) + ellipsis
+        return text.prefix(length - ellipsis.count) + ellipsis
     }
 
     /// Gives as many names as fit `characterLimit` on one line, then the line

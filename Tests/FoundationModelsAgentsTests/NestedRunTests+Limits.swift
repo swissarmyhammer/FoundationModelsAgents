@@ -11,8 +11,8 @@ extension NestedRunTests {
     /// calling run.
     @Suite("Nested run limits")
     struct Limits {
-        /// The run limit of the sibling test.
-        private static let siblingLimit = 2
+        /// The count of siblings in the sibling test.
+        private static let siblingCount = 2
 
         /// The depth limit of the depth test.
         private static let depthLimit = 2
@@ -96,9 +96,6 @@ extension NestedRunTests {
             and that is the limit. Do this part of the task yourself.
             """
 
-        /// The start of the corrective of `start agent` at a run limit.
-        private static let atLimitPrefix = "agents are working now, and that is the limit."
-
         /// Makes a temporary layer that holds ``agentFiles``.
         ///
         /// - Returns: The layer. The test deletes it.
@@ -155,7 +152,7 @@ extension NestedRunTests {
             try await NestedRunTests.waitUntil(run) { $0.phase == .waitingForChildren }
         }
 
-        @Test("with maxConcurrentAgents 2, two waiting siblings hold no place, and their children start")
+        @Test("two siblings wait for their children, and the children start and end")
         func waitingSiblingsLetChildrenStart() async throws {
             let secondSiblingGate = ScriptedGate()
             let firstChildGate = ScriptedGate()
@@ -165,8 +162,7 @@ extension NestedRunTests {
             let harness = try await AgentsToolHarness.make(
                 script: Self.siblingScript(
                     secondSibling: secondSiblingGate, firstChild: firstChildGate, secondChild: secondChildGate),
-                registry: AgentRegistry(layers: [layer.layer]),
-                maxConcurrentAgents: Self.siblingLimit)
+                registry: AgentRegistry(layers: [layer.layer]))
             defer { try? harness.delete() }
             let root = harness.makeRootSession(instructions: NestedRunTests.rootKey)
 
@@ -189,14 +185,12 @@ extension NestedRunTests {
             let firstResult = try await first.result()
             let secondResult = try await second.result()
             let children = await harness.runner.runs(caller: first.id) + harness.runner.runs(caller: second.id)
-            let refusals = harness.runHarness.script.toolOutputs.filter { $0.contains(Self.atLimitPrefix) }
             await root.close()
 
-            #expect(siblings.count == Self.siblingLimit)
+            #expect(siblings.count == Self.siblingCount)
             #expect(firstPhase == .waitingForChildren)
             #expect(secondPhase == .waitingForChildren)
             #expect(children.map(\.agent.id) == [Self.helper, Self.helper])
-            #expect(refusals.isEmpty)
             #expect(firstResult.contains(Self.firstHelperText))
             #expect(secondResult.contains(Self.secondHelperText))
         }

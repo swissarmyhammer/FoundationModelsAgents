@@ -126,7 +126,6 @@ struct KeptToolTests {
             script: ScriptedAgentScript([]), tools: Self.catalog(recordingIn: calls))
         defer { try? harness.delete() }
         let environment = harness.environment(
-            maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns,
             runTemplateContext: { _, toolNames in
                 names.add(toolNames)
                 return [:]

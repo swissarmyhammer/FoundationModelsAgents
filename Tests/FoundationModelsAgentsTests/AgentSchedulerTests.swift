@@ -109,7 +109,7 @@ struct AgentSchedulerTests {
         let runner = AgentRunner(
             registry: harness.registry,
             environment: harness.environment(
-                maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, callerMail: mailbox.route),
+                callerMail: mailbox.route),
             scheduleClock: clock)
         return Setup(layer: layer, harness: harness, runner: runner, clock: clock, mailbox: mailbox)
     }
@@ -241,14 +241,14 @@ struct AgentSchedulerTests {
 
     // MARK: - The end of a task
 
-    @Test("a recurring task with no until and no count ends after 7 days; a count ends it after its firings")
+    @Test("a recurring task with no until and no count has no end; a count ends a task after its firings")
     func lifetimeAndCount() async throws {
         let setup = try await Self.makeSetup()
         defer { setup.delete() }
         let unbounded = await setup.runner.schedule(Self.everyMinute(setup))
         let counted = await setup.runner.schedule(Self.everyMinute(setup, count: 2))
 
-        #expect(unbounded.end == Self.start.addingTimeInterval(AgentScheduledTask.defaultLifetime))
+        #expect(unbounded.end == nil)
         #expect(counted.end == nil)
         for _ in 0..<2 {
             setup.clock.advance(by: 60)
@@ -260,6 +260,12 @@ struct AgentSchedulerTests {
         #expect(ended.state == .ended)
         #expect(ended.runCount == 2)
         #expect(ended.nextFiring == nil)
+
+        setup.clock.advance(by: 365 * 24 * 60 * 60)
+        await setup.runner.scheduler.tick()
+        let later = try #require(await setup.runner.scheduledTask(id: unbounded.id))
+        #expect(later.state == .active)
+        #expect(later.nextFiring != nil)
     }
 
     @Test("a one-time task ends after its firing")

@@ -4,15 +4,14 @@ import Synchronization
 
 /// The part of the life of a run after its setup.
 ///
-/// The phase tells the runner if the run holds a place in the run limit, and
-/// tells `check agent` if the run waits for the runs that it started.
+/// The phase tells `check agent` if the run waits for the runs that it
+/// started.
 enum AgentRunPhase: Sendable, Equatable {
     /// The run is in the answer of its task prompt.
     case taskTurn
 
     /// No answer of the run is open after its first answer: the run waits
-    /// for the final messages of the runs that it started. A run in this
-    /// phase holds no place in the run limit.
+    /// for the final messages of the runs that it started.
     ///
     /// The phase does not count the children. The body of a `start agent`
     /// call adds its run after the answer that made the call can end, and a

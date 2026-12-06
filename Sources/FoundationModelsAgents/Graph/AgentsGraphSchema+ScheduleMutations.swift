@@ -37,7 +37,7 @@ extension AgentsGraphAPI {
             InputField("agent", at: \.agent)
                 .description("The id of the agent to run. Omit it for the default agent.")
             InputField("until", at: \.until)
-                .description("The time after which a recurring schedule stops. Omit it and count for 7 days.")
+                .description("The time after which a recurring schedule stops. Omit it and count for no end.")
             InputField("count", at: \.count).description("The most firings of a recurring schedule.")
             InputField("title", at: \.title)
                 .description("The name to show. Omit it for the agent and the schedule.")

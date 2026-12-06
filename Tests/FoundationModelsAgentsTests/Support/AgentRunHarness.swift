@@ -96,19 +96,13 @@ struct AgentRunHarness {
 
     /// The environment of each run.
     var environment: AgentEnvironment {
-        environment(maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns)
+        environment()
     }
 
-    /// Makes the environment of each run with a count of retained records,
-    /// a run limit, a depth limit, and a limit of answers that mail alone
-    /// starts.
+    /// Makes the environment of each run with a depth limit and a limit of
+    /// answers that mail alone starts.
     ///
     /// - Parameters:
-    ///   - maxRetainedRuns: The count of finished run records that a runner
-    ///     keeps.
-    ///   - maxConcurrentAgents: The count of runs that `start agent` lets
-    ///     work at one time. The default is
-    ///     `AgentEnvironment.defaultMaxConcurrentAgents`.
     ///   - maxDepth: The depth limit of the runs. The default is
     ///     `AgentEnvironment.defaultMaxDepth`.
     ///   - mailOnlyAnswerLimit: The most answers in a row that mail alone
@@ -128,8 +122,6 @@ struct AgentRunHarness {
     ///     or `nil` (the default) for the context of the registry.
     /// - Returns: The environment.
     func environment(
-        maxRetainedRuns: Int,
-        maxConcurrentAgents: Int = AgentEnvironment.defaultMaxConcurrentAgents,
         maxDepth: Int = AgentEnvironment.defaultMaxDepth,
         mailOnlyAnswerLimit: Int = SessionConfiguration.defaultMailOnlyAnswerLimit,
         inlineSettleGrace: TimeInterval = settleGrace,
@@ -142,8 +134,8 @@ struct AgentRunHarness {
         var environment = AgentEnvironment(
             profile: profile, skills: skills, skillsTool: skillsTool,
             skillsVisibility: AgentEnvironment.defaultSkillsVisibility, workingDirectory: workingDirectory,
-            tools: tools, defaultSlot: .standard, maxConcurrentAgents: maxConcurrentAgents, maxDepth: maxDepth,
-            maxRetainedRuns: maxRetainedRuns, budget: budget, tracer: tracer, logger: logger,
+            tools: tools, defaultSlot: .standard, maxDepth: maxDepth,
+            budget: budget, tracer: tracer, logger: logger,
             metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace,
             runEventObserver: runEventObserver, callerMail: callerMail, instructionsPreamble: instructionsPreamble,
             runTemplateContext: runTemplateContext)
@@ -156,12 +148,6 @@ struct AgentRunHarness {
     /// Makes a runner over the registry and the environment of the harness.
     ///
     /// - Parameters:
-    ///   - maxRetainedRuns: The count of finished run records that the
-    ///     runner keeps. The default is
-    ///     `AgentEnvironment.defaultMaxRetainedRuns`.
-    ///   - maxConcurrentAgents: The count of runs that `start agent` lets
-    ///     work at one time. The default is
-    ///     `AgentEnvironment.defaultMaxConcurrentAgents`.
     ///   - maxDepth: The depth limit of the runs. The default is
     ///     `AgentEnvironment.defaultMaxDepth`.
     ///   - mailOnlyAnswerLimit: The most answers in a row that mail alone
@@ -181,8 +167,6 @@ struct AgentRunHarness {
     ///     or `nil` (the default) for the context of the registry.
     /// - Returns: The runner.
     func makeRunner(
-        maxRetainedRuns: Int = AgentEnvironment.defaultMaxRetainedRuns,
-        maxConcurrentAgents: Int = AgentEnvironment.defaultMaxConcurrentAgents,
         maxDepth: Int = AgentEnvironment.defaultMaxDepth,
         mailOnlyAnswerLimit: Int = SessionConfiguration.defaultMailOnlyAnswerLimit,
         inlineSettleGrace: TimeInterval = settleGrace,
@@ -195,7 +179,7 @@ struct AgentRunHarness {
         AgentRunner(
             registry: registry,
             environment: environment(
-                maxRetainedRuns: maxRetainedRuns, maxConcurrentAgents: maxConcurrentAgents, maxDepth: maxDepth,
+                maxDepth: maxDepth,
                 mailOnlyAnswerLimit: mailOnlyAnswerLimit, inlineSettleGrace: inlineSettleGrace,
                 runUserPresence: runUserPresence, callerMail: callerMail, sessionEnding: sessionEnding,
                 instructionsPreamble: instructionsPreamble, runTemplateContext: runTemplateContext))

@@ -407,8 +407,7 @@ Rules that the host must know:
   `restore` for a child that is a child of a run. The runner then takes the real depth from the
   chain, checks `maxDepth`, and adds the child to the family of the caller. A `caller:` that is
   not the caller session of the child throws `callerMismatch`.
-- A restored run does not count against `maxConcurrentAgents`, because its work was already
-  running before the stop. `maxDepth` is checked.
+- `restore` checks `maxDepth` for each restored run.
 - When the claim of the original call is completed, the caller gets a short wake-up mail and the
   result is in the transcript as the result of the call. When there is no claim, the mail holds
   the result. For a caller that is not a run, give `withClaimCompletion` to the environment: a

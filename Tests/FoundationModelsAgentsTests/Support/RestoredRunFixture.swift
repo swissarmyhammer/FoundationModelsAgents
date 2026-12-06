@@ -110,7 +110,7 @@ struct RestoredRunFixture {
     ) -> (runner: AgentRunner, claims: CallRecord<ClaimCall>) {
         let claims = CallRecord<ClaimCall>()
         var environment = harness.environment(
-            maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, maxDepth: maxDepth, callerMail: callerMail,
+            maxDepth: maxDepth, callerMail: callerMail,
             sessionEnding: sessionEnding, instructionsPreamble: instructionsPreamble,
             runTemplateContext: runTemplateContext)
         if let claimResult {

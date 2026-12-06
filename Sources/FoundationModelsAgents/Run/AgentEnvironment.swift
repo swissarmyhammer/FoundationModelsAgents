@@ -24,7 +24,7 @@ import ULID
 /// ```swift
 /// let env = try await AgentEnvironment.make(profile: profile, skills: skills,
 ///                                           workingDirectory: projectURL, tools: tools,
-///                                           defaultSlot: .standard, maxConcurrentAgents: 4, maxDepth: 3)
+///                                           defaultSlot: .standard)
 /// let root = profile.standard.makeSession(
 ///     configuration: SessionConfiguration(
 ///         instructions: instructions, tools: [env.skillsTool, agentsTool], userPresence: .headless))
@@ -69,14 +69,13 @@ public struct AgentEnvironment: Sendable {
         _ caller: ULID, _ key: RunKey, _ outcome: OperationOutcome, _ detail: String?
     ) async -> Bool
 
-    /// The default of ``maxConcurrentAgents``.
-    public static let defaultMaxConcurrentAgents = 4
-
     /// The default of ``maxDepth``.
+    ///
+    /// The source is decision D72 of the host app: the tree of the runs has a
+    /// maximum depth of 3, as a guard against a loop of agents that start each
+    /// other, and there is no limit on the runs that work at the same time.
+    /// A start above the depth gives the caller a corrective with the limit.
     public static let defaultMaxDepth = 3
-
-    /// The default of ``maxRetainedRuns``.
-    public static let defaultMaxRetainedRuns = 100
 
     /// The default of ``budget``: `TokenBudget(limit:)` with the resolved
     /// context of the model.
@@ -126,18 +125,9 @@ public struct AgentEnvironment: Sendable {
     /// `inherit`. It is `.standard` or `.flash`.
     public let defaultSlot: ModelSlot
 
-    /// The count of runs that can have a turn in operation at one time. It
-    /// is one or more.
-    public let maxConcurrentAgents: Int
-
     /// The depth limit. A host-started run has depth one, and a child has
     /// the depth of its parent plus one. It is one or more.
     public let maxDepth: Int
-
-    /// The count of finished run records that the runner keeps for
-    /// `check agent`. The runner removes the oldest record first. It is
-    /// zero or more.
-    public let maxRetainedRuns: Int
 
     /// Makes the token budget of each run from the resolved context of its
     /// model.
@@ -373,11 +363,7 @@ public struct AgentEnvironment: Sendable {
     ///     entry. The default is an empty catalog.
     ///   - defaultSlot: The slot of a host-started run with no `model`. It
     ///     must be `.standard` or `.flash`.
-    ///   - maxConcurrentAgents: The count of runs that can have a turn in
-    ///     operation at one time. It must be one or more.
     ///   - maxDepth: The depth limit. It must be one or more.
-    ///   - maxRetainedRuns: The count of finished run records to keep. It
-    ///     must be zero or more.
     ///   - budget: Makes the token budget of each run.
     ///   - tracer: The tracer of the span of each run, or `nil` (the
     ///     default) to read `InstrumentationSystem.tracer` when the run
@@ -419,9 +405,7 @@ public struct AgentEnvironment: Sendable {
         workingDirectory: URL = URL.currentDirectory(),
         tools: ToolCatalog = ToolCatalog(),
         defaultSlot: ModelSlot = .standard,
-        maxConcurrentAgents: Int = defaultMaxConcurrentAgents,
         maxDepth: Int = defaultMaxDepth,
-        maxRetainedRuns: Int = defaultMaxRetainedRuns,
         budget: @escaping BudgetFactory = defaultBudget,
         tracer: (any Tracer)? = nil,
         logger: Logger? = nil,
@@ -440,8 +424,7 @@ public struct AgentEnvironment: Sendable {
         return AgentEnvironment(
             profile: profile, skills: skills, skillsTool: skillsTool, skillsVisibility: skillsVisibility,
             selectionModel: skillsSelectionModel, workingDirectory: workingDirectory, tools: tools,
-            defaultSlot: defaultSlot, maxConcurrentAgents: maxConcurrentAgents, maxDepth: maxDepth,
-            maxRetainedRuns: maxRetainedRuns, budget: budget, tracer: tracer, logger: logger,
+            defaultSlot: defaultSlot, maxDepth: maxDepth, budget: budget, tracer: tracer, logger: logger,
             metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver,
             callerMail: callerMail, instructionsPreamble: instructionsPreamble,
             runTemplateContext: runTemplateContext)
@@ -452,7 +435,7 @@ public struct AgentEnvironment: Sendable {
     /// The `skills` tool has no marketplace operation. The `marketplaces` tool
     /// and endpoint of FoundationModelsMarketplaces have them. Each other
     /// parameter is as in
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxConcurrentAgents:maxDepth:maxRetainedRuns:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``.
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``.
     @available(
         *, deprecated,
         message: "`skillsMarketplaces` has no effect. Omit it, and use the `marketplaces` tool of FoundationModelsMarketplaces."
@@ -467,9 +450,7 @@ public struct AgentEnvironment: Sendable {
         workingDirectory: URL = URL.currentDirectory(),
         tools: ToolCatalog = ToolCatalog(),
         defaultSlot: ModelSlot = .standard,
-        maxConcurrentAgents: Int = defaultMaxConcurrentAgents,
         maxDepth: Int = defaultMaxDepth,
-        maxRetainedRuns: Int = defaultMaxRetainedRuns,
         budget: @escaping BudgetFactory = defaultBudget,
         tracer: (any Tracer)? = nil,
         logger: Logger? = nil,
@@ -485,8 +466,7 @@ public struct AgentEnvironment: Sendable {
             profile: profile, skills: skills, skillsSelectionModel: skillsSelectionModel,
             skillsCatalogCharacterLimit: skillsCatalogCharacterLimit, skillsVisibility: skillsVisibility,
             workingDirectory: workingDirectory, tools: tools, defaultSlot: defaultSlot,
-            maxConcurrentAgents: maxConcurrentAgents, maxDepth: maxDepth, maxRetainedRuns: maxRetainedRuns,
-            budget: budget, tracer: tracer, logger: logger, metricsFactory: metricsFactory,
+            maxDepth: maxDepth, budget: budget, tracer: tracer, logger: logger, metricsFactory: metricsFactory,
             inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver, callerMail: callerMail,
             instructionsPreamble: instructionsPreamble, runTemplateContext: runTemplateContext,
             sandboxProbe: sandboxProbe)
@@ -561,7 +541,7 @@ public struct AgentEnvironment: Sendable {
 
     /// Makes an environment over a `skills` tool that is already made.
     ///
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxConcurrentAgents:maxDepth:maxRetainedRuns:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
     /// tells each parameter. `skillsTool` must be the tool that
     /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
     /// made from `skills` and `skillsVisibility`. The init adds it to `tools`
@@ -580,9 +560,7 @@ public struct AgentEnvironment: Sendable {
         workingDirectory: URL,
         tools: ToolCatalog,
         defaultSlot: ModelSlot,
-        maxConcurrentAgents: Int,
         maxDepth: Int,
-        maxRetainedRuns: Int,
         budget: @escaping BudgetFactory,
         tracer: (any Tracer)?,
         logger: Logger?,
@@ -596,9 +574,7 @@ public struct AgentEnvironment: Sendable {
         precondition(
             ModelMatch.generationSlots.contains { $0.slot == defaultSlot },
             "defaultSlot must be .standard or .flash")
-        precondition(maxConcurrentAgents >= 1, "maxConcurrentAgents must be one or more")
         precondition(maxDepth >= 1, "maxDepth must be one or more")
-        precondition(maxRetainedRuns >= 0, "maxRetainedRuns must be zero or more")
         precondition(
             !tools.names.contains(skillsTool.name),
             "tools must not hold a '\(skillsTool.name)' entry: the environment adds the skills tool")
@@ -612,9 +588,7 @@ public struct AgentEnvironment: Sendable {
         self.workingDirectory = workingDirectory
         self.tools = catalog
         self.defaultSlot = defaultSlot
-        self.maxConcurrentAgents = maxConcurrentAgents
         self.maxDepth = maxDepth
-        self.maxRetainedRuns = maxRetainedRuns
         self.budget = budget
         self.tracer = tracer
         self.logger = logger

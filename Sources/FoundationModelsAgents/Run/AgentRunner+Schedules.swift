@@ -114,8 +114,7 @@ extension AgentRunner {
     /// The definition of the agent is read from the current catalog, thus a
     /// reload changes the next firing. The default agent can fire, though the
     /// `agents` tool never starts it. The run has the depth, the slot and the
-    /// folder that a `start agent` call of the owner gives its child, and it
-    /// counts against ``AgentEnvironment/maxConcurrentAgents``.
+    /// folder that a `start agent` call of the owner gives its child.
     ///
     /// - Parameters:
     ///   - task: The task.
@@ -145,17 +144,10 @@ extension AgentRunner {
             requestedDirectory: task.workingDirectory)
         request.restoredCaller = task.owner
         request.resultMail = resultMail
-        switch await startWithinLimit(request) {
-        case .atLimit(let working):
-            return .failed(AgentsToolText.atLimit(working: working))
-        case .stopped:
+        guard let run = await startUnlessStopped(request) else {
             return .failed(AgentsToolText.stopped)
-        case .started(let run):
-            guard !run.isSetupFailure else {
-                return .failed(run.report)
-            }
-            return .started(run)
         }
+        return run.isSetupFailure ? .failed(run.report) : .started(run)
     }
 }
 

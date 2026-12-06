@@ -33,8 +33,8 @@ struct AgentRunnerTests {
     /// A name that no agent of the fixture library has.
     private static let unknownName = "no-such-agent"
 
-    /// The count of records that the retention test keeps.
-    private static let retainedRunCount = 2
+    /// The count of later records in the record test.
+    private static let laterRecordCount = 101
 
     /// The id of the broken fixture whose `model` matches no slot.
     private static let unknownModelAgent = "unknown-model"
@@ -204,25 +204,22 @@ struct AgentRunnerTests {
         #expect(try await run.result() == Self.firstText)
     }
 
-    @Test("with maxRetainedRuns 2, a third finished run removes the oldest record")
-    func thirdFinishedRunRemovesOldestRecord() async throws {
-        let prompts = [Self.firstPrompt, Self.secondPrompt, Self.firstPrompt]
+    @Test("the runner keeps the record of the oldest finished run after more than 100 later runs")
+    func theOldestFinishedRunKeepsItsRecord() async throws {
         let harness = try await AgentRunHarness.make(
             script: Self.script(first: [.finalText(Self.firstText)], second: [.finalText(Self.secondText)]))
         defer { try? harness.delete() }
-        let runner = harness.makeRunner(maxRetainedRuns: Self.retainedRunCount)
-        var finished: [AgentRun] = []
+        let runner = harness.makeRunner()
+        let oldest = try await runner.start(Self.reviewer, prompt: Self.firstPrompt)
+        _ = try await oldest.result()
+        let later = try await runner.start(Self.reviewer, prompt: Self.secondPrompt)
+        _ = try await later.result()
 
-        for prompt in prompts {
-            let run = try await runner.start(Self.reviewer, prompt: prompt)
-            _ = try await run.result()
-            finished.append(run)
-        }
+        await runner.addRecords(of: later, count: Self.laterRecordCount)
 
-        #expect(await runner.run(id: finished[0].id) == nil)
-        #expect(await runner.run(id: finished[1].id) === finished[1])
-        #expect(await runner.run(id: finished[2].id) === finished[2])
-        #expect(finished[2].state == .finished(Self.firstText))
+        #expect(await runner.run(id: oldest.id) === oldest)
+        #expect(await runner.runs(caller: nil).first === oldest)
+        #expect(oldest.state == .finished(Self.firstText))
     }
 
     @Test("catalog() has a warning for unknown-model.md and for an unknown tool name")
@@ -319,5 +316,18 @@ struct AgentRunnerTests {
         #expect(await runner.runs(caller: parent.id).map(\.id) == [started.run.id])
         #expect(started.run.caller == parent.id)
         await parent.close()
+    }
+}
+
+extension AgentRunner {
+    /// Adds more records of a finished run, thus a test needs no run for each
+    /// record.
+    ///
+    /// - Parameters:
+    ///   - run: The finished run.
+    ///   - count: The count of records to add.
+    fileprivate func addRecords(of run: AgentRun, count: Int) {
+        retireEndedRuns()
+        records += Array(repeating: run, count: count)
     }
 }

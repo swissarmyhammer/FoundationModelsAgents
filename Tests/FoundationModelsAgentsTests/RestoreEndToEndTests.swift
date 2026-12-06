@@ -205,7 +205,7 @@ struct RestoreEndToEndTests {
         let directory = cut.directory
         let runHarness = cut.harness.runHarness
         let environment = runHarness.environment(
-            maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, maxDepth: 4,
+            maxDepth: 4,
             sessionEnding: { try await directory.markEnded($0, reason: $1) })
         return AgentRunner(registry: runHarness.registry, environment: environment.withRecordingRoot(cut.recordingRoot))
     }

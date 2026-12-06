@@ -18,10 +18,6 @@ public struct AgentScheduledTask: Sendable, Equatable, Codable {
         case ended
     }
 
-    /// The default time that a recurring task with no `until` and no `count`
-    /// lives: 7 days.
-    public static let defaultLifetime: TimeInterval = 7 * 24 * 60 * 60
-
     /// The id of the task.
     public let id: ULID
 
@@ -117,7 +113,7 @@ public struct AgentScheduledTask: Sendable, Equatable, Codable {
         if name.isEmpty {
             name = madeName
         }
-        setLimits(until: request.until, count: request.count, now: now)
+        setLimits(until: request.until, count: request.count)
         nextFiring = spec.next(after: now, anchor: now, timeZone: request.timeZone)
         endIfDone(at: now)
     }
@@ -129,16 +125,14 @@ public struct AgentScheduledTask: Sendable, Equatable, Codable {
     }
 
     /// Sets the end and the count of the task. A one-time schedule has none.
-    /// A recurring schedule with none of the two gets the end
-    /// ``defaultLifetime`` after `now`.
+    /// A recurring schedule with none of the two fires until it is cancelled
+    /// or its session closes.
     ///
     /// - Parameters:
     ///   - until: The end, or `nil`.
     ///   - count: The most firings, or `nil`.
-    ///   - now: The current time.
-    mutating func setLimits(until: Date?, count: Int?, now: Date) {
-        let defaultEnd = count == nil ? now.addingTimeInterval(Self.defaultLifetime) : nil
-        end = spec.isRecurring ? until ?? defaultEnd : nil
+    mutating func setLimits(until: Date?, count: Int?) {
+        end = spec.isRecurring ? until : nil
         maxRuns = spec.isRecurring ? count : nil
     }
 

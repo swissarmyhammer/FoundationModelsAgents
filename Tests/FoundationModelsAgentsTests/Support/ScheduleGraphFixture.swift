@@ -80,7 +80,7 @@ struct ScheduleGraphFixture {
         AgentRunner(
             registry: harness.registry,
             environment: harness.environment(
-                maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, callerMail: { _, _, _ in MailID() }),
+                callerMail: { _, _, _ in MailID() }),
             scheduleClock: clock)
     }
 

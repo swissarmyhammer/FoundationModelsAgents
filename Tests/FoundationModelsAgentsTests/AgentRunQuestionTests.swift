@@ -304,7 +304,7 @@ struct AgentRunQuestionTests {
         try await Self.withParts(plays: plays) { parts in
             try await Self.withHeadlessTarget(in: parts.harness) { target in
                 let environment = parts.harness.environment(
-                    maxRetainedRuns: AgentEnvironment.defaultMaxRetainedRuns, runUserPresence: .interactive)
+                    runUserPresence: .interactive)
                 var request = try parts.harness.request(Self.asker, prompt: Self.askerKey)
                 let run = await AgentRun.make(
                     request, environment: environment, renderer: AgentBodyRenderer(registry: parts.harness.registry))

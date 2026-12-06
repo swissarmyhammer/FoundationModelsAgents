@@ -34,9 +34,6 @@ struct AgentsToolHarness {
     ///   - allowedNames: The names of `Agent(a, b)`, or `nil` for all agents.
     ///   - catalogCharacterLimit: The most characters that the agent list of
     ///     the description can have.
-    ///   - maxConcurrentAgents: The count of runs that `start agent` lets
-    ///     work at one time. The default is
-    ///     `AgentEnvironment.defaultMaxConcurrentAgents`.
     ///   - grant: The operations that the tool gives. The default is
     ///     `.full`.
     ///   - telemetry: The tracer, the logger and the metrics factory of the
@@ -50,7 +47,6 @@ struct AgentsToolHarness {
         registry: AgentRegistry = AgentRegistry(stack: FixtureLibrary.stack()),
         allowedNames: [String]? = nil,
         catalogCharacterLimit: Int = SkillsTool.defaultCatalogCharacterLimit,
-        maxConcurrentAgents: Int = AgentEnvironment.defaultMaxConcurrentAgents,
         grant: AgentsToolContext.Grant = .full,
         telemetry: HarnessTelemetry = HarnessTelemetry(),
         runEventObserver: AgentEnvironment.RunEventObserver? = nil
@@ -58,7 +54,7 @@ struct AgentsToolHarness {
         let runHarness = try await AgentRunHarness.make(
             script: script, registry: registry, tracer: telemetry.tracer, logger: telemetry.logger,
             metricsFactory: telemetry.metricsFactory, runEventObserver: runEventObserver)
-        let runner = runHarness.makeRunner(maxConcurrentAgents: maxConcurrentAgents)
+        let runner = runHarness.makeRunner()
         let context = AgentsToolContext(
             runner: runner, allowedNames: allowedNames, parent: nil, callerLink: nil, grant: grant)
         do {
@@ -119,7 +115,7 @@ struct AgentsToolHarness {
     }
 }
 
-/// The telemetry that a test gives to ``AgentsToolHarness/make(script:registry:allowedNames:catalogCharacterLimit:maxConcurrentAgents:grant:telemetry:)``.
+/// The telemetry that a test gives to ``AgentsToolHarness/make(script:registry:allowedNames:catalogCharacterLimit:grant:telemetry:)``.
 ///
 /// A test that reads the telemetry of a root session or of a child run gives
 /// the telemetry of its capture here. The pump of a session is a detached

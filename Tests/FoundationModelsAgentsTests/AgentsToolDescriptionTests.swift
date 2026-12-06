@@ -59,9 +59,6 @@ struct AgentsToolDescriptionTests {
     /// The line of an empty catalog.
     private static let noAgentsLine = "No agents are installed now."
 
-    /// The most characters that a cut description has, with the ellipsis.
-    private static let cutDescriptionLength = 200
-
     /// The number of characters of a description that is too long for the
     /// cut form to keep.
     private static let longDescriptionLength = 300
@@ -112,17 +109,17 @@ struct AgentsToolDescriptionTests {
         #expect(description.hasSuffix(Self.listSeparator + "- spread: Reads the code."))
     }
 
-    @Test func theCutFormCutsEachLongDescriptionTo200Characters() {
+    /// The limit is the only source of the cut: the long description gets
+    /// each character that the limit leaves, and the short one stays whole.
+    @Test(arguments: [1, 50, longDescriptionLength - 20])
+    func theCutFormGivesEachDescriptionAsMuchAsFits(missing: Int) {
         let listStart = "- alpha: Reads the code.\n- verbose: "
-        let fullList = listStart + String(repeating: "x", count: Self.longDescriptionLength)
-        let cutDescription = String(repeating: "x", count: Self.cutDescriptionLength - 1) + "…"
-        let cutList = listStart + cutDescription
+        let limit = listStart.count + Self.longDescriptionLength - missing
+        let cutDescription = String(repeating: "x", count: Self.longDescriptionLength - missing - 1) + "…"
 
-        let description = AgentsToolDescription.make(
-            agents: [Self.alpha, Self.verbose], characterLimit: fullList.count - 1)
+        let description = AgentsToolDescription.make(agents: [Self.alpha, Self.verbose], characterLimit: limit)
 
-        #expect(cutDescription.count == Self.cutDescriptionLength)
-        #expect(description == Self.fixedSentences + Self.listSeparator + cutList)
+        #expect(description == Self.fixedSentences + Self.listSeparator + listStart + cutDescription)
     }
 
     @Test func theNamesFormGivesTheNamesOnOneLine() {

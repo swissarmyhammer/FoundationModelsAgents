@@ -13,8 +13,9 @@ finished runs.
 
 ``AgentEnvironment`` holds the dependencies and the limits of the runs: the
 resolved `LanguageModelProfile`, the `SkillsRegistry`, the working directory,
-the ``ToolCatalog``, the default slot, ``AgentEnvironment/maxConcurrentAgents``,
-``AgentEnvironment/maxDepth``, and ``AgentEnvironment/maxRetainedRuns``.
+the ``ToolCatalog``, the default slot, and ``AgentEnvironment/maxDepth``. There
+is no limit on the runs that work at the same time: the model pool of the
+Router controls the load on the models.
 
 ```swift
 let env = try await AgentEnvironment.make(profile: profile, skills: skills,
@@ -24,7 +25,7 @@ let runner = AgentRunner(registry: agents, environment: env)
 ```
 
 The `SkillsRegistry` is the one source of the skills.
-``AgentEnvironment/make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxConcurrentAgents:maxDepth:maxRetainedRuns:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+``AgentEnvironment/make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
 makes the `skills` tool from it, and adds the tool to the ``ToolCatalog``
 under the name `skills`. The `skills:` preload of each run reads the same
 registry, with the visibility rule of the tool. Give
@@ -268,8 +269,8 @@ throws ``AgentRunnerError/stopped``.
 
 ``AgentRunner/runs`` gives the runs in operation. ``AgentRunner/run(id:)``
 gives a run in operation or the record of a finished run.
-``AgentEnvironment/maxRetainedRuns`` limits the records, and the runner
-removes the oldest record first.
+The runner keeps each record as long as the runner lives. A record has no
+session: a run lets go of its session when it ends.
 
 ### Restoring an interrupted run
 

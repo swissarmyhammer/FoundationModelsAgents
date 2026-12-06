@@ -19,8 +19,7 @@
 ///   name "agents" and seven operations: `list agents`, `find agents`,
 ///   `start agent`, `check agent`, `cancel agent`, `send agent`, and
 ///   `send caller`.
-///   `AgentRunner` is an actor that keeps the run limit, the run index, and
-///   the child runs. `AgentRun` drives one `RoutedSession` and keeps its
+///   `AgentRunner` is an actor that keeps the run index and the child runs. `AgentRun` drives one `RoutedSession` and keeps its
 ///   state and its result. A run and its caller can send messages to each
 ///   other while the run works, and the run gives one final message when it
 ///   ends.

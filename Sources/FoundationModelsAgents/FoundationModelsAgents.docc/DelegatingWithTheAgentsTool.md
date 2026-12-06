@@ -111,7 +111,7 @@ The search does the same steps as the `search skill` operation of the
    profile.
 2. The selection model picks the best matches among the candidates. It is the
    `skillsSelectionModel` of
-   ``AgentEnvironment/make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxConcurrentAgents:maxDepth:maxRetainedRuns:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``.
+   ``AgentEnvironment/make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``.
    With no selection model, the call gives the rank of step 1. When the answer
    of the selection model does not decode, the rank of step 1 answers the call,
    and the call does not fail.
@@ -266,9 +266,10 @@ runner one time. The model-visible agents go into two places:
   to. Each call in the text
   names the tool `agents`, and the text tells that the value of `op` is not
   the name of a tool. The agent list uses the first form that fits
-  `catalogCharacterLimit`: full `- name: description` lines, descriptions
-  cut to 200 characters, names only, or as many names as fit and the count
-  of the other agents with the `list agents` call. The fixed sentences are
+  `catalogCharacterLimit`: full `- name: description` lines, the
+  same lines with the long descriptions cut to the longest length that fits
+  and marked with `…`, names only, or as many names as fit and the count of
+  the other agents with the `list agents` call. The fixed sentences are
   never cut.
 - The `name` field of the schema is a plain string. `start agent` checks the
   name against the live catalog when the call runs.
@@ -462,12 +463,6 @@ wrong and what it can do now:
 - A name outside `Agent(a, b)`.
 - A blank prompt.
 - A blank query of `find agents`, or a `limit` below one.
-- A start when ``AgentEnvironment/maxConcurrentAgents`` runs have a turn in
-  operation. The count does not include the run that calls `start agent`:
-  after its answer, that run waits for the new child, and a run that waits holds
-  no place. Thus with a limit of one, a parent and one child can work at one
-  time. The runner keeps no queue: the model does the work itself, or starts
-  the agent later.
 - A start that makes a run deeper than ``AgentEnvironment/maxDepth``. A
   host-started run has depth one, and a child has the depth of its parent
   plus one.
@@ -504,8 +499,8 @@ When each run of an agent is at the depth limit, `runner.catalog()` gives a
 warning for its `Agent` entry: a run with a caller gets only the message
 operations, and a host-started run gets no `agents` tool.
 
-A run that starts agents finishes only after each of them ends. While it
-waits, it holds no place in the run limit. The final message of each child
+A run that starts agents finishes only after each of them ends. There is no
+limit on the runs that work at the same time. The final message of each child
 comes to the session of the parent as mail, and the pump of the Router starts
 an answer of the parent to it. The parent can start more agents in that
 answer. The parent ends when its session is idle: no child is open, each
@@ -715,8 +710,8 @@ no model. English goes to the flash slot (the selection model of the
 environment), whose answer must be one of these forms; an ambiguous text is
 refused with a corrective, never guessed. The shortest schedule is 1 minute.
 The answer shows the normalized schedule, the time zone, the next 3 firings
-and the end. A recurring task with no `until` and no `count` ends after 7 days
-(``AgentScheduledTask/defaultLifetime``).
+and the end. A recurring task with no `until` and no `count` has no end: it
+fires until it is cancelled or its session closes.
 
 `list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
 `resume schedule`, `start schedule` (`run schedule` by the verb alias: fire

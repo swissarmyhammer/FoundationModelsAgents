@@ -218,9 +218,6 @@ extension StartAgent {
     /// The call reads the catalog again, thus after a reload a changed agent
     /// runs with its new definition, and a removed agent gives a corrective.
     ///
-    /// Only this operation checks ``AgentEnvironment/maxConcurrentAgents``.
-    /// At the limit it starts no run, and there is no queue.
-    ///
     /// The new run gets the depth of the calling run plus one, and the slot
     /// of the calling run for `model: inherit`. A session that is not a run
     /// gives depth one and ``AgentEnvironment/defaultSlot``. Above
@@ -245,8 +242,7 @@ extension StartAgent {
     ///   the id of the run outside one. The report of a run whose setup
     ///   failed. A corrective for a blank prompt, for a name that the tool
     ///   cannot start, for a name that no agent has, for a depth above the
-    ///   limit, for a folder that does not exist, for a full run limit, or
-    ///   for a runner that
+    ///   limit, for a folder that does not exist, or for a runner that
     ///   ``AgentRunner/stop()`` stopped.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         guard AgentDefinitionRules.holdsText(prompt) else {
@@ -266,26 +262,22 @@ extension StartAgent {
             return .corrective(AgentsToolText.missingFolder(requestedDirectory))
         }
         let callContext = ToolContext.current
-        let start = await runner.startWithinLimit(
+        let started = await runner.startUnlessStopped(
             AgentRunRequest(
                 definition: definition, prompt: prompt, context: callContext,
                 inheritedSlot: context.inheritedSlot, depth: context.childDepth, parent: context.parent,
                 agentsTool: AgentRun.agentsTool(of: runner), questionTarget: SubagentQuestionTarget.current,
                 requestedDirectory: requestedDirectory))
-        switch start {
-        case .atLimit(let working):
-            return .corrective(AgentsToolText.atLimit(working: working))
-        case .stopped:
+        guard let run = started else {
             return .corrective(AgentsToolText.stopped)
-        case .started(let run):
-            guard !run.isSetupFailure else {
-                return .success(run.report)
-            }
-            guard let callContext else {
-                return .success(AgentsToolText.started(run))
-            }
-            return .success(await context.finalMessage(of: run, startedBy: callContext))
         }
+        guard !run.isSetupFailure else {
+            return .success(run.report)
+        }
+        guard let callContext else {
+            return .success(AgentsToolText.started(run))
+        }
+        return .success(await context.finalMessage(of: run, startedBy: callContext))
     }
 
     /// Tells whether `url` is a folder that exists.

@@ -195,18 +195,6 @@ enum AgentsToolText {
     /// sentence of ``listing(of:)``.
     private static let blockSeparator = "\n\n"
 
-    /// Gives the corrective of `start agent` when the run limit is full.
-    ///
-    /// - Parameter working: The count of runs that have a turn in operation.
-    /// - Returns: "`N` agents are working now, and that is the limit." and
-    ///   what the model can do now.
-    static func atLimit(working: Int) -> String {
-        """
-        \(working) agents are working now, and that is the limit. \
-        Do this part of the task yourself, or start the agent when one of them finishes.
-        """
-    }
-
     /// Gives the corrective of `start agent` when the new run would be deeper
     /// than ``AgentEnvironment/maxDepth``.
     ///

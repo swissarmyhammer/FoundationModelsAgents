@@ -429,7 +429,7 @@ input AddScheduleInput {
   agent: ID
 
   """
-  The time after which a recurring schedule stops. Omit it and count for 7 days.
+  The time after which a recurring schedule stops. Omit it and count for no end.
   """
   until: DateTime
 
