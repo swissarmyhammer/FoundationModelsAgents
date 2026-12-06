@@ -50,7 +50,7 @@ struct AddAgentInput: Codable, Sendable {
     let content: String?
 
     /// The layer to write, or `nil` for the user layer.
-    let layer: AgentsGraphLayerName?
+    let layer: CatalogLayer.Name?
 
     /// The separate fields of the input.
     var fields: AgentFileFields {
@@ -98,7 +98,7 @@ struct UpdateAgentInput: Codable, Sendable {
 
     /// The layer to write, or `nil` for the writable layer of the highest
     /// precedence that holds the agent.
-    let layer: AgentsGraphLayerName?
+    let layer: CatalogLayer.Name?
 
     /// The separate fields of the input.
     var fields: AgentFileFields {
@@ -115,7 +115,7 @@ struct RemoveAgentInput: Codable, Sendable {
 
     /// The layer to delete from, or `nil` for the writable layer of the
     /// highest precedence that holds the agent.
-    let layer: AgentsGraphLayerName?
+    let layer: CatalogLayer.Name?
 }
 
 /// The `RemoveAgentPayload` object: what `removeAgent` deleted.
@@ -124,7 +124,7 @@ struct RemoveAgentPayload: Sendable {
     let id: ToolkitID
 
     /// The layer that the mutation deleted the agent from.
-    let layer: AgentsGraphLayerName
+    let layer: CatalogLayer.Name
 
     /// The agent that applies to the id after the remove, or `nil` when no
     /// agent applies.
@@ -138,7 +138,7 @@ struct RemoveAgentPayload: Sendable {
 /// failed file access gives its `INTERNAL`.
 enum AgentsGraphWriteError: CodedError, Equatable {
     /// `AGENT_EXISTS`: `addAgent` of an id that the layer already holds.
-    case agentExists(id: String, layer: AgentsGraphLayerName)
+    case agentExists(id: String, layer: CatalogLayer.Name)
 
     /// `AGENT_READ_ONLY`: a change of an agent that only read-only layers
     /// hold: the defaults layer or a marketplace.
@@ -146,27 +146,21 @@ enum AgentsGraphWriteError: CodedError, Equatable {
 
     /// `AGENT_READ_ONLY`: the input names a read-only layer: the defaults
     /// layer or a marketplace.
-    case layerReadOnly(AgentsGraphLayerName)
+    case layerReadOnly(CatalogLayer.Name)
 
     /// `INVALID_AGENT`: the agent or the new file is not valid. The message
     /// tells why.
     case invalidAgent(message: String)
 
-    /// `EXTERNAL_CLIENT_READ_ONLY`: a client that is not a device of the user
-    /// sent a mutation. Such a client asks the agent of its session for the
-    /// change.
-    case externalClientReadOnly
-
     /// Each code of this type, for rule 8 of EXTRAS-9.
-    static let codes = ["AGENT_EXISTS", "AGENT_READ_ONLY", "INVALID_AGENT", "EXTERNAL_CLIENT_READ_ONLY"]
+    static let codes = AgentsAliases.agent.errorCodes.all
 
     /// The code of the error.
     var code: String {
         switch self {
-        case .agentExists: Self.codes[0]
-        case .agentReadOnly, .layerReadOnly: Self.codes[1]
-        case .invalidAgent: Self.codes[2]
-        case .externalClientReadOnly: Self.codes[3]
+        case .agentExists: AgentsAliases.agent.errorCodes.exists
+        case .agentReadOnly, .layerReadOnly: AgentsAliases.agent.errorCodes.readOnly
+        case .invalidAgent: AgentsAliases.agent.errorCodes.invalid
         }
     }
 
@@ -183,9 +177,22 @@ enum AgentsGraphWriteError: CodedError, Equatable {
             "The \(layer.rawValue) layer is read-only. Give the layer USER or PROJECT, or omit it."
         case .invalidAgent(let message):
             message
-        case .externalClientReadOnly:
-            "An external client cannot change the agents. Ask the agent of your session to make the change."
         }
+    }
+}
+
+// MARK: - The access of the writes
+
+extension AgentsGraphContext {
+    /// Refuses a mutation that cannot write: each mutation of an agent or a
+    /// schedule calls this check first.
+    ///
+    /// - Throws: `EXTERNAL_CLIENT_READ_ONLY` for an external client.
+    ///   ``AgentsGraphError/catalogNotLoaded`` before the first load: the
+    ///   agent of the input cannot be checked then.
+    func requireWriteAccess() throws {
+        try GraphQLViewer.requireMutationAccess(for: viewer)
+        _ = try loadedCatalog()
     }
 }
 
@@ -233,7 +240,7 @@ extension AgentsGraphResolver {
         let layer = try input.layer.map(Self.writeLayer(named:)) ?? .user
         let writer = AgentWriter(registry: registry)
         if writer.layers(holding: id).contains(layer) {
-            throw AgentsGraphWriteError.agentExists(id: id, layer: AgentsGraphLayerName(layer.source))
+            throw AgentsGraphWriteError.agentExists(id: id, layer: layer.catalogName)
         }
         try Self.perform { () throws(AgentWriterError) in
             _ = try writer.add(
@@ -298,7 +305,7 @@ extension AgentsGraphResolver {
             _ = try writer.remove(id: id, layer: layer)
         }
         return RemoveAgentPayload(
-            id: input.id, layer: AgentsGraphLayerName(layer.source), agent: try await reloaded(registry, giving: id))
+            id: input.id, layer: layer.catalogName, agent: try await reloaded(registry, giving: id))
     }
 
     // MARK: - Support
@@ -307,14 +314,11 @@ extension AgentsGraphResolver {
     ///
     /// - Parameter context: The context of the call.
     /// - Returns: The registry.
-    /// - Throws: ``AgentsGraphWriteError/externalClientReadOnly`` for an
-    ///   external client. ``AgentsGraphError/catalogNotLoaded`` before the
+    /// - Throws: `EXTERNAL_CLIENT_READ_ONLY` of the toolkit for an external
+    ///   client. ``AgentsGraphError/catalogNotLoaded`` before the
     ///   first load. `INTERNAL` when the host released the registry.
     private func writableRegistry(for context: AgentsGraphContext) throws -> AgentRegistry {
-        if context.viewer?.trust == .external {
-            throw AgentsGraphWriteError.externalClientReadOnly
-        }
-        _ = try context.loadedCatalog()
+        try context.requireWriteAccess()
         guard let registry = registryReference.registry else {
             throw GraphQLToolkitError.internalFailure(detail: "The agent registry of the endpoint is released.")
         }
@@ -327,8 +331,8 @@ extension AgentsGraphResolver {
     /// - Returns: The write layer.
     /// - Throws: ``AgentsGraphWriteError/layerReadOnly(_:)`` for a read-only
     ///   layer.
-    private static func writeLayer(named name: AgentsGraphLayerName) throws -> AgentWriteLayer {
-        guard let layer = name.writeLayer else {
+    private static func writeLayer(named name: CatalogLayer.Name) throws -> AgentWriteLayer {
+        guard let layer = AgentWriteLayer(name) else {
             throw AgentsGraphWriteError.layerReadOnly(name)
         }
         return layer
@@ -347,7 +351,7 @@ extension AgentsGraphResolver {
     ///   id. `AGENT_READ_ONLY` when only read-only layers hold it, or when
     ///   `requested` is a read-only layer.
     private func writableLayer(
-        of writer: AgentWriter, holding id: String, requested: AgentsGraphLayerName?, in registry: AgentRegistry
+        of writer: AgentWriter, holding id: String, requested: CatalogLayer.Name?, in registry: AgentRegistry
     ) throws -> AgentWriteLayer {
         let layer = try requested.map(Self.writeLayer(named:))
             ?? Self.performing { () throws(AgentWriterError) in
@@ -408,7 +412,7 @@ extension AgentsGraphResolver {
         } catch {
             switch error {
             case .alreadyExists(let id, let layer):
-                throw AgentsGraphWriteError.agentExists(id: id, layer: AgentsGraphLayerName(layer.source))
+                throw AgentsGraphWriteError.agentExists(id: id, layer: layer.catalogName)
             case .readOnly(let id):
                 throw AgentsGraphWriteError.agentReadOnly(id: id)
             case .notFound(let id, _, _):

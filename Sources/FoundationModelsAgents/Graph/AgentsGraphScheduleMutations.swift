@@ -107,7 +107,7 @@ enum AgentsGraphScheduleError: CodedError, Equatable {
     case invalidSchedule(message: String)
 
     /// The code of ``invalidSchedule(message:)``.
-    private static let invalidScheduleCode = "INVALID_SCHEDULE"
+    private static let invalidScheduleCode = AgentsAliases.schedule.errorCodes.invalid
 
     /// Each code of this type, for rule 8 of EXTRAS-9.
     static let codes = [invalidScheduleCode]
@@ -152,7 +152,7 @@ extension AgentsGraphResolver {
     func addSchedule(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<AddScheduleInput>
     ) async throws -> AgentsGraphSchedule? {
-        try Self.requireScheduleWriter(context)
+        try context.requireWriteAccess()
         let input = arguments.input
         guard let session = ULID(writtenAs: input.sessionId.text),
             let runner = await directory.runner(ofSession: session)
@@ -181,7 +181,7 @@ extension AgentsGraphResolver {
     func updateSchedule(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<UpdateScheduleInput>
     ) async throws -> AgentsGraphSchedule? {
-        try Self.requireScheduleWriter(context)
+        try context.requireWriteAccess()
         let input = arguments.input
         let (runner, task) = try await holder(ofSchedule: input.id)
         let scheduleContext = await runner.scheduleContext(ofSession: task.owner)
@@ -210,7 +210,7 @@ extension AgentsGraphResolver {
     func removeSchedule(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<RemoveScheduleInput>
     ) async throws -> RemoveSchedulePayload? {
-        try Self.requireScheduleWriter(context)
+        try context.requireWriteAccess()
         let (runner, task) = try await holder(ofSchedule: arguments.input.id)
         let ended = await runner.cancelSchedule(id: task.id)
         return RemoveSchedulePayload(
@@ -218,19 +218,6 @@ extension AgentsGraphResolver {
     }
 
     // MARK: - Support
-
-    /// Refuses a client that cannot change a schedule.
-    ///
-    /// - Parameter context: The context of the call.
-    /// - Throws: `EXTERNAL_CLIENT_READ_ONLY` for an external client.
-    ///   ``AgentsGraphError/catalogNotLoaded`` before the first load: the
-    ///   agent of a schedule cannot be checked then.
-    private static func requireScheduleWriter(_ context: AgentsGraphContext) throws {
-        if context.viewer?.trust == .external {
-            throw GraphQLToolkitError.externalClientReadOnly
-        }
-        _ = try context.loadedCatalog()
-    }
 
     /// Finds a schedule and the runner that holds it.
     ///

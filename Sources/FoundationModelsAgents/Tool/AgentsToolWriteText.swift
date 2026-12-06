@@ -84,7 +84,7 @@ enum AgentsToolWriteText {
     static func refusal(of error: AgentWriterError) -> String {
         switch error {
         case .contentWithFields, .pathWithoutContent, .missingDescription:
-            "\(AgentsGraphWriteError.invalidAgent(message: error.message).code): \(error.message)"
+            "\(AgentsAliases.agent.errorCodes.invalid): \(error.message)"
         default:
             error.message
         }

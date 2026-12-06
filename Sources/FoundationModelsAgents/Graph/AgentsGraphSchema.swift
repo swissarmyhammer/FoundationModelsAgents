@@ -179,6 +179,7 @@ struct AgentsGraphAPI: API {
     ///
     /// `addDiagnostics(at:)` of the toolkit gives the shared `Diagnostic`
     /// type, its `DiagnosticSeverity` enum, and the `Query.diagnostics` field.
+    /// `addLayer(of:names:)` gives `AgentLayer` and `AgentLayerName`.
     ///
     /// - Parameters:
     ///   - changeLog: The change log of the registry of the catalog.
@@ -194,9 +195,8 @@ struct AgentsGraphAPI: API {
         schema = try SchemaBuilder(AgentsGraphResolver.self, AgentsGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
+            .addLayer(of: AgentsAliases.agent, names: CatalogLayer.Name.ofAgents)
             .add {
-                Self.layerNameEnum()
-                Self.layerType()
                 Self.marketplaceType()
                 Self.agentType()
                 Self.conflictType()
@@ -241,33 +241,7 @@ struct AgentsGraphAPI: API {
             .build()
     }
 
-    // MARK: Enums
-
-    /// The `AgentLayerName` enum.
-    ///
-    /// - Returns: The enum.
-    private static func layerNameEnum() -> SchemaType {
-        Enum(AgentsGraphLayerName.self, as: "AgentLayerName") {
-            Value(.defaults).description("The defaults folder of the host.")
-            Value(.user).description("The user layer, for example the root settings folder of the host.")
-            Value(.project).description("The folder of the session. It wins over each other layer.")
-            Value(.marketplace).description("A cached marketplace. Each local layer wins over it.")
-        }
-        .description("The kind of a layer of the agents. A mutation can write only USER and PROJECT.")
-    }
-
     // MARK: Object types
-
-    /// The `AgentLayer` type.
-    ///
-    /// - Returns: The type.
-    private static func layerType() -> SchemaType {
-        Type(AgentsGraphLayer.self, as: "AgentLayer") {
-            Field("name", at: \.name).description("The kind of the layer.")
-            Field("root", at: \.root).description("The absolute path of the root folder of the layer.")
-        }
-        .description("The layer that gave an agent. The highest layer that holds an agent wins it.")
-    }
 
     /// The `AgentMarketplace` type.
     ///

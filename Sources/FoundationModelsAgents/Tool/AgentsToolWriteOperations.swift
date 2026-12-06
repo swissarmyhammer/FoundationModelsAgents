@@ -310,15 +310,15 @@ struct AgentsToolWrite {
         return .success(AgentsToolWriteText.joined(parts))
     }
 
-    /// Reads a `layer` value in any case: the endpoint gives the values in
-    /// upper case, and the tool takes them too.
+    /// Reads a `layer` value in any case and style, as each tool of the
+    /// catalog contract does.
     ///
     /// - Parameter name: The value, for example `user` or `PROJECT`.
-    ///   ``AgentsAliases/everywhereLayer`` is the user layer.
+    ///   `everywhere` is the user layer.
     /// - Returns: The layer, or `nil` when the value is not a write layer.
     private static func layer(named name: String) -> AgentWriteLayer? {
-        let value = name.lowercased()
-        return value == AgentsAliases.everywhereLayer ? .user : AgentWriteLayer(rawValue: value)
+        CatalogLayer.Name(toolValue: name, among: AgentWriteLayer.allCases.map(\.catalogName))
+            .flatMap(AgentWriteLayer.init)
     }
 
     /// Tells whether the catalog content of `id` changed between two

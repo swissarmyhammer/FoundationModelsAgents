@@ -129,9 +129,6 @@ enum AgentsAliases {
         return table
     }()
 
-    /// The other name of the user layer, which the tool takes for each noun.
-    static let everywhereLayer = "everywhere"
-
     /// Each name that `start agent` takes for its agent: `name`, and the
     /// aliases of the `id` of ``agent``. `show agent`, `remove agent`,
     /// `enable agent` and `disable agent` take them as aliases of their `id`.

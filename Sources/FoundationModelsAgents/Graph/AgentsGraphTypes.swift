@@ -10,22 +10,12 @@ import Marketplace
 // (`addToolkitIDScalar()`): a String in the output, and a String or an Int in
 // the input.
 
-// MARK: - Enums
+// MARK: - The layer
 
-/// The kind of a layer of the agents, as the `agents` endpoint names it: the
-/// layer that gave an agent, and the layer that a mutation writes.
-enum AgentsGraphLayerName: String, Codable, CaseIterable, Sendable {
-    /// The defaults folder of the host.
-    case defaults = "DEFAULTS"
-
-    /// The user layer, for example the root settings folder of the host.
-    case user = "USER"
-
-    /// The project layer: the folder of the session.
-    case project = "PROJECT"
-
-    /// A cached marketplace layer.
-    case marketplace = "MARKETPLACE"
+extension CatalogLayer.Name {
+    /// The kinds of a layer of the agents, in the order of the
+    /// `AgentLayerName` enum.
+    static let ofAgents: [CatalogLayer.Name] = [.defaults, .user, .project, .marketplace]
 
     /// Gives the name of a source of the layer stack.
     ///
@@ -42,36 +32,33 @@ enum AgentsGraphLayerName: String, Codable, CaseIterable, Sendable {
             self = .marketplace
         }
     }
+}
 
-    /// The layer of `AgentWriter` that this value names, or `nil` for a
-    /// read-only layer.
-    var writeLayer: AgentWriteLayer? {
-        switch self {
-        case .user: .user
-        case .project: .project
-        case .defaults, .marketplace: nil
-        }
+extension CatalogLayer {
+    /// Makes the `AgentLayer` object of a layer of the stack.
+    ///
+    /// - Parameter layer: The layer.
+    init(_ layer: DotfolderStack.Layer) {
+        self.init(name: Name(layer.source), root: layer.root.path)
+    }
+}
+
+extension AgentWriteLayer {
+    /// The name of the layer in the catalog contract.
+    var catalogName: CatalogLayer.Name {
+        CatalogLayer.Name(source)
+    }
+
+    /// Gives the write layer of a name of the catalog contract.
+    ///
+    /// - Parameter name: The name. A read-only layer gives `nil`.
+    init?(_ name: CatalogLayer.Name) {
+        guard let layer = Self.allCases.first(where: { $0.catalogName == name }) else { return nil }
+        self = layer
     }
 }
 
 // MARK: - Objects
-
-/// The `AgentLayer` object: the layer that gave an agent.
-struct AgentsGraphLayer: Codable, Equatable, Sendable {
-    /// The kind of the layer.
-    let name: AgentsGraphLayerName
-
-    /// The absolute path of the root folder of the layer.
-    let root: String
-
-    /// Makes the object of a layer of the stack.
-    ///
-    /// - Parameter layer: The layer.
-    init(_ layer: DotfolderStack.Layer) {
-        name = AgentsGraphLayerName(layer.source)
-        root = layer.root.path
-    }
-}
 
 /// The `AgentMarketplace` object: the marketplace that gave an agent.
 ///
@@ -202,7 +189,7 @@ struct AgentsGraphAgent: Equatable, Sendable {
     let isDefault: Bool
 
     /// The layer that gave the agent.
-    let layer: AgentsGraphLayer
+    let layer: CatalogLayer
 
     /// The marketplace that gave the agent, or `nil` for a local layer.
     let marketplace: AgentsGraphMarketplace?
@@ -237,7 +224,7 @@ struct AgentsGraphAgent: Equatable, Sendable {
         isModelVisible = definition.isModelVisible
         isUserInvocable = definition.isUserInvocable
         isDefault = definition.id == AgentCatalog.defaultAgentID
-        layer = AgentsGraphLayer(definition.layer)
+        layer = CatalogLayer(definition.layer)
         marketplace = definition.marketplace.map(AgentsGraphMarketplace.init)
         marketplaceId = marketplace?.id
         diagnostics = CatalogDiagnostic.naming(definition.id, in: catalog)

@@ -13,9 +13,9 @@ public enum AgentsGraphError: CodedError, Equatable, CaseIterable {
 
     /// Each code that the endpoint gives of its own: the code of each case,
     /// in the order of the cases, then the codes of the agent mutations:
-    /// `AGENT_EXISTS`, `AGENT_READ_ONLY`, `INVALID_AGENT` and
-    /// `EXTERNAL_CLIENT_READ_ONLY`, then the code of the schedule mutations:
-    /// `INVALID_SCHEDULE`. The endpoint gives no warning code. This
+    /// `AGENT_EXISTS`, `AGENT_READ_ONLY` and `INVALID_AGENT`, then the code of
+    /// the schedule mutations: `INVALID_SCHEDULE`. The codes of the toolkit,
+    /// for example `EXTERNAL_CLIENT_READ_ONLY`, are not in the list. The endpoint gives no warning code. This
     /// is the one list of the codes of the endpoint, for the code check of
     /// the conventions (EXTRAS-9 rule 8, EXTRAS-11).
     public static var codes: [String] {

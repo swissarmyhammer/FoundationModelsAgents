@@ -6,32 +6,30 @@ scalar DateTime
 """Any JSON value. The keys of each object are in sorted order."""
 scalar JSON
 
-"""
-The kind of a layer of the agents. A mutation can write only USER and PROJECT.
-"""
+"""The kind of a layer of the agents."""
 enum AgentLayerName {
-  """The defaults folder of the host."""
+  """The defaults of the host. This layer is read-only."""
   DEFAULTS
 
-  """The user layer, for example the root settings folder of the host."""
+  """The layer of the user, for all projects."""
   USER
 
-  """The folder of the session. It wins over each other layer."""
+  """The layer of the project, for this project only."""
   PROJECT
 
-  """A cached marketplace. Each local layer wins over it."""
+  """A marketplace. This layer is read-only."""
   MARKETPLACE
 }
 
-"""
-The layer that gave an agent. The highest layer that holds an agent wins it.
-"""
+"""The layer that gives an item of the agents."""
 type AgentLayer {
   """The kind of the layer."""
   name: AgentLayerName!
 
-  """The absolute path of the root folder of the layer."""
-  root: String!
+  """
+  The absolute path of the root folder of the layer, or null for a layer with no folder.
+  """
+  root: String
 }
 
 """
