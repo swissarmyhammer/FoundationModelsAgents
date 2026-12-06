@@ -260,7 +260,7 @@ struct AgentRunHarness {
             tracer: tracer)
         try await registry.load()
         let skillsTool = try await AgentEnvironment.makeSkillsTool(
-            skills: skills, selectionModel: nil, catalogCharacterLimit: SkillsTool.defaultCatalogCharacterLimit,
+            skills: skills, selectionModel: nil, catalogCharacterLimit: nil,
             visibility: AgentEnvironment.defaultSkillsVisibility, sandboxProbe: .live)
         return AgentRunHarness(
             router: router, profile: profile, script: script, registry: registry, skills: skills,

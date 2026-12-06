@@ -303,8 +303,8 @@ runner one time. The model-visible agents go into two places:
   commit after each step that works, so that each commit is a point to undo
   to. Each call in the text
   names the tool `agents`, and the text tells that the value of `op` is not
-  the name of a tool. The agent list uses the first form that fits
-  `catalogCharacterLimit`: full `- name: description` lines, the
+  the name of a tool. With no `catalogCharacterLimit`, the agent
+  list is the full list. With a limit, it uses the first form that fits: full `- name: description` lines, the
   same lines with the long descriptions cut to the longest length that fits
   and marked with `…`, names only, or as many names as fit and the count of
   the other agents with the `list agents` call. The fixed sentences are

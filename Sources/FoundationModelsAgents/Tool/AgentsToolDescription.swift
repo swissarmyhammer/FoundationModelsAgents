@@ -164,11 +164,12 @@ enum AgentsToolDescription {
     ///
     /// - Parameters:
     ///   - agents: The agents that the tool can start, in list order.
-    ///   - characterLimit: The most characters that the list can have. The
-    ///     fixed sentences do not count against it.
+    ///   - characterLimit: The most characters that the list can have, or
+    ///     `nil` for the full list. The fixed sentences do not count against
+    ///     it.
     /// - Returns: The fixed sentences, then the list, or the no-agents line
     ///   for an empty `agents`.
-    static func make(agents: [Entry], characterLimit: Int) -> String {
+    static func make(agents: [Entry], characterLimit: Int?) -> String {
         let list = agents.isEmpty ? noAgentsLine : list(for: agents, characterLimit: characterLimit)
         return fixedSentences + listSeparator + list
     }
@@ -230,13 +231,14 @@ enum AgentsToolDescription {
     ///
     /// - Parameters:
     ///   - agents: The agents of the list. It is not empty.
-    ///   - characterLimit: The most characters that the list can have.
+    ///   - characterLimit: The most characters that the list can have, or
+    ///     `nil` for the full list.
     /// - Returns: The list.
-    private static func list(for agents: [Entry], characterLimit: Int) -> String {
+    private static func list(for agents: [Entry], characterLimit: Int?) -> String {
         let oneLineAgents = oneLineEntries(agents)
         let names = agents.map(\.name)
         let fullList = describedList(oneLineAgents)
-        guard fullList.count > characterLimit else { return fullList }
+        guard let characterLimit, fullList.count > characterLimit else { return fullList }
         if let cutList = cutList(of: oneLineAgents, characterLimit: characterLimit) { return cutList }
         let nameLine = names.joined(separator: nameSeparator)
         return nameLine.count <= characterLimit ? nameLine : partialNameList(names, characterLimit: characterLimit)

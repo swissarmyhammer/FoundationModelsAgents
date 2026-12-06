@@ -140,8 +140,7 @@ public struct AgentsTool: Tool {
     /// - Parameters:
     ///   - context: The shared context of the operations.
     ///   - catalogCharacterLimit: The most characters that the agent list of
-    ///     the description can have. The default is
-    ///     `SkillsTool.defaultCatalogCharacterLimit`. See
+    ///     the description can have. The default is `nil`: the full list. See
     ///     `AgentsToolDescription` for the forms that make a large catalog
     ///     fit. A tool with only the message operations has no agent list.
     /// - Returns: The tool, ready to register on a session.
@@ -151,7 +150,7 @@ public struct AgentsTool: Tool {
     ///   schema builder, or of the schema builder of the endpoint.
     public static func make(
         context: AgentsToolContext,
-        catalogCharacterLimit: Int = SkillsTool.defaultCatalogCharacterLimit
+        catalogCharacterLimit: Int? = nil
     ) async throws -> AgentsTool {
         switch context.grant {
         case .full:

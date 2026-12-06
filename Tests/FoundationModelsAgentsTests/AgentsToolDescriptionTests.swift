@@ -7,8 +7,9 @@ import ULID
 /// Pins the description of the `agents` tool.
 ///
 /// The description has the fixed sentences, which are never cut, then the
-/// model-visible agents in the first form that fits the character limit:
-/// full lines, descriptions cut to 200 characters, names only, and as many
+/// model-visible agents. With no character limit, the list is the full list.
+/// With a limit, the list has the first form that fits: full lines,
+/// descriptions cut to the longest length that fits, names only, and as many
 /// names as fit with a count of the other names. An empty catalog gives one
 /// line.
 @Suite("Agents tool description")
@@ -249,6 +250,15 @@ struct AgentsToolDescriptionTests {
         defer { try? harness.delete() }
 
         #expect(harness.tool.description == Self.fixedSentences + Self.listSeparator + nameLine)
+    }
+
+    @Test func withNoLimitTheListIsTheFullList() throws {
+        let description = String(repeating: "x", count: Self.largeLimit)
+        let agent = AgentsToolDescription.Entry(name: "large", description: description)
+
+        let text = AgentsToolDescription.make(agents: [agent, Self.alpha], characterLimit: nil)
+
+        #expect(text.hasSuffix(Self.listSeparator + "- large: \(description)\n- alpha: Reads the code."))
     }
 
     @Test func theToolDescriptionOfAnEmptyCatalogHoldsTheNoAgentsLine() async throws {

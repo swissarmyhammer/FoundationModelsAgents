@@ -33,7 +33,7 @@ struct AgentsToolHarness {
     ///     library.
     ///   - allowedNames: The names of `Agent(a, b)`, or `nil` for all agents.
     ///   - catalogCharacterLimit: The most characters that the agent list of
-    ///     the description can have.
+    ///     the description can have, or `nil` for the full list.
     ///   - grant: The operations that the tool gives. The default is
     ///     `.full`.
     ///   - telemetry: The tracer, the logger and the metrics factory of the
@@ -46,7 +46,7 @@ struct AgentsToolHarness {
         script: ScriptedAgentScript = ScriptedAgentScript([]),
         registry: AgentRegistry = AgentRegistry(stack: FixtureLibrary.stack()),
         allowedNames: [String]? = nil,
-        catalogCharacterLimit: Int = SkillsTool.defaultCatalogCharacterLimit,
+        catalogCharacterLimit: Int? = nil,
         grant: AgentsToolContext.Grant = .full,
         telemetry: HarnessTelemetry = HarnessTelemetry(),
         runEventObserver: AgentEnvironment.RunEventObserver? = nil

@@ -351,7 +351,7 @@ public struct AgentEnvironment: Sendable {
     ///     agents.
     ///   - skillsCatalogCharacterLimit: The most characters that the catalog
     ///     list in the description of the `skills` tool can have. The default
-    ///     is `SkillsTool.defaultCatalogCharacterLimit`.
+    ///     is `nil`: the full list.
     ///   - skillsVisibility: Tells if the `skills` tool shows a skill. The
     ///     `skills:` preload skips each skill that it hides. The default is
     ///     ``defaultSkillsVisibility``.
@@ -399,7 +399,7 @@ public struct AgentEnvironment: Sendable {
         profile: LanguageModelProfile,
         skills: SkillsRegistry,
         skillsSelectionModel: (any FoundationModels.LanguageModel)? = nil,
-        skillsCatalogCharacterLimit: Int = SkillsTool.defaultCatalogCharacterLimit,
+        skillsCatalogCharacterLimit: Int? = nil,
         skillsVisibility: @escaping SkillsVisibility = defaultSkillsVisibility,
         workingDirectory: URL = URL.currentDirectory(),
         tools: ToolCatalog = ToolCatalog(),
@@ -446,7 +446,7 @@ public struct AgentEnvironment: Sendable {
     static func makeSkillsTool(
         skills: SkillsRegistry,
         selectionModel: (any FoundationModels.LanguageModel)?,
-        catalogCharacterLimit: Int,
+        catalogCharacterLimit: Int?,
         visibility: @escaping SkillsVisibility,
         sandboxProbe: SandboxProbe
     ) async throws -> SkillsCatalogTool {
@@ -464,7 +464,7 @@ public struct AgentEnvironment: Sendable {
         _ registry: SkillsRegistry,
         _ embedder: (any PooledEmbedding)?,
         _ followReloads: Bool,
-        _ catalogCharacterLimit: Int,
+        _ catalogCharacterLimit: Int?,
         _ visibilityPredicate: @escaping SkillsVisibility,
         _ sandboxProbe: SandboxProbe
     ) async throws -> SkillsCatalogTool
