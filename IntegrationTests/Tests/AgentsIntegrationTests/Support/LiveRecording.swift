@@ -81,8 +81,8 @@ enum LiveRecording {
     ///
     /// The `.prompt` entry of a mail answer carries each final message that
     /// it gives: a `.completed` post. The final answer is the last `.response` entry that
-    /// mirrors a transcript entry. The recorder gives each event a sequence
-    /// number in the order of the log.
+    /// mirrors a transcript entry. The Router only appends to the file, thus
+    /// the position of an event in ``events(in:)`` gives the order of the log.
     ///
     /// - Parameters:
     ///   - correlationID: The correlation id of the post: the id of the tool
@@ -94,13 +94,13 @@ enum LiveRecording {
     /// - Throws: The error of ``events(in:)``.
     static func readsPost(_ correlationID: String, beforeFinalAnswerIn directory: URL) throws -> Bool {
         let events = try events(in: directory)
-        let read = events.first { event in
+        let read = events.firstIndex { event in
             event.kind == .prompt
                 && event.operationEvents.contains { $0.kind == .completed && $0.correlationID == correlationID }
         }
-        let answer = events.last { $0.kind == .response && $0.mirrorsTranscriptEntry }
+        let answer = events.lastIndex { $0.kind == .response && $0.mirrorsTranscriptEntry }
         if let read, let answer {
-            return read.seq < answer.seq
+            return read < answer
         }
         return false
     }
