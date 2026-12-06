@@ -17,8 +17,8 @@ operations on agents and on runs. The schedule operations are in
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
 | `check agent` | `id?` | At once: the state of the run. With no `id`, one block for each run of the caller. |
 | `cancel agent` | `id` | What the cancel did. |
-| `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `enabled?`, `body?`, `content?`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
-| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
+| `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
 | `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
 | `enable agent` | `id` | The file that the call changed and its layer, then the diagnostics of the agent. When the agent is already on, a sentence that says so. |
 | `disable agent` | `id` | The same for an agent that goes off. The agent stays in `list agents`, but it cannot start. |
@@ -325,6 +325,18 @@ The severity is `ERROR` (the agent does not load), `WARNING`, or `ADVISORY`.
 The line of a folder whose name is not a valid id gives only the file. A
 catalog with no diagnostic gives "The catalog has no diagnostics."
 
+The codes of the diagnostics (``AgentDiagnostic/Code``):
+
+- The load of a file: `INVALID_ID`, `NO_FRONTMATTER`, `DECODE_FAILURE`,
+  `OLD_FORMAT`, `NOT_LOCAL`, `FAILED_READ`, `DISABLED_AGENT` and
+  `INVALID_ENABLED`.
+- The layers: `HIDDEN_COPY` and `DUPLICATE_DEFAULT`.
+- The frontmatter: `MISSING_NAME`, `MISMATCHED_NAME`, `MISSING_DESCRIPTION`,
+  `LONG_DESCRIPTION`, `EMPTY_MODEL`, `INVALID_ACCESS_KEY`, `UNSUPPORTED_KEY`,
+  `UNKNOWN_KEY`, `IGNORED_BACKGROUND`, `WRONG_TYPE` and `DECODE_NOTE`.
+- The environment of a runner: `UNMATCHED_MODEL`, `UNKNOWN_TOOL`,
+  `AGENT_ENTRY_AT_MAX_DEPTH`, `UNKNOWN_SKILL` and `HIDDEN_SKILL`.
+
 ### The GraphQL endpoint
 
 The tool is also `GraphQLEndpointTool` (FoundationModelsExtras). Its
@@ -375,6 +387,32 @@ log, thus each endpoint over the registry gives the same cursor, and a
 the host, a cursor that is too old for the log, or a cursor after the newest
 change gives `RESYNC_REQUIRED`. `agentChanges` and `agentsChanges` name
 `changes`, and `since` names `after`.
+
+`addAgent`, `updateAgent` and `removeAgent` change the agent files (see
+"Writing agents" below). The operations that run work, for example
+`start agent`, are only in the tool.
+
+The fields have these aliases:
+
+| Field | Aliases |
+|---|---|
+| `agents` | `listAgents`, `allAgents`, `findAgents` |
+| `agent` | `getAgent`, `showAgent`, `findAgent` |
+| `diagnostics` | `listDiagnostics` |
+| `addAgent` | `createAgent` |
+| `updateAgent` | `editAgent` |
+| `removeAgent` | `deleteAgent` |
+
+The errors of the agents:
+
+| Code | Cause |
+|---|---|
+| `CATALOG_NOT_LOADED` | The host did not load the registry yet. |
+| `NOT_FOUND` | No layer holds the agent of `updateAgent` or `removeAgent`. |
+| `AGENT_EXISTS` | The layer already holds the agent of `addAgent`. |
+| `AGENT_READ_ONLY` | Only a read-only layer holds the agent, or the input names a read-only layer. |
+| `INVALID_AGENT` | The input or the new file is not valid. |
+| `EXTERNAL_CLIENT_READ_ONLY` | An `external` client sent a mutation. |
 
 The endpoint also gives the scheduled agents (see "Scheduled agents" below):
 
@@ -507,8 +545,8 @@ runner. After each write that the writer does, the registry reloads. Thus a
 
 | Operation | Fields | What it does |
 |---|---|---|
-| `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `enabled?`, `body?`, `content?`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md`, from the separate fields, or with `content` as its full text. |
-| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
+| `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md`, from the separate fields, or with `content` as its full text. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
 | `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
 | `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
 | `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
@@ -529,9 +567,9 @@ The fields:
   alias only where it is not the display name: in `remove agent`,
   `enable agent` and `disable agent`. A call that gives two different ids
   changes no file.
-- `name`, `description`, `model`, `color` and `body` are the separate fields
-  of the `AGENT.md`. `name` is the display name. With no `name`, `add agent`
-  writes the id. Only the agent `default` can have a different display name.
+- `name`, `description`, `model`, `color`, `background` and `body` are the
+  separate fields of the `AGENT.md`. `name` is the display name. With no
+  `name`, `add agent` writes the id. Only the agent `default` can have a different display name.
   `add agent` with no `content` must have a `description`. `edit agent`
   changes only the fields that the call gives: each other key of the
   frontmatter stays.
@@ -557,8 +595,8 @@ with `content`. A call that does not obey these rules, or an add with no
 file, and the answer says so.
 
 The `addAgent` and `updateAgent` mutations of the endpoint take the same
-fields, and also `background`. `updateAgent` takes `enabled` too, as `addAgent`
-does, and only `updateAgent` takes `path`. They give the error `INVALID_AGENT` for the same
+fields. `updateAgent` takes `enabled` too, as `addAgent` does, and only
+`updateAgent` takes `path`. They give the error `INVALID_AGENT` for the same
 calls. A write of separate fields that gives the `AGENT.md` a new warning or
 error is refused, in the tool and in the endpoint. With `content`, the
 endpoint refuses such an `AGENT.md` too, but the tool writes it and reports the
@@ -696,11 +734,26 @@ cannot change. The other verbs of a catalog name the operations too:
 - `enable schedule` is `resume schedule`, and `disable schedule` is
   `pause schedule`. They never change an agent.
 
-The `id` of a schedule has the aliases `scheduleID`, `taskID`, `jobID`, `name`
-and `scheduleName`. The operations other than `edit schedule` also take
+The `id` of a schedule has the aliases `scheduleID`, `scheduleId`, `taskID`,
+`taskId`, `jobID`, `jobId`, `name` and `scheduleName`. The operations other than `edit schedule` also take
 `schedule` and `task` for it. In `edit schedule`, `schedule` is the schedule
 text and `task` is the prompt. `agentName` and the other names of an agent name
 the `agent`.
+
+The other fields of a schedule have these aliases:
+
+| Field | Aliases |
+|---|---|
+| `agent` | `worker`, and the aliases of the `id` of an agent |
+| `prompt` | `task`, `message`, `instructions`, `instruction`, `text`, `query`, `job` |
+| `schedule` | `cron`, `when`, `at`, `every`, `interval`, `frequency`, `recurrence`, `spec`, `expression`, `time`, `timing` |
+| `until` | `end`, `ends`, `endAt`, `endDate`, `endTime`, `expires`, `expiresAt`, `expiry`, `stopAt`, `deadline`, `untilDate` |
+| `count` | `times`, `repeat`, `repeats`, `maxRuns`, `runs`, `occurrences`, `iterations`, `limit`, `maxCount` |
+| `title` | `label`, `taskName`, `description` |
+| `timeZone` | `tz`, `zone`, `timezone`, `timeZoneID`, `timeZoneId`, `timeZoneName` |
+
+In `schedule agent` and `addSchedule`, which have no `id`, `name` is the
+`agent` and `scheduleName` is the `title`.
 
 Each firing is a child run of the session that made the task, started through
 the runner as a restored child is: the caller is that session, on the mail

@@ -1,12 +1,17 @@
 ---
+comments:
+- actor: claude-code
+  id: 01m96n6y8t33q9qza9fprnsem7
+  text: 'The tests of each catalog operation, the endpoint without the work operations, the schema fixture and the docs are done. One item is open: `CatalogConformanceTests` expects 2 problem texts for `agent` and 7 for `schedule`. The causes are in the check of FoundationModelsExtras. When the Extras corrections are on origin, update the package, remove the expected texts, and complete this task.'
+  timestamp: 2026-12-06T21:47:25.850373+00:00
 depends_on:
 - 01M95X0HY8HF9A0XGT5F1T1GVV
 - 01M95X0JG5DCJPE5E2R0QGWYDW
 - 01M95X0KTWX79B2TMGE1H1QPT4
 - 01M95X0MQMH0K9A1QGWVA06SW7
 - 01M95X0NFJXFPM1072MPY7JF86
-position_column: todo
-position_ordinal: 8a80
+position_column: doing
+position_ordinal: '80'
 title: Conformance of the `agents` tool and endpoint
 ---
 - [ ] Do this task after FoundationModelsExtras has the conformance checks.

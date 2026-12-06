@@ -38,6 +38,10 @@ struct AddAgent {
     @Guide(description: "Optional. The color key of the agent.")
     var color: String?
 
+    /// The `background` key, or `nil` for no key.
+    @Guide(description: "Optional. The background key of the agent.")
+    var background: Bool?
+
     /// The `enabled` key, or `nil` for no key: the agent is then on. The guide
     /// text is the same in `edit schedule`, because the fused schema has one
     /// `enabled` field.
@@ -51,7 +55,7 @@ struct AddAgent {
     /// The full text of the `AGENT.md`, or `nil` for the separate fields. The guide
     /// text is the same in the two operations, because the fused schema has
     /// one `content` field.
-    @Guide(description: "Optional. The full text of the file, in place of name, description, model, color and body. For AGENT.md, the whole file with its frontmatter.")
+    @Guide(description: "Optional. The full text of the file, in place of name, description, model, color, background and body. For AGENT.md, the whole file with its frontmatter.")
     var content: String?
 
     /// The layer to write, `user` or `project`, or `nil` for `user`. The
@@ -66,7 +70,8 @@ extension AddAgent {
     /// The separate fields of the call.
     private var fields: AgentFileFields {
         AgentFileFields(
-            name: name, description: description, model: model, color: color, enabled: enabled, body: body)
+            name: name, description: description, model: model, color: color, background: background,
+            enabled: enabled, body: body)
     }
 
     /// Writes the new agent, reloads the registry, and reports the result.
@@ -121,6 +126,10 @@ struct EditAgent {
     @Guide(description: "Optional. The color key of the agent.")
     var color: String?
 
+    /// The `background` key, or `nil` for no change.
+    @Guide(description: "Optional. The background key of the agent.")
+    var background: Bool?
+
     /// The Markdown body, or `nil` for no change.
     @Guide(description: "Optional. The Markdown body of the AGENT.md: the instructions of the agent.")
     var body: String?
@@ -128,7 +137,7 @@ struct EditAgent {
     /// The full text of the file, or `nil` for the separate fields. The guide
     /// text is the same in the two operations, because the fused schema has
     /// one `content` field.
-    @Guide(description: "Optional. The full text of the file, in place of name, description, model, color and body. For AGENT.md, the whole file with its frontmatter.")
+    @Guide(description: "Optional. The full text of the file, in place of name, description, model, color, background and body. For AGENT.md, the whole file with its frontmatter.")
     var content: String?
 
     /// The path of the file that `content` replaces, relative to the agent
@@ -148,7 +157,8 @@ struct EditAgent {
 extension EditAgent {
     /// The separate fields of the call.
     private var fields: AgentFileFields {
-        AgentFileFields(name: name, description: description, model: model, color: color, body: body)
+        AgentFileFields(
+            name: name, description: description, model: model, color: color, background: background, body: body)
     }
 
     /// Writes the change, reloads the registry, and reports the result.

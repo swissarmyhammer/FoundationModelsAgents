@@ -94,10 +94,12 @@ struct AgentsToolSchemaTests {
                 "check agent": ["id?"],
                 "cancel agent": ["id"],
                 "add agent": [
-                    "id", "name?", "description?", "model?", "color?", "enabled?", "body?", "content?", "layer?"
+                    "id", "name?", "description?", "model?", "color?", "background?", "enabled?", "body?",
+                    "content?", "layer?"
                 ],
                 "edit agent": [
-                    "id", "name?", "description?", "model?", "color?", "body?", "content?", "path?", "layer?"
+                    "id", "name?", "description?", "model?", "color?", "background?", "body?", "content?",
+                    "path?", "layer?"
                 ],
                 "remove agent": ["id", "layer?"],
                 "enable agent": ["id"],
@@ -129,7 +131,7 @@ struct AgentsToolSchemaTests {
                 == [
                     OperationKeys.opFieldName, "filter", "query", "limit", "name", "prompt", "workingDirectory", "id",
                     "message", "schedule", "agent", "until", "count", "title", "timeZone", "sessionId", "enabled",
-                    "description", "model", "color", "body", "content", "path", "layer"
+                    "description", "model", "color", "background", "body", "content", "path", "layer"
                 ])
     }
 

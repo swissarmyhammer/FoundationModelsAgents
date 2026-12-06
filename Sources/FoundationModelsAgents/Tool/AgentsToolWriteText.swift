@@ -73,7 +73,7 @@ enum AgentsToolWriteText {
     /// - Returns: The text.
     static func nothingToEdit(_ id: String) -> String {
         "The call gives no change for the agent `\(id)`. No file changed. "
-            + "Give `content`, or a field to change: `name`, `description`, `model`, `color` or `body`."
+            + "Give `content`, or a field to change: `name`, `description`, `model`, `color`, `background` or `body`."
     }
 
     /// Gives the corrective for a write that the writer refused.
