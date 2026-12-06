@@ -125,7 +125,7 @@ struct AgentBodyRenderer: Sendable {
     /// - Returns: The layers, lowest precedence first.
     private func scopedLayers(of definition: AgentDefinition) -> [DotfolderStack.Layer] {
         guard !definition.kind.isInAgentFolderForm else { return [definition.layer] }
-        return (definition.marketplaceLayer.map { [$0.layer] } ?? []) + localLayers
+        return (definition.marketplaceLayer.map { [$0.agentsLayer] } ?? []) + localLayers
     }
 
     /// The path of the agent document, relative to the root of its layer:

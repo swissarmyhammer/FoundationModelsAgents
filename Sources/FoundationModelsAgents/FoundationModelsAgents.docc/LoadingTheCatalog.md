@@ -32,7 +32,10 @@ format and does not load; move it to 'agents/<name>/AGENT.md'".
 
 Each local layer also holds its agents in the agent folder form, with no
 `agents/` level. A marketplace layer does not: it holds its agents in
-`agents/` only.
+`agents/` only. For a marketplace that is a local folder, the agents are in
+`<folder>/agents`, or in `<folder>/<path>/agents` when the source has a `path`.
+They use the partials of the `_partials` folder beside `agents`. The registry
+does not read `<folder>/skills/agents`.
 
 ```
 <root>/
@@ -178,8 +181,9 @@ normal path, and it does the same build as `load()` again. The registry also
 reloads by itself:
 
 - It follows each `layerUpdates` value of the marketplace provider.
-- With `watch: true`, a `DotfolderWatcher` watches each local layer root and
-  each watchable marketplace layer root.
+- With `watch: true`, a `DotfolderWatcher` watches each local layer root. For
+  a marketplace that is a local folder, it watches only `agents` and
+  `_partials`. Thus a change in `.git` gives no reload.
 
 A change that a sync service makes from a different device is a file change in
 the layer, thus the watcher sees it. When a placeholder becomes the full

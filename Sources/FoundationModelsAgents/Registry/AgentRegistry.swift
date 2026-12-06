@@ -190,9 +190,9 @@ public final class AgentRegistry: Sendable {
     ///     The default is no values.
     ///   - watch: Whether to rebuild the catalog when a layer changes. The
     ///     default is `false`. With `true`, the first `load()` starts a
-    ///     `DotfolderWatcher` over each local layer root, and over the root
-    ///     of each marketplace layer that `isWatchable` marks. Each change
-    ///     calls `reload()`.
+    ///     `DotfolderWatcher` over each local layer root, and over the
+    ///     folders of the agents of each marketplace layer that
+    ///     `isWatchable` marks. Each change calls `reload()`.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates, for example `tools.<group>.enabled`. The
     ///     default is no values.
@@ -330,8 +330,9 @@ public final class AgentRegistry: Sendable {
         await currentBuild.swapIn(rebuilt, publishing: reloads.publish)
     }
 
-    /// The roots that the watcher watches: the root of each marketplace
-    /// layer that `isWatchable` marks, then the root of each local layer.
+    /// The roots that the watcher watches: the folders of the agents of each
+    /// marketplace layer that `isWatchable` marks, then the root of each
+    /// local layer.
     ///
     /// A sync engine that changes a file of a local layer from a different
     /// device gives a file change in the layer, and the watcher sees it. A
@@ -341,7 +342,7 @@ public final class AgentRegistry: Sendable {
     /// - Returns: The roots, or `nil` when `watch` is `false`.
     private func watchedRoots(marketplaceLayers: [MarketplaceLayer]) -> [URL]? {
         guard watch else { return nil }
-        return marketplaceLayers.filter(\.isWatchable).map(\.layer.root) + localLayers.map(\.root)
+        return marketplaceLayers.filter(\.isWatchable).flatMap(\.agentsWatchedRoots) + localLayers.map(\.root)
     }
 
     /// One build of the registry: its number, the marketplace layers that

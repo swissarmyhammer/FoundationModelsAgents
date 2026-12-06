@@ -40,7 +40,7 @@ struct AgentCatalogLayer: Sendable {
     static func ordered(
         marketplaceLayers: [MarketplaceLayer], localLayers: [DotfolderStack.Layer]
     ) -> [AgentCatalogLayer] {
-        marketplaceLayers.map { AgentCatalogLayer(layer: $0.layer, layout: .dotfolder) }
+        marketplaceLayers.map { AgentCatalogLayer(layer: $0.agentsLayer, layout: .dotfolder) }
             + localLayers.map { AgentCatalogLayer(layer: $0, layout: .local) }
     }
 }

@@ -1,6 +1,6 @@
 ---
-position_column: todo
-position_ordinal: 8b80
+position_column: done
+position_ordinal: ffaf80
 title: A local marketplace folder with no path serves its agents
 ---
 ## What
