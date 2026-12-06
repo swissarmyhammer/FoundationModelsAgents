@@ -366,11 +366,6 @@ public struct AgentEnvironment: Sendable {
     ///   - skillsVisibility: Tells if the `skills` tool shows a skill. The
     ///     `skills:` preload skips each skill that it hides. The default is
     ///     ``defaultSkillsVisibility``.
-    ///   - skillsMarketplaces: The marketplace list of the host, or `nil`
-    ///     (the default) for none. The environment gives it to
-    ///     `SkillsTool.make`, thus the `skills` tool has the marketplace
-    ///     operations (`list marketplace` and the others) over this list. With
-    ///     `nil`, the `skills` tool has no marketplace operation.
     ///   - workingDirectory: The working directory of each run that has no
     ///     other folder (``workingDirectory``). The default is the current
     ///     directory of the process.
@@ -421,7 +416,6 @@ public struct AgentEnvironment: Sendable {
         skillsSelectionModel: (any FoundationModels.LanguageModel)? = nil,
         skillsCatalogCharacterLimit: Int = SkillsTool.defaultCatalogCharacterLimit,
         skillsVisibility: @escaping SkillsVisibility = defaultSkillsVisibility,
-        skillsMarketplaces: MarketplaceRegistry? = nil,
         workingDirectory: URL = URL.currentDirectory(),
         tools: ToolCatalog = ToolCatalog(),
         defaultSlot: ModelSlot = .standard,
@@ -442,7 +436,7 @@ public struct AgentEnvironment: Sendable {
         let skillsTool = try await makeSkillsTool(
             skills: skills, selectionModel: skillsSelectionModel,
             catalogCharacterLimit: skillsCatalogCharacterLimit, visibility: skillsVisibility,
-            sandboxProbe: sandboxProbe, marketplaces: skillsMarketplaces)
+            sandboxProbe: sandboxProbe)
         return AgentEnvironment(
             profile: profile, skills: skills, skillsTool: skillsTool, skillsVisibility: skillsVisibility,
             selectionModel: skillsSelectionModel, workingDirectory: workingDirectory, tools: tools,
@@ -451,6 +445,51 @@ public struct AgentEnvironment: Sendable {
             metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver,
             callerMail: callerMail, instructionsPreamble: instructionsPreamble,
             runTemplateContext: runTemplateContext)
+    }
+
+    /// Makes an environment, and does not read `skillsMarketplaces`.
+    ///
+    /// The `skills` tool has no marketplace operation. The `marketplaces` tool
+    /// and endpoint of FoundationModelsMarketplaces have them. Each other
+    /// parameter is as in
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxConcurrentAgents:maxDepth:maxRetainedRuns:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``.
+    @available(
+        *, deprecated,
+        message: "`skillsMarketplaces` has no effect. Omit it, and use the `marketplaces` tool of FoundationModelsMarketplaces."
+    )
+    public static func make(
+        profile: LanguageModelProfile,
+        skills: SkillsRegistry,
+        skillsSelectionModel: (any FoundationModels.LanguageModel)? = nil,
+        skillsCatalogCharacterLimit: Int = SkillsTool.defaultCatalogCharacterLimit,
+        skillsVisibility: @escaping SkillsVisibility = defaultSkillsVisibility,
+        skillsMarketplaces _: MarketplaceRegistry?,
+        workingDirectory: URL = URL.currentDirectory(),
+        tools: ToolCatalog = ToolCatalog(),
+        defaultSlot: ModelSlot = .standard,
+        maxConcurrentAgents: Int = defaultMaxConcurrentAgents,
+        maxDepth: Int = defaultMaxDepth,
+        maxRetainedRuns: Int = defaultMaxRetainedRuns,
+        budget: @escaping BudgetFactory = defaultBudget,
+        tracer: (any Tracer)? = nil,
+        logger: Logger? = nil,
+        metricsFactory: (any MetricsFactory)? = nil,
+        inlineSettleGrace: TimeInterval = ToolMount.defaultInlineSettleGrace,
+        runEventObserver: RunEventObserver? = nil,
+        callerMail: CallerMail? = nil,
+        instructionsPreamble: String? = nil,
+        runTemplateContext: RunTemplateContext? = nil,
+        sandboxProbe: SandboxProbe = .live
+    ) async throws -> AgentEnvironment {
+        try await make(
+            profile: profile, skills: skills, skillsSelectionModel: skillsSelectionModel,
+            skillsCatalogCharacterLimit: skillsCatalogCharacterLimit, skillsVisibility: skillsVisibility,
+            workingDirectory: workingDirectory, tools: tools, defaultSlot: defaultSlot,
+            maxConcurrentAgents: maxConcurrentAgents, maxDepth: maxDepth, maxRetainedRuns: maxRetainedRuns,
+            budget: budget, tracer: tracer, logger: logger, metricsFactory: metricsFactory,
+            inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver, callerMail: callerMail,
+            instructionsPreamble: instructionsPreamble, runTemplateContext: runTemplateContext,
+            sandboxProbe: sandboxProbe)
     }
 
     /// Makes the `skills` tool from `skills`.
@@ -463,7 +502,6 @@ public struct AgentEnvironment: Sendable {
     ///     the description.
     ///   - visibility: Tells if the tool shows a skill.
     ///   - sandboxProbe: The probe that tells if the process is sandboxed.
-    ///   - marketplaces: The marketplace list of the host, or `nil` for none.
     /// - Returns: The tool.
     /// - Throws: `ToolModeError.openModeInSandbox` when the mode of `skills`
     ///   is `ToolMode.open` and `sandboxProbe` tells that the process is
@@ -473,14 +511,13 @@ public struct AgentEnvironment: Sendable {
         selectionModel: (any FoundationModels.LanguageModel)?,
         catalogCharacterLimit: Int,
         visibility: @escaping SkillsVisibility,
-        sandboxProbe: SandboxProbe,
-        marketplaces: MarketplaceRegistry?
+        sandboxProbe: SandboxProbe
     ) async throws -> SkillsCatalogTool {
         let noEmbedder: (any PooledEmbedding)? = nil
         let followsReloads = true
         let make = skillsToolFactory(selectionModel: selectionModel)
         return try await make(
-            skills, noEmbedder, followsReloads, catalogCharacterLimit, visibility, sandboxProbe, marketplaces)
+            skills, noEmbedder, followsReloads, catalogCharacterLimit, visibility, sandboxProbe)
     }
 
     /// The shape of the `SkillsTool.make` overload that takes no model.
@@ -492,8 +529,7 @@ public struct AgentEnvironment: Sendable {
         _ followReloads: Bool,
         _ catalogCharacterLimit: Int,
         _ visibilityPredicate: @escaping SkillsVisibility,
-        _ sandboxProbe: SandboxProbe,
-        _ marketplaces: MarketplaceRegistry?
+        _ sandboxProbe: SandboxProbe
     ) async throws -> SkillsCatalogTool
 
     /// Gives the `SkillsTool.make` overload that agrees with `selectionModel`.
@@ -503,7 +539,7 @@ public struct AgentEnvironment: Sendable {
     /// only keyword retrieval. Neither overload takes an optional model, thus
     /// a `nil` model needs the other overload. This function chooses the
     /// overload, and binds the model when there is one. Thus
-    /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:marketplaces:)``
+    /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
     /// gives the shared arguments in one call only.
     ///
     /// - Parameter selectionModel: The model of the selection tier, or `nil`
@@ -514,20 +550,20 @@ public struct AgentEnvironment: Sendable {
     ) -> SkillsToolFactory {
         guard let selectionModel else {
             return SkillsTool.make(
-                registry:embedder:followReloads:catalogCharacterLimit:visibilityPredicate:sandboxProbe:marketplaces:)
+                registry:embedder:followReloads:catalogCharacterLimit:visibilityPredicate:sandboxProbe:)
         }
         return {
             try await SkillsTool.make(
                 registry: $0, model: selectionModel, embedder: $1, followReloads: $2,
-                catalogCharacterLimit: $3, visibilityPredicate: $4, sandboxProbe: $5, marketplaces: $6)
+                catalogCharacterLimit: $3, visibilityPredicate: $4, sandboxProbe: $5)
         }
     }
 
     /// Makes an environment over a `skills` tool that is already made.
     ///
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsMarketplaces:workingDirectory:tools:defaultSlot:maxConcurrentAgents:maxDepth:maxRetainedRuns:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxConcurrentAgents:maxDepth:maxRetainedRuns:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
     /// tells each parameter. `skillsTool` must be the tool that
-    /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:marketplaces:)``
+    /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
     /// made from `skills` and `skillsVisibility`. The init adds it to `tools`
     /// under its name. `selectionModel` is the model of the selection tier of
     /// `find agents`, and the default is `nil`. Give the model that made
