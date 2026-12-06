@@ -97,6 +97,13 @@ enum AgentRunSignal: Sendable {
     /// hold is still in force and each run that it started ended.
     case pauseDrained
 
+    /// A child that sent its result as mail recorded its end: a restored
+    /// run, or the run of a firing. Such a child has no open call in the
+    /// session, thus no session event comes after its end. The run can answer
+    /// the mail before the child ended, and the idle check of that answer
+    /// then fails. This signal gives the check after the end.
+    case childEnded
+
     /// The session-event subscription finished.
     case sessionClosed
 }

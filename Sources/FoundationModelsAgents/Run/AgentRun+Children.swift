@@ -104,6 +104,10 @@ final class AgentRunChildren: Sendable {
         /// `true` after the parent cancelled its open children. A child that
         /// comes later is cancelled at once.
         var isClosed = false
+
+        /// Tells the parent that a child recorded its end, or `nil` before
+        /// the parent set it.
+        var onChildEnd: (@Sendable () -> Void)?
     }
 
     /// The list and its closed flag.
@@ -135,6 +139,21 @@ final class AgentRunChildren: Sendable {
             storage.runs.append(child)
             return true
         }
+    }
+
+    /// Sets the action of ``childDidEnd()``.
+    ///
+    /// - Parameter action: The action. It must not hold the parent.
+    func onChildEnd(_ action: @escaping @Sendable () -> Void) {
+        storage.withLock { $0.onChildEnd = action }
+    }
+
+    /// Tells the parent that a child recorded its end. Only a child that sent
+    /// its result as mail calls it: the close of a `start agent` call tells
+    /// the parent of each other child.
+    func childDidEnd() {
+        let action = storage.withLock { $0.onChildEnd }
+        action?()
     }
 
     /// Cancels each open child, and waits for each to end. A child that

@@ -102,6 +102,10 @@ public final class AgentRun: Sendable {
         /// ends (``AgentRun/end(in:)``).
         var callerAnswerWaits: [Task<Void, Never>]? = []
 
+        /// The children of the run that called this run, or `nil`. Weak,
+        /// because those children hold this run.
+        weak var siblings: AgentRunChildren?
+
         /// The test hooks of the idle rule. They do nothing in a run that no
         /// test changes.
         var idleHooks = AgentRunIdleHooks()
@@ -382,6 +386,10 @@ public final class AgentRun: Sendable {
         self.turns = AgentRunTurns(limit: request.definition.maxTurns)
         self.childSessionWork = ChildSessionWork(call: request.context, childSessionID: id)
         self.storage = Mutex(Storage(state: state, session: made?.session, driver: nil))
+        let siblings = request.parent?.children
+        storage.withLock { $0.siblings = siblings }
+        let continuation = signals.continuation
+        children.onChildEnd { continuation.yield(.childEnded) }
     }
 
     /// Gives the maker of the `agents` tool of each run that `runner` starts.
@@ -656,6 +664,11 @@ public final class AgentRun: Sendable {
 
     /// Ends a run: the mark first, then the result to the caller, then the final state.
     ///
+    /// The result goes first, thus a caller that is a run does not end before it has the
+    /// result. The caller can answer the result before this run has its final state, thus a
+    /// run that sent its result as mail tells its caller after the final state
+    /// (``AgentRunSignal/childEnded``).
+    ///
     /// The mark is durable before the result goes anywhere. A run that a stop of the runner
     /// cancelled posts no mark and no result, thus a later start of the host restores it. A
     /// failed mark posts no result of a restored run, and the run stays unended, thus the host
@@ -677,7 +690,13 @@ public final class AgentRun: Sendable {
         if isMarked, !wasShutdown {
             await resultMail?(final, report(of: final))
         }
+        guard resultMail != nil else {
+            end(in: final)
+            return
+        }
+        await idleHooks.afterResultMail()
         end(in: final)
+        storage.withLock { $0.siblings }?.childDidEnd()
     }
 
     /// Marks the session of the run as ended, when the run reached a real

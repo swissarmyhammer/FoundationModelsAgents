@@ -296,6 +296,47 @@ struct RestoreEndToEndTests {
         #expect(reasons == [.finished, .finished, .finished])
     }
 
+    /// The result mail of a restored child comes before the end of the child, and the child has
+    /// no open call in the session of its caller. The hooks hold the child until the caller answered
+    /// the mail and used the `workEnded` after that answer, the last event that gives an idle check.
+    @Test(
+        "a caller that answers the result of a restored child before the child ends still finishes",
+        .timeLimit(.minutes(1)))
+    func callerAnswersBeforeTheRestoredChildEnds() async throws {
+        let cut = try await Self.cutChain()
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let restored = try await Self.restoreChain(cut, with: Self.secondRunner(cut))
+        let firstAnswer = ScriptedGate()
+        let resultAnswer = ScriptedGate()
+        restored.middle.install(
+            AgentRunIdleHooks(afterEvent: { [weak middle = restored.middle] event in
+                guard let middle else { return }
+                switch event {
+                case .answered:
+                    firstAnswer.open()
+                case .workEnded:
+                    let mail = middle.mailedUserTypeMail.map(\.id)
+                    if mail.count > 1, middle.sessionWatch.hasTerminal(forEachMailOfCalls: [], and: mail) {
+                        resultAnswer.open()
+                    }
+                default:
+                    break
+                }
+            }))
+        restored.leaf.install(AgentRunIdleHooks(afterResultMail: { try? await resultAnswer.wait() }))
+
+        restored.middle.resume()
+        try await firstAnswer.wait()
+        restored.leaf.resume()
+        let result = try await restored.middle.result()
+
+        #expect(result.contains(AgentsToolText.claimedResultWake))
+        #expect(restored.leaf.state == .finished(Self.leafResult))
+    }
+
     @Test("a user cancel marks the run ended, and it is not restored again")
     func userCancelIsNotRestored() async throws {
         let cut = try await Self.cutChain(holdRestoredLeaf: true)

@@ -17,8 +17,9 @@ struct AgentRunSignals: Sendable {
 }
 
 /// The points in a run where a test can hold the run or act on its session
-/// (``AgentRun/install(_:)``): two points in the idle rule, and one after
-/// each question of the session. A test uses them to put a message or an
+/// (``AgentRun/install(_:)``): two points in the idle rule, one after each
+/// event and one after each question of the session, and one at the end of
+/// the run. A test uses them to put a message or an
 /// answer at an exact point of the run, with no dependency on timing. A run
 /// that no test changes has hooks that do nothing.
 struct AgentRunIdleHooks: Sendable {
@@ -26,6 +27,14 @@ struct AgentRunIdleHooks: Sendable {
     /// mail queue of its session. The check of a paused run, whether its
     /// wait ended, also runs it.
     var beforeIdleCheck: @Sendable () async -> Void = {}
+
+    /// Runs after the run used one event of its session, thus also after the
+    /// idle check that the event gave.
+    var afterEvent: @Sendable (SessionEvent) async -> Void = { _ in }
+
+    /// Runs after the run sent its result as mail, before the run records its
+    /// end. A run whose call gives the result does not run it.
+    var afterResultMail: @Sendable () async -> Void = {}
 
     /// Runs after the run got an idle signal, before the run decides to end
     /// on it.
@@ -242,6 +251,11 @@ extension AgentRun {
             return turns.isLimitHit ? nil : Self.endState(afterMailFailure: reason)
         case .mailDeliveryPaused, .pauseDrained:
             return await endStateIfDrained(on: session)
+        case .childEnded:
+            guard let next = await signalAfterRunEvent(on: session) else {
+                return nil
+            }
+            return await endState(after: next, on: session)
         case .sessionClosed:
             return .cancelled
         }
@@ -383,6 +397,7 @@ extension AgentRun {
                 }
                 signals.continuation.yield(signal)
             }
+            await idleHooks.afterEvent(event)
         }
         signals.continuation.yield(.sessionClosed)
         signals.continuation.finish()
