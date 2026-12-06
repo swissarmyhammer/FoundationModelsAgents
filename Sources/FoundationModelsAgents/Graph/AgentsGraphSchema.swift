@@ -313,6 +313,8 @@ struct AgentsGraphAPI: API {
             Field("layer", at: \.layer).description("The layer that gave the agent.")
             Field("marketplace", at: \.marketplace)
                 .description("The marketplace that gave the agent, or null for a local layer.")
+            Field("marketplaceId", at: \.marketplaceId)
+                .description("The id of the marketplace that gave the agent, or null for a local layer.")
             Field("diagnostics", at: \.diagnostics).description(diagnosticsDescription)
             Field("conflicts", at: \.conflicts)
                 .description(

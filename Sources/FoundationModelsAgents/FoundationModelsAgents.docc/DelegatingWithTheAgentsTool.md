@@ -360,6 +360,10 @@ shared `Diagnostic` type of FoundationModelsExtras: `code`, `severity`, `id`,
 is an alias of it. The `severity` is `ERROR`, `WARNING`, or `ADVISORY`, the
 same names as in the answer of `list diagnostics`.
 
+An agent of a marketplace has `marketplaceId`, the id of that marketplace, and
+`marketplace { id sha }`, which also gives the commit of the snapshot. The two
+fields are null for an agent of a local layer.
+
 The root `cursor` query and the `changes(after:)` subscription give the
 changes of the catalog (EXTRAS-9 rule 9). Each reload that adds, changes, or
 removes an agent gives one `AgentChange` with the ids in `added`, `changed`,

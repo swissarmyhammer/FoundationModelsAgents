@@ -179,6 +179,7 @@ struct AgentsGraphTests {
         #expect(agent["isUserInvocable"] as? Bool == false)
         #expect(agent["isDefault"] as? Bool == false)
         #expect(agent["marketplace"] is NSNull)
+        #expect(agent["marketplaceId"] is NSNull)
         #expect(agentLayer["name"] as? String == Self.projectLayerName)
         #expect(agentLayer["root"] as? String == layer.root.path)
     }
@@ -273,6 +274,7 @@ struct AgentsGraphTests {
         let agentLayer = try #require(agent["layer"] as? [String: Any])
 
         #expect(marketplace["id"] as? String == FixtureMarketplaceProvider.marketplaceID)
+        #expect(agent["marketplaceId"] as? String == FixtureMarketplaceProvider.marketplaceID)
         #expect(marketplace["sha"] as? String == provider.sha)
         #expect(agentLayer["name"] as? String == Self.marketplaceLayerName)
     }

@@ -207,6 +207,9 @@ struct AgentsGraphAgent: Equatable, Sendable {
     /// The marketplace that gave the agent, or `nil` for a local layer.
     let marketplace: AgentsGraphMarketplace?
 
+    /// The id of ``marketplace``, or `nil` for a local layer.
+    let marketplaceId: ToolkitID?
+
     /// Each diagnostic of the catalog that names the agent, in the order of
     /// the catalog.
     let diagnostics: [CatalogDiagnostic]
@@ -236,6 +239,7 @@ struct AgentsGraphAgent: Equatable, Sendable {
         isDefault = definition.id == AgentCatalog.defaultAgentID
         layer = AgentsGraphLayer(definition.layer)
         marketplace = definition.marketplace.map(AgentsGraphMarketplace.init)
+        marketplaceId = marketplace?.id
         diagnostics = CatalogDiagnostic.naming(definition.id, in: catalog)
         conflicts = catalog.conflicts(of: definition.id).map(AgentsGraphConflict.init)
     }

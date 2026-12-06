@@ -37,7 +37,7 @@ let commonDependencies: [Target.Dependency] = [
     .product(name: "FoundationModelsExtras", package: "FoundationModelsExtras"),
     // `MarketplaceLayerProviding`, `MarketplaceLayer`, and
     // `MarketplaceProvenance`.
-    .product(name: "Marketplace", package: "FoundationModelsExtras"),
+    .product(name: "Marketplace", package: "FoundationModelsMarketplaces"),
     // `OperationTool`, `@Operation`, and `OperationResolver`.
     .product(name: "Operations", package: "FoundationModelsExtras"),
     // `SkillsRegistry` and `SkillListing`, and the search and selection seam
@@ -72,7 +72,7 @@ let testOnlyDependencies: [Target.Dependency] = [
     .product(name: "FoundationModelsRouterTestSupport", package: "FoundationModelsRouter"),
     // `MarketplaceStoreFixture`, `GitFixtureRepository`, `ManualClock`, and
     // the other marketplace fixtures.
-    .product(name: "MarketplaceFixtures", package: "FoundationModelsExtras"),
+    .product(name: "MarketplaceFixtures", package: "FoundationModelsMarketplaces"),
     // `TelemetryCapture`, the content-safety helper of the telemetry.
     .product(name: "TelemetryTestSupport", package: "FoundationModelsExtras"),
     // `FinishedInMemorySpan`, the type of each span that a capture holds. The
@@ -102,6 +102,7 @@ let package = Package(
     dependencies: [
         .package(url: "\(swissArmyHammerOrg)FoundationModelsRouter.git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)FoundationModelsExtras.git", branch: "main"),
+        .package(url: "\(swissArmyHammerOrg)FoundationModelsMarketplaces.git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)FoundationModelsSkills.git", branch: "main"),
         // The same exact pin as the Yams pin of `FoundationModelsExtras`.
         .package(url: "https://github.com/jpsim/Yams.git", exact: "6.2.2"),
@@ -109,7 +110,7 @@ let package = Package(
         .package(url: "https://github.com/yaslab/ULID.swift.git", from: "1.3.1"),
         // The same pins as the telemetry pins of `FoundationModelsExtras`.
         // `FoundationModelsRouter` pins swift-distributed-tracing the same.
-        .package(url: "https://github.com/apple/swift-distributed-tracing.git", from: "1.4.1"),
+        .package(url: "https://github.com/apple/swift-distributed-tracing.git", from: "1.5.0"),
         .package(url: "https://github.com/apple/swift-log.git", from: "1.15.1"),
         .package(url: "https://github.com/apple/swift-metrics.git", from: "2.11.0"),
         // The same URLs and version floors as the GraphQL pins of

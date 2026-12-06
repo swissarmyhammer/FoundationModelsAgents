@@ -41,6 +41,9 @@ let routerPackageName = "FoundationModelsRouter"
 /// The name of the FoundationModelsExtras package.
 let extrasPackageName = "FoundationModelsExtras"
 
+/// The name of the FoundationModelsMarketplaces package.
+let marketplacesPackageName = "FoundationModelsMarketplaces"
+
 /// The name of the FoundationModelsSkills package.
 let skillsPackageName = "FoundationModelsSkills"
 
@@ -59,9 +62,9 @@ let integrationDependencies: [Target.Dependency] = [
     // `DotfolderStack` for the local layer.
     .product(name: extrasPackageName, package: extrasPackageName),
     // `MarketplaceSource` and `MarketplaceStore`.
-    .product(name: "Marketplace", package: extrasPackageName),
+    .product(name: "Marketplace", package: marketplacesPackageName),
     // `GitFixtureRepository` and `MarketplaceStoreFixture`.
-    .product(name: "MarketplaceFixtures", package: extrasPackageName),
+    .product(name: "MarketplaceFixtures", package: marketplacesPackageName),
     // `SkillsRegistry` for the environment of each run.
     .product(name: skillsPackageName, package: skillsPackageName)
 ]
@@ -77,6 +80,7 @@ let package = Package(
         .package(path: ".."),
         .package(url: "\(swissArmyHammerOrg)\(routerPackageName).git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)\(extrasPackageName).git", branch: "main"),
+        .package(url: "\(swissArmyHammerOrg)\(marketplacesPackageName).git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)\(skillsPackageName).git", branch: "main")
     ],
     targets: [
