@@ -17,17 +17,20 @@ struct AgentsGraphDiagnosticTests {
         code.wholeMatch(of: /[A-Z]+(_[A-Z]+)*/) != nil
     }
 
-    /// The `AgentDiagnosticSeverity` of a warning.
+    /// The `DiagnosticSeverity` of a warning.
     private static let warning = "WARNING"
 
-    /// The `AgentDiagnosticSeverity` of a skip.
-    private static let skip = "SKIP"
+    /// The `DiagnosticSeverity` of an agent that does not load.
+    private static let error = "ERROR"
 
-    /// The `AgentDiagnosticSeverity` of an advisory.
+    /// The `DiagnosticSeverity` of an advisory.
     private static let advisory = "ADVISORY"
 
+    /// The name of an agent folder that is not a valid id.
+    static let invalidID = "Bad_Name"
+
     /// An agent file with no `description` key.
-    private static let undescribedAgent = """
+    static let undescribedAgent = """
         ---
         name: \(AgentFolderFixture.helperID)
         ---
@@ -51,7 +54,7 @@ struct AgentsGraphDiagnosticTests {
     }
 
     /// An agent with no description gives `MISSING_DESCRIPTION` on the agent
-    /// and in the root list, with the file and the layer of the agent.
+    /// and in the root list, with the id and the file of the agent.
     @Test func aMissingDescriptionGivesItsCode() async throws {
         let layer = try TemporaryLayer.make(holding: [
             AgentFolderFixture.documentPath(of: AgentFolderFixture.helperID): Self.undescribedAgent
@@ -66,12 +69,11 @@ struct AgentsGraphDiagnosticTests {
 
         #expect(onAgent.map { $0["code"] as? String } == ["MISSING_DESCRIPTION"])
         #expect(diagnostic["severity"] as? String == Self.warning)
-        #expect(diagnostic["agent"] as? String == AgentFolderFixture.helperID)
+        #expect(diagnostic["id"] as? String == AgentFolderFixture.helperID)
         #expect(
             diagnostic["path"] as? String
                 == layer.root.appendingPathComponent(AgentFolderFixture.documentPath(of: AgentFolderFixture.helperID))
                 .path)
-        #expect(diagnostic["layerRoot"] as? String == layer.root.path)
         #expect(root.map { $0["code"] as? String } == ["MISSING_DESCRIPTION"])
     }
 
@@ -86,9 +88,37 @@ struct AgentsGraphDiagnosticTests {
         let agents = try await fixture.run(AgentsGraphFixture.agentsQuery).objects("agents")
 
         #expect(root.map { $0["code"] as? String } == ["NOT_LOCAL"])
-        #expect(root.map { $0["severity"] as? String } == [Self.skip])
-        #expect(root.map { $0["agent"] as? String } == [AgentFolderFixture.helperID])
+        #expect(root.map { $0["severity"] as? String } == [Self.error])
+        #expect(root.map { $0["id"] as? String } == [AgentFolderFixture.helperID])
         #expect(agents.isEmpty)
+    }
+
+    /// A folder whose name is not a valid id gives `INVALID_ID` with no `id`:
+    /// the finding names no agent.
+    @Test func aFolderWithAnInvalidNameGivesNoID() async throws {
+        let layer = try TemporaryLayer.make(holdingAgent: Self.invalidID)
+        defer { try? layer.delete() }
+        let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
+
+        let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).objects("diagnostics")
+        let diagnostic = try #require(root.first)
+
+        #expect(root.map { $0["code"] as? String } == ["INVALID_ID"])
+        #expect(diagnostic["id"] is NSNull)
+    }
+
+    /// `agent` names the `id` of a diagnostic, and the response tells the
+    /// rewrite.
+    @Test func agentIsAnAliasOfTheIDOfADiagnostic() async throws {
+        let layer = try TemporaryLayer.make(holding: [Self.placeholderPath: ""])
+        defer { try? layer.delete() }
+        let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
+
+        let reply = try await fixture.run("{ diagnostics { agent } }")
+
+        #expect(reply.codes.isEmpty)
+        #expect(try reply.objects("diagnostics").map { $0["agent"] as? String } == [AgentFolderFixture.helperID])
+        #expect(reply.rewrites.contains { $0.from == "agent" && $0.to == "id" })
     }
 
     /// Two layers that hold one id give `HIDDEN_COPY` on the agent of the

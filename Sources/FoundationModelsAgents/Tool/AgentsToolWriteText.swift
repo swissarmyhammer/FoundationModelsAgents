@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 
 /// The answers of the write operations of the `agents` tool: `add agent`,
 /// `edit agent` and `remove agent`.
@@ -104,11 +105,14 @@ enum AgentsToolWriteText {
         parts.joined(separator: partSeparator)
     }
 
-    /// Gives the line of one diagnostic.
+    /// Gives the line of one diagnostic. Each line of the answer of
+    /// `list diagnostics` (``AgentsToolText/diagnosticsListing(of:)``) starts
+    /// with it.
     ///
     /// - Parameter diagnostic: The diagnostic.
-    /// - Returns: `- <severity> <CODE>: <message>`.
-    private static func line(of diagnostic: AgentDiagnostic) -> String {
-        "- \(diagnostic.severity.rawValue) \(diagnostic.code.rawValue): \(diagnostic.message)"
+    /// - Returns: `- <SEVERITY> <CODE>: <message>`, with the severity of the
+    ///   catalog contract: `ERROR`, `WARNING` or `ADVISORY`.
+    static func line(of diagnostic: AgentDiagnostic) -> String {
+        "- \(CatalogDiagnostic.Severity(diagnostic.severity).rawValue) \(diagnostic.code.rawValue): \(diagnostic.message)"
     }
 }

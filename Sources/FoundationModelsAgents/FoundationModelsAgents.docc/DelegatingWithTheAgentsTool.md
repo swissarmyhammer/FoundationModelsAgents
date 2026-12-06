@@ -19,6 +19,7 @@ operations on agents and on runs. The schedule operations are in
 | `add agent` | `name`, `content`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
 | `edit agent` | `name`, `content`, `document?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
 | `remove agent` | `name`, `layer?` | Each folder that the remove deleted, and its layer. |
+| `list diagnostics` | none | One line for each diagnostic of the catalog. See "List the diagnostics" below. |
 | `send agent` | `id`, `message` | At once: "The message was sent to Agent `name` (`id`)." The run answers the message before it ends. |
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
 
@@ -157,9 +158,9 @@ to call `check agent` for a run in the background.
 The final message comes to the calling session as mail. The session injects
 it as a new message, and that message starts the model again (see
 <doc:TheFinalMessage>). `list agents`, `find agents`, `check agent`,
-`cancel agent`, `add agent`, `edit agent`, `remove agent`, `send agent`, and
-`send caller` are synchronous: each call gives its real answer in the same
-answer of the model.
+`cancel agent`, `add agent`, `edit agent`, `remove agent`,
+`list diagnostics`, `send agent`, and `send caller` are synchronous: each
+call gives its real answer in the same answer of the model.
 
 ### The work of a run in the calling session
 
@@ -260,11 +261,25 @@ tool can start. A `send agent` call with the id of the run gives the corrective
 run." Thus a model of a run cannot give its own task to a new run of its own
 agent. The tool of a host session is not a run, and it offers each agent.
 
+### List the diagnostics
+
+`list diagnostics` gives each diagnostic of the catalog, also of a file that
+gave no agent. It takes no parameter. Each line has the severity, the code,
+the message, the id of the agent, and the file:
+
+```text
+- ERROR NO_FRONTMATTER: <message> (agent `reviewer`, file `/path/reviewer/AGENT.md`)
+```
+
+The severity is `ERROR` (the agent does not load), `WARNING`, or `ADVISORY`.
+The line of a folder whose name is not a valid id gives only the file. A
+catalog with no diagnostic gives "The catalog has no diagnostics."
+
 ### The GraphQL endpoint
 
 The tool is also `GraphQLEndpointTool` (FoundationModelsExtras). Its
 `graphQLEndpoints` is one endpoint, ``AgentsGraph``: the `agents` endpoint,
-version `1`, with the scope `sessionFolder`. The endpoint gives the
+version `2`, with the scope `sessionFolder`. The endpoint gives the
 `agents`, `agent(id:)`, and `diagnostics` queries over the catalog of the
 registry of the runner, the same catalog that `list agents` reads. Thus a
 reload shows in the endpoint and in `list agents`. A host finds the endpoint
@@ -288,6 +303,12 @@ keep the registry. A tool with only the message operations gives the
 endpoint too: the endpoint reads the catalog of the session folder, not the
 grant of the model, and a host lists the endpoint of the session folder, not
 of one run.
+
+The `diagnostics` query and the `diagnostics` field of an agent give the
+shared `Diagnostic` type of FoundationModelsExtras: `code`, `severity`, `id`,
+`path`, and `message`. The `id` is the id of the agent, or null, and `agent`
+is an alias of it. The `severity` is `ERROR`, `WARNING`, or `ADVISORY`, the
+same names as in the answer of `list diagnostics`.
 
 The root `cursor` query and the `changes(after:)` subscription give the
 changes of the catalog (EXTRAS-9 rule 9). Each reload that adds, changes, or
@@ -479,9 +500,10 @@ an agent, `agents/`, `skills/`, `profiles/`, `_skills/`, `_rules/`, or `_partial
 The answer starts with what the write did, for example
 "Added the agent `reviewer` to the user layer: `/path/reviewer/AGENT.md`."
 After a write of `AGENT.md`, the answer gives the diagnostics of the new
-catalog for the agent. When the catalog does not hold the agent after the
-reload, the answer says so first, with the diagnostics, thus the model can
-correct the file with `edit agent`.
+catalog for the agent, each with its severity (`ERROR`, `WARNING`, or
+`ADVISORY`), its code, and its message. When the catalog does not hold the
+agent after the reload, the answer says so first, with the diagnostics, thus
+the model can correct the file with `edit agent`.
 
 The reload gives one change event in the `changes(after:)` subscription of
 the `agents` endpoint (see "The GraphQL endpoint" above): `add agent` puts

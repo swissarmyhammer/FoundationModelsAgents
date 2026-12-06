@@ -80,7 +80,7 @@ struct AgentsGraphTests {
 
     // MARK: - The endpoint contract
 
-    /// The endpoint has the name `agents`, the version `1`, the scope of the
+    /// The endpoint has the name `agents`, the version `2`, the scope of the
     /// session folder, an SDL schema that builds, the response conventions
     /// of the toolkit and each rule of EXTRAS-9 with no exception, and it
     /// rewrites the alias `agent(name:)` to `agent(id:)` and the alias
@@ -105,7 +105,7 @@ struct AgentsGraphTests {
 
         #expect(problems == [])
         #expect(fixture.graph.name == "agents")
-        #expect(fixture.graph.version == "1")
+        #expect(fixture.graph.version == "2")
     }
 
     /// Each type, field, argument and enum value of the schema has a

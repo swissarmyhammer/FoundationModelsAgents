@@ -51,8 +51,8 @@ import Operations
 /// final message comes to the caller as mail when the run ends. The tool
 /// states no `inlineSettleGrace` of its own. `list agents`, `find agents`,
 /// `check agent`, `cancel agent`, `add agent`, `edit agent`,
-/// `remove agent`, `send agent`, and `send caller` are synchronous calls:
-/// their real answer comes back in band.
+/// `remove agent`, `list diagnostics`, `send agent`, and `send caller` are
+/// synchronous calls: their real answer comes back in band.
 ///
 /// This tool is not a code-mode surface. A host registers it directly on
 /// its session.
@@ -211,7 +211,8 @@ public struct AgentsTool: Tool {
     ///   ``AgentsToolContext/Grant/messagingOnly``. For
     ///   ``AgentsToolContext/Grant/full``, the operations that list, find,
     ///   start, check, and cancel agents, then the operations that add, edit,
-    ///   and remove agents, then the message operations, then the schedule
+    ///   and remove agents, then the operation that lists the diagnostics of
+    ///   the catalog, then the message operations, then the schedule
     ///   operations. A child run with an `Agent` grant has the full grant,
     ///   thus it can write agents too: AG-9 and D87 put no gate on the
     ///   writes.
@@ -236,7 +237,8 @@ public struct AgentsTool: Tool {
                 AnyOperation(CancelAgent.self),
                 AnyOperation(AddAgent.self),
                 AnyOperation(EditAgent.self),
-                AnyOperation(RemoveAgent.self)
+                AnyOperation(RemoveAgent.self),
+                AnyOperation(ListDiagnostics.self)
             ] + messageOperations + scheduleOperations
         case .messagingOnly:
             return messageOperations
@@ -409,8 +411,8 @@ extension AgentsTool: BackgroundTool {
     ///
     /// `start agent` is background, with no timeout, because a run can take
     /// any time. `list agents`, `find agents`, `check agent`, `cancel agent`,
-    /// `add agent`, `edit agent`, `remove agent`, `send agent`,
-    /// `send caller`, and an op that names no operation are synchronous.
+    /// `add agent`, `edit agent`, `remove agent`, `list diagnostics`,
+    /// `send agent`, `send caller`, and an op that names no operation are synchronous.
     ///
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The mount of the operation that `arguments` names.

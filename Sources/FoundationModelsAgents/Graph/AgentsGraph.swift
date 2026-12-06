@@ -14,9 +14,15 @@ import GraphQL
 /// - `Query.agents` gives each agent of the catalog, sorted by id.
 /// - `Query.agent(id:)` gives one agent, or `null` for an id that no agent
 ///   has. The id is the id that `start agent` takes.
-/// - `Query.diagnostics` gives each finding of the load, each with an
-///   `UPPER_SNAKE` code (``AgentDiagnostic/Code``). `Agent.diagnostics` gives
-///   the findings of one agent.
+/// - `Query.diagnostics` gives each finding of the load, also of a file that
+///   gave no agent, and `Agent.diagnostics` gives the findings of one agent.
+///   Each is the shared `Diagnostic` type of the catalog contract (D251): an
+///   `UPPER_SNAKE` `code` (``AgentDiagnostic/Code``), a `severity`, the `id`
+///   of the agent or `null`, the `path` of the file, and a `message`. The
+///   severity is `ERROR` for an agent that does not load
+///   (``AgentDiagnostic/Severity/skip``), `WARNING` or `ADVISORY`. `agent` is
+///   an alias of `id`. The `list diagnostics` operation of the `agents` tool
+///   gives the same findings.
 /// - `Agent.conflicts` gives each unresolved conflict version of the file of
 ///   one agent, for example a sync service version from a different device
 ///   (``AgentConflictVersionSource``). A new version or a resolve puts the id
@@ -40,7 +46,7 @@ import GraphQL
 ///   the registry reloads, thus `changes` gives one `AgentChange` for it.
 ///   `updateAgent` writes only the fields that the input gives, and each
 ///   other key of the frontmatter stays. A mutation that would give the file
-///   a new finding of the severity `warning` or `skip` gives `INVALID_AGENT`
+///   a new finding of the severity `WARNING` or `ERROR` gives `INVALID_AGENT`
 ///   and writes nothing. The agent (no viewer) and a device of the user can
 ///   write. An `external` client gets `EXTERNAL_CLIENT_READ_ONLY`. The other
 ///   errors are `NOT_FOUND`, `AGENT_EXISTS` and `AGENT_READ_ONLY`.
@@ -66,8 +72,9 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// The standard query verb `find` gives the plural field, thus
     /// `findAgent` would give `agents`. The rules leave `find` out of the
     /// query verbs, and the table of the agents gives `findAgent` to `agent`
-    /// and `findAgents` to `agents`.
+    /// and `findAgents` to `agents`. The `id` of a `Diagnostic` takes `agent`.
     static let rules = GraphQLNameRules(
+        aliases: GraphQLAliasTable(byType: ["Diagnostic": ["id": ["agent"]]]),
         nouns: AgentsAliases.endpointNouns,
         queryVerbs: GraphQLNameRules.standardQueryVerbs.filter { verb, _ in verb != "find" }
     )
@@ -76,7 +83,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     public let name = endpointName
 
     /// The version of the schema.
-    public let version = "1"
+    public let version = "2"
 
     /// The scope of the endpoint: the session folder.
     public let scope = GraphQLEndpointScope.sessionFolder

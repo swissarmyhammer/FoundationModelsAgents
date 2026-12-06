@@ -60,6 +60,7 @@ struct AgentsToolMountTests {
         ("start agent", .background),
         ("run agent", .background),
         ("list agents", .runToCompletion),
+        ("list diagnostics", .runToCompletion),
         ("check agent", .runToCompletion),
         ("status agent", .runToCompletion),
         ("cancel agent", .runToCompletion),

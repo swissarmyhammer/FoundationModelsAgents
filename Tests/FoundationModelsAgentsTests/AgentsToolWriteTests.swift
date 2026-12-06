@@ -156,7 +156,7 @@ struct AgentsToolWriteTests {
         let diagnostic = try #require(
             fixture.registry.catalog().diagnostics.first { $0.agent == Self.id && $0.code == .missingDescription })
 
-        #expect(answer.hasSuffix("- warning \(diagnostic.code.rawValue): \(diagnostic.message)"))
+        #expect(answer.hasSuffix("- WARNING \(diagnostic.code.rawValue): \(diagnostic.message)"))
     }
 
     @Test("add agent of a file with no frontmatter says that the agent is not in the catalog, and why")
@@ -170,7 +170,7 @@ struct AgentsToolWriteTests {
         #expect(
             answer.hasSuffix(
                 "The agent `\(Self.id)` is not in the catalog. Correct the file with 'edit agent':\n"
-                    + "- skip \(skip.code.rawValue): \(skip.message)"))
+                    + "- ERROR \(skip.code.rawValue): \(skip.message)"))
     }
 
     @Test("add agent takes agent as an alias of name")

@@ -14,10 +14,11 @@ An agent run is a new Router session in the same process. The run gets a task,
 works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
 messages to each other. The caller keeps its own context. A model starts
-agents through one tool, `agents`, with ten operations on agents and runs:
+agents through one tool, `agents`, with eleven operations on agents and runs:
 `list agents`, `find agents`, `start agent`, `check agent`, `cancel agent`,
-`add agent`, `edit agent`, `remove agent`, `send agent`, and `send caller`
-(`send parent` is the same call). The tool also has the schedule operations.
+`add agent`, `edit agent`, `remove agent`, `list diagnostics`, `send agent`,
+and `send caller` (`send parent` is the same call). The tool also has the
+schedule operations.
 `add agent`, `edit agent`, and `remove agent` write an agent folder in the
 user layer, or in the project layer with `layer: project`, and the registry
 reloads after each write. `find agents` searches the
@@ -95,7 +96,9 @@ The layers are, from lowest to highest: the marketplace layers, then
 `defaults < user < project`. When two layers hold the same agent folder, the
 highest layer wins, and the registry records an advisory for each lower copy.
 An agent that is not valid gives a diagnostic, and the good agents next to it
-load.
+load. `list diagnostics` of the `agents` tool and the `diagnostics` query of
+the `agents` endpoint give each diagnostic, with the severity `ERROR` (the
+agent does not load), `WARNING`, or `ADVISORY`.
 
 ## Skills and agents
 
@@ -236,7 +239,7 @@ session that runs the command.
 
 `AgentsTool` is also a `GraphQLEndpointTool` (FoundationModelsExtras). Its
 `graphQLEndpoints` is one endpoint, `AgentsGraph`: the `agents` endpoint,
-version `1`, with the scope of the session folder. It reads the same registry
+version `2`, with the scope of the session folder. It reads the same registry
 as `list agents`, thus a reload shows in both. A host finds the endpoint in
 the tools of a session, which it holds as `any Tool` values, with
 `tool as? any GraphQLEndpointTool` and its `graphQLEndpoints`. A host with no

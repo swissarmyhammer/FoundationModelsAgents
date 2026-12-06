@@ -11,8 +11,8 @@ import GraphQL
 struct AgentsGraphFixture {
     // MARK: - Documents
 
-    /// The fields of an `AgentDiagnostic` that each document selects.
-    static let diagnosticFields = "{ code severity agent path layerRoot message }"
+    /// The fields of a `Diagnostic` that each document selects.
+    static let diagnosticFields = "{ code severity id path message }"
 
     /// The fields of an `Agent` that each document selects.
     static let agentFields = """

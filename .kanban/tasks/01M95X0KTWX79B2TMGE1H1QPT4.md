@@ -1,8 +1,8 @@
 ---
 depends_on:
 - 01M95X0J70103GHT17R9RFC00N
-position_column: todo
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffa580
 title: The diagnostics of the agents with the shared type
 ---
 - [ ] Do this task after FoundationModelsExtras has the shared diagnostic type.

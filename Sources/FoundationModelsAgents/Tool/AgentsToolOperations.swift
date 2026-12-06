@@ -39,6 +39,27 @@ extension ListAgents {
     }
 }
 
+/// Lists the diagnostics of the catalog (`list diagnostics`, D251).
+@Generable
+@Operation(
+    verb: "list", noun: "diagnostics",
+    description: "List each problem of the agent files, with its severity, its agent and its file.")
+struct ListDiagnostics {}
+
+extension ListDiagnostics {
+    /// Gives one line for each diagnostic of the catalog, also of a file that
+    /// gave no agent: the findings that the `diagnostics` query of the
+    /// `agents` endpoint (``AgentsGraph``) gives. The agents that the tool can
+    /// start do not limit the list.
+    ///
+    /// - Parameter context: The shared context of the tool.
+    /// - Returns: The lines, or "The catalog has no diagnostics.". Both are a
+    ///   success.
+    func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
+        .success(AgentsToolText.diagnosticsListing(of: context.runner.registry.catalog().diagnostics))
+    }
+}
+
 /// Finds the agents whose descriptions match a task (`find agents`, D61).
 ///
 /// The search ranks the descriptions of the model-visible agents with

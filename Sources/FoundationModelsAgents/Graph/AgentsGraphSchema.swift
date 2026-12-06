@@ -137,8 +137,8 @@ struct AgentsGraphResolver: Sendable {
     ///   also each diagnostic of a file that gave no agent.
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load
     ///   of the registry.
-    func diagnostics(context: AgentsGraphContext, arguments _: NoArguments) throws -> [AgentsGraphDiagnostic] {
-        try context.loadedCatalog().diagnostics.map(AgentsGraphDiagnostic.init)
+    func diagnostics(context: AgentsGraphContext, arguments _: NoArguments) throws -> [CatalogDiagnostic] {
+        try context.loadedCatalog().diagnostics.map(CatalogDiagnostic.init(_:))
     }
 }
 
@@ -164,6 +164,9 @@ struct AgentsGraphAPI: API {
 
     /// Builds the schema over the change log of a registry.
     ///
+    /// `addDiagnostics(at:)` of the toolkit gives the shared `Diagnostic`
+    /// type, its `DiagnosticSeverity` enum, and the `Query.diagnostics` field.
+    ///
     /// - Parameters:
     ///   - changeLog: The change log of the registry of the catalog.
     ///   - registryReference: The registry that a mutation writes.
@@ -175,11 +178,9 @@ struct AgentsGraphAPI: API {
             .addToolkitIDScalar()
             .add {
                 Self.layerNameEnum()
-                Self.severityEnum()
                 Self.layerType()
                 Self.marketplaceType()
                 Self.agentType()
-                Self.diagnosticType()
                 Self.conflictType()
                 Self.changeType()
                 Self.writeLayerEnum()
@@ -192,8 +193,8 @@ struct AgentsGraphAPI: API {
                 Self.cursorField()
                 Self.agentsField()
                 Self.agentField()
-                Self.diagnosticsField()
             }
+            .addDiagnostics(at: AgentsGraphResolver.diagnostics)
             .addMutation {
                 Self.addAgentField()
                 Self.updateAgentField()
@@ -218,18 +219,6 @@ struct AgentsGraphAPI: API {
             Value(.marketplace).description("A cached marketplace. Each local layer wins over it.")
         }
         .description("The kind of the layer that gave an agent.")
-    }
-
-    /// The `AgentDiagnosticSeverity` enum.
-    ///
-    /// - Returns: The enum.
-    private static func severityEnum() -> SchemaType {
-        Enum(AgentsGraphSeverity.self, as: "AgentDiagnosticSeverity") {
-            Value(.advisory).description("The agent loads with no change.")
-            Value(.warning).description("The agent loads, possibly with a changed visibility.")
-            Value(.skip).description("The agent does not load.")
-        }
-        .description("How serious a diagnostic is.")
     }
 
     // MARK: Object types
@@ -296,26 +285,6 @@ struct AgentsGraphAPI: API {
         .description("One agent of the catalog of the session folder.")
     }
 
-    /// The `AgentDiagnostic` type.
-    ///
-    /// - Returns: The type.
-    private static func diagnosticType() -> SchemaType {
-        Type(AgentsGraphDiagnostic.self, as: "AgentDiagnostic") {
-            Field("code", at: \.code)
-                .description(
-                    "The code of the finding in UPPER_SNAKE, for example MISSING_DESCRIPTION, NOT_LOCAL, "
-                        + "HIDDEN_COPY or DUPLICATE_DEFAULT. A client keys on the code, not on the message.")
-            Field("severity", at: \.severity).description("How serious the finding is.")
-            Field("agent", at: \.agent)
-                .description("The id of the agent, or null when the folder name is not a valid id.")
-            Field("path", at: \.path).description("The absolute path of the file that the finding is about.")
-            Field("layerRoot", at: \.layerRoot)
-                .description("The absolute path of the root folder of the layer of the file.")
-            Field("message", at: \.message).description("The text of the finding, for a person.")
-        }
-        .description("One finding of the load of the catalog. A finding never stops the load of another file.")
-    }
-
     /// The `AgentConflict` type.
     ///
     /// - Returns: The type.
@@ -380,14 +349,6 @@ struct AgentsGraphAPI: API {
             Argument("id", at: \.id).description("The id of the agent, as start agent takes it.")
         }
         .description("One agent of the catalog, or null when no agent has the id.")
-    }
-
-    /// The `Query.diagnostics` field.
-    ///
-    /// - Returns: The field.
-    private static func diagnosticsField() -> QueryField {
-        Field("diagnostics", at: AgentsGraphResolver.diagnostics)
-            .description("Each finding of the load of the catalog, also of a file that gave no agent.")
     }
 
     // MARK: Subscription fields

@@ -21,18 +21,6 @@ enum AgentLayerName {
   MARKETPLACE
 }
 
-"""How serious a diagnostic is."""
-enum AgentDiagnosticSeverity {
-  """The agent loads with no change."""
-  ADVISORY
-
-  """The agent loads, possibly with a changed visibility."""
-  WARNING
-
-  """The agent does not load."""
-  SKIP
-}
-
 """
 The layer that gave an agent. The highest layer that holds an agent wins it.
 """
@@ -109,37 +97,12 @@ type Agent {
   """
   Each finding of the load of the catalog that names this agent, for example a missing description.
   """
-  diagnostics: [AgentDiagnostic!]!
+  diagnostics: [Diagnostic!]!
 
   """
   Each unresolved conflict version of the file of the agent, for example a synced version from a different device. Empty when the file has no conflict.
   """
   conflicts: [AgentConflict!]!
-}
-
-"""
-One finding of the load of the catalog. A finding never stops the load of another file.
-"""
-type AgentDiagnostic {
-  """
-  The code of the finding in UPPER_SNAKE, for example MISSING_DESCRIPTION, NOT_LOCAL, HIDDEN_COPY or DUPLICATE_DEFAULT. A client keys on the code, not on the message.
-  """
-  code: String!
-
-  """How serious the finding is."""
-  severity: AgentDiagnosticSeverity!
-
-  """The id of the agent, or null when the folder name is not a valid id."""
-  agent: ID
-
-  """The absolute path of the file that the finding is about."""
-  path: String!
-
-  """The absolute path of the root folder of the layer of the file."""
-  layerRoot: String!
-
-  """The text of the finding, for a person."""
-  message: String!
 }
 
 """
@@ -284,6 +247,36 @@ input RemoveAgentInput {
   layer: AgentWriteLayer
 }
 
+"""How serious a diagnostic is."""
+enum DiagnosticSeverity {
+  """The item does not load."""
+  ERROR
+
+  """The item loads, with a problem to fix."""
+  WARNING
+
+  """The item loads; the finding is advice."""
+  ADVISORY
+}
+
+"""One finding of the load of the catalog."""
+type Diagnostic {
+  """The code of the finding in UPPER_SNAKE, for example DECODE."""
+  code: String!
+
+  """How serious the finding is."""
+  severity: DiagnosticSeverity!
+
+  """The id of the item of the finding, or null when it names no item."""
+  id: ID
+
+  """The path of the file of the finding."""
+  path: String!
+
+  """The text of the finding, for a person."""
+  message: String!
+}
+
 type Query {
   """
   The cursor of the newest change of the catalog that this call reads, for changes(after:).
@@ -299,10 +292,8 @@ type Query {
     id: ID!
   ): Agent
 
-  """
-  Each finding of the load of the catalog, also of a file that gave no agent.
-  """
-  diagnostics: [AgentDiagnostic!]!
+  """Each finding of the load of the catalog."""
+  diagnostics: [Diagnostic!]!
 }
 
 type Mutation {

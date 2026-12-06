@@ -123,7 +123,7 @@ struct RemoveAgentInput: Codable, Sendable {
 }
 
 /// The `RemoveAgentPayload` object: what `removeAgent` deleted.
-struct RemoveAgentPayload: Codable, Sendable {
+struct RemoveAgentPayload: Sendable {
     /// The id of the deleted agent.
     let id: ToolkitID
 

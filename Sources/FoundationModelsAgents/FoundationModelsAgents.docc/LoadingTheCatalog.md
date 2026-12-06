@@ -226,7 +226,8 @@ in <doc:DelegatingWithTheAgentsTool>.
 - ``AgentCatalog/definitions``: each ``AgentDefinition``, sorted by id.
 - ``AgentCatalog/diagnostics``: each ``AgentDiagnostic``, with its severity
   (`advisory`, `warning`, or `skip`), the agent name when it is known, and its
-  provenance.
+  provenance. The `agents` endpoint and the `agents` tool name these severities
+  `ADVISORY`, `WARNING`, and `ERROR`.
 - ``AgentCatalog/listing``: one ``AgentListing`` for each definition.
 - ``AgentCatalog/defaultAgent``: the agent `default`, or `nil`.
 - ``AgentCatalog/modelVisible``: the agents that a model can start. An agent is

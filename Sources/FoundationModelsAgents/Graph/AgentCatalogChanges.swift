@@ -63,7 +63,7 @@ private struct AgentContent: Equatable {
     private let file: AgentFile?
 
     /// Each diagnostic of the catalog that names the id.
-    private let diagnostics: [AgentsGraphDiagnostic]
+    private let diagnostics: [CatalogDiagnostic]
 
     /// Reads the content of one id.
     ///
@@ -74,7 +74,7 @@ private struct AgentContent: Equatable {
         let definition = catalog.definition(named: id)
         agent = definition.map { definition in AgentsGraphAgent(definition, in: catalog) }
         file = definition.map(AgentFile.init)
-        diagnostics = AgentsGraphDiagnostic.naming(id, in: catalog)
+        diagnostics = CatalogDiagnostic.naming(id, in: catalog)
     }
 
     /// Whether two contents of one id are the same: the same `Agent` object,

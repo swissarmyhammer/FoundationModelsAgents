@@ -37,6 +37,29 @@ enum AgentsToolText {
             + blockSeparator + AgentsToolDescription.delegationSentence
     }
 
+    /// The answer of `list diagnostics` for a catalog with no diagnostic.
+    static let noDiagnostics = "The catalog has no diagnostics."
+
+    /// Gives the answer of `list diagnostics`: one line for each diagnostic.
+    ///
+    /// - Parameter diagnostics: The diagnostics, in the order of the catalog.
+    /// - Returns: The lines, each
+    ///   ``- <SEVERITY> <CODE>: <message> (agent `<id>`, file `<path>`)``, or
+    ///   ``noDiagnostics`` when there is none. The line of a diagnostic that
+    ///   names no agent gives only the file.
+    static func diagnosticsListing(of diagnostics: [AgentDiagnostic]) -> String {
+        guard !diagnostics.isEmpty else {
+            return noDiagnostics
+        }
+        return diagnostics.map { diagnostic in
+            let place = [
+                diagnostic.agent.map { "agent `\($0)`" },
+                "file `\(diagnostic.provenance.url.path)`"
+            ].compactMap(\.self).joined(separator: listSeparator)
+            return "\(AgentsToolWriteText.line(of: diagnostic)) (\(place))"
+        }.joined(separator: "\n")
+    }
+
     /// The corrective of `start agent` with a prompt that holds no text.
     static let blankPrompt = """
         The prompt is blank. An agent sees only its prompt, so put the full task in the prompt.

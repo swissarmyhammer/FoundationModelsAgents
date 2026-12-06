@@ -44,32 +44,6 @@ enum AgentsGraphLayerName: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// How serious a diagnostic is, as the `agents` endpoint names it.
-enum AgentsGraphSeverity: String, Codable, CaseIterable, Sendable {
-    /// The agent loads with no change.
-    case advisory = "ADVISORY"
-
-    /// The agent loads, possibly with a changed visibility.
-    case warning = "WARNING"
-
-    /// The agent does not load.
-    case skip = "SKIP"
-
-    /// Gives the severity of a diagnostic of the catalog.
-    ///
-    /// - Parameter severity: The severity of the diagnostic.
-    init(_ severity: AgentDiagnostic.Severity) {
-        switch severity {
-        case .advisory:
-            self = .advisory
-        case .warning:
-            self = .warning
-        case .skip:
-            self = .skip
-        }
-    }
-}
-
 // MARK: - Objects
 
 /// The `AgentLayer` object: the layer that gave an agent.
@@ -109,36 +83,37 @@ struct AgentsGraphMarketplace: Codable, Equatable, Sendable {
     }
 }
 
-/// The `AgentDiagnostic` object: one finding of the load of the catalog.
-struct AgentsGraphDiagnostic: Codable, Equatable, Sendable {
-    /// The code of the finding in `UPPER_SNAKE`, ``AgentDiagnostic/Code``.
-    let code: String
+extension CatalogDiagnostic.Severity {
+    /// Gives the severity of the catalog contract (D251) of a diagnostic of
+    /// the agents: `ERROR` for a ``AgentDiagnostic/Severity/skip``, because
+    /// the agent does not load. The endpoint and the `agents` tool name a
+    /// severity with this value.
+    ///
+    /// - Parameter severity: The severity of the diagnostic.
+    init(_ severity: AgentDiagnostic.Severity) {
+        switch severity {
+        case .advisory:
+            self = .advisory
+        case .warning:
+            self = .warning
+        case .skip:
+            self = .error
+        }
+    }
+}
 
-    /// How serious the finding is.
-    let severity: AgentsGraphSeverity
-
-    /// The id of the agent, or `nil` when the folder name is not a valid id.
-    let agent: ToolkitID?
-
-    /// The absolute path of the file that the finding is about.
-    let path: String
-
-    /// The absolute path of the root folder of the layer of the file.
-    let layerRoot: String
-
-    /// The text of the finding.
-    let message: String
-
-    /// Makes the object of a diagnostic of the catalog.
+extension CatalogDiagnostic {
+    /// Makes the shared `Diagnostic` object of a diagnostic of the agents.
+    ///
+    /// The `id` is the id of the agent, or `nil` when the folder name is not
+    /// a valid id. The `path` is the absolute path of the file of the finding.
     ///
     /// - Parameter diagnostic: The diagnostic.
     init(_ diagnostic: AgentDiagnostic) {
-        code = diagnostic.code.rawValue
-        severity = AgentsGraphSeverity(diagnostic.severity)
-        agent = diagnostic.agent.map(ToolkitID.init(_:))
-        path = diagnostic.provenance.url.path
-        layerRoot = diagnostic.provenance.layerRoot.path
-        message = diagnostic.message
+        self.init(
+            code: diagnostic.code.rawValue, severity: Severity(diagnostic.severity),
+            id: diagnostic.agent.map(ToolkitID.init(_:)), path: diagnostic.provenance.url.path,
+            message: diagnostic.message)
     }
 
     /// Gives the objects of the diagnostics of a catalog that name one agent
@@ -148,8 +123,8 @@ struct AgentsGraphDiagnostic: Codable, Equatable, Sendable {
     ///   - id: The agent id.
     ///   - catalog: The catalog.
     /// - Returns: The objects, in the order of the catalog.
-    static func naming(_ id: String, in catalog: AgentCatalog) -> [AgentsGraphDiagnostic] {
-        catalog.diagnostics.filter { $0.agent == id }.map(AgentsGraphDiagnostic.init)
+    static func naming(_ id: String, in catalog: AgentCatalog) -> [CatalogDiagnostic] {
+        catalog.diagnostics.filter { $0.agent == id }.map(CatalogDiagnostic.init(_:))
     }
 }
 
@@ -177,7 +152,7 @@ struct AgentsGraphConflict: Codable, Equatable, Sendable {
 }
 
 /// The `Agent` object: one agent of the catalog.
-struct AgentsGraphAgent: Codable, Equatable, Sendable {
+struct AgentsGraphAgent: Equatable, Sendable {
     /// The canonical id of the agent, ``AgentDefinition/id``.
     let id: ToolkitID
 
@@ -221,7 +196,7 @@ struct AgentsGraphAgent: Codable, Equatable, Sendable {
 
     /// Each diagnostic of the catalog that names the agent, in the order of
     /// the catalog.
-    let diagnostics: [AgentsGraphDiagnostic]
+    let diagnostics: [CatalogDiagnostic]
 
     /// Each unresolved conflict version of the file of the agent, in the
     /// order of the source.
@@ -247,7 +222,7 @@ struct AgentsGraphAgent: Codable, Equatable, Sendable {
         isDefault = definition.id == AgentCatalog.defaultAgentID
         layer = AgentsGraphLayer(definition.layer)
         marketplace = definition.marketplace.map(AgentsGraphMarketplace.init)
-        diagnostics = AgentsGraphDiagnostic.naming(definition.id, in: catalog)
+        diagnostics = CatalogDiagnostic.naming(definition.id, in: catalog)
         conflicts = catalog.conflicts(of: definition.id).map(AgentsGraphConflict.init)
     }
 }
