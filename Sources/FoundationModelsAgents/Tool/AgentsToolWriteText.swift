@@ -4,9 +4,8 @@ import FoundationModelsExtras
 /// The answers of the write operations of the `agents` tool: `add agent`,
 /// `edit agent` and `remove agent`.
 ///
-/// The words of the first sentence and of the bad-layer corrective are the
-/// same as the write operations of the `skills` tool (SK-6), with `agent`
-/// in place of `skill`.
+/// The words of the first sentence are the same as the write operations of
+/// the `skills` tool (SK-6), with `agent` in place of `skill`.
 enum AgentsToolWriteText {
     /// The first sentence of a successful write: what the write did, to
     /// which agent, in which layer, and each file or folder that changed.
@@ -52,11 +51,10 @@ enum AgentsToolWriteText {
     /// Gives the corrective for a `layer` value that is not a write layer.
     ///
     /// - Parameter name: The refused value.
-    /// - Returns: The text, which names each write layer and the default.
+    /// - Returns: The text, which names each write layer.
     static func invalidLayer(_ name: String) -> String {
-        let layers = AgentWriteLayer.allCases.map { "`\($0.rawValue)`" }.joined(separator: " or ")
-        return "The layer `\(name)` is not valid. Give \(layers), or leave it out for "
-            + "`\(AgentWriteLayer.user.rawValue)`."
+        let layers = AgentWriteLayer.names(quotedWith: "`")
+        return "The layer `\(name)` is not valid. Give \(layers), or leave it out."
     }
 
     /// Gives the report of the new catalog for one agent after a write of

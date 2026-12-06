@@ -11,13 +11,14 @@ import Operations
 @Generable
 @Operation(
     verb: "add", noun: "agent",
-    description: "Make a new agent. Give its name and the full text of its AGENT.md.",
+    description: "Make a new agent. Give its id and the full text of its AGENT.md.",
     mount: ToolMount(mode: .runToCompletion))
 struct AddAgent {
     /// The id of the new agent: the name of its folder. The other names are
-    /// those of `start agent` (``AgentsAliases/agentNames``).
-    @Guide(description: "The name of the agent: the name of its folder.")
-    var name: String
+    /// `name`, and the aliases of the `id` of ``AgentsAliases/agent``.
+    @Guide(description: "The id of the agent: the name of its folder.")
+    @OperationParam(aliases: ["name"])
+    var id: String
 
     /// The full text of the agent document.
     @Guide(description: "The full text of the file: for add agent, the whole AGENT.md with its frontmatter.")
@@ -25,9 +26,9 @@ struct AddAgent {
 
     /// The layer to write, `user` or `project`, or `nil` for `user`. The
     /// guide text is one plain literal, because the `@Operation` macro reads
-    /// only a plain literal into the schema. The words are agreed with the
-    /// `layer` option of the `skills` tool (SK-6).
-    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out for user.")
+    /// only a plain literal into the schema. The text is the same in each
+    /// write operation, because the fused schema has one `layer` field.
+    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
     var layer: String?
 }
 
@@ -41,10 +42,10 @@ extension AddAgent {
     ///   message of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await AgentsToolWrite(id: name, layerName: layer, sentence: .added, reportsDiagnostics: true).run(
+        try await AgentsToolWrite(id: id, layerName: layer, addsAgent: true, sentence: .added, reportsDiagnostics: true).run(
             in: context
         ) { writer, layer throws(AgentWriterError) in
-            try writer.add(id: name, content: content, layer: layer)
+            try writer.add(id: id, content: content, layer: layer)
         }
     }
 }
@@ -61,10 +62,11 @@ extension AddAgent {
     description: "Replace the full text of one file of an agent: AGENT.md, or a different file of its folder.",
     mount: ToolMount(mode: .runToCompletion))
 struct EditAgent {
-    /// The id of the agent. The other names are those of `start agent`
-    /// (``AgentsAliases/agentNames``).
-    @Guide(description: "The name of the agent: the name of its folder.")
-    var name: String
+    /// The id of the agent. The other names are `name`, and the aliases of
+    /// the `id` of ``AgentsAliases/agent``.
+    @Guide(description: "The id of the agent: the name of its folder.")
+    @OperationParam(aliases: ["name"])
+    var id: String
 
     /// The full new text of the document.
     @Guide(description: "The full new text of the file.")
@@ -75,11 +77,12 @@ struct EditAgent {
     @Guide(description: "Optional. The path of the file, relative to the agent folder. Leave it out for AGENT.md.")
     var document: String?
 
-    /// The layer to write, `user` or `project`, or `nil` for `user`. The
-    /// guide text is one plain literal, because the `@Operation` macro reads
-    /// only a plain literal into the schema. The words are agreed with the
-    /// `layer` option of the `skills` tool (SK-6).
-    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out for user.")
+    /// The layer to write, `user` or `project`, or `nil` for the writable
+    /// layer of the highest precedence that holds the agent. The guide text is
+    /// one plain literal, because the `@Operation` macro reads only a plain
+    /// literal into the schema. The text is the same in each write operation,
+    /// because the fused schema has one `layer` field.
+    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
     var layer: String?
 }
 
@@ -96,9 +99,10 @@ extension EditAgent {
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         let path = document ?? AgentWriter.agentDocument
         let write = AgentsToolWrite(
-            id: name, layerName: layer, sentence: .edited, reportsDiagnostics: path == AgentWriter.agentDocument)
+            id: id, layerName: layer, addsAgent: false, sentence: .edited,
+            reportsDiagnostics: path == AgentWriter.agentDocument)
         return try await write.run(in: context) { writer, layer throws(AgentWriterError) in
-            try writer.edit(id: name, document: path, content: content, layer: layer)
+            try writer.edit(id: id, document: path, content: content, layer: layer)
         }
     }
 }
@@ -114,16 +118,18 @@ extension EditAgent {
     description: "Delete an agent folder from one layer.",
     mount: ToolMount(mode: .runToCompletion))
 struct RemoveAgent {
-    /// The id of the agent. The other names are those of `start agent`
-    /// (``AgentsAliases/agentNames``).
-    @Guide(description: "The name of the agent: the name of its folder.")
-    var name: String
+    /// The id of the agent. The other names are `name`, and the aliases of
+    /// the `id` of ``AgentsAliases/agent``.
+    @Guide(description: "The id of the agent: the name of its folder.")
+    @OperationParam(aliases: ["name"])
+    var id: String
 
-    /// The layer to write, `user` or `project`, or `nil` for `user`. The
-    /// guide text is one plain literal, because the `@Operation` macro reads
-    /// only a plain literal into the schema. The words are agreed with the
-    /// `layer` option of the `skills` tool (SK-6).
-    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out for user.")
+    /// The layer to write, `user` or `project`, or `nil` for the writable
+    /// layer of the highest precedence that holds the agent. The guide text is
+    /// one plain literal, because the `@Operation` macro reads only a plain
+    /// literal into the schema. The text is the same in each write operation,
+    /// because the fused schema has one `layer` field.
+    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
     var layer: String?
 }
 
@@ -137,10 +143,12 @@ extension RemoveAgent {
     ///   ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await AgentsToolWrite(id: name, layerName: layer, sentence: .removed, reportsDiagnostics: false).run(
+        try await AgentsToolWrite(
+            id: id, layerName: layer, addsAgent: false, sentence: .removed, reportsDiagnostics: false
+        ).run(
             in: context
         ) { writer, layer throws(AgentWriterError) in
-            try writer.remove(id: name, layer: layer)
+            try writer.remove(id: id, layer: layer)
         }
     }
 }
@@ -151,8 +159,14 @@ struct AgentsToolWrite {
     /// The id of the agent.
     let id: String
 
-    /// The `layer` value of the call, or `nil` for ``AgentWriteLayer/user``.
+    /// The `layer` value of the call, or `nil` for the default layer of the
+    /// operation.
     let layerName: String?
+
+    /// Whether the operation makes a new agent. With no `layer`, an add
+    /// writes ``AgentWriteLayer/user``, and each other write goes to the layer
+    /// of ``AgentWriter/layer(ofChange:in:)``.
+    let addsAgent: Bool
 
     /// The first sentence of a successful write.
     let sentence: AgentsToolWriteText.Sentence
@@ -181,15 +195,23 @@ struct AgentsToolWrite {
         in context: AgentsToolContext,
         _ write: (AgentWriter, AgentWriteLayer) throws(AgentWriterError) -> [URL]
     ) async throws -> AgentsToolAnswer {
-        let name = layerName ?? AgentWriteLayer.user.rawValue
-        guard let layer = AgentWriteLayer(rawValue: name) else {
-            return .corrective(AgentsToolWriteText.invalidLayer(name))
-        }
         let registry = context.runner.registry
+        let writer = AgentWriter(registry: registry)
         let before = registry.catalog()
+        let layer: AgentWriteLayer
         let changed: [URL]
-        do {
-            changed = try write(AgentWriter(registry: registry), layer)
+        do throws(AgentWriterError) {
+            if let layerName {
+                guard let named = Self.layer(named: layerName) else {
+                    return .corrective(AgentsToolWriteText.invalidLayer(layerName))
+                }
+                layer = named
+            } else if addsAgent {
+                layer = .user
+            } else {
+                layer = try writer.layer(ofChange: id, in: before)
+            }
+            changed = try write(writer, layer)
         } catch {
             return .corrective(error.message)
         }
@@ -203,6 +225,17 @@ struct AgentsToolWrite {
             parts.append(AgentsToolWriteText.unchanged(id: id, layer: layer, in: after))
         }
         return .success(AgentsToolWriteText.joined(parts))
+    }
+
+    /// Reads a `layer` value in any case: the endpoint gives the values in
+    /// upper case, and the tool takes them too.
+    ///
+    /// - Parameter name: The value, for example `user` or `PROJECT`.
+    ///   ``AgentsAliases/everywhereLayer`` is the user layer.
+    /// - Returns: The layer, or `nil` when the value is not a write layer.
+    private static func layer(named name: String) -> AgentWriteLayer? {
+        let value = name.lowercased()
+        return value == AgentsAliases.everywhereLayer ? .user : AgentWriteLayer(rawValue: value)
     }
 
     /// Tells whether the catalog content of `id` changed between two

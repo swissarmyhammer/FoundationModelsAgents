@@ -12,8 +12,8 @@ import Marketplace
 
 // MARK: - Enums
 
-/// The kind of the layer that gave an agent, as the `agents` endpoint names
-/// it.
+/// The kind of a layer of the agents, as the `agents` endpoint names it: the
+/// layer that gave an agent, and the layer that a mutation writes.
 enum AgentsGraphLayerName: String, Codable, CaseIterable, Sendable {
     /// The defaults folder of the host.
     case defaults = "DEFAULTS"
@@ -40,6 +40,16 @@ enum AgentsGraphLayerName: String, Codable, CaseIterable, Sendable {
             self = .project
         case .marketplace:
             self = .marketplace
+        }
+    }
+
+    /// The layer of `AgentWriter` that this value names, or `nil` for a
+    /// read-only layer.
+    var writeLayer: AgentWriteLayer? {
+        switch self {
+        case .user: .user
+        case .project: .project
+        case .defaults, .marketplace: nil
         }
     }
 }

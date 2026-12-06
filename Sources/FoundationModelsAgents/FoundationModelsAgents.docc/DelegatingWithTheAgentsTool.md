@@ -17,9 +17,9 @@ operations on agents and on runs. The schedule operations are in
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
 | `check agent` | `id?` | At once: the state of the run. With no `id`, one block for each run of the caller. |
 | `cancel agent` | `id` | What the cancel did. |
-| `add agent` | `name`, `content`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
-| `edit agent` | `name`, `content`, `document?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
-| `remove agent` | `name`, `layer?` | Each folder that the remove deleted, and its layer. |
+| `add agent` | `id`, `content`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
+| `edit agent` | `id`, `content`, `document?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
+| `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
 | `list diagnostics` | none | One line for each diagnostic of the catalog. See "List the diagnostics" below. |
 | `send agent` | `id`, `message` | At once: "The message was sent to Agent `name` (`id`)." The run answers the message before it ends. |
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
@@ -32,13 +32,17 @@ The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
 
 Each operation takes the singular and the plural of its noun: `list agent` is
 the same call as `list agents`, and `show agents` is the same call as
-`show agent`. The `name` of an agent has the aliases `agent`,
-`agentName`, `agentId`, `agentID`, `agentType`, `subagent` and `subagentType`,
-`layer` has `source` and `target`, and `content` has `text`. The `id` of
-`show agent` is the id of an agent, and has `name` and these same aliases. The `id` of
-`check agent`, `cancel agent` and `send agent` is the id of a run, and has no
-alias. The `agents` endpoint takes the same aliases for the `id` of an agent
-and for `layer`.
+`show agent`. The `name` of `start agent` and the `id` of `show agent`,
+`add agent`, `edit agent` and `remove agent` have the aliases `agent`,
+`agentName`, `agentId`, `agentID`, `agentType`, `subagent` and `subagentType`.
+That `id` also has the alias `name`. `layer` has
+`source` and `target`, and `content` has `text`. The `agents` endpoint takes
+the same aliases for `layer`, and for the `id` of an agent. In the inputs of
+`addAgent` and `updateAgent`, `name` is the display name, not the `id`.
+
+The `id` of `check agent`, `cancel agent` and `send agent` is the id of a run.
+The name of an agent in `agent`, with no `id`, gives the corrective of an
+unknown run.
 
 The `workingDirectory` field of `start agent` names the working folder of the
 new run. With no field, the new run works in the folder of its creator, the
@@ -455,21 +459,21 @@ runner. After each write that the writer does, the registry reloads. Thus a
 
 | Operation | Fields | What it does |
 |---|---|---|
-| `add agent` | `name`, `content`, `layer?` | Writes a new agent: `<layer root>/<name>/AGENT.md` with `content` as its full text. |
-| `edit agent` | `name`, `content`, `document?`, `layer?` | Replaces the full text of one document of the agent with `content`. |
-| `remove agent` | `name`, `layer?` | Deletes the agent folders of the agent in the layer. |
+| `add agent` | `id`, `content`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md` with `content` as its full text. |
+| `edit agent` | `id`, `content`, `document?`, `layer?` | Replaces the full text of one document of the agent with `content`. |
+| `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
 
 ```json
-{"op": "add agent", "name": "reviewer", "content": "---\nname: reviewer\ndescription: Reviews code.\n---\n\nYou review code."}
-{"op": "edit agent", "name": "reviewer", "document": "checklist.md", "content": "- Check the error paths."}
-{"op": "remove agent", "name": "reviewer", "layer": "project"}
+{"op": "add agent", "id": "reviewer", "content": "---\nname: reviewer\ndescription: Reviews code.\n---\n\nYou review code."}
+{"op": "edit agent", "id": "reviewer", "document": "checklist.md", "content": "- Check the error paths."}
+{"op": "remove agent", "id": "reviewer", "layer": "project"}
 ```
 
 The fields:
 
-- `name` is the id of the agent: the name of its folder. The names of the
-  `name` field of `start agent` are also names of this field, for example
-  `agent`.
+- `id` is the id of the agent: the name of its folder. `name`, and the other
+  names of the `name` field of `start agent`, for example `agent`, are aliases.
+  A call that gives two different ids changes no file.
 - `content` is the full text of the file. For `add agent`, it is the whole
   `AGENT.md` with its frontmatter.
 - `document` is the path of the file of `edit agent`, relative to the agent
@@ -478,17 +482,25 @@ The fields:
   path. The edit refuses an empty path, an absolute path, a path with a `..`
   component, and a path that goes out of the agent folder, also through a
   symbolic link.
-- `layer` is `user` or `project`. With no `layer`, the write goes to the
-  user layer. A different value gives a corrective that names the two layers
-  and changes no file. The values are the values of the `layer` option of the
-  `skills` tool.
+- `layer` is `user` or `project`, in lower case or upper case. `everywhere` is
+  the same as `user`. A different value gives a corrective that names the two
+  layers and changes no file.
+
+With no `layer`, `add agent` writes the user layer. `edit agent` and
+`remove agent` write the writable layer of the highest precedence that holds
+the agent. Thus they change the project copy of an agent that the project
+layer holds, also when the user layer holds a copy too. They change the user
+copy when only the user layer holds the agent. When only a read-only layer
+holds the agent, the corrective tells the model to add an override. The
+`addAgent`, `updateAgent` and `removeAgent` mutations of the endpoint use the
+same rule, and give `AGENT_READ_ONLY` for a read-only layer.
 
 ``AgentWriteLayer`` gives the two layers. The target of a write is the
 highest local layer of the registry with the source of the layer:
 
 | `layer` | The target layer | The file of a new agent |
 |---|---|---|
-| `user` (the default) | The highest `.user` layer, for example the root settings folder of the host | `<user layer root>/<id>/AGENT.md` |
+| `user` | The highest `.user` layer, for example the root settings folder of the host | `<user layer root>/<id>/AGENT.md` |
 | `project` | The highest `.project` layer | `<project layer root>/<id>/AGENT.md` |
 
 In ACPAgent, for example, the project layer is
@@ -527,7 +539,7 @@ thus a sync service sees the change.
 ### The default agent
 
 The agent `default` is the root `AGENT.md` of the layer, and its folder is
-the layer root. `add agent` with the name `default` writes
+the layer root. `add agent` with the id `default` writes
 `<layer root>/AGENT.md`, and `edit agent` changes it. `remove agent` refuses
 it: the corrective tells the model to use `edit agent`. A document of the
 agent `default` cannot go into the folder of a different item: the folder of

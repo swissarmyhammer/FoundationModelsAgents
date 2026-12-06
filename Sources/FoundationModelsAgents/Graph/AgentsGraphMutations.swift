@@ -7,35 +7,6 @@ import FoundationModelsExtras
 // subscription gives one `AgentChange` for each mutation that changes the
 // catalog.
 
-// MARK: - Enums
-
-/// A layer that a mutation of the `agents` endpoint can write.
-enum AgentsGraphWriteLayer: String, Codable, CaseIterable, Sendable {
-    /// The user layer, for all projects.
-    case user = "USER"
-
-    /// The project layer, for this project only.
-    case project = "PROJECT"
-
-    /// The layer of `AgentWriter` that this value names.
-    var writeLayer: AgentWriteLayer {
-        switch self {
-        case .user: .user
-        case .project: .project
-        }
-    }
-
-    /// Gives the GraphQL name of a writable layer.
-    ///
-    /// - Parameter layer: The writable layer.
-    init(_ layer: AgentWriteLayer) {
-        switch layer {
-        case .user: self = .user
-        case .project: self = .project
-        }
-    }
-}
-
 // MARK: - Inputs and payloads
 
 /// The one `input` argument of a mutation (rule 7 of EXTRAS-9).
@@ -69,7 +40,7 @@ struct AddAgentInput: Codable, Sendable {
     let body: String?
 
     /// The layer to write, or `nil` for the user layer.
-    let layer: AgentsGraphWriteLayer?
+    let layer: AgentsGraphLayerName?
 }
 
 /// The `input` object of `updateAgent`. A field that is `nil` does not
@@ -98,7 +69,7 @@ struct UpdateAgentInput: Codable, Sendable {
 
     /// The layer to write, or `nil` for the writable layer of the highest
     /// precedence that holds the agent.
-    let layer: AgentsGraphWriteLayer?
+    let layer: AgentsGraphLayerName?
 
     /// The fields that the update writes.
     var fields: AgentFileFields {
@@ -119,7 +90,7 @@ struct RemoveAgentInput: Codable, Sendable {
 
     /// The layer to delete from, or `nil` for the writable layer of the
     /// highest precedence that holds the agent.
-    let layer: AgentsGraphWriteLayer?
+    let layer: AgentsGraphLayerName?
 }
 
 /// The `RemoveAgentPayload` object: what `removeAgent` deleted.
@@ -128,10 +99,10 @@ struct RemoveAgentPayload: Sendable {
     let id: ToolkitID
 
     /// The layer that the mutation deleted the agent from.
-    let layer: AgentsGraphWriteLayer
+    let layer: AgentsGraphLayerName
 
-    /// The copy of the agent in another layer that stays, or `nil` when no
-    /// copy stays.
+    /// The agent that applies to the id after the remove, or `nil` when no
+    /// agent applies.
     let agent: AgentsGraphAgent?
 }
 
@@ -142,11 +113,15 @@ struct RemoveAgentPayload: Sendable {
 /// failed file access gives its `INTERNAL`.
 enum AgentsGraphWriteError: CodedError, Equatable {
     /// `AGENT_EXISTS`: `addAgent` of an id that the layer already holds.
-    case agentExists(id: String, layer: AgentsGraphWriteLayer)
+    case agentExists(id: String, layer: AgentsGraphLayerName)
 
     /// `AGENT_READ_ONLY`: a change of an agent that only read-only layers
     /// hold: the defaults layer or a marketplace.
     case agentReadOnly(id: String)
+
+    /// `AGENT_READ_ONLY`: the input names a read-only layer: the defaults
+    /// layer or a marketplace.
+    case layerReadOnly(AgentsGraphLayerName)
 
     /// `INVALID_AGENT`: the agent or the new file is not valid. The message
     /// tells why.
@@ -164,7 +139,7 @@ enum AgentsGraphWriteError: CodedError, Equatable {
     var code: String {
         switch self {
         case .agentExists: Self.codes[0]
-        case .agentReadOnly: Self.codes[1]
+        case .agentReadOnly, .layerReadOnly: Self.codes[1]
         case .invalidAgent: Self.codes[2]
         case .externalClientReadOnly: Self.codes[3]
         }
@@ -179,6 +154,8 @@ enum AgentsGraphWriteError: CodedError, Equatable {
         case .agentReadOnly(let id):
             "The agent \"\(id)\" is only in a read-only layer. To change it, use addAgent with the id \"\(id)\" "
                 + "and the layer USER or PROJECT: that copy overrides it."
+        case .layerReadOnly(let layer):
+            "The \(layer.rawValue) layer is read-only. Give the layer USER or PROJECT, or omit it."
         case .invalidAgent(let message):
             message
         case .externalClientReadOnly:
@@ -228,10 +205,10 @@ extension AgentsGraphResolver {
         let registry = try writableRegistry(for: context)
         let input = arguments.input
         let id = input.id.text
-        let layer = input.layer ?? .user
+        let layer = try input.layer.map(Self.writeLayer(named:)) ?? .user
         let writer = AgentWriter(registry: registry)
-        if writer.layers(holding: id).contains(layer.writeLayer) {
-            throw AgentsGraphWriteError.agentExists(id: id, layer: layer)
+        if writer.layers(holding: id).contains(layer) {
+            throw AgentsGraphWriteError.agentExists(id: id, layer: AgentsGraphLayerName(layer.source))
         }
         let fields = AgentFileFields(
             name: input.name ?? id, description: input.description, model: input.model, color: input.color,
@@ -239,7 +216,7 @@ extension AgentsGraphResolver {
         let text = try AgentFileText.make(fields)
         try Self.validate(text, of: id, replacing: nil)
         try Self.perform { () throws(AgentWriterError) in
-            _ = try writer.add(id: id, content: text, layer: layer.writeLayer)
+            _ = try writer.add(id: id, content: text, layer: layer)
         }
         return try await reloaded(registry, giving: id)
     }
@@ -267,7 +244,7 @@ extension AgentsGraphResolver {
             return Self.agent(id, in: registry.catalog())
         }
         let current = try Self.performing { () throws(AgentWriterError) in
-            try writer.documentText(of: id, in: layer.writeLayer)
+            try writer.documentText(of: id, in: layer)
         }
         guard let text = try AgentFileText.changed(FrontmatterDocument.split(text: current), with: input.fields) else {
             throw AgentsGraphWriteError.invalidAgent(
@@ -276,7 +253,7 @@ extension AgentsGraphResolver {
         }
         try Self.validate(text, of: id, replacing: current)
         try Self.perform { () throws(AgentWriterError) in
-            _ = try writer.edit(id: id, content: text, layer: layer.writeLayer)
+            _ = try writer.edit(id: id, content: text, layer: layer)
         }
         return try await reloaded(registry, giving: id)
     }
@@ -287,7 +264,8 @@ extension AgentsGraphResolver {
     /// - Parameters:
     ///   - context: The context of the call.
     ///   - arguments: The agent and the layer.
-    /// - Returns: The id, the layer, and the copy of the agent that stays.
+    /// - Returns: The id, the layer, and the agent that applies to the id
+    ///   after the remove.
     /// - Throws: `NOT_FOUND` when no layer, or not the given layer, holds
     ///   the id, ``AgentsGraphWriteError`` for a refused delete, or the error
     ///   of the reload.
@@ -300,9 +278,10 @@ extension AgentsGraphResolver {
         let writer = AgentWriter(registry: registry)
         let layer = try writableLayer(of: writer, holding: id, requested: input.layer, in: registry)
         try Self.perform { () throws(AgentWriterError) in
-            _ = try writer.remove(id: id, layer: layer.writeLayer)
+            _ = try writer.remove(id: id, layer: layer)
         }
-        return RemoveAgentPayload(id: input.id, layer: layer, agent: try await reloaded(registry, giving: id))
+        return RemoveAgentPayload(
+            id: input.id, layer: AgentsGraphLayerName(layer.source), agent: try await reloaded(registry, giving: id))
     }
 
     // MARK: - Support
@@ -325,6 +304,19 @@ extension AgentsGraphResolver {
         return registry
     }
 
+    /// The write layer that a layer of an input names.
+    ///
+    /// - Parameter name: The layer of the input.
+    /// - Returns: The write layer.
+    /// - Throws: ``AgentsGraphWriteError/layerReadOnly(_:)`` for a read-only
+    ///   layer.
+    private static func writeLayer(named name: AgentsGraphLayerName) throws -> AgentWriteLayer {
+        guard let layer = name.writeLayer else {
+            throw AgentsGraphWriteError.layerReadOnly(name)
+        }
+        return layer
+    }
+
     /// The writable layer that a change of `id` writes.
     ///
     /// - Parameters:
@@ -332,28 +324,23 @@ extension AgentsGraphResolver {
     ///   - id: The id of the agent.
     ///   - requested: The layer of the input, or `nil`.
     ///   - registry: The registry, for the read-only check.
-    /// - Returns: `requested` when it holds the agent, or else the writable
-    ///   layer of the highest precedence that holds it.
+    /// - Returns: `requested` when it holds the agent, or the layer of
+    ///   ``AgentWriter/layer(ofChange:in:)`` when the input names none.
     /// - Throws: `NOT_FOUND` when no layer, or not `requested`, holds the
-    ///   id. ``AgentsGraphWriteError/agentReadOnly(id:)`` when only read-only
-    ///   layers hold it.
+    ///   id. `AGENT_READ_ONLY` when only read-only layers hold it, or when
+    ///   `requested` is a read-only layer.
     private func writableLayer(
-        of writer: AgentWriter, holding id: String, requested: AgentsGraphWriteLayer?, in registry: AgentRegistry
-    ) throws -> AgentsGraphWriteLayer {
-        let holders = writer.layers(holding: id)
-        if let requested {
-            guard holders.contains(requested.writeLayer) else {
-                throw GraphQLToolkitError.notFound(kind: "\(Self.notFoundKind) in the \(requested.rawValue) layer", id: id)
+        of writer: AgentWriter, holding id: String, requested: AgentsGraphLayerName?, in registry: AgentRegistry
+    ) throws -> AgentWriteLayer {
+        let layer = try requested.map(Self.writeLayer(named:))
+            ?? Self.performing { () throws(AgentWriterError) in
+                try writer.layer(ofChange: id, in: registry.catalog())
             }
-            return requested
+        guard writer.layers(holding: id).contains(layer) else {
+            let place = requested.map { " in the \($0.rawValue) layer" } ?? ""
+            throw GraphQLToolkitError.notFound(kind: Self.notFoundKind + place, id: id)
         }
-        if let highest = holders.last {
-            return AgentsGraphWriteLayer(highest)
-        }
-        guard registry.catalog().definition(named: id) != nil else {
-            throw GraphQLToolkitError.notFound(kind: Self.notFoundKind, id: id)
-        }
-        throw AgentsGraphWriteError.agentReadOnly(id: id)
+        return layer
     }
 
     /// Reloads the registry and gives the agent of an id.
@@ -429,15 +416,18 @@ extension AgentsGraphResolver {
     ///
     /// - Parameter access: The read or the write.
     /// - Returns: The value of the access.
-    /// - Throws: `AGENT_EXISTS`, `NOT_FOUND`, `INTERNAL` for a failed file
-    ///   access, or `INVALID_AGENT` with the message of the writer.
+    /// - Throws: `AGENT_EXISTS`, `AGENT_READ_ONLY`, `NOT_FOUND`, `INTERNAL`
+    ///   for a failed file access, or `INVALID_AGENT` with the message of the
+    ///   writer.
     private static func performing<Value>(_ access: () throws(AgentWriterError) -> Value) throws -> Value {
         do {
             return try access()
         } catch {
             switch error {
             case .alreadyExists(let id, let layer):
-                throw AgentsGraphWriteError.agentExists(id: id, layer: AgentsGraphWriteLayer(layer))
+                throw AgentsGraphWriteError.agentExists(id: id, layer: AgentsGraphLayerName(layer.source))
+            case .readOnly(let id):
+                throw AgentsGraphWriteError.agentReadOnly(id: id)
             case .notFound(let id, _, _):
                 throw GraphQLToolkitError.notFound(kind: notFoundKind, id: id)
             case .coordinationFailed, .writeFailed:

@@ -1,8 +1,8 @@
 ---
 depends_on:
 - 01M95X0J70103GHT17R9RFC00N
-position_column: todo
-position_ordinal: '8680'
+position_column: done
+position_ordinal: ffa780
 title: One key and one layer in the agent writes
 ---
 - [ ] `add agent`, `edit agent` and `remove agent` take `id`. `name` and the other names are aliases. Today the operations take `name` and the mutations take `id`.

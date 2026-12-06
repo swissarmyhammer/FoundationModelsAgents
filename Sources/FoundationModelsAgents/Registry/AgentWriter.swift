@@ -5,7 +5,8 @@ import Marketplace
 /// The local layer that a write of `AgentWriter` goes to.
 ///
 /// The names and the values are the same as the `layer` option of the
-/// `skills` tool. The default of each operation is ``user``.
+/// `skills` tool. With no `layer`, an add goes to ``user``, and an edit or a
+/// remove goes to the layer of the highest precedence that holds the agent.
 public enum AgentWriteLayer: String, Sendable, CaseIterable {
     /// The user layer: the root settings folder of the host, for example the
     /// synced `Agents/` folder of the app.
@@ -21,6 +22,14 @@ public enum AgentWriteLayer: String, Sendable, CaseIterable {
         case .user: .user
         case .project: .project
         }
+    }
+
+    /// Gives the names of all the write layers for a message.
+    ///
+    /// - Parameter quote: The text before and after each name.
+    /// - Returns: The names with ` or ` between them.
+    static func names(quotedWith quote: String) -> String {
+        allCases.map { quote + $0.rawValue + quote }.joined(separator: " or ")
     }
 }
 
@@ -184,6 +193,26 @@ struct AgentWriter: Sendable {
             }
             return writeLayer
         }
+    }
+
+    /// Gives the layer that a change of an agent writes when the call names no
+    /// layer. The `agents` tool and the `agents` endpoint use this one rule.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - catalog: The current catalog of the registry of the writer.
+    /// - Returns: The write layer of the highest precedence that holds the
+    ///   agent. ``AgentWriteLayer/user`` when no layer holds it: the change
+    ///   then gives the error of the id.
+    /// - Throws: `readOnly` when only read-only layers hold the agent.
+    func layer(ofChange id: String, in catalog: AgentCatalog) throws(AgentWriterError) -> AgentWriteLayer {
+        if let highest = layers(holding: id).last {
+            return highest
+        }
+        guard catalog.definition(named: id) == nil else {
+            throw .readOnly(id)
+        }
+        return .user
     }
 
     /// Reads the text of the `AGENT.md` of an agent in the target layer: the

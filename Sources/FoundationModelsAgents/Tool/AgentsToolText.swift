@@ -272,17 +272,19 @@ enum AgentsToolText {
         return "\(subject): \(cut)"
     }
 
-    /// Gives the corrective of an operation on one agent with two different
-    /// agents: one in `name` and one in `agent` or another agent key
+    /// Gives the corrective of an op on one agent with two different agents:
+    /// for example one in `name` and one in `agent` or another agent key
     /// (``AgentsAliases/agentNames``).
     ///
     /// - Parameters:
     ///   - first: The first agent that the call names.
     ///   - second: The second agent that the call names.
-    ///   - field: The field that the model must give the agent in. The
-    ///     default is `name`. It is `id` for `show agent`.
+    ///   - field: The field to give the agent in: `id` for an operation on one
+    ///     agent of the catalog. The default is `name`.
     /// - Returns: The corrective.
-    static func conflictingAgentNames(_ first: String, _ second: String, field: String = "name") -> String {
+    static func conflictingAgentNames(
+        _ first: String, _ second: String, field: String = AgentsAliases.nameParameter
+    ) -> String {
         "The call names two agents, \(first) and \(second). Give the agent one time, in the \(field) field."
     }
 

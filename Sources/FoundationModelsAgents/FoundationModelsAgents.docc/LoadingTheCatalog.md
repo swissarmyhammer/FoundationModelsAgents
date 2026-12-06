@@ -212,8 +212,10 @@ for await catalog in agents.onReload {
 ### Writes of the agents tool
 
 The `add agent`, `edit agent`, and `remove agent` operations of the `agents`
-tool write into the local layers of the registry: the user layer, or the
-project layer when the call gives `layer: project` (``AgentWriteLayer``). A
+tool write into the local layers of the registry: the user layer or the
+project layer (``AgentWriteLayer``). With no `layer`, an add writes the user
+layer, and an edit or a remove writes the highest of the two layers that holds
+the agent. A
 `.defaults` layer and a marketplace layer are read-only. The registry
 reloads after each write, thus the next `catalog()` holds the change, and
 ``AgentRegistry/onReload`` publishes the new catalog. See "Writing agents"

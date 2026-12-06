@@ -271,6 +271,59 @@ struct AgentsGraphMutationTests {
         #expect(try reply.object("removeAgent")["agent"] is NSNull)
     }
 
+    /// `removeAgent` of a copy that a higher layer hides gives the agent that
+    /// applies: the project copy.
+    @Test func removeAgentOfAHiddenCopyGivesTheAgentThatApplies() async throws {
+        let layers = try Layers.make(user: [Self.id], project: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+
+        let reply = try await fixture.run(
+            Self.removeMutation, variables: Self.input(["id": .string(Self.id), "layer": .string("USER")]))
+        let payload = try reply.object("removeAgent")
+        let agent = try #require(payload["agent"] as? [String: Any])
+        let layer = try #require(agent["layer"] as? [String: Any])
+
+        #expect(payload["id"] as? String == Self.id)
+        #expect(payload["layer"] as? String == "USER")
+        #expect(layer["name"] as? String == "PROJECT")
+    }
+
+    /// `removeAgent` of an agent that only the defaults layer holds gives
+    /// `AGENT_READ_ONLY`.
+    @Test func removeAgentOfADefaultsAgentIsReadOnly() async throws {
+        let layers = try Layers.make(defaults: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+
+        let reply = try await fixture.run(Self.removeMutation, variables: Self.input(["id": .string(Self.id)]))
+
+        #expect(reply.codes == ["AGENT_READ_ONLY"])
+        #expect(FileManager.default.fileExists(atPath: layers.documentURL(of: Self.id, in: layers.defaults).path))
+    }
+
+    // MARK: - The read-only layers
+
+    /// Each mutation that names a read-only layer gives `AGENT_READ_ONLY`,
+    /// and changes no file.
+    @Test(arguments: ["DEFAULTS", "MARKETPLACE"], [addMutation, updateMutation, removeMutation])
+    func aWriteToAReadOnlyLayerIsRefused(layer: String, mutation: String) async throws {
+        let layers = try Layers.make(defaults: [Self.id], user: [Self.id])
+        defer { layers.delete() }
+        let fixture = try await layers.fixture()
+        let folders = [layers.defaults, layers.user, layers.project]
+        let before = try TemporaryLayer.snapshot(of: folders)
+        var fields: [String: Map] = ["id": .string(Self.id), "layer": .string(layer)]
+        if mutation != Self.removeMutation {
+            fields["description"] = .string(Self.newDescription)
+        }
+
+        let reply = try await fixture.run(mutation, variables: Self.input(fields))
+
+        #expect(reply.codes == ["AGENT_READ_ONLY"], "\(reply.text)")
+        #expect(try TemporaryLayer.snapshot(of: folders) == before)
+    }
+
     // MARK: - Changes and clients
 
     /// Each mutation gives one change event on the `changes` subscription.

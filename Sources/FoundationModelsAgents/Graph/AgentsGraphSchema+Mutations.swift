@@ -3,29 +3,17 @@ import Graphiti
 import GraphQL
 
 // The schema parts of the agent mutations of the `agents` endpoint (D190):
-// the enum of the writable layers, the inputs, the payload of `removeAgent`,
-// and the three mutation fields. The resolvers are in
+// the inputs, the payload of `removeAgent`, and the three mutation fields. The resolvers are in
 // `AgentsGraphMutations.swift`.
 
 extension AgentsGraphAPI {
     /// The text of the description of the `layer` field of an update or a
     /// remove.
     private static let heldLayerDescription =
-        "The layer, which must hold the agent. Omit it for the writable layer of the highest precedence that "
+        "The layer, USER or PROJECT, which must hold the agent. Omit it for the writable layer of the highest precedence that "
         + "holds the agent."
 
     // MARK: Types
-
-    /// The `AgentWriteLayer` enum.
-    ///
-    /// - Returns: The enum.
-    static func writeLayerEnum() -> SchemaType {
-        Enum(AgentsGraphWriteLayer.self, as: "AgentWriteLayer") {
-            Value(.user).description("The user layer, for all projects.")
-            Value(.project).description("The project layer, for this project only.")
-        }
-        .description("A layer that a mutation can write. The defaults and marketplace layers are read-only.")
-    }
 
     /// The `RemoveAgentPayload` type.
     ///
@@ -35,7 +23,7 @@ extension AgentsGraphAPI {
             Field("id", at: \.id).description("The id of the deleted agent.")
             Field("layer", at: \.layer).description("The layer that the mutation deleted the agent from.")
             Field("agent", at: \.agent)
-                .description("The copy of the agent in another layer that stays, or null when no copy stays.")
+                .description("The agent that applies to the id after the remove, or null when no agent applies.")
         }
         .description("What removeAgent deleted.")
     }
@@ -54,7 +42,7 @@ extension AgentsGraphAPI {
             InputField("color", at: \.color).description("The color key. Omit it for no color.")
             InputField("background", at: \.background).description("The background key. Omit it for no key.")
             InputField("body", at: \.body).description("The Markdown body: the instructions. Omit it for no body.")
-            InputField("layer", at: \.layer).description("The layer to write. Omit it for USER.")
+            InputField("layer", at: \.layer).description("The layer to write: USER or PROJECT. Omit it for USER.")
         }
         .description("The fields of addAgent.")
     }
@@ -100,7 +88,7 @@ extension AgentsGraphAPI {
         }
         .description(
             "Makes a new agent: its AGENT.md. Gives the agent that wins for the id, or AGENT_EXISTS, "
-                + "INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
+                + "AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
     }
 
     /// The `Mutation.updateAgent` field.

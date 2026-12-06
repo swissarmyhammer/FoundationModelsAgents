@@ -22,6 +22,10 @@ enum AgentWriterError: Error, Equatable {
     /// source of each local layer where the agent exists, lowest first.
     case notFound(id: String, layer: AgentWriteLayer, existsIn: [DotfolderStack.Source])
 
+    /// Only read-only layers hold the agent: the defaults layer or a
+    /// marketplace.
+    case readOnly(String)
+
     /// The document path is empty, absolute, has a `..` component, goes out
     /// of the agent folder, or goes into the folder of a different item.
     case unsafeDocument(String)
@@ -56,6 +60,10 @@ enum AgentWriterError: Error, Equatable {
             "The agent '\(id)' exists in the '\(layer.rawValue)' layer. Use 'edit agent' to change it."
         case .notFound(let id, let layer, let existsIn):
             Self.notFoundMessage(id: id, layer: layer, existsIn: existsIn)
+        case .readOnly(let id):
+            "The agent '\(id)' is only in a read-only layer, thus you cannot change or remove it there. To "
+                + "override it, use 'add agent' with the id '\(id)' and the layer "
+                + "\(AgentWriteLayer.names(quotedWith: "'"))."
         case .unsafeDocument(let document):
             "The document path '\(document)' is not safe. Use a relative path in the agent folder with no '..' "
                 + "component, for example '\(MarketplaceLayer.agentDocumentName)' or 'notes/plan.md'. A document "
@@ -88,7 +96,7 @@ enum AgentWriterError: Error, Equatable {
             return missing + " Use 'list agents' to see the agents, or use 'add agent' to make it."
         }
         let layers = existsIn.map { "'\($0)'" }.joined(separator: ", ")
-        let writable = AgentWriteLayer.allCases.map { "'\($0.rawValue)'" }.joined(separator: " or ")
+        let writable = AgentWriteLayer.names(quotedWith: "'")
         return missing + " It exists in these layers: \(layers). To change a copy in the \(writable) layer, "
             + "use that layer. To override a copy, use 'add agent' with the layer '\(layer.rawValue)'."
     }

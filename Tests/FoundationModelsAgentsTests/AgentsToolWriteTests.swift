@@ -61,10 +61,13 @@ struct AgentsToolWriteTests {
     private static let unchangedText = "The catalog did not change."
 
     /// The corrective of a `layer` value that is not a layer.
-    private static let badLayerText = "The layer `global` is not valid. Give `user` or `project`, or leave it out for `user`."
+    private static let badLayerText = "The layer `global` is not valid. Give `user` or `project`, or leave it out."
 
     /// A `layer` value that is not a layer.
     private static let badLayer = "global"
+
+    /// The `layer` value of the user layer.
+    private static let userLayer = AgentWriteLayer.user.rawValue
 
     /// The `layer` value of the project layer.
     private static let projectLayer = AgentWriteLayer.project.rawValue
@@ -192,7 +195,7 @@ struct AgentsToolWriteTests {
         let answer = try await fixture.call(
             "add agent", ["name": Self.id, "agent": AgentFolderFixture.helperID, "content": Self.agentText])
 
-        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, AgentFolderFixture.helperID))
+        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, AgentFolderFixture.helperID, field: "id"))
         #expect(try fixture.snapshot() == before)
     }
 
@@ -246,7 +249,8 @@ struct AgentsToolWriteTests {
             project: [AgentFolderFixture.documentPath(of: Self.id): Self.agentText])
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("edit agent", ["name": Self.id, "content": Self.noDescriptionText])
+        let answer = try await fixture.call(
+            "edit agent", ["name": Self.id, "content": Self.noDescriptionText, "layer": Self.userLayer])
 
         #expect(answer.hasSuffix("The catalog did not change: the copy in the project layer wins."))
     }
@@ -321,6 +325,78 @@ struct AgentsToolWriteTests {
         _ = try await fixture.call("remove agent", ["name": Self.id, "layer": Self.projectLayer])
 
         #expect(fixture.registry.catalog().definition(named: Self.id)?.layer.source == .user)
+    }
+
+    // MARK: - The layer
+
+    @Test(
+        "add agent takes each layer value in lower case and upper case, and everywhere is the user layer",
+        arguments: [
+            ("user", "user"), ("USER", "user"), ("everywhere", "user"), ("EVERYWHERE", "user"),
+            ("project", "project"), ("PROJECT", "project")
+        ])
+    func eachLayerValueNamesItsLayer(value: String, layer: String) async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+
+        let added = try await fixture.call("add agent", ["id": Self.id, "content": Self.agentText, "layer": value])
+        let edited = try await fixture.call("edit agent", ["id": Self.id, "content": Self.agentText, "layer": value])
+        let removed = try await fixture.call("remove agent", ["id": Self.id, "layer": value])
+
+        #expect(added.hasPrefix("Added the agent `\(Self.id)` to the \(layer) layer"), "\(added)")
+        #expect(edited.hasPrefix("Edited the agent `\(Self.id)` in the \(layer) layer"), "\(edited)")
+        #expect(removed.hasPrefix("Removed the agent `\(Self.id)` from the \(layer) layer"), "\(removed)")
+    }
+
+    @Test(
+        "edit agent with no layer changes the project copy, also when the user layer holds a copy",
+        arguments: [[:], agentFiles])
+    func editWithNoLayerChangesTheProjectCopy(user: [String: String]) async throws {
+        let fixture = try await WriteFixture.make(user: user, project: Self.agentFiles)
+        defer { fixture.delete() }
+        let path = AgentFolderFixture.documentPath(of: Self.id)
+
+        let answer = try await fixture.call("edit agent", ["id": Self.id, "content": Self.noDescriptionText])
+
+        #expect(answer.hasPrefix("Edited the agent `\(Self.id)` in the project layer"), "\(answer)")
+        #expect(try fixture.project.text(at: path) == Self.noDescriptionText)
+        if !user.isEmpty {
+            #expect(try fixture.user.text(at: path) == Self.agentText)
+        }
+    }
+
+    @Test(
+        "remove agent with no layer deletes the project copy, and a user copy stays",
+        arguments: [[:], agentFiles])
+    func removeWithNoLayerDeletesTheProjectCopy(user: [String: String]) async throws {
+        let fixture = try await WriteFixture.make(user: user, project: Self.agentFiles)
+        defer { fixture.delete() }
+
+        let remaining: DotfolderStack.Source? = user.isEmpty ? nil : .user
+
+        let answer = try await fixture.call("remove agent", ["id": Self.id])
+
+        #expect(answer.hasPrefix("Removed the agent `\(Self.id)` from the project layer"), "\(answer)")
+        #expect(fixture.registry.catalog().definition(named: Self.id)?.layer.source == remaining)
+    }
+
+    @Test(
+        "edit agent and remove agent with no layer of an agent that only a read-only layer holds change no file",
+        arguments: ["edit agent", "remove agent"])
+    func aChangeOfAReadOnlyAgentGivesTheCorrective(op: String) async throws {
+        let defaults = try TemporaryLayer.make(holding: Self.agentFiles)
+        defer { try? defaults.delete() }
+        let user = try TemporaryLayer.makeEmpty()
+        defer { try? user.delete() }
+        let harness = try await AgentsToolHarness.make(
+            registry: AgentRegistry(layers: [defaults.layer(source: .defaults), user.userLayer], watch: false))
+        defer { try? harness.delete() }
+        let before = try TemporaryLayer.snapshot(of: [defaults, user])
+
+        let answer = try await harness.call(op, ["id": Self.id, "content": Self.noDescriptionText])
+
+        #expect(answer == AgentWriterError.readOnly(Self.id).message)
+        #expect(try TemporaryLayer.snapshot(of: [defaults, user]) == before)
     }
 
     // MARK: - Correctives
@@ -461,7 +537,8 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
         let start = try await fixture.cursor()
 
-        _ = try await fixture.call("edit agent", ["name": Self.id, "content": Self.noDescriptionText])
+        _ = try await fixture.call(
+            "edit agent", ["name": Self.id, "content": Self.noDescriptionText, "layer": Self.userLayer])
 
         #expect(try await fixture.cursor() == start)
     }

@@ -183,7 +183,6 @@ struct AgentsGraphAPI: API {
                 Self.agentType()
                 Self.conflictType()
                 Self.changeType()
-                Self.writeLayerEnum()
                 Self.removePayloadType()
                 Self.addInput()
                 Self.updateInput()
@@ -218,7 +217,7 @@ struct AgentsGraphAPI: API {
             Value(.project).description("The folder of the session. It wins over each other layer.")
             Value(.marketplace).description("A cached marketplace. Each local layer wins over it.")
         }
-        .description("The kind of the layer that gave an agent.")
+        .description("The kind of a layer of the agents. A mutation can write only USER and PROJECT.")
     }
 
     // MARK: Object types

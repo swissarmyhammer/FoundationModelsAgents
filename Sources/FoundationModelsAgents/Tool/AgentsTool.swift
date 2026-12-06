@@ -280,41 +280,65 @@ public struct AgentsTool: Tool {
         return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
     }
 
-    /// The verbs of the operations on all the agents, `list agents` and
-    /// `find agents`, with the aliases of `list`. These operations take no
-    /// agent.
-    private static let allAgentsVerbs = Set(
-        [FindAgents.verb, ListAgents.verb] + AgentsAliases.agent.verbs[ListAgents.verb, default: []])
+    /// The ops of `list agents` and `find agents` with the singular and the
+    /// plural noun, as ``compactOps(ofVerbs:nouns:)`` gives them. These
+    /// operations take no agent.
+    private static let allAgentsOps = compactOps(
+        ofVerbs: [ListAgents.verb, FindAgents.verb], nouns: AgentsAliases.agent.allNouns)
 
-    /// The verbs of `show agent`: `show` and its aliases.
-    private static let showAgentVerbs = Set(
-        [ShowAgent.verb] + AgentsAliases.agent.verbs[ShowAgent.verb, default: []])
+    /// The ops whose `id` is the id of an agent of the catalog:
+    /// `show agent`, `add agent`, `edit agent` and `remove agent`, as
+    /// ``compactOps(ofVerbs:nouns:)`` gives them. The verb alone is also such
+    /// an op, because the resolver accepts it. `get` alone is not: the
+    /// resolver reads it as `get schedule`.
+    private static let agentIDOps = compactOps(
+        ofVerbs: [ShowAgent.verb, AddAgent.verb, EditAgent.verb, RemoveAgent.verb],
+        nouns: AgentsAliases.agent.allNouns + [""]
+    ).subtracting([GetSchedule.verb])
 
-    /// The field of `show agent` that holds the id of the agent.
-    private static let showAgentField = "id"
+    /// The ops of `schedule agent`, as ``compactOps(ofVerbs:nouns:)`` gives
+    /// them, with the verb alone.
+    private static let scheduleAgentOps = compactOps(
+        ofVerbs: [ScheduleAgent.verb], nouns: AgentsAliases.agent.allNouns + [""])
 
-    /// The words of an op, in lowercase.
+    /// Gives each op of some verbs and nouns with no separator, in the two
+    /// word orders that the resolver accepts.
     ///
-    /// - Parameter op: The op of the payload.
-    /// - Returns: The words.
-    private static func words(of op: String) -> [String] {
-        op.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+    /// - Parameters:
+    ///   - verbs: The canonical verbs. The aliases of each verb in
+    ///     ``AgentsAliases/agent`` are included.
+    ///   - nouns: The nouns.
+    /// - Returns: The ops, for example `removeagent` and `agentremove`.
+    private static func compactOps(ofVerbs verbs: [String], nouns: [String]) -> Set<String> {
+        let words = verbs.flatMap { verb in [verb] + AgentsAliases.agent.verbs[verb, default: []] }
+        return Set(words.flatMap { verb in nouns.flatMap { noun in [verb + noun, noun + verb] } })
     }
 
-    /// Tells whether the names of the agent in a call of `op` must agree.
+    /// Gives the keys that name the agent in a call of `op`. Two different
+    /// values in these keys are a conflict.
     ///
-    /// The resolver accepts the singular and the plural of the noun, thus
-    /// `start agents` takes an agent too. `list agents` and `find agents` do
-    /// not.
+    /// The `id` is one of the keys only for ``agentIDOps``. The `id` of
+    /// `check agent`, `cancel agent` and `send agent` is the id of a run, thus
+    /// it can differ from the name of the agent. `schedule agent` also has
+    /// ``AgentsAliases/workerName``.
     ///
     /// - Parameter op: The op of the payload.
-    /// - Returns: `true` when the op ends with the singular of the noun, or
-    ///   with its plural after a verb that is not in ``allAgentsVerbs``.
-    private static func takesAgent(_ op: String) -> Bool {
-        let words = Self.words(of: op)
-        guard let verb = words.first, let noun = words.last else { return false }
-        return noun == AgentsAliases.agent.singular
-            || (noun == AgentsAliases.agent.plural && !allAgentsVerbs.contains(verb))
+    /// - Returns: The keys, or `nil` when the op takes no agent.
+    private static func agentKeys(ofOp op: String) -> [String]? {
+        let compactOp = normalizedKey(op).filter { !$0.isWhitespace }
+        guard !agentIDOps.contains(compactOp) else {
+            return [AgentsAliases.idParameter] + AgentsAliases.agentNames
+        }
+        guard !scheduleAgentOps.contains(compactOp) else {
+            return AgentsAliases.agentNames + [AgentsAliases.workerName]
+        }
+        let nouns = AgentsAliases.agent.allNouns
+        guard nouns.contains(where: { compactOp.hasSuffix($0) || compactOp.hasPrefix($0) }),
+            !allAgentsOps.contains(compactOp)
+        else {
+            return nil
+        }
+        return AgentsAliases.agentNames
     }
 
     /// Gives the corrective for a call of an op on one agent that names two
@@ -322,10 +346,7 @@ public struct AgentsTool: Tool {
     /// operations takes the canonical key and drops the alias, thus without
     /// this check the call would run the agent that the model did not mean.
     ///
-    /// The keys are ``AgentsAliases/agentNames``. `show agent` also has `id`,
-    /// and `schedule agent` also has ``AgentsAliases/workerName``. The `id` of
-    /// `check agent`, `cancel agent` and `send agent` is the id of a run, thus
-    /// it is not a key for them. Each key is compared with case, `_` and `-`
+    /// Each key of ``agentKeys(ofOp:)`` is compared with case, `_` and `-`
     /// removed, as the resolver of the operations compares keys.
     ///
     /// - Parameter arguments: The payload of the model.
@@ -334,20 +355,12 @@ public struct AgentsTool: Tool {
     static func agentNameConflict(in arguments: GeneratedContent) -> String? {
         guard case .structure(let properties, _) = arguments.kind,
             let op = explicitOp(of: properties) ?? inferredOp(of: arguments),
-            takesAgent(op)
+            let keys = agentKeys(ofOp: op)
         else {
             return nil
         }
         let valuesByKey = Dictionary(
             properties.map { (normalizedKey($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
-        let verb = words(of: op).first ?? ""
-        let isShowAgent = showAgentVerbs.contains(verb)
-        var keys = AgentsAliases.agentNames
-        if isShowAgent {
-            keys.insert(showAgentField, at: 0)
-        } else if verb == ScheduleAgent.verb {
-            keys.append(AgentsAliases.workerName)
-        }
         var names: [String] = []
         for key in keys {
             guard case .string(let text)? = valuesByKey[normalizedKey(key)]?.kind else { continue }
@@ -356,10 +369,8 @@ public struct AgentsTool: Tool {
                 names.append(name)
             }
         }
-        guard names.count > 1 else { return nil }
-        return isShowAgent
-            ? AgentsToolText.conflictingAgentNames(names[0], names[1], field: showAgentField)
-            : AgentsToolText.conflictingAgentNames(names[0], names[1])
+        guard names.count > 1, let field = keys.first else { return nil }
+        return AgentsToolText.conflictingAgentNames(names[0], names[1], field: field)
     }
 
     /// The keys of `start agent`: its fields and the aliases of its agent

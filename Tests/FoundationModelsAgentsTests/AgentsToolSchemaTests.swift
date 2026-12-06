@@ -32,11 +32,11 @@ struct AgentsToolSchemaTests {
     private static let visibleNames = ["code-reviewer", "internal-helper", "lead", "test-writer"]
 
     /// The guide text of the `layer` field of the write operations, word for
-    /// word. The `layer` field of the `skills` tool has the same words, with
-    /// `.skills` in place of `.agents` (SK-6).
+    /// word. It tells the layer that each operation writes with no `layer`.
     private static let layerGuide =
         "Optional. Where to write: user (the user folder, for all projects) or project "
-        + "(the .agents folder of this project). Leave it out for user."
+        + "(the .agents folder of this project). Leave it out and add agent writes user, and edit agent and "
+        + "remove agent write the highest layer that holds the agent: project before user."
 
     /// The fixture agent with `disable-model-invocation: true`.
     private static let modelHiddenName = "release-manager"
@@ -92,9 +92,9 @@ struct AgentsToolSchemaTests {
                 "start agent": ["name", "prompt", "workingDirectory?"],
                 "check agent": ["id?"],
                 "cancel agent": ["id"],
-                "add agent": ["name", "content", "layer?"],
-                "edit agent": ["name", "content", "document?", "layer?"],
-                "remove agent": ["name", "layer?"],
+                "add agent": ["id", "content", "layer?"],
+                "edit agent": ["id", "content", "document?", "layer?"],
+                "remove agent": ["id", "layer?"],
                 "list diagnostics": [],
                 "send agent": ["id", "message"],
                 "send caller": ["message"],
@@ -122,8 +122,8 @@ struct AgentsToolSchemaTests {
                 ])
     }
 
-    @Test("the layer field has the guide text that the skills tool also has")
-    func theLayerFieldHasTheSharedGuideText() async throws {
+    @Test("the layer field tells the default layer of each write operation")
+    func theLayerFieldTellsTheDefaultLayers() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 

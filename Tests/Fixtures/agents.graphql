@@ -6,7 +6,9 @@ scalar DateTime
 """Any JSON value. The keys of each object are in sorted order."""
 scalar JSON
 
-"""The kind of the layer that gave an agent."""
+"""
+The kind of a layer of the agents. A mutation can write only USER and PROJECT.
+"""
 enum AgentLayerName {
   """The defaults folder of the host."""
   DEFAULTS
@@ -149,27 +151,16 @@ type AgentChange {
   removed: [ID!]!
 }
 
-"""
-A layer that a mutation can write. The defaults and marketplace layers are read-only.
-"""
-enum AgentWriteLayer {
-  """The user layer, for all projects."""
-  USER
-
-  """The project layer, for this project only."""
-  PROJECT
-}
-
 """What removeAgent deleted."""
 type RemoveAgentPayload {
   """The id of the deleted agent."""
   id: ID!
 
   """The layer that the mutation deleted the agent from."""
-  layer: AgentWriteLayer!
+  layer: AgentLayerName!
 
   """
-  The copy of the agent in another layer that stays, or null when no copy stays.
+  The agent that applies to the id after the remove, or null when no agent applies.
   """
   agent: Agent
 }
@@ -201,8 +192,8 @@ input AddAgentInput {
   """The Markdown body: the instructions. Omit it for no body."""
   body: String
 
-  """The layer to write. Omit it for USER."""
-  layer: AgentWriteLayer
+  """The layer to write: USER or PROJECT. Omit it for USER."""
+  layer: AgentLayerName
 }
 
 """
@@ -231,9 +222,9 @@ input UpdateAgentInput {
   body: String
 
   """
-  The layer, which must hold the agent. Omit it for the writable layer of the highest precedence that holds the agent.
+  The layer, USER or PROJECT, which must hold the agent. Omit it for the writable layer of the highest precedence that holds the agent.
   """
-  layer: AgentWriteLayer
+  layer: AgentLayerName
 }
 
 """The fields of removeAgent."""
@@ -242,9 +233,9 @@ input RemoveAgentInput {
   id: ID!
 
   """
-  The layer, which must hold the agent. Omit it for the writable layer of the highest precedence that holds the agent.
+  The layer, USER or PROJECT, which must hold the agent. Omit it for the writable layer of the highest precedence that holds the agent.
   """
-  layer: AgentWriteLayer
+  layer: AgentLayerName
 }
 
 """How serious a diagnostic is."""
@@ -298,7 +289,7 @@ type Query {
 
 type Mutation {
   """
-  Makes a new agent: its AGENT.md. Gives the agent that wins for the id, or AGENT_EXISTS, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
+  Makes a new agent: its AGENT.md. Gives the agent that wins for the id, or AGENT_EXISTS, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
   """
   addAgent(
     """The new agent."""

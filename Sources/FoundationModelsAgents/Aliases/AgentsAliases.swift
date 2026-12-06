@@ -9,14 +9,15 @@ import FoundationModelsExtras
 /// names that the contract does not have.
 enum AgentsAliases {
     /// The canonical name of the key of an item.
-    private static let idParameter = "id"
+    static let idParameter = "id"
 
-    /// The parameter of the tool that holds the id of an agent: the field of
-    /// `start agent`, `add agent`, `edit agent` and `remove agent`.
+    /// The parameter of `start agent` that holds the id of the agent. The
+    /// operations on one agent of the catalog, for example `show agent` and
+    /// `remove agent`, take it as an alias of their `id`.
     ///
     /// In the inputs `AddAgentInput` and `UpdateAgentInput` of the endpoint,
     /// `name` is the display name.
-    private static let nameParameter = "name"
+    static let nameParameter = "name"
 
     /// The parameter of `schedule agent` that holds the id of the agent.
     private static let agentParameter = "agent"
@@ -79,25 +80,30 @@ enum AgentsAliases {
         return table
     }()
 
-    /// Each name that a call of the tool can give the id of an agent in:
-    /// `name`, and the aliases of the `id` of ``agent``.
+    /// The other name of the user layer, which the tool takes for each noun.
+    static let everywhereLayer = "everywhere"
+
+    /// Each name that `start agent` takes for its agent: `name`, and the
+    /// aliases of the `id` of ``agent``. The operations on one agent of the
+    /// catalog take them as aliases of their `id`.
     static let agentNames = [nameParameter] + agent.parameters[idParameter, default: []]
 
     /// The tables that the endpoint reads.
     static let endpointNouns = [agent, schedule]
 
     /// The tables that the resolver of the tool reads: ``agent`` with the
-    /// parameter names of the tool, and ``schedule``.
+    /// parameter names of the operations that run work, and ``schedule``.
     ///
-    /// The tool gives the id of an agent in `name`, and in `agent` for
-    /// `schedule agent`. Thus the aliases of the `id` go to these two
-    /// parameters. The `id` of `check agent`, `cancel agent` and `send agent`
-    /// is the id of a run, not of an agent. It gets no alias, thus the name of
-    /// an agent is never read as a run. The `id` of `show agent` is the id of
-    /// an agent, and ``ShowAgent`` declares its aliases.
+    /// `start agent` takes the id of its agent in `name`, and `schedule agent`
+    /// in `agent`. Thus these two parameters get the aliases of the `id` too.
+    ///
+    /// The resolver reads a table by the noun, not by the verb. Thus the
+    /// aliases of the `id` also reach `check agent`, `cancel agent` and
+    /// `send agent`, whose `id` is the id of a run. No run has the name of an
+    /// agent as its id, thus such a call gets the unknown-run corrective. A
+    /// call that also gives `id` acts on that run.
     static let toolNouns: [NounAliasTable] = {
         var table = agent
-        table.parameters[idParameter] = nil
         table.parameters[nameParameter] = agentNames.filter { $0 != nameParameter }
         table.parameters[agentParameter] = agentNames.filter { $0 != agentParameter } + [workerName]
         return [table, schedule]

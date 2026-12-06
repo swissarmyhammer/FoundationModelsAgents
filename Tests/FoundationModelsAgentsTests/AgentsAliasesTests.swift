@@ -49,7 +49,7 @@ struct AgentsAliasesTests {
 
     // MARK: - The tool: agents
 
-    @Test("add, edit and remove agent take each name of the id", arguments: ["name"] + agentIDAliases)
+    @Test("add, edit and remove agent take each name of the id", arguments: ["id", "name"] + agentIDAliases)
     func writeOperationsTakeEachIDName(_ key: String) async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
@@ -141,14 +141,6 @@ struct AgentsAliasesTests {
         }
     }
 
-    /// `ShowAgent` declares its aliases, thus this test holds them to the
-    /// names of the table.
-    @Test func showAgentDeclaresTheNamesOfTheTable() throws {
-        let parameter = try #require(ShowAgent.parameterMetadata.first { $0.name == "id" })
-
-        #expect(Set(parameter.aliases) == Set(AgentsAliases.agentNames))
-    }
-
     @Test("each operation on one agent takes the plural of the noun")
     func agentOperationsTakeThePlural() async throws {
         let fixture = try await ToolFixture.make()
@@ -174,55 +166,94 @@ struct AgentsAliasesTests {
         #expect([checked, cancelled, sent] == [unknownRun, unknownRun, unknownRun])
     }
 
-    @Test("an op with the plural noun that names two agents is refused, and writes nothing")
-    func pluralOperationWithTwoAgentsIsRefused() async throws {
+    @Test(
+        "a remove that names two agents is refused, and removes nothing",
+        arguments: [
+            "remove agent", "remove agents", "delete agent", "remove_agent", "removeAgent", "agent remove", "remove"
+        ],
+        ["name", "agent"])
+    func removeWithTwoAgentsIsRefused(op: String, key: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let answer = try await fixture.harness.call("remove agents", ["name": Self.id, "agent": Self.otherName])
+        let answer = try await fixture.harness.call(op, ["id": Self.id, key: Self.otherName])
 
-        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName))
+        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id"))
         #expect(fixture.harness.runHarness.registry.catalog().definition(named: Self.id) != nil)
     }
 
-    @Test("schedule agent with a worker and a different agent is refused", arguments: ["name", "agent"])
-    func scheduleAgentWithTwoAgentsIsRefused(_ key: String) async throws {
+    @Test(
+        "schedule agent with a worker and a different agent is refused",
+        arguments: ["schedule agent", "schedule agents", "scheduleAgent", "schedule"], ["name", "agent"])
+    func scheduleAgentWithTwoAgentsIsRefused(op: String, key: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call(
-            "schedule agent",
+            op,
             [key: Self.id, "worker": Self.otherName, "schedule": "every 10 minutes", "prompt": Self.prompt])
 
         #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName))
         #expect(try await fixture.harness.call("list schedules") == AgentsToolScheduleText.noSchedules)
     }
 
-    @Test("list agents takes no agent, thus two agent names do not stop it")
-    func listAgentsIgnoresAgentNames() async throws {
+    @Test("list agents takes no agent, thus two agent names do not stop it", arguments: ["list agents", "list agent"])
+    func listAgentsIgnoresAgentNames(op: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let answer = try await fixture.harness.call(
-            "list agents", ["name": Self.unknownName, "agent": Self.otherName])
+        let answer = try await fixture.harness.call(op, ["name": Self.unknownName, "agent": Self.otherName])
 
         #expect(answer == (try await fixture.harness.call("list agents")))
     }
 
+    @Test("find agents takes no agent, thus two agent names do not stop it", arguments: ["find agents", "find agent"])
+    func findAgentsIgnoresAgentNames(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(
+            op, ["query": Self.id, "name": Self.unknownName, "agent": Self.otherName])
+
+        #expect(answer == (try await fixture.harness.call("find agents", ["query": Self.id])))
+    }
+
     // MARK: - The tool: the id of a run
 
-    @Test("the names of an agent are not the id of a run", arguments: ["name"] + agentIDAliases)
-    func agentNamesAreNotARunID(_ key: String) async throws {
+    @Test("the name of an agent is never the id of a run", arguments: agentIDAliases)
+    func anAgentNameGivesTheUnknownRunCorrective(_ key: String) async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
+        let corrective = AgentsToolText.unknownRun(Self.unknownName, ids: [])
 
         let checked = try await fixture.harness.call("check agent", [key: Self.unknownName])
         let cancelled = try await fixture.harness.call("cancel agent", [key: Self.unknownName])
         let sent = try await fixture.harness.call("send agent", [key: Self.unknownName, "message": Self.prompt])
 
-        #expect(checked == AgentsToolText.noRuns)
-        #expect(cancelled.contains("Missing required parameter(s): id."), "\(cancelled)")
-        #expect(sent.contains("Missing required parameter(s): id."), "\(sent)")
+        #expect([checked, cancelled, sent] == [corrective, corrective, corrective])
+    }
+
+    @Test("the id of a run wins over the name of an agent", arguments: ["name"] + agentIDAliases)
+    func theRunIDWinsOverAnAgentName(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        let corrective = AgentsToolText.unknownRun(Self.unknownName, ids: [])
+        let fields = ["id": Self.unknownName, key: Self.otherName]
+
+        let checked = try await fixture.harness.call("check agent", fields)
+        let cancelled = try await fixture.harness.call("cancel agent", fields)
+        let sent = try await fixture.harness.call(
+            "send agent", fields.merging(["message": Self.prompt]) { given, _ in given })
+
+        #expect([checked, cancelled, sent] == [corrective, corrective, corrective])
+    }
+
+    @Test("check agent with only a name gives each run of the caller")
+    func checkAgentIgnoresName() async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+
+        #expect(try await fixture.harness.call("check agent", ["name": Self.unknownName]) == AgentsToolText.noRuns)
     }
 
     // MARK: - The tool: schedules

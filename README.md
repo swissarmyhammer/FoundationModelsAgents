@@ -20,8 +20,9 @@ agents through one tool, `agents`, with twelve operations on agents and runs:
 and `send caller` (`send parent` is the same call). The tool also has the
 schedule operations.
 `add agent`, `edit agent`, and `remove agent` write an agent folder in the
-user layer, or in the project layer with `layer: project`, and the registry
-reloads after each write. `show agent` gives the fields and the body of one
+user layer or the project layer, and the registry reloads after each write.
+With no `layer`, an add writes the user layer, and an edit or a remove writes
+the project copy first. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `find agents` searches the
 descriptions of the agents, and a small model picks the best matches, as the
 `search skill` operation of the `skills` tool does. An agent whose `tools` key

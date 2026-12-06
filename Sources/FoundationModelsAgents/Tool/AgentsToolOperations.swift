@@ -46,15 +46,15 @@ extension ListAgents {
     description: "Show one agent: its settings, its file, its diagnostics and its full instructions.")
 struct ShowAgent {
     /// The id of the agent. `name` is an alias, because the operation has no
-    /// display name. The other aliases are the names of
-    /// ``AgentsAliases/agentNames``.
+    /// display name. The other aliases are those of the `id` of
+    /// ``AgentsAliases/agent``.
     ///
     /// The schema of the tool has one `id` field with the guide of the first
     /// operation that declares it. Thus this guide names each use of the
     /// field. It is one plain literal, because the `@Operation` macro reads
     /// only a plain literal into the schema.
-    @Guide(description: "For show agent: the id of the agent. For check agent, cancel agent and send agent: the id of the run. With no id, check agent gives each run that you started. For a schedule operation: the id of the scheduled agent.")
-    @OperationParam(aliases: ["name", "agent", "agentName", "agentId", "agentID", "agentType", "subagent", "subagentType"])
+    @Guide(description: "For show agent, add agent, edit agent and remove agent: the id of the agent, the name of its folder. For check agent, cancel agent and send agent: the id of the run. With no id, check agent gives each run that you started. For a schedule operation: the id of the scheduled agent.")
+    @OperationParam(aliases: ["name"])
     var id: String
 }
 
