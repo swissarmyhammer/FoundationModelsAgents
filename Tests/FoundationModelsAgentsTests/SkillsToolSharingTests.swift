@@ -1,7 +1,9 @@
 import Foundation
 @testable import FoundationModelsAgents
 import FoundationModels
-import FoundationModelsSkills
+import FolderWatch
+import FolderWatchTestSupport
+@testable import FoundationModelsSkills
 import Testing
 
 /// Pins the one skills registry of an environment.
@@ -79,15 +81,25 @@ struct SkillsToolSharingTests {
     func oneRegistryReachesEachReader() async throws {
         let root = try Self.makeSkillsRoot(holding: [Self.firstSkill])
         defer { try? root.delete() }
-        let skills = SkillsRegistry(roots: [root.root], mode: .open, watch: true)
-        let reloads = skills.onReload
+        // The test gives each folder event, thus no real watch runs. The given clock never moves, thus the
+        // grouping latency has no effect: it only must be more than zero (the precondition of `FolderWatcher`).
+        let events = GivenFolderEvents()
+        let watcher = FolderWatcher(events: events, groupingLatency: .nanoseconds(1), clock: GivenClock())
+        let skills = SkillsRegistry(roots: [root.root], mode: .open, folderWatcher: watcher)
+        // One value after the rebuild of each batch, also a rebuild that finds the same catalog. Thus each wait
+        // ends, and a missing skill fails the expectations at once.
+        var batches = skills.watchBatchesRead.makeAsyncIterator()
         let environment = try await AgentEnvironment.make(
             profile: try await AgentEnvironmentTests.makeProfile(), skills: skills)
+        // The watch is live when the event of its marker comes.
+        _ = await events.nextMarker()
+        events.give(markerOf: root.root)
+        _ = await batches.next()
 
         try root.write(Self.skillFile(Self.laterSkill), at: Self.path(of: Self.laterSkill))
-        for await metadata in reloads where metadata.contains(where: { $0.id == Self.laterSkill }) {
-            break
-        }
+        events.give(changeAt: root.root.appendingPathComponent(Self.path(of: Self.laterSkill)))
+        _ = await batches.next()
+        await skills.stopWatching()
         let catalogTool = try #require(environment.tools.makeTool(named: Self.skillsToolName))
 
         #expect(try await Self.call(catalogTool, with: Self.listCall).contains(Self.laterSkill))

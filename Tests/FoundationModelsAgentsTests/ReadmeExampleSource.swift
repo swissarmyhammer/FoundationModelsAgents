@@ -95,7 +95,7 @@ enum ReadmeExampleSource {
         // `skills` tool from this one registry, and adds it to its tool catalog.
         // The mode `.open` lets a skill run its scripts. An app in the App Sandbox
         // gives `.sandboxed`.
-        let skills = SkillsRegistry(marketplaces: market, stack: skillStack, mode: .open, watch: true)
+        let skills = SkillsRegistry(marketplaces: market, stack: skillStack, mode: .open)
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: skills, workingDirectory: projectDirectory)
         let runner = AgentRunner(registry: registry, environment: environment)

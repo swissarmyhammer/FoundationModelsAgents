@@ -75,6 +75,9 @@ let testOnlyDependencies: [Target.Dependency] = [
     .product(name: "MarketplaceFixtures", package: "FoundationModelsMarketplaces"),
     // `TelemetryCapture`, the content-safety helper of the telemetry.
     .product(name: "TelemetryTestSupport", package: "FoundationModelsExtras"),
+    // `GivenFolderEvents` and `GivenClock`: the folder events of a test, with no
+    // real watch, for a `SkillsRegistry` that watches its roots.
+    .product(name: "FolderWatchTestSupport", package: "FolderWatch"),
     // `FinishedInMemorySpan`, the type of each span that a capture holds. The
     // tracing tests read the tree of the spans from it.
     .product(name: "InMemoryTracing", package: "swift-distributed-tracing"),
@@ -104,6 +107,8 @@ let package = Package(
         .package(url: "\(swissArmyHammerOrg)FoundationModelsExtras.git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)FoundationModelsMarketplaces.git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)FoundationModelsSkills.git", branch: "main"),
+        // The same URL as the FolderWatch pin of `FoundationModelsSkills`.
+        .package(url: "\(swissArmyHammerOrg)FolderWatch.git", branch: "main"),
         // The same exact pin as the Yams pin of `FoundationModelsExtras`.
         .package(url: "https://github.com/jpsim/Yams.git", exact: "6.2.2"),
         // The same pin as the ULID.swift pin of `FoundationModelsRouter`.
