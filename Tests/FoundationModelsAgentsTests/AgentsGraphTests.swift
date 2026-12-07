@@ -86,12 +86,14 @@ struct AgentsGraphTests {
     /// rewrites the alias `agent(name:)` to `agent(id:)` and the alias
     /// `agentChanges` of the subscription to `changes`.
     ///
-    /// The check reads the first response of the subscription probe. The
-    /// probe resumes after the cursor before one catalog change, thus that
-    /// response comes at once from the buffer of the change log. The check
-    /// waits on the real time, so a subscription that sends nothing fails
-    /// after ``GraphQLEndpointConformance/firstResponseLimit`` and does not
-    /// hang the test.
+    /// The check reads the first response of each subscription. The probe
+    /// resumes after the cursor before one catalog change, and `reload()`
+    /// returns when that change is in the log, thus the response comes from
+    /// the buffer of the change log. The check races each read against a
+    /// wait of ``GraphQLEndpointConformance/firstResponseLimit`` on the clock
+    /// that the test gives. The test gives a `ManualRunClock` that it never
+    /// advances, thus that wait never ends, and the result does not depend
+    /// on the real time.
     @Test func theEndpointConforms() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
         defer { try? layer.delete() }
@@ -101,7 +103,7 @@ struct AgentsGraphTests {
 
         let problems = await GraphQLEndpointConformance.problems(
             of: fixture.graph, scope: .sessionFolder, probes: [Self.agentNameProbe, changesProbe],
-            codes: AgentsGraphError.codes, clock: ContinuousRunClock())
+            codes: AgentsGraphError.codes, clock: ManualRunClock())
 
         #expect(problems == [])
         #expect(fixture.graph.name == "agents")
