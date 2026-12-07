@@ -428,4 +428,7 @@ At ``ScheduleRunner/start()``, the runner reads the records of the last
 process. A firing that was due while the process was down fires one time at
 the start, also after several missed firings, and the missed count counts
 the other firings of the gap. The run of a firing does not outlive its
-process, thus the start clears the live run of each record.
+process, thus the start clears the live run of each record. The last result
+of that schedule then says that the result of the run was not recorded;
+``ScheduleRunner/stop()`` writes the same text for each run that works at the
+stop.

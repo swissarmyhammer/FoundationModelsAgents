@@ -172,7 +172,9 @@ public actor ScheduleRunner {
     /// Makes the pass of each reload that came before the call, then stops
     /// the follow of the reloads and the timer, and waits for the step that
     /// works now. The records stay in the store for the next process. A run
-    /// that works goes on, and its result is not recorded. ``changes``
+    /// that works goes on, and its result is not recorded: the last result
+    /// of its schedule says so, and the next start clears its live run.
+    /// ``changes``
     /// finishes after the changes of those passes.
     public func stop() async {
         guard phase != .stopped else { return }
@@ -184,7 +186,7 @@ public actor ScheduleRunner {
             watcher.cancel()
         }
         runWatchers.removeAll()
-        await lastStep?.value
+        await step { runner in await runner.markUnrecordedRuns() }
         broadcaster.finishAll()
     }
 
@@ -255,12 +257,33 @@ public actor ScheduleRunner {
     }
 
     /// Clears the live run of each record: the run did not outlive the last
-    /// process.
+    /// process. Its last result tells that the result of the run was not
+    /// recorded, also when the last process ended with no ``stop()``.
     private func endLiveRuns() async {
         for var record in records.values where record.liveRunID != nil {
             record.liveRunID = nil
+            record.lastResult = Self.unrecordedResult(firing: record.runCount)
             await save(record)
         }
+    }
+
+    /// Gives the last result of each schedule whose run works at the stop:
+    /// the result of that run is not recorded. The live run stays in the
+    /// record until the next start.
+    private func markUnrecordedRuns() async {
+        for var record in records.values where record.liveRunID != nil {
+            record.lastResult = Self.unrecordedResult(firing: record.runCount)
+            await save(record)
+        }
+    }
+
+    /// Gives the last result of a firing whose run worked when its process
+    /// stopped.
+    ///
+    /// - Parameter number: The number of the firing.
+    /// - Returns: The text, as a person reads it.
+    static func unrecordedResult(firing number: Int) -> String {
+        "No result: the process stopped while the run of firing \(number) worked, thus its result was not recorded."
     }
 
     /// Reads the catalog, marks the pause and the resume of each schedule,

@@ -66,6 +66,15 @@ struct ScheduleRunnerTests {
             try await registry.reload()
         }
 
+        /// Makes a new scheduler over the same registry, store and clock: the
+        /// scheduler of the next process. It is not started.
+        ///
+        /// - Returns: The scheduler.
+        func restarted() -> ScheduleRunner {
+            ScheduleRunner(
+                registry: registry, machine: ScheduleRunnerTests.machine, store: store, starter: starter, clock: clock)
+        }
+
         /// Stops the scheduler, ends each run, and removes the layer.
         func tearDown() async {
             await runner.stop()
@@ -132,6 +141,15 @@ struct ScheduleRunnerTests {
         record.runCount = 1
         record.liveRunID = liveRunID
         return record
+    }
+
+    /// Gives the last result of a firing whose run worked when its process
+    /// stopped.
+    ///
+    /// - Parameter number: The number of the firing.
+    /// - Returns: The text.
+    static func unrecorded(firing number: Int) -> String {
+        "No result: the process stopped while the run of firing \(number) worked, thus its result was not recorded."
     }
 
     /// Ends the run of the first firing, and waits for its change.
@@ -336,6 +354,55 @@ struct ScheduleRunnerTests {
         try await setup.runner.start()
 
         #expect(setup.starter.firings.count == 1)
+        await setup.tearDown()
+    }
+
+    @Test("a stop while a run works saves that the result of the run was not recorded")
+    func stopSavesTheMissingResult() async throws {
+        let setup = try await Self.fired()
+
+        await setup.runner.stop()
+
+        #expect(await setup.store.record(of: ScheduleFixture.id)?.lastResult == Self.unrecorded(firing: 1))
+        await setup.tearDown()
+    }
+
+    @Test("the start after a stop while a run worked clears the live run")
+    func startAfterStopClearsTheLiveRun() async throws {
+        let setup = try await Self.fired()
+        await setup.runner.stop()
+
+        let next = setup.restarted()
+
+        try await next.start()
+
+        #expect(await setup.store.record(of: ScheduleFixture.id)?.liveRunID == nil)
+        await next.stop()
+        await setup.tearDown()
+    }
+
+    @Test("the start after a stop while a run worked keeps the reason of the missing result")
+    func startAfterStopKeepsTheReason() async throws {
+        let setup = try await Self.fired()
+        await setup.runner.stop()
+
+        let next = setup.restarted()
+
+        try await next.start()
+
+        #expect(await setup.store.record(of: ScheduleFixture.id)?.lastResult == Self.unrecorded(firing: 1))
+        await next.stop()
+        await setup.tearDown()
+    }
+
+    @Test("a live run of a process that ended with no stop gets the reason of the missing result at the start")
+    func startGivesTheMissingResult() async throws {
+        let record = Self.savedRecord(created: -10, lastFiring: -5, liveRunID: ULID())
+        let setup = try await Self.makeSetup(records: [record])
+
+        try await setup.runner.start()
+
+        #expect(await setup.store.record(of: ScheduleFixture.id)?.lastResult == Self.unrecorded(firing: 1))
         await setup.tearDown()
     }
 
