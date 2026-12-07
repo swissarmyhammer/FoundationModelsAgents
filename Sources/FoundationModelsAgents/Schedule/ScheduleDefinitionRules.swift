@@ -218,7 +218,27 @@ struct ScheduleDefinitionRules {
             return nil
         }
         return AgentScheduleSpec.parseDate(text, timeZone: timeZone)
-            ?? refuse(.skip(.invalidValue, "the 'until' value '\(text)' is not an ISO 8601 date and time"))
+            ?? refuse(
+                .skip(
+                    .invalidValue,
+                    "the 'until' value '\(text)' is not an ISO 8601 date and time" + Self.untilExample(for: text)))
+    }
+
+    /// The time of day that the example of a date with no time adds: the
+    /// start of the day in UTC.
+    private static let startOfDayUTC = "T00:00:00Z"
+
+    /// Gives a correct example of a date and time of the same day, for an
+    /// `until` value that is a date with no time, for example `2027-01-01`.
+    ///
+    /// - Parameter text: The `until` value.
+    /// - Returns: The text after the message, or an empty text when the
+    ///   value is not a date with no time.
+    private static func untilExample(for text: String) -> String {
+        guard text.wholeMatch(of: #/\d{4}-\d{2}-\d{2}/#) != nil else {
+            return ""
+        }
+        return "; a date needs a time, for example '\(text)\(startOfDayUTC)'"
     }
 
     /// The `count` rule: the value must be 1 or more.
