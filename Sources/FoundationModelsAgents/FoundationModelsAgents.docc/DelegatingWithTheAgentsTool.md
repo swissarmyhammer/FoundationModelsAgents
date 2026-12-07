@@ -143,7 +143,7 @@ FoundationModelsMetadataRegistry owns the search and the query syntax: see
   `skills` are lists.
 - `name`, the name to show, `layer`, and `enabled`.
 - `tags`: the key `tags`, and the key `tags` in the map `metadata`. Each one is a
-  list or a comma-separated text.
+  list, or a text that is one tag.
 - `created` and `updated`: the dates of the file when the frontmatter has none.
 - The cross reference to the marketplace of the agent.
 

@@ -39,7 +39,8 @@ extension AgentFrontmatter {
     }
 
     /// The tags of the agent: those of the key `tags`, then those of `tags` in
-    /// the map `metadata`. Each one is a list or a comma-separated text.
+    /// the map `metadata`. Each one is a list, or a text that is one
+    /// tag.
     var tags: [String] {
         var sources = [unknownFields[SearchMetadata.Key.tags]]
         if case .dictionary(let metadata)? = unknownFields[SearchMetadata.metadataKey] {
@@ -47,7 +48,7 @@ extension AgentFrontmatter {
         }
         return sources.flatMap { source -> [String] in
             switch source {
-            case .string(let text): AgentFrontmatterReader.entries(inCommaSeparated: text)
+            case .string(let tag): [tag]
             case .array(let elements): elements.compactMap { if case .string(let tag) = $0 { tag } else { nil } }
             default: []
             }

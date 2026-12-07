@@ -31,9 +31,9 @@ struct SearchAgentsTests {
     /// The agents of the layer: the frontmatter lines after `name`, by id.
     private static let agents = [
         "alpha": "description: Reviews the login code.\ntags: [security, review]\nmodel: flash\ntools: Read, Grep\ncreated: 2026-01-10\nupdated: 2026-02-10",
-        "beta": "description: Writes the login tests.\ntags: [testing]\nmodel: standard\ncreated: 2026-03-10\nupdated: 2026-04-10",
-        "gamma": "description: Code for the login screen.\nmetadata:\n  author: me\n  tags: screen, login-ui\nupdated: 2026-06-10",
-        "delta": "description: Reviews old login code.\nenabled: false\nupdated: 2026-05-10"
+        "beta": "description: Writes the login tests.\ntags: testing\nmodel: standard\ncreated: 2026-03-10\nupdated: 2026-04-10",
+        "gamma": "description: Code for the login screen.\nmetadata:\n  author: me\n  tags: [screen, login-ui]\nupdated: 2026-06-10",
+        "delta": "description: Reviews old login code.\ntags: old, unused\nenabled: false\nupdated: 2026-05-10"
     ]
 
     /// Each query with the ids that it gives, as a set.
@@ -44,6 +44,8 @@ struct SearchAgentsTests {
         ("#security || #testing", ["alpha", "beta"]),
         ("#screen", ["gamma"]),
         ("tags:login-ui", ["gamma"]),
+        ("#unused", []),
+        ("tags:\"old, unused\"", ["delta"]),
         ("model:flash", ["alpha"]),
         ("tools:Grep", ["alpha"]),
         ("metadata.author:me", ["gamma"]),
