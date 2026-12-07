@@ -33,6 +33,10 @@ import Logging
 /// One timer waits for the earliest next firing, on the clock seam
 /// (``AgentScheduleClock``), and at most ``maximumWait`` at a time.
 ///
+/// The runner writes one log record for each start, failed start, skip, miss
+/// and end, with the schedule id, the firing number and the reason. No record
+/// holds the prompt of a schedule or the result of a run.
+///
 /// ``changes`` gives the ids of the schedules whose state changed, for each
 /// pass and each end of a run. The `schedules` endpoint of a later card
 /// appends each change to its change log.
@@ -78,7 +82,7 @@ public actor ScheduleRunner {
     /// The publisher of ``changes``.
     private let broadcaster = AsyncBroadcaster<ChangedIDs>()
 
-    /// The logger of the failures of the store.
+    /// The logger of the firings, the ends and the failures of the store.
     private let logger = Logger(label: AgentsTelemetry.logLabel)
 
     /// Where the runner is in its life.
@@ -342,18 +346,38 @@ public actor ScheduleRunner {
         guard var record = records[definition.id] else { return }
         let state = ScheduleState(definition: definition, record: record)
         guard state.state == .active, let due = state.nextFiring, due <= now else { return }
-        record.missedCount += definition.schedule.firingCount(
+        let missed = definition.schedule.firingCount(
             after: due, through: min(now, definition.until ?? now), anchor: record.created,
             timeZone: definition.timeZone)
+        record.missedCount += missed
         record.lastFiring = now
-        guard record.liveRunID == nil else {
+        let isSkipped = record.liveRunID != nil
+        let number = isSkipped ? record.runCount : record.runCount + 1
+        if missed > 0 {
+            log(
+                AgentsTelemetry.LogMessage.scheduleMissed, id: record.id, firing: number,
+                reason: Self.missedReason(missed))
+        }
+        guard !isSkipped else {
             record.skippedCount += 1
+            log(
+                AgentsTelemetry.LogMessage.scheduleSkipped, id: record.id, firing: number,
+                reason: "the run of firing \(number) still works")
             await save(record)
             return
         }
-        record.runCount += 1
+        record.runCount = number
         await save(record)
-        await startRun(of: definition, firing: record.runCount)
+        await startRun(of: definition, firing: number)
+    }
+
+    /// Gives the reason of the record of missed firings.
+    ///
+    /// - Parameter count: The count of the missed firings.
+    /// - Returns: The text. It names a count only.
+    private static func missedReason(_ count: Int) -> String {
+        let firings = count == 1 ? "1 firing was" : "\(count) firings were"
+        return "\(firings) missed while the process was down or the computer slept"
     }
 
     /// Starts the run of one firing through the seam of the host, and
@@ -368,9 +392,15 @@ public actor ScheduleRunner {
         switch start {
         case .started(let run):
             record.liveRunID = run.id
+            log(
+                AgentsTelemetry.LogMessage.scheduleFired, id: record.id, firing: number,
+                metadata: [AgentsTelemetry.LogMetadataKey.runID: .string(run.id.description)])
             watch(run, of: definition.id)
         case .failed(let reason):
             record.lastResult = reason
+            log(
+                AgentsTelemetry.LogMessage.scheduleStartFailed, id: record.id, firing: number,
+                metadata: [AgentsTelemetry.LogMetadataKey.scheduleFailure: .string(reason)])
         }
         await save(record)
     }
@@ -432,9 +462,39 @@ public actor ScheduleRunner {
         let added = current.keys.filter { published[$0] == nil }
         let changed = current.filter { id, state in published[id].map { $0 != state } ?? false }.keys
         let removed = published.keys.filter { current[$0] == nil }
+        for state in current.values where state.state == .ended && published[state.id]?.state != .ended {
+            log(
+                AgentsTelemetry.LogMessage.scheduleEnded, id: state.id, firing: state.runCount,
+                reason: state.endReason)
+        }
         published = current
         guard !(added.isEmpty && changed.isEmpty && removed.isEmpty) else { return }
         broadcaster.publish(ChangedIDs(added: added.sorted(), changed: changed.sorted(), removed: removed.sorted()))
+    }
+
+    // MARK: - Telemetry
+
+    /// Writes one record of a schedule. A record names the schedule, the
+    /// firing and the reason: never the prompt of the schedule, and never
+    /// the result of a run.
+    ///
+    /// - Parameters:
+    ///   - message: The message.
+    ///   - id: The id of the schedule.
+    ///   - number: The number of the firing.
+    ///   - reason: The reason that the package writes, or `nil`.
+    ///   - metadata: More values of the record: ids and the reason of a
+    ///     failed start.
+    private func log(
+        _ message: String, id: String, firing number: Int, reason: String? = nil, metadata: Logger.Metadata = [:]
+    ) {
+        var values = metadata
+        values[AgentsTelemetry.LogMetadataKey.scheduleID] = .string(id)
+        values[AgentsTelemetry.LogMetadataKey.scheduleFiring] = .stringConvertible(number)
+        if let reason {
+            values[AgentsTelemetry.LogMetadataKey.scheduleReason] = .string(reason)
+        }
+        logger.info("\(message)", metadata: values)
     }
 
     // MARK: - Timer

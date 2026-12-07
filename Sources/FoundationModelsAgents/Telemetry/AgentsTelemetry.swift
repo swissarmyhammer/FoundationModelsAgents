@@ -152,6 +152,11 @@ enum AgentsTelemetry {
         /// an agent or a limit, not content.
         static let scheduleFailure = prefix + "schedule.failure"
 
+        /// Why the scheduler of the schedules skipped a firing, missed
+        /// firings, or ended a schedule. The package writes the text: it
+        /// names a firing, a count or a time, never a prompt or a result.
+        static let scheduleReason = prefix + "schedule.reason"
+
         /// The id of the run that started this run. The value is an id, not
         /// content.
         static let parentRunID = AttributeKey.parentRunID
@@ -215,6 +220,18 @@ enum AgentsTelemetry {
         /// The message of the record of a scheduled agent that a call or the
         /// close of its session ended.
         static let scheduleCancelled = prefix + "schedule cancelled"
+
+        /// The message of the record of a firing of a schedule that could not start its run. The
+        /// reason that the host gave is in the metadata.
+        static let scheduleStartFailed = prefix + "schedule start failed"
+
+        /// The message of the record of the firings of a schedule that were missed while the
+        /// process was down or the computer slept. The firing that runs for them has its own record.
+        static let scheduleMissed = prefix + "schedule missed"
+
+        /// The message of the record of a schedule that ended: its count, its until time, or its
+        /// one time.
+        static let scheduleEnded = prefix + "schedule ended"
 
         /// The message of the record that the scheduler of the schedules writes when the store of
         /// the host cannot save the record of a schedule. The scheduler goes on, and the next save

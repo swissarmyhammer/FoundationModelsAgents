@@ -412,6 +412,9 @@ try await runner.start()
   of the system clock is seen.
 - ``ScheduleRunner/changes`` gives the ids of the schedules whose state
   changed, for each pass and each end of a run.
+- The runner writes one log record for each start, failed start, skip, miss
+  and end of a schedule, with the schedule id, the firing number and the
+  reason. No record holds the prompt of a schedule or the result of a run.
 
 The state of a schedule on this machine is a record of what occurred, not a
 cache. The host stores one ``ScheduleRecord`` for each schedule of this
