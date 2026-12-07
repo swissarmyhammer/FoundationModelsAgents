@@ -83,7 +83,7 @@ struct ScheduleWriterTests {
 
         _ = try stack.writer.add(id: Self.id, fields: fields, now: Self.now)
 
-        #expect(try stack.user.text(at: ScheduleFixture.documentPath()).contains("schedule: \"every 1 hour\"\n"))
+        #expect(try stack.user.text(at: ScheduleFixture.documentPath()).contains("schedule: every 1 hour\n"))
     }
 
     @Test("add writes until with the offset of the time zone, and the reader reads the same time")
@@ -200,7 +200,41 @@ struct ScheduleWriterTests {
 
         #expect(
             try stack.user.text(at: ScheduleFixture.documentPath())
-                == Self.commentedText.replacingOccurrences(of: "title: Old title", with: "title: \"New title\""))
+                == Self.commentedText.replacingOccurrences(of: "title: Old title", with: "title: New title"))
+    }
+
+    @Test("an edit of a frontmatter in the flow form is refused with a corrective, and changes no file")
+    func editOfFlowMappingIsRefused() throws {
+        let text = "---\n{schedule: \"\(ScheduleFixture.cron)\", title: Old}\n---\n\(ScheduleFixture.prompt)"
+        let stack = try ScheduleWriterStack.make(user: [ScheduleFixture.documentPath(): text])
+        defer { stack.delete() }
+
+        let error = try stack.expectNoChange {
+            try stack.writer.edit(id: Self.id, fields: ScheduleFileFields(title: "New title"), now: Self.now)
+        }
+
+        #expect(
+            error?.message
+                == "The frontmatter of the SCHEDULE.md of '\(Self.id)' cannot change line by line, thus no file "
+                + "changed: it is one flow mapping, such as '{a: 1}', thus its keys have no lines of their own. "
+                + "Write each key on a line of its own. Correct the file, then try again.")
+    }
+
+    @Test("an edit of a frontmatter that reads only with a value in quotes is refused with a corrective that names the line")
+    func editOfColonRetryTextIsRefused() throws {
+        let text = ScheduleFixture.text([ScheduleFixture.scheduleLine, "title: Report: daily"])
+        let stack = try ScheduleWriterStack.make(user: [ScheduleFixture.documentPath(): text])
+        defer { stack.delete() }
+
+        let error = try stack.expectNoChange {
+            try stack.writer.edit(id: Self.id, fields: ScheduleFileFields(machine: "studio"), now: Self.now)
+        }
+
+        #expect(
+            error?.message
+                == "The frontmatter of the SCHEDULE.md of '\(Self.id)' cannot change line by line, thus no file "
+                + "changed: the line 'title: Report: daily' reads as YAML only with its value in double quotes. "
+                + "Write it as 'title: \"Report: daily\"'. Correct the file, then try again.")
     }
 
     @Test("each write changes only the file of that schedule, in the target layer")

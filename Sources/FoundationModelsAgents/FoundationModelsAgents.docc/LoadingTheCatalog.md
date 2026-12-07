@@ -361,11 +361,21 @@ Each other write goes to the layer that the call names, or else to the layer
 of the highest precedence that holds the schedule. The caller gives the id
 of a new schedule, as for `add agent`.
 
-An edit changes only the lines of each changed key. The other keys, their
-order, and the comments of the file stay; a comment at the end of a changed
-key line also stays. The schedule reader then reads the new file: a write
-that gives the file a new diagnostic is refused, except the off advisory of
-a disable.
+An edit changes only the lines of each changed key, with the one line edit
+of Extras (`FrontmatterLineEdit`). Each other byte of the file stays: the
+other keys, their order, the comments, and the form of each other value; a
+comment at the end of a changed key line also stays. A text is written
+plain when YAML reads the plain form back as the same text, and else in
+double quotes. A new `tags` list is written in the block form, and a `tags`
+list of the file keeps its form. The edit never writes the frontmatter
+again from its parsed form, because that loses each comment. Thus a
+frontmatter that the edit cannot change by its lines is refused, and no
+file changes: a frontmatter in the flow form, such as `{a: 1}`, and a
+frontmatter that the reader reads only after its colon retry. The
+corrective tells what to correct, and names each line that must have its
+value in double quotes. The schedule reader then reads the new file: a
+write that gives the file a new diagnostic is refused, except the off
+advisory of a disable.
 
 The writer has no clock: each write that checks a time takes the current
 time as a parameter. A `schedule` is written in its normalized form, and a

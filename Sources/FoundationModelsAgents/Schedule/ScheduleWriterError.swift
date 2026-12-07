@@ -24,9 +24,10 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     /// text cannot be read yet.
     case notLocal(String)
 
-    /// The frontmatter of the `SCHEDULE.md` is absent or is not a YAML
-    /// mapping, thus a key of it cannot change.
-    case unreadableFrontmatter(String)
+    /// The line edit of the frontmatter of the `SCHEDULE.md` refused the
+    /// change (`FrontmatterLineEdit`), thus no key changes. `reason` tells
+    /// what a person must correct in the file (`FrontmatterEditRefusal`).
+    case uneditableFrontmatter(id: String, reason: String)
 
     /// The write gives the `SCHEDULE.md` new findings of the schedule rules.
     /// `findings` holds the text of each one.
@@ -85,9 +86,9 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
         case .notLocal(let id):
             "The file of the schedule '\(id)' is not local yet: the sync engine has not downloaded it. "
                 + "Try again when the file is local."
-        case .unreadableFrontmatter(let id):
-            "The frontmatter of the SCHEDULE.md of '\(id)' is absent or is not a YAML mapping, thus a key cannot "
-                + "change. Correct the file, or remove the schedule and add it again."
+        case .uneditableFrontmatter(let id, let reason):
+            "The frontmatter of the SCHEDULE.md of '\(id)' cannot change line by line, thus no file changed: "
+                + "\(reason) Correct the file, then try again."
         case .invalidFile(let id, let findings):
             "The schedule '\(id)' is not valid: \(findings.joined(separator: "; "))."
         case .refusedSchedule(let value, let reason):

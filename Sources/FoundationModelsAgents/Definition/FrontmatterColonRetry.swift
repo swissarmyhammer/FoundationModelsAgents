@@ -14,14 +14,32 @@ import Foundation
 /// that continues on more lines keeps its other lines, thus the retried text
 /// does not parse, and the decode fails.
 enum FrontmatterColonRetry {
-    /// The text that the retry changes, and the keys that it put in quotes.
+    /// One line whose value the retry put in quotes.
+    struct QuotedLine: Sendable, Equatable {
+        /// The key of the line.
+        let key: String
+
+        /// The line as the file writes it, with no line end.
+        let written: String
+
+        /// The line with its value in double quotes, with no line end.
+        let quoted: String
+    }
+
+    /// The text that the retry changes, and the lines that it put in quotes.
     struct Retry: Sendable, Equatable {
         /// The frontmatter text with the values in quotes.
         let text: String
 
+        /// The lines whose value the retry put in quotes, in the order of
+        /// the keys that the caller named.
+        let lines: [QuotedLine]
+
         /// The keys whose value the retry put in quotes, in the order of the
         /// keys that the caller named.
-        let quotedKeys: [String]
+        var quotedKeys: [String] {
+            lines.map(\.key)
+        }
     }
 
     /// The character after a key at the start of a line.
@@ -82,9 +100,9 @@ enum FrontmatterColonRetry {
         guard !quotedLines.isEmpty else {
             return nil
         }
-        let newLineByIndex = Dictionary(quotedLines.map { ($0.index, $0.line) }) { first, _ in first }
+        let newLineByIndex = Dictionary(quotedLines.map { ($0.index, $0.newLine) }) { first, _ in first }
         let rewritten = lines.indices.map { index in newLineByIndex[index] ?? lines[index] }
-        return Retry(text: rewritten.joined(separator: "\n"), quotedKeys: quotedLines.map(\.key))
+        return Retry(text: rewritten.joined(separator: "\n"), lines: quotedLines.map(\.line))
     }
 
     /// Gives the first top-level line of `key` with its value in double
@@ -93,10 +111,12 @@ enum FrontmatterColonRetry {
     /// - Parameters:
     ///   - key: The key.
     ///   - lines: The lines of the frontmatter.
-    /// - Returns: The key, the index of its line and the new line, or `nil`
-    ///   when the key has no top-level line, or its value is empty or
-    ///   already in quotes.
-    private static func quotedLine(of key: String, in lines: [String]) -> (key: String, index: Int, line: String)? {
+    /// - Returns: The index of the line, the new line with the line end of
+    ///   the old line, and the two forms of the line. `nil` when the key has
+    ///   no top-level line, or its value is empty or already in quotes.
+    private static func quotedLine(
+        of key: String, in lines: [String]
+    ) -> (index: Int, newLine: String, line: QuotedLine)? {
         let linePrefix = key + keySeparator
         guard let index = lines.firstIndex(where: { $0.hasPrefix(linePrefix) }) else {
             return nil
@@ -111,7 +131,9 @@ enum FrontmatterColonRetry {
         let escaped = value
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
-        return (key, index, "\(linePrefix) \"\(escaped)\"" + (hasCarriageReturn ? carriageReturn : ""))
+        let quoted = "\(linePrefix) \"\(escaped)\""
+        let newLine = quoted + (hasCarriageReturn ? carriageReturn : "")
+        return (index, newLine, QuotedLine(key: key, written: content, quoted: quoted))
     }
 
     /// Reports whether `value` starts and ends with the same quote mark.

@@ -73,7 +73,9 @@ struct ScheduleWriter: Sendable {
         }
         let zone = ScheduleFieldChanges.timeZone(of: [fields.timeZone])
         let changes = try ScheduleFieldChanges.changes(of: fields, timeZone: zone, now: now, current: nil)
-        let text = try Self.emitted { () throws in try ScheduleFileText.make(changes, prompt: fields.prompt ?? "") }
+        let text = try Self.edited(id: id, text: "") { () throws(FrontmatterEditError) in
+            try ScheduleFileText.make(changes, prompt: fields.prompt ?? "")
+        }
         try Self.checkFindings(of: ScheduleFileRead(text: text, layer: layer), id: id, replacing: nil)
         let url = target.root.appending(path: ScheduleLayerScan.documentPath(of: id), directoryHint: .notDirectory)
         try FileCoordination.write(text, to: url, failingWith: ScheduleWriterError.self)
@@ -99,7 +101,7 @@ struct ScheduleWriter: Sendable {
     ///   to change. The call then writes no file.
     /// - Throws: `invalidID`, `layerUnavailable`, `notFound`, `notLocal`,
     ///   `cannotRemove`, `refusedSchedule`, `untilNotLater`,
-    ///   `unreadableFrontmatter`, `invalidFile`, `ended`,
+    ///   `uneditableFrontmatter`, `invalidFile`, `ended`,
     ///   `coordinationFailed` or `writeFailed`.
     func edit(
         id: String, fields: ScheduleFileFields, removing keys: Set<String> = [], layer: AgentWriteLayer? = nil,
@@ -161,14 +163,14 @@ struct ScheduleWriter: Sendable {
     /// - Returns: The URL of the file, or an empty list when the schedule is
     ///   off. The call then writes no file.
     /// - Throws: `invalidID`, `layerUnavailable`, `notFound`, `notLocal`,
-    ///   `unreadableFrontmatter`, `invalidFile`, `coordinationFailed` or
+    ///   `uneditableFrontmatter`, `invalidFile`, `coordinationFailed` or
     ///   `writeFailed`.
     func disable(id: String, layer: AgentWriteLayer? = nil) throws(ScheduleWriterError) -> [URL] {
         try change(id, in: layer, checkingEndAt: nil) { current in
             guard current.read.frontmatter?.enablement != .disabled else {
                 return ([], nil)
             }
-            return ([ScheduleKeyChange(key: Self.enabledKey, value: ScheduleFieldChanges.flag(false))], nil)
+            return ([ScheduleKeyChange(key: Self.enabledKey, value: .boolean(false))], nil)
         }
     }
 
@@ -258,9 +260,8 @@ struct ScheduleWriter: Sendable {
             try Self.checkEnd(of: current.read, id: id, at: now)
             return []
         }
-        let changed = try Self.emitted { () throws in try ScheduleFileText.changed(current.text, with: changes, prompt: prompt) }
-        guard let text = changed else {
-            throw .unreadableFrontmatter(id)
+        let text = try Self.edited(id: id, text: current.text) { () throws(FrontmatterEditError) in
+            try ScheduleFileText.changed(current.text, with: changes, prompt: prompt)
         }
         let read = ScheduleFileRead(text: text, layer: current.read.layer)
         try Self.checkFindings(of: read, id: id, replacing: current.read)
@@ -410,21 +411,28 @@ struct ScheduleWriter: Sendable {
     /// - Parameter tags: The new tags.
     /// - Returns: The change.
     private static func tagsChange(_ tags: [String]) -> ScheduleKeyChange {
-        ScheduleKeyChange(key: tagsKey, value: tags.isEmpty ? nil : ScheduleFieldChanges.list(tags))
+        ScheduleKeyChange(key: tagsKey, value: tags.isEmpty ? nil : .list(tags))
     }
 
-    // MARK: - The YAML emitter
+    // MARK: - The line edit
 
-    /// Runs a text build of `ScheduleFileText`.
+    /// Runs a line edit of `ScheduleFileText`, and gives its refusal as the
+    /// corrective of the writer.
     ///
-    /// - Parameter build: The build.
-    /// - Returns: What the build gave.
-    /// - Throws: `writeFailed` when the YAML emitter fails.
-    private static func emitted<Value>(_ build: () throws -> Value) throws(ScheduleWriterError) -> Value {
+    /// - Parameters:
+    ///   - id: The id of the schedule.
+    ///   - text: The full text of the file that the edit changes, or an
+    ///     empty text for a new file.
+    ///   - edit: The edit.
+    /// - Returns: The new text.
+    /// - Throws: `uneditableFrontmatter` with the reason of the refusal.
+    private static func edited(
+        id: String, text: String, _ edit: () throws(FrontmatterEditError) -> String
+    ) throws(ScheduleWriterError) -> String {
         do {
-            return try build()
+            return try edit()
         } catch {
-            throw .writeFailed(String(describing: error))
+            throw .uneditableFrontmatter(id: id, reason: ScheduleFileText.refusal(of: error, in: text))
         }
     }
 }

@@ -1,12 +1,13 @@
 import Foundation
 import FoundationModelsExtras
-import Yams
 
 /// Turns the fields of a write of `ScheduleWriter` into the key changes of
 /// `ScheduleFileText`.
 ///
-/// Each text is written in double quotes, thus each text reads back as the
-/// same string. `schedule` is written in its normalized form, and `until`
+/// Each text is written plain when YAML reads the plain form back as the
+/// same text, and else in double quotes (`FrontmatterValue.scalar`). A new
+/// `tags` list is written in the block form, and a `tags` list of the file
+/// keeps its form. `schedule` is written in its normalized form, and `until`
 /// with the offset of the time zone of the schedule. A value that the
 /// schedule rules refuse is written as it is: the read of the new file then
 /// gives the finding.
@@ -40,7 +41,7 @@ enum ScheduleFieldChanges {
     static func changes(
         of fields: ScheduleFileFields, timeZone: TimeZone, now: Date, current: ScheduleFileRead?
     ) throws(ScheduleWriterError) -> [ScheduleKeyChange] {
-        var values: [String: Node] = [:]
+        var values: [String: FrontmatterValue] = [:]
         for (key, value) in textKeys {
             if let given = fields[keyPath: value] {
                 values[key] = text(given)
@@ -52,10 +53,10 @@ enum ScheduleFieldChanges {
         if let until = fields.until {
             values[untilKey] = text(try normalized(until: until, in: timeZone, at: now))
         }
-        values["count"] = fields.count.map { Node(String($0), Tag(.int)) }
-        values["tags"] = fields.tags.map(list)
+        values["count"] = fields.count.map(FrontmatterValue.integer)
+        values["tags"] = fields.tags.map(FrontmatterValue.list)
         if let enabled = fields.enabled, current?.frontmatter?.enablement != (enabled ? .enabled : .disabled) {
-            values[FrontmatterEnablement.key] = flag(enabled)
+            values[FrontmatterEnablement.key] = .boolean(enabled)
         }
         return keyOrder.compactMap { key in values[key].map { ScheduleKeyChange(key: key, value: $0) } }
     }
@@ -92,28 +93,12 @@ enum ScheduleFieldChanges {
             .first ?? .current
     }
 
-    /// A text value: a scalar in double quotes.
+    /// A text value of one line.
     ///
     /// - Parameter value: The text.
-    /// - Returns: The node.
-    static func text(_ value: String) -> Node {
-        Node(value, Tag(.str), .doubleQuoted)
-    }
-
-    /// A `true` or `false` value.
-    ///
-    /// - Parameter value: The flag.
-    /// - Returns: The node.
-    static func flag(_ value: Bool) -> Node {
-        Node(value ? "true" : "false", Tag(.bool))
-    }
-
-    /// A list of text in the flow style, for example `["a", "b"]`.
-    ///
-    /// - Parameter values: The texts.
-    /// - Returns: The node.
-    static func list(_ values: [String]) -> Node {
-        .sequence(Node.Sequence(values.map(text), Tag(.seq), .flow))
+    /// - Returns: The value.
+    private static func text(_ value: String) -> FrontmatterValue {
+        .scalar(value)
     }
 
     /// Gives the text that a new `schedule` value is written as.
