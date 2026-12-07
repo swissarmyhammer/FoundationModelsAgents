@@ -36,8 +36,57 @@ comments:
   id: 01m996tp86xk3wevqw26ecdw7x
   text: 'ACPAgent''s restore path of a fork (wip/step-3): AgentSessionLauncher.restoreSession(id:) (Agent/AgentSessionLauncher.swift:62) → RoutedACPAgent.restoreSessionForDirectory(id:) (:125) → restoreColdRoot(...) (:137; "no client replays the session, so no restored run waits for a re-drive") → restoreNestedSessions(of:composition:) (Agent/SessionResumeNested.swift:44) → `runner.restoreInterrupted(of: rootId, caller: nil, directory: sessionDirectory)` (:49) with rootId = the fork''s ULID, caller nil, no claiming; then registerRestoredRun, restoreOpenCalls(of: report), restoreScheduledAgents(of:runner:workSite:sessionId:). The gate test must make the same calls: Router fork of the root, chain on the fork, cut, then restoreInterrupted(of: forkID, caller: nil, directory:) on a second runner, then the open-call restore (read ACPAgent restoreOpenCalls to see whether it resumes the runs).'
   timestamp: 2026-12-07T21:33:47.654209+00:00
-position_column: todo
-position_ordinal: '9280'
+- actor: claude-code
+  id: 01m998ebjt27rk86yqy8hjk6w6
+  text: |-
+    2026-12-07, new read of the ACPAgent dump s3full3.hang.txt (task tree at line 2087+): the task of the open test is NOT in the test body. The test body returned; the wait is in the ClosesHarnesses trait: `HarnessRegistry.closeAll()` → `AgentClientHarness.close()` → `RoutedACPAgent.waitForTeardown(of:)` (Task 18133, near line 2228). That close is of a harness that the test did not close itself: the FIRST (killed) agent of the recording (the test closes only the second fixture). waitForTeardown awaits the teardown task of `bind(connection:)`, which awaits `AgentSideConnection.closed`; `closed` waits for each inbound handler to end, so the open `session/prompt` handler on the FORK in the first agent (its `agents` call waits inline on the ManualRunClock) does not end after the close of the connection.
+    The 76 tasks stuck in the resultMail closure of restoreChild are all `startDriver` drivers (resumed runs). The launcher path of this test calls no resumeAll (restoreSessionForDirectory holds and releases the work, it never re-drives), and a held run that a close cancels concludes in `cancelHeldStart`, not in `startDriver` (0 cancelHeldStart frames in the dump). So those 76 drivers come from OTHER tests of the same process (a leak of re-driven runs, a separate matter), not from this test. Next: the gate test in Agents (fork chain, restoreInterrupted(of: forkID, caller: nil)), both the re-drive end and the ACPAgent close path (cancelRuns(caller: fork) then stop()).
+  timestamp: 2026-12-07T22:02:00.666364+00:00
+- actor: claude-code
+  id: 01m998g0591bdpvrhd90dpmp76
+  text: '2026-12-07, the dump s3full3.hang.txt, one step deeper: only ONE read loop waits in `Connection.waitForLiveInboundTasks()` (Task 277845, flags cancelled, near line 537140). The inbound task that it waits for is the work that a request handler deferred until after its response, and that work is not cancelled by `close()`: Task 278065 (and the same shape in Task 283177): `closure #2 in closure #1 in Connection.dispatchRequest` → `ResponseHooks.runAll(responseSucceeded:)` → `RoutedACPAgent.endTelemetryAfterPrompt(span:measurement:owner:connection:)` → `PromptStateOwner.waitForPromptEnd()` (a checked continuation; the task is not cancelled). So the chain of the hang is: the post-response hook of a `session/prompt` waits for the end of its prompt, the prompt never ends, so `AgentSideConnection.closed` never fires, so the teardown task of `bind(connection:)` never ends, so `waitForTeardown(of:)` in `AgentClientHarness.close()` (ClosesHarnesses trait, after the test body) waits for ever. No Agents frame is on this chain. To check in ACPAgent: which prompt is it (first agent, prompt on the FORK, killed with ManualRunClock), and why its PromptStateOwner gets no end in the fork case while it gets one in the non-fork case.'
+  timestamp: 2026-12-07T22:02:54.505416+00:00
+- actor: claude-code
+  id: 01m998rdwxxdj8cw2gfxtzan3h
+  text: '2026-12-07, lead from Router (via coordinator): Router 6fc7f396 had a defect, fixed in da6a96f0: a direct folder of a recording root named by a ULID counted as a root session also with NO index.md, so the lookup of a recorded fork by its id (listedEntry(of:) → summary(of:)) gave nil when a host folder had the fork''s id; ACPAgent keeps such a folder for a fork. Gate test: add a host folder named by the fork''s id with no index.md; run with the current Router (expected red) and Router da6a96f0 (expected green). Second question for Agents: a restore of an id that the directory does not find must FAIL with a named error, never wait; if it waits, that is a second defect (end + test).'
+  timestamp: 2026-12-07T22:07:30.717882+00:00
+- actor: claude-code
+  id: 01m9997thcjxyw10akt0qdw06f
+  text: |-
+    2026-12-07, the gate tests in Agents (RestoreEndToEndTests, new `forkingRoot` option of cutChain: the root answers once, `router.sessionDirectory.fork(SessionForkRequest(... .lastCompletedTurn ...))`, the chain starts on the fork; the recording root of the second life is the folder that holds the folder of the SOURCE, because a fork records inside the folder of its source — a first try with the folder of the fork as the root found no children, a fault of the test):
+    - `forkRestoreFinishesTheChain` (restoreInterrupted(of: forkID, caller: nil) + resumeAll + leaf finishes): GREEN on the Agents pin Router 70db1e65.
+    - `forkRestoreThenCloseEndsEveryRun` (the ACPAgent launcher path: no resume, cancelRuns(caller: forkID), stop()): GREEN, every run cancelled.
+    - `hostFolderOfAForkDoesNotHideItsChain` (the lead of the Router session: a host folder named by the fork id with no index.md in the recording root): GREEN on 70db1e65. Note: the Agents pin 70db1e65 does NOT contain 6fc7f396 (the defect); ACPAgent's pin 48d6c00d does. Running it now on 48d6c00d and da6a96f0 in an APFS clone of the package (the Package.resolved of this checkout stays unchanged).
+  timestamp: 2026-12-07T22:15:55.180239+00:00
+- actor: claude-code
+  id: 01m999nabamdwq2f9w4nf6rcsd
+  text: '2026-12-07, Router: a Router-only test of the case passes on da6a96f0 (0.17 s); with the old lookup (42f9b69a) only summary(of: forkID) gives nil, and the restore, the claim and completeClaimedRun pass with no wait. So the Router does not wait. If the Agents path (or ACPAgent restoreColdRoot) waits after such a nil, that wait needs an end. ACPAgent runs its hanging test with Router da6a96f0 now.'
+  timestamp: 2026-12-07T22:23:17.354660+00:00
+- actor: claude-code
+  id: 01m999vfmy85tttzd3fkvj8vxc
+  text: |-
+    2026-12-07, results by Router pin (gate test `hostFolderOfAForkDoesNotHideItsChain`, which now also checks `cut.directory.summary(of: forkID)?.kind == .fork`, the first lookup of ACPAgent `restoreSessionForDirectory(id:)`):
+    - Router 70db1e65 (the Agents pin, before 6fc7f396): GREEN.
+    - Router 48d6c00d (ACPAgent's pin, has 6fc7f396): RED, only `summary?.kind == .fork` fails (summary nil). restoreInterrupted(of: forkID) still restores all 3 runs; resumeAll finishes them; no wait.
+    - Router da6a96f0: GREEN.
+    (48d6c00d and da6a96f0 ran in an APFS clone of the package with only its Package.resolved changed; this checkout's Package.resolved is unchanged.)
+    The Agents restore path (restoreInterrupted, restoreChild, selectedChildren, RestoreSource, claims) never calls `summary(of:)` or a lookup of a session by id: recordedChildren / runStatuses / firstPrompt only. A held run (holdStart with no resume) waits for nothing: finalState gives its state at once with no driver, and cancel/stop end it in cancelHeldStart (proved by `forkRestoreThenCloseEndsEveryRun`). New guard tests, green at once (no defect in Agents): `RestoreRunTests.unrecordedSessionIsRefused` (restore of an unrecorded child throws sessionRestoreFailed) and `restoreInterruptedOfUnrecordedSessionRestoresNothing` (empty report).
+    Explanation of the ACPAgent hang that fits the facts: with 6fc7f396, `summary(of: forkID)` is nil, so `restoreSessionForDirectory` throws unknownSession; the throw leaves the test body before `await fixture.close()` of the second agent; then the ClosesHarnesses trait closes the harnesses and waits for ever in `waitForTeardown` (post-response hook `endTelemetryAfterPrompt` → `PromptStateOwner.waitForPromptEnd()`). The second defect (a close that waits for ever after a throw) is in ACPAgent's harness/teardown, not in Agents.
+    Commits (local, not pushed): 04b1f74 (fork gate tests), 6625872 (no-wait tests). Sent the test name, file, command and results to foundationmodelsrouter-80.
+  timestamp: 2026-12-07T22:26:39.390909+00:00
+- actor: claude-code
+  id: 01m999xt1dj4ts9j1gnn5xvr4v
+  text: |-
+    ### implement — changed
+    - evidence: Tests/FoundationModelsAgentsTests/RestoreEndToEndTests.swift, Tests/FoundationModelsAgentsTests/RestoreRunTests.swift (commits 04b1f74, 6625872, local). Full suite `/tmp/sah-build swift test`: 1357 tests in 152 suites passed, 2 known issues (the existing list), 1 build-system warning that is not from this change (`missing creator for mutated node` of the mlx-swift_Cmlx.bundle). No production change in Agents: no wait in the Agents restore path.
+    - next: the fix is the Router pin in ACPAgent (da6a96f0 or later), and in ACPAgent a test close that cannot wait for ever after a throw in the test body (the post-response hook `endTelemetryAfterPrompt` → `PromptStateOwner.waitForPromptEnd()`). Card stays in doing.
+  timestamp: 2026-12-07T22:27:55.565024+00:00
+- actor: claude-code
+  id: 01m999zgcsgmvpq867qdx67rp3
+  text: '2026-12-07, closed on the Agents side. Gate test hostFolderOfAForkDoesNotHideItsChain: red on Router 48d6c00d, green on da6a96f0 and 70db1e65; only summary(of: forkID) fails; Agents restores and finishes the chain. Agents never waits on an id that is not found (tests: unrecordedSessionIsRefused, restoreInterruptedOfUnrecordedSessionRestoresNothing). Cause of ACPAgent''s hang: its ClosesHarnesses trait close waits for ever on PromptStateOwner.waitForPromptEnd() after restoreSessionForDirectory throws unknownSession (Router defect 6fc7f396) and skips fixture.close(). Fixes are in Router (da6a96f0) and ACPAgent (move to it; give the close an end). Commits 04b1f74, 6625872; review clean. A separate leak (76 drivers of re-driven runs of other ACPAgent tests stuck in the resultMail closure) is card 01M99?? (see the next card).'
+  timestamp: 2026-12-07T22:28:51.225961+00:00
+position_column: done
+position_ordinal: ffbb80
 title: Restore of a fork hangs in AgentRunner.restoreChild (ACPAgent aLauncherRestoreOfAForkRestoresTheChildOfTheFork)
 ---
 From the coordinator (2026-12-07). In ACPAgent step 3 (its suite on Agents 78a09b4), `ResumeNestedSessionsTests.aLauncherRestoreOfAForkRestoresTheChildOfTheFork` (Tests/FoundationModelsACPAgentTests/ResumeNestedSessionsTests.swift in FoundationModelsACPAgent) HANGS in both full runs; the sample shows the wait in `AgentRunner.restoreChild`. Two of two: deterministic. ACPAgent checks it on Agents 67d4183 first and sends the sample and the open tests.
