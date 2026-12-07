@@ -337,3 +337,12 @@ An unknown key is an advisory. `enabled: false` is an advisory, and a value of
 `enabled` that is not `true` or `false` is a warning: with those, the schedule
 loads, and ``ScheduleDefinition/isEnabled`` is `false` for an off schedule.
 A one-time schedule whose time is past still loads: the read has no clock.
+
+The decode of the frontmatter is the decode of an agent file. A text that does
+not parse gets one colon retry: an unquoted `title` or `scheduleText` value
+with a `: ` goes in quotes, and a retry that succeeds gives a decode-note
+advisory. A frontmatter that still does not decode gives a decode-failure
+advisory, then the skip. Each skip names the file in its provenance, and its
+message names the key and the bad value. An `until` that is a date with no
+time gets a correct example of the same day, for example
+`2027-01-01T00:00:00Z`.
