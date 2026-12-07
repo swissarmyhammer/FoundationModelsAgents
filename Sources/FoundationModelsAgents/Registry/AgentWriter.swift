@@ -352,8 +352,9 @@ struct AgentWriter: Sendable {
 
 /// The coordinated writes and deletes of `AgentWriter`.
 ///
-/// Each access goes through `FileCoordination.run(_:at:_:)`, the same helper
-/// as the coordinated read of `AgentCatalogBuilder`.
+/// Each access goes through `FileCoordination.write(_:to:)` or
+/// `FileCoordination.delete(_:)`, and each failure becomes an
+/// `AgentWriterError`.
 private enum AgentFileCoordination {
     /// Writes `content` to the file at `url`, and makes each folder that the
     /// path needs.
@@ -363,10 +364,10 @@ private enum AgentFileCoordination {
     ///   - url: The file.
     /// - Throws: `coordinationFailed` or `writeFailed`.
     static func write(_ content: String, to url: URL) throws(AgentWriterError) {
-        try coordinate(url, options: .forReplacing) { coordinated in
-            try FileManager.default.createDirectory(
-                at: coordinated.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(content.utf8).write(to: coordinated, options: .atomic)
+        do {
+            try FileCoordination.write(content, to: url)
+        } catch {
+            throw AgentWriterError(error)
         }
     }
 
@@ -375,32 +376,10 @@ private enum AgentFileCoordination {
     /// - Parameter url: The file or the folder.
     /// - Throws: `coordinationFailed` or `writeFailed`.
     static func delete(_ url: URL) throws(AgentWriterError) {
-        try coordinate(url, options: .forDeleting) { coordinated in
-            try FileManager.default.removeItem(at: coordinated)
-        }
-    }
-
-    /// Runs `access` in a coordinated write of the item at `url`.
-    ///
-    /// - Parameters:
-    ///   - url: The item.
-    ///   - options: The options of the coordinated write.
-    ///   - access: The change. It gets the URL that the coordinator gives.
-    /// - Throws: `coordinationFailed` when the coordination fails, then
-    ///   `access` does not run. `writeFailed` when `access` throws.
-    private static func coordinate(
-        _ url: URL, options: NSFileCoordinator.WritingOptions, _ access: (URL) throws -> Void
-    ) throws(AgentWriterError) {
-        let outcome = FileCoordination.run(.writing(options), at: url) { coordinated in
-            Result { try access(coordinated) }
-        }
-        switch outcome {
-        case .failure(let failure):
-            throw .coordinationFailed(failure.reason)
-        case .success(.failure(let accessError)):
-            throw .writeFailed(accessError.localizedDescription)
-        case .success(.success):
-            return
+        do {
+            try FileCoordination.delete(url)
+        } catch {
+            throw AgentWriterError(error)
         }
     }
 }

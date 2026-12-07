@@ -151,13 +151,15 @@ struct LoadingBoundaryTests {
         Rule(
             name: "FileManager",
             reason: "the stack of Extras opens each directory and each file of an agent",
-            // The writer of AG-9 makes and deletes agent folders in a
-            // coordinated write. Extras has no write API, and the writer
-            // reads no file: it finds each agent with the scan of the
-            // catalog build. The task prompt record of a run is a file of a
-            // recording, not of an agent (``taskPromptRecordFile``).
+            // The writers of agents (AG-9) and of schedules make and delete
+            // folders in a coordinated write, and `FileCoordination` holds
+            // that one write and delete. Extras has no write API, and a
+            // writer reads no file this way: it finds each item with the
+            // scan of the catalog build. The task prompt record of a run is
+            // a file of a recording, not of an agent
+            // (``taskPromptRecordFile``).
             exemptFiles: [
-                "Sources/FoundationModelsAgents/Registry/AgentWriter.swift",
+                "Sources/FoundationModelsAgents/Registry/FileCoordination.swift",
                 taskPromptRecordFile,
             ]),
         fileHandleRule,

@@ -62,6 +62,16 @@ enum AgentWriterError: Error, Equatable {
     /// description of its error.
     case writeFailed(String)
 
+    /// Makes the error of a coordinated write or delete that failed.
+    ///
+    /// - Parameter failure: The failure of `FileCoordination`.
+    init(_ failure: FileCoordination.WriteFailure) {
+        switch failure {
+        case .coordinationFailed(let reason): self = .coordinationFailed(reason)
+        case .writeFailed(let reason): self = .writeFailed(reason)
+        }
+    }
+
     /// Why an id is reserved, for each reserved id with a reason of its own.
     private static let reservedReasons = [
         ScheduleLayerScan.directoryName:

@@ -58,3 +58,67 @@ enum FileCoordination {
         return .success(value)
     }
 }
+
+extension FileCoordination {
+    /// Why a coordinated write or a coordinated delete did not change the
+    /// item. Each writer maps it to its own error type.
+    enum WriteFailure: Error, Equatable {
+        /// The file coordinator could not coordinate the access. The value is
+        /// the description of its error.
+        case coordinationFailed(String)
+
+        /// The file system refused the write or the delete. The value is the
+        /// description of its error.
+        case writeFailed(String)
+    }
+
+    /// Writes `content` to the file at `url` in one coordinated write, and
+    /// makes each folder that the path needs. A sync engine that presents
+    /// the file sees the change.
+    ///
+    /// - Parameters:
+    ///   - content: The full text of the file.
+    ///   - url: The file.
+    /// - Throws: ``WriteFailure``.
+    static func write(_ content: String, to url: URL) throws(WriteFailure) {
+        try coordinateWrite(url, options: .forReplacing) { coordinated in
+            try FileManager.default.createDirectory(
+                at: coordinated.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(content.utf8).write(to: coordinated, options: .atomic)
+        }
+    }
+
+    /// Deletes the file or the folder at `url` in one coordinated write.
+    ///
+    /// - Parameter url: The file or the folder.
+    /// - Throws: ``WriteFailure``.
+    static func delete(_ url: URL) throws(WriteFailure) {
+        try coordinateWrite(url, options: .forDeleting) { coordinated in
+            try FileManager.default.removeItem(at: coordinated)
+        }
+    }
+
+    /// Runs `access` in a coordinated write of the item at `url`.
+    ///
+    /// - Parameters:
+    ///   - url: The item.
+    ///   - options: The options of the coordinated write.
+    ///   - access: The change. It gets the URL that the coordinator gives.
+    /// - Throws: `coordinationFailed` when the coordination fails, then
+    ///   `access` does not run. `writeFailed` when `access` throws.
+    private static func coordinateWrite(
+        _ url: URL, options: NSFileCoordinator.WritingOptions, _ access: (URL) throws -> Void
+    ) throws(WriteFailure) {
+        let outcome = run(.writing(options), at: url) { coordinated in
+            Result { try access(coordinated) }
+        }
+        switch outcome {
+        case .failure(let failure):
+            throw .coordinationFailed(failure.reason)
+        case .success(.failure(let accessError)):
+            throw .writeFailed(accessError.localizedDescription)
+        case .success(.success):
+            return
+        }
+    }
+}
