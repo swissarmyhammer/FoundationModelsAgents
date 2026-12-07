@@ -91,6 +91,22 @@ struct AgentsToolWriteTests {
     /// The files of a layer that holds a valid copy of ``id``.
     private static let agentFiles = [AgentFolderFixture.documentPath(of: id): agentText]
 
+    /// The text of an `AGENT.md` with comments, quotes, a list and blank
+    /// lines, which an edit of one key must keep.
+    private static let commentedText = """
+        ---
+        # The reviewer of each diff.
+        name: \(id)
+        description: 'Reviews a diff for the write tests.'   # in single quotes
+
+        color: blue  # the color of the row
+        tools:
+          - Read   # read only
+          # one more tool later
+        ---
+        You review each diff.
+        """
+
     /// Each verb alias of a write operation, with the first word of the
     /// answer of the operation that it names.
     private static let verbAliases: [(op: String, action: String)] = [
@@ -380,6 +396,19 @@ struct AgentsToolWriteTests {
         #expect(definition.color == Self.color)
         #expect(definition.description == Self.newDescription)
         #expect(definition.body.contains(AgentFolderFixture.body))
+    }
+
+    @Test("an edit of one key leaves each other byte of the file as it was")
+    func editOfOneKeyKeepsEachOtherByte() async throws {
+        let path = AgentFolderFixture.documentPath(of: Self.id)
+        let fixture = try await WriteFixture.make(user: [path: Self.commentedText])
+        defer { fixture.delete() }
+
+        _ = try await fixture.call("edit agent", ["id": Self.id, "color": Self.color])
+
+        #expect(
+            try fixture.user.text(at: path)
+                == Self.commentedText.replacingOccurrences(of: "color: blue", with: "color: \(Self.color)"))
     }
 
     @Test("edit agent with the body changes it, and the description stays")

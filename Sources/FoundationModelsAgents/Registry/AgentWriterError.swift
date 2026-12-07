@@ -43,6 +43,11 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
     /// YAML mapping, thus a key of it cannot change.
     case unreadableFrontmatter(String)
 
+    /// The line edit of the frontmatter of the `AGENT.md` refused the change
+    /// (`FrontmatterLineEdit`), thus no key changes. `reason` tells what a
+    /// person must correct in the file (`FrontmatterEditRefusal`).
+    case uneditableFrontmatter(id: String, reason: String)
+
     /// The change gives the `AGENT.md` new findings of the severity `warning`
     /// or `skip`. `findings` holds the text of each one.
     case invalidFile(id: String, findings: [String])
@@ -113,6 +118,9 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
                 + "\(MarketplaceLayer.agentDocumentName)."
         case .unreadableFrontmatter(let id):
             "The frontmatter of the AGENT.md of '\(id)' is absent or is not a YAML mapping, thus a key cannot change. "
+                + "Use 'edit agent' with 'content' to correct the file."
+        case .uneditableFrontmatter(let id, let reason):
+            "The frontmatter of the AGENT.md of '\(id)' cannot change line by line, thus no file changed: \(reason) "
                 + "Use 'edit agent' with 'content' to correct the file."
         case .invalidFile(let id, let findings):
             "The agent '\(id)' is not valid: \(findings.joined(separator: "; "))."

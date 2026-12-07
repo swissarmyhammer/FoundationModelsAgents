@@ -62,9 +62,10 @@ enum FrontmatterColonRetry {
     /// Parses `yaml` with `parse`, and parses it one more time with the
     /// colon retry when the first parse gives no value.
     ///
-    /// The decode of an agent file, the decode of a schedule file
-    /// (`FrontmatterValueReader.decodedMapping`) and the edit of an agent file
-    /// (`AgentFileText`) use this one retry.
+    /// The decode of an agent file and the decode of a schedule file
+    /// (`FrontmatterValueReader.decodedMapping`) use this one retry. An edit
+    /// does not use it: a frontmatter that reads only after the retry stops
+    /// the edit (`FrontmatterEditRefusal`).
     ///
     /// - Parameters:
     ///   - yaml: The text between the `---` fences.

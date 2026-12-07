@@ -422,6 +422,10 @@ extension AgentsGraphResolver {
                 throw AgentsGraphWriteError.invalidAgent(
                     message: "The frontmatter of the AGENT.md of \"\(id)\" is absent or is not a YAML mapping, thus a "
                         + "key cannot change. Use updateAgent with content to correct the file.")
+            case .uneditableFrontmatter(let id, let reason):
+                throw AgentsGraphWriteError.invalidAgent(
+                    message: "The frontmatter of the AGENT.md of \"\(id)\" cannot change line by line, thus no file "
+                        + "changed: \(reason) Use updateAgent with content to correct the file.")
             case .invalidID, .reservedID, .unsafeDocument, .contentWithFields, .pathWithoutContent,
                 .missingDescription, .invalidFile, .cannotRemoveDefault, .layerUnavailable:
                 throw AgentsGraphWriteError.invalidAgent(message: error.message)

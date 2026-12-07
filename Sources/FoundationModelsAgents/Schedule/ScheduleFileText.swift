@@ -15,7 +15,7 @@ struct ScheduleKeyChange {
 }
 
 /// Makes and changes the text of a `SCHEDULE.md` with the one line edit of
-/// Extras (`FrontmatterLineEdit`).
+/// Extras (`FrontmatterLineEdit`), which `AgentFileText` also uses.
 ///
 /// The edit replaces only the lines of each changed key. Each other byte of
 /// the file stays: each comment, the order of the keys, and the form of each

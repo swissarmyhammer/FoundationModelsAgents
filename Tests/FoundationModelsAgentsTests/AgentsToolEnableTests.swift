@@ -88,8 +88,7 @@ struct AgentsToolEnableTests {
         "a file that loads with a finding can go off and on",
         arguments: [
             "---\nenabled: true\n---\n",
-            "---\nname: other\nmodel: \"\"\n---\nBody.\n",
-            "---\nname: \(id)\ndescription: Deploy: run the tests\n---\nBody.\n"
+            "---\nname: other\nmodel: \"\"\n---\nBody.\n"
         ])
     func aFindingDoesNotStopTheSwitch(text: String) async throws {
         let fixture = try await Fixture.make(user: [Self.path: text])
@@ -140,6 +139,26 @@ struct AgentsToolEnableTests {
         let answer = try await fixture.harness.call(op, ["id": Self.id])
 
         #expect(answer == AgentWriterError.notFound(id: Self.id, layer: .user, existsIn: []).message)
+    }
+
+    @Test(
+        "a file that reads only with a value in quotes gives a corrective that names the line, and does not change",
+        arguments: ["enable agent", "disable agent"])
+    func aColonRetryFileIsRefused(op: String) async throws {
+        let text = "---\nname: \(Self.id)\ndescription: Deploy: run the tests\nenabled: maybe\n---\nBody.\n"
+        let fixture = try await Fixture.make(user: [Self.path: text])
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+
+        let answer = try await fixture.harness.call(op, ["id": Self.id])
+
+        #expect(
+            answer
+                == "The frontmatter of the AGENT.md of '\(Self.id)' cannot change line by line, thus no file changed: "
+                + "the line 'description: Deploy: run the tests' reads as YAML only with its value in double quotes. "
+                + "Write it as 'description: \"Deploy: run the tests\"'. "
+                + "Use 'edit agent' with 'content' to correct the file.")
+        #expect(try fixture.snapshot() == before)
     }
 
     @Test("a file with no frontmatter gives the corrective, and does not change", arguments: ["enable agent", "disable agent"])

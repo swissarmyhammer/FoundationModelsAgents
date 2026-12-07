@@ -40,7 +40,7 @@ extension AgentWriter {
         do {
             text = try AgentFileText.make(newFields)
         } catch {
-            throw .writeFailed(String(describing: error))
+            throw .uneditableFrontmatter(id: id, reason: AgentFileText.refusal(of: error, frontmatter: nil))
         }
         try Self.checkFindings(of: text, id: id, replacing: nil, in: targetLayer(layer))
         return try add(id: id, content: text, layer: layer)
@@ -97,8 +97,10 @@ extension AgentWriter {
         return path.split(separator: "/").filter { $0 != "." }.map { $0.lowercased() } == [agentDocument.lowercased()]
     }
 
-    /// Writes the given fields into the `AGENT.md` of an agent. Each other key
-    /// of the frontmatter stays, and the body stays when the fields have none.
+    /// Writes the given fields into the `AGENT.md` of an agent. Only the lines
+    /// of each changed key change (`AgentFileText`): each other byte of the
+    /// file stays, with each comment, and the body stays when the fields have
+    /// none.
     ///
     /// When the file already has the state that ``AgentFileFields/enabled``
     /// asks for, the key does not change. An absent key is on. A value that is
@@ -110,8 +112,10 @@ extension AgentWriter {
     ///   - layer: The target layer.
     /// - Returns: The URL of the document, or an empty list when there is
     ///   nothing to change. The call then writes no file.
-    /// - Throws: `unreadableFrontmatter` when a key cannot change,
-    ///   `invalidFile` when the change breaks the file, or an error of
+    /// - Throws: `unreadableFrontmatter` when `enabled` changes and the
+    ///   frontmatter does not decode, `uneditableFrontmatter` when the line
+    ///   edit refuses the change, `invalidFile` when the change breaks the
+    ///   file, or an error of
     ///   ``documentText(of:in:)`` or of ``edit(id:document:content:layer:)``.
     func change(
         id: String, with fields: AgentFileFields, in layer: AgentWriteLayer
@@ -134,14 +138,12 @@ extension AgentWriter {
         guard !changes.isEmpty else {
             return []
         }
-        let changed: String?
+        let text: String
         do {
-            changed = try AgentFileText.changed(document, with: changes)
+            text = try AgentFileText.changed(current, with: changes)
         } catch {
-            throw .writeFailed(String(describing: error))
-        }
-        guard let text = changed else {
-            throw .unreadableFrontmatter(id)
+            let reason = AgentFileText.refusal(of: error, frontmatter: document.frontmatter)
+            throw .uneditableFrontmatter(id: id, reason: reason)
         }
         try Self.checkFindings(of: text, id: id, replacing: current, in: targetLayer(layer))
         return try edit(id: id, content: text, layer: layer)

@@ -652,8 +652,15 @@ The fields:
   separate fields of the `AGENT.md`. `name` is the display name. With no
   `name`, `add agent` writes the id. Only the agent `default` can have a different display name.
   `add agent` with no `content` must have a `description`. `edit agent`
-  changes only the fields that the call gives: each other key of the
-  frontmatter stays.
+  changes only the lines of the fields that the call gives, with the one
+  line edit of Extras (`FrontmatterLineEdit`) that the schedule writes use
+  too: each other byte of the file stays, with each comment. A text is
+  written plain when YAML reads the plain form back as the same text, and
+  else in double quotes. The edit never writes the frontmatter again from
+  its parsed form. Thus a frontmatter in the flow form, such as `{a: 1}`,
+  and a frontmatter that the reader reads only after its colon retry, are
+  refused with a corrective that tells what to correct, and no file
+  changes. `enable agent` and `disable agent` use the same edit.
 - `enabled` is also a separate field of `add agent`. `false` makes an agent
   that is off. With no `enabled`, the new agent is on. `enable agent` and
   `disable agent` change the state of an agent that exists.

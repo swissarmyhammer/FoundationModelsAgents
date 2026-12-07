@@ -362,7 +362,8 @@ of the highest precedence that holds the schedule. The caller gives the id
 of a new schedule, as for `add agent`.
 
 An edit changes only the lines of each changed key, with the one line edit
-of Extras (`FrontmatterLineEdit`). Each other byte of the file stays: the
+of Extras (`FrontmatterLineEdit`), which the agent writes use too. Each
+other byte of the file stays: the
 other keys, their order, the comments, and the form of each other value; a
 comment at the end of a changed key line also stays. A text is written
 plain when YAML reads the plain form back as the same text, and else in
