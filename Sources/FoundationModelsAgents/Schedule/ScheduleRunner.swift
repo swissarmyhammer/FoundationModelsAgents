@@ -1,0 +1,413 @@
+import Foundation
+import FoundationModelsExtras
+import Logging
+
+/// The one scheduler of a process: it fires the schedules of this machine.
+///
+/// A host makes one runner for each process, over the ``AgentRegistry`` of
+/// the user layer and the open project layers, and calls ``start()`` after
+/// the first `load()` of the registry. The runner reads
+/// ``AgentRegistry/scheduleCatalog()`` at each pass. Thus each reload of the
+/// registry adds, changes and drops schedules: the runner follows
+/// ``AgentRegistry/onReload`` and makes one pass for each new catalog.
+///
+/// The runner fires only a schedule whose `machine` key is the id of this
+/// machine. A schedule with no `machine` key fires on no machine, thus two
+/// Macs never fire the same schedule. A schedule that is paused or ended
+/// does not fire (``ScheduleState``).
+///
+/// The runner keeps one ``ScheduleRecord`` for each schedule of this machine,
+/// and saves each change of a record in the ``ScheduleStateStore`` of the
+/// host. At ``start()``, it reads the records of the last process. A firing
+/// that was due while the process was down fires one time at the start, and
+/// the missed count of the record counts the other firings of the gap. The
+/// run of a firing does not outlive its process, thus the start clears the
+/// live run of each record.
+///
+/// A firing starts its run through the ``ScheduleFiringStarter`` of the host.
+/// A firing that is due while the run of the previous firing works is
+/// skipped, and counted. The result of each run goes into the record.
+///
+/// One timer waits for the earliest next firing, on the clock seam
+/// (``AgentScheduleClock``), and at most ``maximumWait`` at a time.
+///
+/// ``changes`` gives the ids of the schedules whose state changed, for each
+/// pass and each end of a run. The `schedules` endpoint of a later card
+/// appends each change to its change log.
+public actor ScheduleRunner {
+    /// The longest single wait of the timer: one minute. The clock of the
+    /// system waits on the continuous clock, which does not see a change of
+    /// the time of the system clock. Thus the timer reads the time again at
+    /// least each minute, the shortest interval of a schedule
+    /// (``AgentScheduleSpec/shortestInterval``).
+    static let maximumWait = TimeInterval(AgentScheduleSpec.shortestInterval)
+
+    /// Where the runner is in its life.
+    private enum Phase {
+        /// Made: ``start()`` was not called.
+        case made
+
+        /// Started: the runner fires schedules.
+        case started
+
+        /// Stopped: the runner fires nothing again.
+        case stopped
+    }
+
+    /// The registry whose schedule catalog the runner reads.
+    private let registry: AgentRegistry
+
+    /// The id of this machine: the `machine` key of each schedule that this
+    /// runner fires.
+    public nonisolated let machine: String
+
+    /// The store of the records of this machine.
+    private let store: any ScheduleStateStore
+
+    /// The seam of the host that starts the run of each firing.
+    private let starter: any ScheduleFiringStarter
+
+    /// The time source.
+    let clock: any AgentScheduleClock
+
+    /// The publisher of ``changes``.
+    private let broadcaster = AsyncBroadcaster<ChangedIDs>()
+
+    /// The logger of the failures of the store.
+    private let logger = Logger(label: AgentsTelemetry.logLabel)
+
+    /// Where the runner is in its life.
+    private var phase = Phase.made
+
+    /// The record of each schedule that this machine fired or saw, by id.
+    /// Each change goes to the store at once.
+    private var records: [String: ScheduleRecord] = [:]
+
+    /// The state of each schedule that ``changes`` last gave, by id.
+    private var published: [String: ScheduleState] = [:]
+
+    /// The task that waits for the end of the live run of each schedule, by
+    /// id.
+    private var runWatchers: [String: Task<Void, Never>] = [:]
+
+    /// The task that makes one pass for each catalog of the registry.
+    private var follow: Task<Void, Never>?
+
+    /// The timer task.
+    private var timer: Task<Void, Never>?
+
+    /// The last step: a pass or the end of a run. Each step waits for the
+    /// step before it, thus two steps never change one record at the same
+    /// time.
+    private var lastStep: Task<Void, Never>?
+
+    /// Makes the runner. It reads nothing: call ``start()``.
+    ///
+    /// - Parameters:
+    ///   - registry: The registry of the schedules.
+    ///   - machine: The id of this machine.
+    ///   - store: The store of the records of this machine.
+    ///   - starter: The seam of the host that starts each firing.
+    ///   - clock: The time source. The default is the clock of the system.
+    public init(
+        registry: AgentRegistry, machine: String, store: any ScheduleStateStore,
+        starter: any ScheduleFiringStarter, clock: any AgentScheduleClock = SystemScheduleClock()
+    ) {
+        self.registry = registry
+        self.machine = machine
+        self.store = store
+        self.starter = starter
+        self.clock = clock
+    }
+
+    /// Each change of the states of the schedules of this machine, after
+    /// the access.
+    ///
+    /// Each access makes a subscription of its own. One change holds the ids
+    /// of one pass or of one end of a run: a schedule that this machine
+    /// fires now in `added`, a schedule whose ``ScheduleState`` changed in
+    /// `changed`, and a schedule that this machine does not fire any more in
+    /// `removed`. The stream finishes at ``stop()``.
+    public nonisolated var changes: AsyncStream<ChangedIDs> {
+        broadcaster.subscribe()
+    }
+
+    // MARK: - Life
+
+    /// Reads the records of the last process, follows the reloads of the
+    /// registry, and makes the first pass. A firing that was due while the
+    /// process was down fires in this pass. A second call does nothing.
+    ///
+    /// - Throws: The error of the store. The runner then does not start.
+    public func start() async throws {
+        guard phase == .made else { return }
+        let saved = try await store.load()
+        records = Dictionary(saved.map { ($0.id, $0) }) { _, last in last }
+        phase = .started
+        let reloads = registry.onReload
+        follow = Task { [weak self] in
+            for await _ in reloads {
+                await self?.tick()
+            }
+        }
+        await step { runner in await runner.endLiveRuns() }
+        await tick()
+    }
+
+    /// Stops the timer and the follow of the reloads, and waits for the
+    /// step that works now. The records stay in the store for the next
+    /// process. A run that works goes on, and its result is not recorded.
+    public func stop() async {
+        guard phase != .stopped else { return }
+        phase = .stopped
+        follow?.cancel()
+        timer?.cancel()
+        for watcher in runWatchers.values {
+            watcher.cancel()
+        }
+        runWatchers.removeAll()
+        await lastStep?.value
+        broadcaster.finishAll()
+    }
+
+    // MARK: - State
+
+    /// Gives the state of one schedule of this machine.
+    ///
+    /// - Parameter id: The id of the schedule.
+    /// - Returns: The state, or `nil` when the catalog has no schedule of
+    ///   this machine with the id, or before its first pass.
+    public func state(of id: String) -> ScheduleState? {
+        currentStates()[id]
+    }
+
+    /// Gives the state of each schedule of this machine.
+    ///
+    /// - Returns: The states, sorted by id.
+    public func states() -> [ScheduleState] {
+        currentStates().values.sorted { $0.id < $1.id }
+    }
+
+    /// Gives the state of each schedule of the catalog that this machine
+    /// fires and has a record of.
+    ///
+    /// - Returns: The states, by id.
+    private func currentStates() -> [String: ScheduleState] {
+        let states = ownDefinitions().compactMap { definition in
+            records[definition.id].map { ScheduleState(definition: definition, record: $0) }
+        }
+        return Dictionary(uniqueKeysWithValues: states.map { ($0.id, $0) })
+    }
+
+    /// Gives each schedule of the catalog whose `machine` key is this
+    /// machine.
+    ///
+    /// - Returns: The schedules, sorted by id.
+    private func ownDefinitions() -> [ScheduleDefinition] {
+        registry.scheduleCatalog().definitions.filter { $0.machine == machine }
+    }
+
+    // MARK: - Steps
+
+    /// Makes one pass: reads the catalog, and fires each schedule of this
+    /// machine that is due at the current time.
+    func tick() async {
+        await step { runner in await runner.pass() }
+    }
+
+    /// Runs `body` after the step before it ends.
+    ///
+    /// - Parameter body: The step.
+    private func step(_ body: @escaping @Sendable (isolated ScheduleRunner) async -> Void) async {
+        let previous = lastStep
+        let current = Task {
+            await previous?.value
+            await body(self)
+        }
+        lastStep = current
+        await current.value
+    }
+
+    /// Clears the live run of each record: the run did not outlive the last
+    /// process.
+    private func endLiveRuns() async {
+        for var record in records.values where record.liveRunID != nil {
+            record.liveRunID = nil
+            await save(record)
+        }
+    }
+
+    /// Reads the catalog, marks the pause and the resume of each schedule,
+    /// fires each schedule that is due, publishes the changes, and sets the
+    /// timer again.
+    private func pass() async {
+        guard phase == .started else { return }
+        let now = clock.now
+        let definitions = ownDefinitions()
+        await markPauses(of: definitions, at: now)
+        for definition in definitions {
+            await fireIfDue(definition, at: now)
+        }
+        publishChanges()
+        rearm()
+    }
+
+    /// Makes the record of each new schedule of this machine, and marks the
+    /// pause and the resume of each record.
+    ///
+    /// A schedule fires here while it is on and its `machine` key is this
+    /// machine. The firings while it does not fire here do not run later.
+    ///
+    /// - Parameters:
+    ///   - definitions: The schedules of this machine.
+    ///   - now: The current time.
+    private func markPauses(of definitions: [ScheduleDefinition], at now: Date) async {
+        let firing = Set(definitions.filter(\.isEnabled).map(\.id))
+        for definition in definitions where records[definition.id] == nil {
+            await save(ScheduleRecord(id: definition.id, created: now))
+        }
+        for var record in records.values {
+            let isFiring = firing.contains(record.id)
+            if !isFiring, record.pausedAt == nil {
+                record.pausedAt = now
+            } else if isFiring, record.pausedAt != nil {
+                record.pausedAt = nil
+                record.resumedAt = now
+            } else {
+                continue
+            }
+            await save(record)
+        }
+    }
+
+    /// Fires one schedule when it is active and its next firing is due.
+    ///
+    /// The missed count gets the other firings after the due firing, up to
+    /// the current time and the `until` time. A firing while the previous
+    /// run works is skipped.
+    ///
+    /// - Parameters:
+    ///   - definition: The schedule.
+    ///   - now: The current time.
+    private func fireIfDue(_ definition: ScheduleDefinition, at now: Date) async {
+        guard var record = records[definition.id] else { return }
+        let state = ScheduleState(definition: definition, record: record)
+        guard state.state == .active, let due = state.nextFiring, due <= now else { return }
+        record.missedCount += definition.schedule.firingCount(
+            after: due, through: min(now, definition.until ?? now), anchor: record.created,
+            timeZone: definition.timeZone)
+        record.lastFiring = now
+        guard record.liveRunID == nil else {
+            record.skippedCount += 1
+            await save(record)
+            return
+        }
+        record.runCount += 1
+        await save(record)
+        await startRun(of: definition, firing: record.runCount)
+    }
+
+    /// Starts the run of one firing through the seam of the host, and
+    /// records the run or the reason that it did not start.
+    ///
+    /// - Parameters:
+    ///   - definition: The schedule.
+    ///   - number: The number of the firing.
+    private func startRun(of definition: ScheduleDefinition, firing number: Int) async {
+        let start = await starter.start(definition, firing: number)
+        guard var record = records[definition.id] else { return }
+        switch start {
+        case .started(let run):
+            record.liveRunID = run.id
+            watch(run, of: definition.id)
+        case .failed(let reason):
+            record.lastResult = reason
+        }
+        await save(record)
+    }
+
+    /// Waits for the end of a run, and then records its result.
+    ///
+    /// - Parameters:
+    ///   - run: The run.
+    ///   - id: The id of the schedule.
+    private func watch(_ run: ScheduleFiringRun, of id: String) {
+        runWatchers[id] = Task { [weak self] in
+            let result = await run.result()
+            guard !Task.isCancelled else { return }
+            await self?.step { runner in await runner.record(result: result, of: run, id: id) }
+        }
+    }
+
+    /// Records the result of the run of the last firing, and publishes the
+    /// change.
+    ///
+    /// - Parameters:
+    ///   - result: The result of the run.
+    ///   - run: The run.
+    ///   - id: The id of the schedule.
+    private func record(result: String, of run: ScheduleFiringRun, id: String) async {
+        runWatchers[id] = nil
+        guard phase == .started, var record = records[id], record.liveRunID == run.id else { return }
+        record.liveRunID = nil
+        record.lastResult = result
+        await save(record)
+        publishChanges()
+    }
+
+    /// Keeps a record, and saves it in the store. A record that the store
+    /// cannot save is logged: the runner goes on, and the next save of the
+    /// record writes it in full.
+    ///
+    /// - Parameter record: The record.
+    private func save(_ record: ScheduleRecord) async {
+        records[record.id] = record
+        do {
+            try await store.save(record)
+        } catch {
+            logger.error(
+                "\(AgentsTelemetry.LogMessage.scheduleRecordNotSaved)",
+                metadata: [
+                    AgentsTelemetry.LogMetadataKey.scheduleID: .string(record.id),
+                    AgentsTelemetry.LogMetadataKey.errorType: .string(String(describing: type(of: error)))
+                ])
+        }
+    }
+
+    // MARK: - Changes
+
+    /// Gives the ids of each schedule whose state changed since the last
+    /// change, to each subscriber of ``changes``.
+    private func publishChanges() {
+        let current = currentStates()
+        let added = current.keys.filter { published[$0] == nil }
+        let changed = current.filter { id, state in published[id].map { $0 != state } ?? false }.keys
+        let removed = published.keys.filter { current[$0] == nil }
+        published = current
+        guard !(added.isEmpty && changed.isEmpty && removed.isEmpty) else { return }
+        broadcaster.publish(ChangedIDs(added: added.sorted(), changed: changed.sorted(), removed: removed.sorted()))
+    }
+
+    // MARK: - Timer
+
+    /// Sets the timer to the earliest next firing of the active schedules,
+    /// at most ``maximumWait`` from now. With no next firing, no timer
+    /// waits: a reload makes the next pass.
+    private func rearm() {
+        timer?.cancel()
+        timer = nil
+        guard phase == .started, let earliest = currentStates().values.compactMap(\.nextFiring).min() else {
+            return
+        }
+        let clock = clock
+        let deadline = min(earliest, clock.now.addingTimeInterval(Self.maximumWait))
+        timer = Task { [weak self] in
+            do {
+                try await clock.sleep(until: deadline)
+            } catch {
+                return
+            }
+            await self?.tick()
+        }
+    }
+}

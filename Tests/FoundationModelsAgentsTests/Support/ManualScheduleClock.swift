@@ -5,7 +5,9 @@ import Synchronization
 /// A schedule clock that moves only when a test calls ``advance(by:)``.
 ///
 /// A wait ends when an advance reaches its deadline, or with
-/// `CancellationError` when its task is cancelled.
+/// `CancellationError` when its task is cancelled. A test that must advance
+/// only after a timer waits calls ``waitForSleepers(atLeast:)`` first, as
+/// with `ManualRunClock` of FoundationModelsExtras.
 final class ManualScheduleClock: AgentScheduleClock, Sendable {
     /// One wait.
     private struct Sleeper {
@@ -23,6 +25,9 @@ final class ManualScheduleClock: AgentScheduleClock, Sendable {
 
         /// The waits, by id.
         var sleepers: [UUID: Sleeper] = [:]
+
+        /// What to resume when the set of waits changes.
+        var observers: [CheckedContinuation<Void, Never>] = []
     }
 
     /// The state.
@@ -64,6 +69,8 @@ final class ManualScheduleClock: AgentScheduleClock, Sendable {
                     } else {
                         continuation.resume()
                     }
+                } else {
+                    notifyObservers()
                 }
             }
         } onCancel: {
@@ -87,6 +94,37 @@ final class ManualScheduleClock: AgentScheduleClock, Sendable {
         }
         for continuation in woken {
             continuation.resume()
+        }
+    }
+
+    /// Waits until at least `count` waits did not end.
+    ///
+    /// - Parameter count: The number of waits.
+    func waitForSleepers(atLeast count: Int) async {
+        while state.withLock({ $0.sleepers.count < count }) {
+            // The observer resumes at the next new wait, and then the loop
+            // counts the waits again.
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let isReady = state.withLock { state in
+                    guard state.sleepers.count < count else { return true }
+                    state.observers.append(continuation)
+                    return false
+                }
+                if isReady {
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    /// Resumes each observer, outside the lock.
+    private func notifyObservers() {
+        let observers = state.withLock { state in
+            defer { state.observers.removeAll() }
+            return state.observers
+        }
+        for observer in observers {
+            observer.resume()
         }
     }
 }

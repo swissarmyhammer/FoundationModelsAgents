@@ -1,7 +1,8 @@
 import Synchronization
 
-/// Gives each value that it publishes to each current subscriber, for
-/// example each catalog of `AgentRegistry.onReload`.
+/// Gives each value that it publishes to each current subscriber: each
+/// catalog of `AgentRegistry.onReload`, and each change of
+/// `ScheduleRunner.changes`.
 ///
 /// Two `for await` loops over one `AsyncStream` divide its values between
 /// them. Thus each `subscribe()` call makes a stream of its own, and

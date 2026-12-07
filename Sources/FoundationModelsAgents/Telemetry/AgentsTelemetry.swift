@@ -216,6 +216,11 @@ enum AgentsTelemetry {
         /// close of its session ended.
         static let scheduleCancelled = prefix + "schedule cancelled"
 
+        /// The message of the record that the scheduler of the schedules writes when the store of
+        /// the host cannot save the record of a schedule. The scheduler goes on, and the next save
+        /// of that record writes it in full.
+        static let scheduleRecordNotSaved = prefix + "schedule record not saved"
+
         /// The message of the record that a run writes when the mark of its
         /// session as ended failed. A restore may then find the session.
         static let sessionEndMarkFailed = SpanName.run + " could not mark its session ended"
