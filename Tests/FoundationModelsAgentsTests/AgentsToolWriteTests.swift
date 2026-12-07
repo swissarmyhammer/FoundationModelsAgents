@@ -621,6 +621,18 @@ struct AgentsToolWriteTests {
     }
 
     @Test(
+        "the corrective of the reserved id schedules says that it is the folder of the schedules of the layer",
+        arguments: ["add agent", "edit agent"])
+    func schedulesCorrectiveSaysWhy(op: String) async throws {
+        let fixture = try await WriteFixture.make()
+        defer { fixture.delete() }
+
+        let answer = try await fixture.call(op, ["id": "schedules", "content": Self.agentText])
+
+        #expect(answer.contains("'schedules/' is the folder of the schedules of the layer"))
+    }
+
+    @Test(
         "a bad id, a reserved id and a missing agent give the corrective of the writer, and change no file",
         arguments: [
             ("add agent", "Bad_ID", AgentWriterError.invalidID("Bad_ID")),

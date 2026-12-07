@@ -62,6 +62,24 @@ enum AgentWriterError: Error, Equatable {
     /// description of its error.
     case writeFailed(String)
 
+    /// Why an id is reserved, for each reserved id with a reason of its own.
+    private static let reservedReasons = [
+        ScheduleLayerScan.directoryName:
+            "'\(ScheduleLayerScan.directoryName)/' is the folder of the schedules of the layer, "
+            + "with one '\(ScheduleLayerScan.documentPath(of: "<id>"))' for each schedule"
+    ]
+
+    /// Why each other reserved id is reserved.
+    private static let layoutReason = "it is the name of a folder of the layer layout or of a settings folder"
+
+    /// Gives why `id` is reserved.
+    ///
+    /// - Parameter id: A reserved id.
+    /// - Returns: The reason, for the message of ``reservedID(_:)``.
+    private static func reservedReason(of id: String) -> String {
+        reservedReasons[id] ?? layoutReason
+    }
+
     /// The text for the model: what is wrong, and what to do.
     var message: String {
         switch self {
@@ -70,7 +88,7 @@ enum AgentWriterError: Error, Equatable {
                 + "of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain '--'. "
                 + "Use a different id."
         case .reservedID(let id):
-            "The id '\(id)' is reserved: it is the name of a folder of the layer layout or of a settings folder. "
+            "The id '\(id)' is reserved: \(Self.reservedReason(of: id)). "
                 + "The reserved ids are \(AgentWriter.reservedIDs.sorted().map { "'\($0)'" }.joined(separator: ", ")). "
                 + "Use a different id."
         case .alreadyExists(let id, let layer):
