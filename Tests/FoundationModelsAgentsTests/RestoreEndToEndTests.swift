@@ -99,12 +99,24 @@ struct RestoreEndToEndTests {
     ///     session, as the host does on a normal quit.
     ///   - logger: The logger of each run of the two lives, or `nil` (the default) for a new
     ///     logger for each run.
+    ///   - restoredCallerGate: Holds the answer of the restored caller to its resume prompt, or
+    ///     `nil` for no hold.
+    ///   - firstMiddleGate: Holds the first answer of the middle, only in its first life, or `nil`
+    ///     for no hold. Not with `restoredMiddleGate`.
+    ///   - restoredMiddleGate: Holds the answer of the restored middle to its resume prompt, or
+    ///     `nil` for no hold. Not with `firstMiddleGate`.
     /// - Returns: The cut chain.
     /// - Throws: The error of the setup.
     private static func cutChain(
         holdRestoredLeaf: Bool = false, orderlyQuit: Bool = false, continuing: Bool = false,
-        logger: Logger? = nil, restoredCallerGate: ScriptedGate? = nil, firstMiddleGate: ScriptedGate? = nil
+        logger: Logger? = nil, restoredCallerGate: ScriptedGate? = nil, firstMiddleGate: ScriptedGate? = nil,
+        restoredMiddleGate: ScriptedGate? = nil
     ) async throws -> Cut {
+        // The play of the first-life middle gate has its own steps for the second life, thus it
+        // cannot also hold the restored middle at a gate.
+        precondition(
+            firstMiddleGate == nil || restoredMiddleGate == nil,
+            "cutChain takes firstMiddleGate or restoredMiddleGate, not both")
         let leafGate = ScriptedGate()
         let restoredLeafGate = ScriptedGate()
         let layer = try TemporaryLayer.make(holding: agentFiles)
@@ -121,9 +133,10 @@ struct RestoreEndToEndTests {
         let middlePlay = ScriptedAgentPlay(
             key: middleKey,
             steps: firstMiddleGate.map { gate in
-                [NestedRunTests.startStep(leaf, prompt: leafKey), .wait(gate), .finalText(NestedRunTests.startedText),
-                 .finalTextOfLaterPrompts]
-            } ?? NestedRunTests.parentPlay(middleKey, children: [(leaf, leafKey)]).steps + spare)
+                [NestedRunTests.startStep(leaf, prompt: leafKey), .waitInFirstLife(gate), .finalText(NestedRunTests.startedText),
+                 .finalTextOfLaterPrompts] + spare
+            } ?? NestedRunTests.parentPlay(middleKey, children: [(leaf, leafKey)]).steps
+                + (restoredMiddleGate.map { [.wait($0)] } ?? []) + spare)
         let leafPlay = ScriptedAgentPlay(
             key: leafKey, steps: [.wait(leafGate), .finalText(continuing ? leafResult : "lost")]
                 + (continuing ? [.finalText(leafResult)] : []))
@@ -753,6 +766,53 @@ struct RestoreEndToEndTests {
         }
         cut.leafGate.open()
         let rootResult = try await callerRun.result()
+        #expect(rootResult.contains("e2e-middle"), "got: \(rootResult)")
+    }
+
+    @Test("PAIR3-A the restored middle answers its resume prompt after the leaf result")
+    func pairThreeResultFirst() async throws {
+        let gate = ScriptedGate()
+        let cut = try await Self.cutChain(continuing: true, restoredMiddleGate: gate)
+        defer {
+            gate.open()
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let source = Self.sourceWithoutRouterPrompt(of: cut.leafID, in: cut)
+        let report = await Self.secondRunner(cut).restoreInterrupted(of: cut.rootID, caller: nil, source: source)
+        #expect(report.failed.isEmpty, "\(report.failed)")
+        let leafRun = try #require(report.restored.first { $0.id == cut.leafID })
+        let middleRun = try #require(report.restored.first { $0.id == cut.middleID })
+        report.resumeAll()
+        cut.leafGate.open()
+        _ = try await leafRun.result()
+        // The leaf ended, and the restored middle still holds its answer to the resume prompt at
+        // the gate: the middle cannot end before the gate opens.
+        try #require(await gate.waitForArrival(orEndOf: middleRun))
+        gate.open()
+        let rootResult = try await report.restored[0].result()
+        #expect(rootResult.contains("e2e-middle"), "got: \(rootResult)")
+    }
+
+    @Test("PAIR3-B the restored middle answers its resume prompt before the leaf result")
+    func pairThreeResumeFirst() async throws {
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let source = Self.sourceWithoutRouterPrompt(of: cut.leafID, in: cut)
+        let report = await Self.secondRunner(cut).restoreInterrupted(of: cut.rootID, caller: nil, source: source)
+        #expect(report.failed.isEmpty, "\(report.failed)")
+        let middleRun = try #require(report.restored.first { $0.id == cut.middleID })
+        report.resumeAll()
+        try await NestedRunTests.waitUntil(middleRun) { run in
+            !run.answers.isAnswerOpen && run.answers.lastReply.contains("The process stopped")
+        }
+        // The middle answered its resume prompt, and the leaf is still at its gate.
+        #expect(middleRun.answers.lastReply.contains("The process stopped"), "got: \(middleRun.answers.lastReply)")
+        cut.leafGate.open()
+        let rootResult = try await report.restored[0].result()
         #expect(rootResult.contains("e2e-middle"), "got: \(rootResult)")
     }
 

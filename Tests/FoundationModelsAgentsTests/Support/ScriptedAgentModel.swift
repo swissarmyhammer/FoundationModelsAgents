@@ -1,6 +1,8 @@
 import FoundationModels
 import Synchronization
 
+@testable import FoundationModelsAgents
+
 /// One step of a scripted play.
 enum ScriptedAgentStep: Sendable {
     /// Calls the mounted tool `name` with the arguments `argumentsJSON`.
@@ -47,6 +49,13 @@ enum ScriptedAgentStep: Sendable {
     /// Holds the turn until the test opens the gate. The step gives no
     /// output, thus the next output step runs in the same generation call.
     case wait(ScriptedGate)
+
+    /// Holds the turn until the test opens the gate, only in the first life of
+    /// the session: a restored session continues the same play, and its
+    /// transcript has the restored-run prompt
+    /// (`AgentsToolText.restoredRunContinue`), thus it passes the step. A test
+    /// uses it to cut a session in an answer of its first life.
+    case waitInFirstLife(ScriptedGate)
 
     /// Holds the turn until the test opens the gate, also when the turn is
     /// cancelled (``ScriptedGate/waitThroughCancel()``). Thus a run that
@@ -355,7 +364,7 @@ struct ScriptedAgentExecutor: LanguageModelExecutor {
                 if outputsSeen == position { return output }
                 outputsSeen += 1
             } else if outputsSeen == position {
-                try await hold(at: step)
+                try await hold(at: step, in: transcript)
             }
         }
         throw ScriptedAgentModelError.playExhausted(key: play.key)
@@ -371,7 +380,7 @@ struct ScriptedAgentExecutor: LanguageModelExecutor {
     /// - Returns: The output, or `nil` for a gate or a failure step.
     private static func output(of step: ScriptedAgentStep, in transcript: Transcript) -> Output? {
         switch step {
-        case .wait, .holdThroughCancel, .fail:
+        case .wait, .waitInFirstLife, .holdThroughCancel, .fail:
             nil
         case .toolCall(let name, let argumentsJSON):
             .toolCalls(name: name, argumentsJSON: argumentsJSON, count: singleCall)
@@ -399,10 +408,18 @@ struct ScriptedAgentExecutor: LanguageModelExecutor {
     /// ``ScriptedAgentStep/holdThroughCancel(_:)`` step, or throws the error
     /// of a ``ScriptedAgentStep/fail(_:)`` step.
     ///
-    /// - Parameter step: A step with no output.
+    /// - Parameters:
+    ///   - step: A step with no output.
+    ///   - transcript: The transcript of the generation call. A
+    ///     ``ScriptedAgentStep/waitInFirstLife(_:)`` step reads its prompts.
     /// - Throws: `CancellationError` from a gate, or the error of the step.
-    private static func hold(at step: ScriptedAgentStep) async throws {
+    private static func hold(at step: ScriptedAgentStep, in transcript: Transcript) async throws {
         if case .wait(let gate) = step {
+            try await gate.wait()
+        }
+        if case .waitInFirstLife(let gate) = step,
+            !ScriptedTranscriptText.hasPrompt(AgentsToolText.restoredRunContinue, in: transcript)
+        {
             try await gate.wait()
         }
         if case .holdThroughCancel(let gate) = step {
