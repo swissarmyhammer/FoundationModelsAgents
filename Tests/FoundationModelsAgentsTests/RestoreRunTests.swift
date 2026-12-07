@@ -184,6 +184,39 @@ struct RestoreRunTests {
         }
     }
 
+    /// A restore of an id that the recordings do not hold must end with a named error, and never
+    /// wait for the session to appear.
+    @Test("a child whose session is not recorded is refused, with no wait")
+    func unrecordedSessionIsRefused() async throws {
+        let harness = try await AgentRunHarness.make(script: ScriptedAgentScript([]))
+        defer { try? harness.delete() }
+        let runner = harness.makeRunner()
+
+        do {
+            _ = try await runner.restore(Self.child(ULID()))
+            Issue.record("The restore must fail.")
+        } catch {
+            guard case .sessionRestoreFailed = error else {
+                Issue.record("Wrong error: \(error).")
+                return
+            }
+        }
+    }
+
+    /// The restore of the interrupted children of an id that no recording holds ends at once with
+    /// an empty report: it does not wait for the session to appear.
+    @Test("restoreInterrupted of a session that is not recorded restores nothing, with no wait")
+    func restoreInterruptedOfUnrecordedSessionRestoresNothing() async throws {
+        let harness = try await AgentRunHarness.make(script: ScriptedAgentScript([]))
+        defer { try? harness.delete() }
+        let directory = RouterSessionDirectory()
+        await directory.useRecordingRoots { [harness.sessionsDirectory] }
+
+        let report = await harness.makeRunner().restoreInterrupted(of: ULID(), caller: nil, directory: directory)
+
+        #expect(report.restored.isEmpty && report.failed.isEmpty, "\(report.failed)")
+    }
+
     @Test("a child deeper than the depth limit is refused")
     func tooDeepIsRefused() async throws {
         let harness = try await AgentRunHarness.make(script: ScriptedAgentScript([]))
