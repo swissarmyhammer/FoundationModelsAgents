@@ -103,8 +103,10 @@ public final class AgentsGraph: GraphQLEndpoint {
     ///
     /// The standard query verb `find` gives the plural field, thus
     /// `findAgent` would give `agents`. The rules leave `find` out of the
-    /// query verbs, and the table of the agents gives `findAgent` to `agent`
-    /// and `findAgents` to `agents`. The `id` of a `Diagnostic` takes `agent`.
+    /// query verbs, and the table of the agents gives `findAgent` to `agent`.
+    /// `findAgents` is not a name of the list `agents`: `find` is a name of the
+    /// search (contract of 2026-12-07). The `id` of a `Diagnostic` takes
+    /// `agent`.
     static let rules = GraphQLNameRules(
         aliases: GraphQLAliasTable(byType: ["Diagnostic": ["id": ["agent"]]]),
         nouns: AgentsAliases.endpointNouns,

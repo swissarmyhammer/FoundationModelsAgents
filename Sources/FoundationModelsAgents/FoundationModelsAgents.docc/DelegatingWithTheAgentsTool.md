@@ -466,7 +466,7 @@ The fields have these aliases:
 
 | Field | Aliases |
 |---|---|
-| `agents` | `listAgents`, `allAgents`, `findAgents` |
+| `agents` | `listAgents`, `allAgents` |
 | `agent` | `getAgent`, `showAgent`, `findAgent` |
 | `diagnostics` | `listDiagnostics` |
 | `addAgent` | `createAgent` |

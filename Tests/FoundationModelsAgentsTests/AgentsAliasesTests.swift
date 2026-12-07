@@ -542,7 +542,7 @@ struct AgentsAliasesTests {
     // MARK: - The endpoint: root fields
 
     /// Each alias of `agents` gives the list.
-    @Test(arguments: ["listAgents", "allAgents", "findAgents"])
+    @Test(arguments: ["listAgents", "allAgents"])
     func aliasOfAgentsGivesTheList(_ alias: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
@@ -551,6 +551,16 @@ struct AgentsAliasesTests {
 
         #expect(reply.codes.isEmpty, "\(reply.text)")
         #expect(try reply.objects(alias).map { $0["id"] as? String } == [Self.id])
+    }
+
+    /// `findAgents` is not a name of the list: `find` is a name of the search.
+    @Test func findAgentsIsNotTheList() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run("{ findAgents { id } }")
+
+        #expect(!reply.codes.isEmpty, "\(reply.text)")
     }
 
     /// Each alias of `agent` gives one agent.

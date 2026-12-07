@@ -83,7 +83,6 @@ enum AgentsAliases {
         table.addVerbs(["check": ["status"]])
         let catalogNames = table.parameters[idParameter, default: []].filter { $0 != nameParameter }
         table.parameters[idParameter] = ["agent"] + catalogNames + ["agentType", "subagent", "subagentType"]
-        table.rootFields["Query", default: [:]]["agents", default: []].append("findAgents")
         table.rootFields["Query", default: [:]]["agent", default: []].append("findAgent")
         for coordinate in ["Query.agent", "Mutation.removeAgent"] {
             table.arguments[coordinate, default: [:]][idParameter, default: []].append(nameParameter)
