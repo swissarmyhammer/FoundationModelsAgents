@@ -45,8 +45,16 @@ comments:
 
     Next after the pause: P3 (the restored middle answers its resume prompt before and after the leaf result), then a full run, the review, and a commit of the gate tests with proper names, or their removal.
   timestamp: 2026-12-07T14:29:31.861721+00:00
-position_column: todo
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m98nafpaqn472qtx45snmh0t
+  text: '2026-12-07 10:40, P3 done (working tree on wip/restore-pairs, not committed yet). `cutChain` has `restoredMiddleGate`. New tests PAIR3-A (the restored middle answers its resume prompt after the leaf result; the check that the middle is at the gate comes after the leaf result) and PAIR3-B (it answers before; the check reads its last reply while the leaf is held). Red seen with the gate removed and the leaf opened first: both fail at once (0.3 s). Green: PAIR1-M x2, PAIR2-A/B, PAIR3-A/B pass. Result: no pair that the card named is the cause. Pins of this run: Extras 526efe9, Router 32f508b (443f9d5 needs a newer Extras), registry f02427f. Next: full run, review, commit, merge; the coordinator decides the close.'
+  timestamp: 2026-12-07T16:27:50.858511+00:00
+- actor: claude-code
+  id: 01m98nsrp2hjjtje0yrn5dfyw4
+  text: 2026-12-07, closed by the decision of the coordinator. Cause not found; each order that the card named is tested with gates (PAIR1 caller and middle halves, PAIR2-A/B, PAIR3-A/B); the one failure of 2026-12-06 came under a load of about 100. Full run 1219 tests pass; review clean (one finding fixed in b6f8a5a). Commits 2bbae60, 91e703f, b6f8a5a, merged to main. The tests that wait on a time are card 01M98NB1C71SKQYQT48M36019C.
+  timestamp: 2026-12-07T16:36:11.586970+00:00
+position_column: done
+position_ordinal: ffb380
 title: RestoreEndToEndTests.taskPromptRestoresNestedRun failed one time in a full run
 ---
 ## What
