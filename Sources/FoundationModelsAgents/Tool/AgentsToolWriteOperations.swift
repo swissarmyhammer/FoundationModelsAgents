@@ -7,7 +7,7 @@ import Operations
 ///
 /// The call gives the full text of the `AGENT.md` in `content`, or its
 /// separate fields. The write goes to
-/// ``AgentWriter/add(id:content:fields:layer:refusesFindings:)``, the writer
+/// ``AgentWriter/add(id:content:fields:layer:)``, the writer
 /// of the `addAgent` mutation, then the registry reloads. Thus `start agent`
 /// of the new id starts it in the same session. No gate stands in front of
 /// the write (D78, D87).
@@ -76,15 +76,14 @@ extension AddAgent {
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The file that the add wrote and its layer, then the
-    ///   diagnostics of the new catalog for the id, or the skip report when
-    ///   the agent did not load. A corrective for a bad layer, or with the
+    ///   diagnostics of the new catalog for the id. A corrective for a bad layer, or with the
     ///   message of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         try await AgentsToolWrite(id: id, layerName: layer, addsAgent: true, sentence: .added, reportsDiagnostics: true).run(
             in: context
         ) { writer, layer throws(AgentWriterError) in
-            try writer.add(id: id, content: content, fields: fields, layer: layer, refusesFindings: false)
+            try writer.add(id: id, content: content, fields: fields, layer: layer)
         }
     }
 }
@@ -94,7 +93,7 @@ extension AddAgent {
 /// The call gives the separate fields to change in the `AGENT.md`, or the
 /// full text of one file in `content`: `AGENT.md`, or the file of `path`. The
 /// write goes to
-/// ``AgentWriter/edit(id:content:path:fields:layer:refusesFindings:)``, the
+/// ``AgentWriter/edit(id:content:path:fields:layer:)``, the
 /// writer of the `updateAgent` mutation, then the registry reloads. No gate
 /// stands in front of the write (D78, D87).
 @Generable
@@ -161,8 +160,8 @@ extension EditAgent {
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The file that the edit wrote and its layer. For an edit of
-    ///   `AGENT.md`, then the diagnostics of the new catalog for the id, or
-    ///   the skip report. When the catalog content of the id did not change,
+    ///   `AGENT.md`, then the diagnostics of the new catalog for the id.
+    ///   When the catalog content of the id did not change,
     ///   a sentence that says so. The same for a call with no `content` and
     ///   no field, which writes no file. A corrective for a bad layer, or with
     ///   the message of ``AgentWriterError``.
@@ -175,7 +174,7 @@ extension EditAgent {
             in: context, nothingToWrite: AgentsToolWriteText.nothingToEdit(id)
         ) { writer, layer throws(AgentWriterError) in
             try writer.edit(
-                id: id, content: content, path: path, fields: fields, layer: layer, refusesFindings: false)
+                id: id, content: content, path: path, fields: fields, layer: layer)
         }
     }
 }

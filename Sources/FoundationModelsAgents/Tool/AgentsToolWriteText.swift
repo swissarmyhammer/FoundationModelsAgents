@@ -80,10 +80,11 @@ enum AgentsToolWriteText {
     ///
     /// - Parameter error: The error of the writer.
     /// - Returns: The message of the error. When the fields of the call do not
-    ///   go together, the code of the endpoint, `INVALID_AGENT`, comes first.
+    ///   go together, or the new file has a finding, the code of the endpoint,
+    ///   `INVALID_AGENT`, comes first.
     static func refusal(of error: AgentWriterError) -> String {
         switch error {
-        case .contentWithFields, .pathWithoutContent, .missingDescription:
+        case .contentWithFields, .pathWithoutContent, .missingDescription, .invalidFile:
             "\(AgentsAliases.agent.errorCodes.invalid): \(error.message)"
         default:
             error.message

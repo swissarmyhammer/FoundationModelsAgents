@@ -645,10 +645,11 @@ file, and the answer says so.
 The `addAgent` and `updateAgent` mutations of the endpoint take the same
 fields. `updateAgent` takes `enabled` too, as `addAgent` does, and only
 `updateAgent` takes `path`. They give the error `INVALID_AGENT` for the same
-calls. A write of separate fields that gives the `AGENT.md` a new warning or
-error is refused, in the tool and in the endpoint. With `content`, the
-endpoint refuses such an `AGENT.md` too, but the tool writes it and reports the
-diagnostics, thus the model can correct the file.
+calls. A write that gives the `AGENT.md` a new warning or error is refused, in the
+tool and in the endpoint, with `content` and with the separate fields. Nothing is
+written. The answer of the tool starts with `INVALID_AGENT` and gives each
+finding, thus the model can correct the text and send it again. A finding that
+the file had before does not stop a write.
 
 With no `layer`, `add agent` writes the user layer. `edit agent` and
 `remove agent` write the writable layer of the highest precedence that holds

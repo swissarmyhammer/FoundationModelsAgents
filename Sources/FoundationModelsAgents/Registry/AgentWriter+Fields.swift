@@ -8,8 +8,8 @@ import FoundationModelsExtras
 
 extension AgentWriter {
     /// Writes a new agent from the full text of its `AGENT.md`, or from its
-    /// separate fields. The findings rule (``checkFindings(of:id:replacing:in:)``)
-    /// always applies to the separate fields.
+    /// separate fields. A file with a finding of the findings rule
+    /// (``checkFindings(of:id:replacing:in:)``) is refused.
     ///
     /// - Parameters:
     ///   - id: The id of the new agent.
@@ -17,22 +17,17 @@ extension AgentWriter {
     ///   - fields: The separate fields. An agent with no name gets its id as
     ///     the display name.
     ///   - layer: The target layer.
-    ///   - refusesFindings: Whether the findings rule also applies to
-    ///     `content`. The endpoint gives `true`. The tool gives `false`: it
-    ///     writes the text and reports the diagnostics.
     /// - Returns: The URL of the document that the add wrote.
     /// - Throws: `contentWithFields`, `missingDescription`, `invalidFile`, or
     ///   an error of ``add(id:content:layer:)``.
     func add(
-        id: String, content: String?, fields: AgentFileFields, layer: AgentWriteLayer, refusesFindings: Bool
+        id: String, content: String?, fields: AgentFileFields, layer: AgentWriteLayer
     ) throws(AgentWriterError) -> [URL] {
         if let content {
             guard fields.isEmpty else {
                 throw .contentWithFields
             }
-            if refusesFindings {
-                try Self.checkFindings(of: content, id: id, replacing: nil, in: targetLayer(layer))
-            }
+            try Self.checkFindings(of: content, id: id, replacing: nil, in: targetLayer(layer))
             return try add(id: id, content: content, layer: layer)
         }
         guard fields.description != nil else {
@@ -52,7 +47,8 @@ extension AgentWriter {
     }
 
     /// Changes an agent with the full text of one file, or with separate
-    /// fields of its `AGENT.md`.
+    /// fields of its `AGENT.md`. An `AGENT.md` with a new finding of the
+    /// findings rule (``checkFindings(of:id:replacing:in:)``) is refused.
     ///
     /// - Parameters:
     ///   - id: The id of the agent.
@@ -61,18 +57,13 @@ extension AgentWriter {
     ///     the agent folder, or `nil` for `AGENT.md`.
     ///   - fields: The separate fields, for ``change(id:with:in:)``.
     ///   - layer: The target layer.
-    ///   - refusesFindings: Whether the findings rule
-    ///     (``checkFindings(of:id:replacing:in:)``) also applies to a `content`
-    ///     for the `AGENT.md`. The endpoint gives `true`. The tool gives
-    ///     `false`: it writes the text and reports the diagnostics.
     /// - Returns: The URL of the file, or an empty list when there is nothing
     ///   to change. The call then writes no file.
     /// - Throws: `contentWithFields`, `pathWithoutContent`, `invalidFile`, or
     ///   an error of ``edit(id:document:content:layer:)`` or of
     ///   ``change(id:with:in:)``.
     func edit(
-        id: String, content: String?, path: String?, fields: AgentFileFields, layer: AgentWriteLayer,
-        refusesFindings: Bool
+        id: String, content: String?, path: String?, fields: AgentFileFields, layer: AgentWriteLayer
     ) throws(AgentWriterError) -> [URL] {
         guard let content else {
             guard path == nil else {
@@ -83,7 +74,7 @@ extension AgentWriter {
         guard fields.isEmpty else {
             throw .contentWithFields
         }
-        if refusesFindings, Self.isAgentDocument(path) {
+        if Self.isAgentDocument(path) {
             // A current file that cannot be read has no findings to compare.
             // The new text can then correct it.
             let current = try? documentText(of: id, in: layer)
@@ -172,14 +163,12 @@ extension AgentWriter {
     ///   - current: The full text of the current file, or `nil` for a new
     ///     agent.
     ///   - layer: The target layer. The trust of the body comes from it.
-    /// - Throws: `invalidID`, or `invalidFile` with each new finding.
+    /// - Throws: `invalidID`, `reservedID`, or `invalidFile` with each new finding.
     static func checkFindings(
         of text: String, id: String, replacing current: String?, in layer: DotfolderStack.Layer
     ) throws(AgentWriterError) {
+        try checkWritable(id)
         let isDefault = id == AgentCatalog.defaultAgentID
-        guard isDefault || AgentDefinitionRules.isValidID(id) else {
-            throw .invalidID(id)
-        }
         let findings = { (text: String) -> [AgentFinding]? in
             let document = FrontmatterDocument.split(text: text)
             return document.frontmatter.flatMap(AgentFrontmatter.decode).map { frontmatter in

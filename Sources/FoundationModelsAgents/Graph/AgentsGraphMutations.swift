@@ -244,7 +244,7 @@ extension AgentsGraphResolver {
         }
         try Self.perform { () throws(AgentWriterError) in
             _ = try writer.add(
-                id: id, content: input.content, fields: input.fields, layer: layer, refusesFindings: true)
+                id: id, content: input.content, fields: input.fields, layer: layer)
         }
         return try await reloaded(registry, giving: id)
     }
@@ -273,8 +273,7 @@ extension AgentsGraphResolver {
         let layer = try writableLayer(of: writer, holding: id, requested: input.layer, in: registry)
         let changed = try Self.performing { () throws(AgentWriterError) in
             try writer.edit(
-                id: id, content: input.content, path: input.path, fields: input.fields, layer: layer,
-                refusesFindings: true)
+                id: id, content: input.content, path: input.path, fields: input.fields, layer: layer)
         }
         guard !changed.isEmpty else {
             return Self.agent(id, in: registry.catalog())

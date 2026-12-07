@@ -244,7 +244,7 @@ struct AgentWriter: Sendable {
     ///
     /// - Parameter id: The id of the agent.
     /// - Throws: `invalidID` or `reservedID`.
-    private static func checkWritable(_ id: String) throws(AgentWriterError) {
+    static func checkWritable(_ id: String) throws(AgentWriterError) {
         guard AgentDefinitionRules.isValidID(id) else {
             throw .invalidID(id)
         }
