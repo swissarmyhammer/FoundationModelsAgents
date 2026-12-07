@@ -1,0 +1,1 @@
+{"id":"01M98RGSM6FQBJ6RFTGQD6TD1C","timestamp":"2026-12-07T17:23:43.366556Z","op":"create","item_id":"01M98RGSM6ZPTB9V4AE30DR1J9","forward_patch":"--- original\n+++ modified\n@@ -0,0 +1,2 @@\n+color: fbca04\n+tag_name: deps\n","reverse_patch":"--- original\n+++ modified\n@@ -1,2 +0,0 @@\n-color: fbca04\n-tag_name: deps\n","transaction_id":null}

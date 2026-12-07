@@ -1,6 +1,11 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m98qbzxv9t16bcw6mwba7rqw
+  text: '2026-12-07, from the coordinator: Extras origin/main 9d67fef has the field marks and the one gate (additions with defaults; nothing breaks). API: `OperationFact` {read, change, delete, network, send, delegate}; `OperationDescriptor(…, facts:)`; `GraphQLFieldOperation(tool:descriptor:renamedParameters:)`; `GraphQLFieldMark(externalViewer:operation:)`; `GraphQLFieldMarks([coordinate: mark])`; `GraphQLEndpoint.fieldMarks` (default `.none`); `GraphQLEndpoint.nameRules` (an endpoint with its own name rules MUST give them, or the gate does not see its aliases). The host calls `GraphQLGate.check` before `execute`; this package only declares the marks and the facts: `run agent` and `start schedule` are `.delegate`; `remove agent` and `remove schedule` are `.delete`. Applies also to S5 (01M98MEJ0V) and S6 (01M98MEN9N).'
+  timestamp: 2026-12-07T17:03:37.403028+00:00
 position_column: todo
 position_ordinal: '8280'
 title: The endpoint has a field for each verb of the agents tool that runs work
