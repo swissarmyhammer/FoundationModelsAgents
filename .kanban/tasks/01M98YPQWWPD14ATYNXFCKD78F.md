@@ -34,8 +34,25 @@ comments:
     - Open point for the coordinator: Extras ends the wait at once only for a count of 0. For a count of 1 or more (and for nil, e.g. the broken document "{"), the read still races a 10 s sleep on the real clock (ContinuousRunClock, the default now that the test gives no clock). The stored response wins at once in practice, but the race of 78a09b4 is not fully gone.
     - next: /review
   timestamp: 2026-12-07T21:48:18.849977+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m997t1tbrss6f4g1n18sct2d
+  text: |-
+    ### implement — changed
+    - Coordinator change: theEndpointConforms gives ManualRunClock() again, together with storedResponseCount (count 0 ends at once; count >= 1 races only the manual clock, which never wins). No real clock in the test.
+    - evidence: commit a417a3a (test only); `/tmp/sah-build swift test --filter AgentsGraphTests`: 22 tests in 1 suite passed, no warnings.
+    - The Extras point (read a stored response with no sleep when the count is > 0) goes to the coordinator.
+    - next: /review
+  timestamp: 2026-12-07T21:50:55.307555+00:00
+- actor: claude-code
+  id: 01m9981tf37pfympv6npr5wrdr
+  text: |-
+    ### implement — changed
+    - Review finding fixed: "Registry/AgentFileText.swift:76 `AgentFileText.make` repeats the two-step create of `ScheduleFileText.make`". New Definition/FrontmatterFile.swift `FrontmatterFile.make(changes:body:)`; AgentFileText.make and ScheduleFileText.make both call it. No behavior change.
+    - evidence: commit 32db67f; `/tmp/sah-build swift test --filter "ScheduleFileText|ScheduleWriter|AgentsToolWrite|AgentsToolEnable"`: 109 tests in 4 suites passed, no warnings.
+    - next: /review
+  timestamp: 2026-12-07T21:55:09.923989+00:00
+position_column: done
+position_ordinal: ffba80
 title: 'edit agent keeps each comment of the frontmatter: one shared line edit with the schedule writer'
 ---
 Decided by the coordinator (2026-12-07). Today an `edit agent` loses each comment of the frontmatter: AgentFileText rebuilds the frontmatter with Yams. That is a loss of what the person wrote. The schedule writer (S2, ScheduleFileText) changes only the lines of the changed keys.
