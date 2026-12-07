@@ -15,8 +15,8 @@ import Logging
 /// The runner fires only a schedule whose `machine` key is the id of this
 /// machine. A schedule with no `machine` key fires on no machine, thus two
 /// Macs never fire the same schedule: its state is `unassigned`, and its
-/// ``ScheduleState/machineReason`` tells how to fire it on this Mac. A schedule that is paused or ended
-/// does not fire (``ScheduleState``).
+/// ``ScheduleState/machineReason`` tells how to fire it on this Mac. A
+/// schedule that is paused or ended does not fire (``ScheduleState``).
 ///
 /// The runner keeps one ``ScheduleRecord`` for each schedule of this machine,
 /// and saves each change of a record in the ``ScheduleStateStore`` of the
@@ -226,7 +226,7 @@ public actor ScheduleRunner {
             records[definition.id].map { ScheduleState(definition: definition, record: $0) }
         }
         let unassigned = catalog.filter { $0.machine == nil }.map { definition in
-            ScheduleState(unassigned: definition, machine: machine)
+            ScheduleState(unassigned: definition)
         }
         return Dictionary(uniqueKeysWithValues: (own + unassigned).map { ($0.id, $0) })
     }

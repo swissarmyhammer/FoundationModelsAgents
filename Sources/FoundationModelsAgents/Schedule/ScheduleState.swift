@@ -91,16 +91,17 @@ public struct ScheduleState: Sendable, Equatable {
     /// Reads a schedule that names no machine. No Mac fires it, thus no Mac
     /// has a record of it.
     ///
-    /// - Parameters:
-    ///   - definition: The schedule.
-    ///   - machine: The id of this machine, for the edit that fires the
-    ///     schedule here.
-    init(unassigned definition: ScheduleDefinition, machine: String) {
+    /// The reason names the one call that moves the schedule to this Mac:
+    /// `edit schedule` with `machine: "this"`. The id of a machine is opaque,
+    /// thus the text never shows it.
+    ///
+    /// - Parameter definition: The schedule.
+    init(unassigned definition: ScheduleDefinition) {
         id = definition.id
         state = .unassigned
         endReason = nil
-        machineReason = "No machine is set, thus no Mac fires it. To fire it on this Mac, edit the schedule and set "
-            + "'machine' to '\(machine)'."
+        machineReason = "No machine is set, thus no Mac fires it. To fire it on this Mac, call edit schedule with "
+            + "this id and machine: \"this\"."
         nextFiring = nil
         lastFiring = nil
         lastResult = nil
