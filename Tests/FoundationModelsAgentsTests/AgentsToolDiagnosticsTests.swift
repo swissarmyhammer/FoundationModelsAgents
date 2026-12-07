@@ -29,6 +29,109 @@ struct AgentsToolDiagnosticsTests {
                 + "(agent `\(AgentFolderFixture.helperID)`, file `\(layer.root.appendingPathComponent(path).path)`)")
     }
 
+    /// Bodies with a syntax error in their template, with a part of the cause.
+    static let brokenBodies = [
+        ("{% if tools %}Use the tools.", "endif"),
+        ("{% unknown %}", "unknown"),
+        ("Do this: $ARGUMENTS {% for item in list %}", "endfor")
+    ]
+
+    @Test("a body whose template does not parse gives FAILED_RENDER with the cause", arguments: brokenBodies)
+    func aBrokenBodyGivesOneErrorLine(body: String, cause: String) async throws {
+        let setup = try await Self.setup(frontmatter: "", body: body)
+        defer { setup.delete() }
+
+        let answer = try await setup.harness.call(Self.operation)
+        let page = try await setup.harness.runHarness.registry.agentsGraph().execute(
+            query: "{ diagnostics { code severity id path message } }", variables: [:], operationName: nil,
+            viewer: nil)
+
+        #expect(answer.hasPrefix("- ERROR FAILED_RENDER: "), "\(answer)")
+        #expect(answer.contains("the agent does not start"), "\(answer)")
+        #expect(answer.contains(cause), "\(answer)")
+        #expect(answer.hasSuffix("(agent `\(AgentFolderFixture.helperID)`, file `\(setup.file)`)"), "\(answer)")
+        #expect(page.contains("FAILED_RENDER"), "\(page)")
+        #expect(
+            setup.harness.runHarness.registry.catalog().definition(named: AgentFolderFixture.helperID) != nil,
+            "the agent stays in the catalog, thus a person can correct it")
+    }
+
+    @Test(
+        "an agent that is off, a correct template and a template that fails only at the render give no FAILED_RENDER",
+        arguments: [
+            ("enabled: false\n", "{% if tools %}Use the tools."),
+            ("", "{% if tools %}Use the tools.{% endif %} $ARGUMENTS {{ tools }}"),
+            ("", "{% include \"no-such-partial\" %}")
+        ])
+    func otherBodiesGiveNoFinding(frontmatter: String, body: String) async throws {
+        let setup = try await Self.setup(frontmatter: frontmatter, body: body)
+        defer { setup.delete() }
+
+        #expect(try await !setup.harness.call(Self.operation).contains("FAILED_RENDER"))
+    }
+
+    @Test("edit agent refuses a body whose template does not parse, and corrects a body that is broken")
+    func editAgentChecksTheBody() async throws {
+        let setup = try await Self.setup(frontmatter: "", body: "Do the task.")
+        defer { setup.delete() }
+        let broken = Self.text(frontmatter: "", body: "{% if tools %}")
+
+        let refusal = try await setup.harness.call(
+            "edit agent", ["id": AgentFolderFixture.helperID, "body": "{% if tools %}"])
+        #expect(refusal.contains("the agent does not start"), "\(refusal)")
+        #expect(try await !setup.harness.call(Self.operation).contains("FAILED_RENDER"), "the file did not change")
+
+        try setup.layer.write(broken, at: setup.path)
+        try await setup.harness.runHarness.registry.reload()
+        #expect(try await setup.harness.call(Self.operation).contains("FAILED_RENDER"))
+        _ = try await setup.harness.call("edit agent", ["id": AgentFolderFixture.helperID, "body": "Do the task."])
+        #expect(try await !setup.harness.call(Self.operation).contains("FAILED_RENDER"))
+    }
+
+    /// The tool over a layer with one agent.
+    private struct Setup {
+        /// The tool harness.
+        let harness: AgentsToolHarness
+
+        /// The layer of the agent.
+        let layer: TemporaryLayer
+
+        /// The path of the agent file in the layer.
+        let path: String
+
+        /// The absolute path of the agent file.
+        var file: String { layer.root.appendingPathComponent(path).path }
+
+        /// Deletes the files.
+        func delete() {
+            try? harness.delete()
+            try? layer.delete()
+        }
+    }
+
+    /// Gives the text of the agent file.
+    ///
+    /// - Parameters:
+    ///   - frontmatter: More lines of the frontmatter.
+    ///   - body: The body.
+    /// - Returns: The text.
+    private static func text(frontmatter: String, body: String) -> String {
+        "---\nname: \(AgentFolderFixture.helperID)\ndescription: Helps.\n\(frontmatter)---\n\(body)\n"
+    }
+
+    /// Makes the tool over a layer with one agent.
+    ///
+    /// - Parameters:
+    ///   - frontmatter: More lines of the frontmatter.
+    ///   - body: The body of the agent.
+    /// - Returns: The setup.
+    private static func setup(frontmatter: String, body: String) async throws -> Setup {
+        let path = AgentFolderFixture.documentPath(of: AgentFolderFixture.helperID)
+        let layer = try TemporaryLayer.make(holding: [path: text(frontmatter: frontmatter, body: body)])
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        return Setup(harness: harness, layer: layer, path: path)
+    }
+
     @Test("the line of a folder whose name is not a valid id gives only the file")
     func aDiagnosticWithNoAgentGivesOnlyTheFile() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentsGraphDiagnosticTests.invalidID)

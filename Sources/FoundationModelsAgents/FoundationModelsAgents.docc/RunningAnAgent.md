@@ -130,7 +130,8 @@ let run = try await runner.start(definition.id, prompt: task, workingDirectory: 
 
 1. It renders the body. Each `$ARGUMENTS` in the body becomes the prompt, as a
    quarantined span. Then the Stencil render runs on the body. A render
-   failure fails the run with ``AgentRunFailure/bodyRenderFailed(_:)``.
+   failure fails the run with ``AgentRunFailure/bodyRenderFailed(_:)``. The load
+   of the catalog finds a syntax error of the template before that.
 2. It puts the instructions in order: the preamble of the environment
    (``AgentEnvironment/instructionsPreamble``); the `AGENTS.md` files of the
    working folder of the run, outermost first; the body; the body of each

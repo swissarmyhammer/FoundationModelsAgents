@@ -158,8 +158,10 @@ public struct AgentDefinition: Sendable {
     /// table.
     ///
     /// A folder name that is not a valid id, a missing document, and a
-    /// frontmatter that did not decode each give one `skip` and `nil`. Each
-    /// other rule adds a `warning` or an `advisory`, and the agent loads. An
+    /// frontmatter that did not decode each give one `skip` and `nil`. A
+    /// body whose template does not parse gives one `skip`, and the agent stays
+    /// in the catalog. Each other rule adds a `warning` or an `advisory`, and
+    /// the agent loads. An
     /// agent that is off gets only the finding of its `enabled` key.
     ///
     /// - Parameters:
@@ -220,7 +222,9 @@ public struct AgentDefinition: Sendable {
         }
         let findings =
             frontmatter.enablement.isEnabled
-            ? AgentDefinitionRules.findings(id: id, frontmatter: frontmatter, checksName: kind.checksName)
+            ? AgentDefinitionRules.findings(
+                id: id, frontmatter: frontmatter, body: document.value.content, in: document.layer,
+                checksName: kind.checksName)
             : AgentDefinitionRules.enabledFindings(id: id, frontmatter: frontmatter)
         diagnostics += findings.map { finding in
             finding.diagnostic(agent: id, provenance: provenance)

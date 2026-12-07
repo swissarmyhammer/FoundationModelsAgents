@@ -77,6 +77,20 @@ struct AgentBodyRenderer: Sendable {
         }
     }
 
+    /// Parses the template of a body with the rules of the render, and renders
+    /// nothing: the check reads no value, opens no partial, and starts no
+    /// process.
+    ///
+    /// - Parameters:
+    ///   - body: The raw body.
+    ///   - layer: The layer of the file. The trust comes from it.
+    /// - Throws: The error that the render gives for the same syntax error.
+    static func checkSyntax(of body: String, in layer: DotfolderStack.Layer) throws {
+        // The prompt is not known at the load. The placeholder stands for it.
+        try StenciledDotfolderStack(base: DotfolderStack(layers: [layer]))
+            .checkSyntax(substitutingArguments(in: body, with: argumentsPlaceholder), in: layer)
+    }
+
     /// Gives the session template context as the body of `definition` sees
     /// it: `tools.agents.enabled` is `false` when a `disallowedTools` entry
     /// of the agent denies the `agents` tool. Seen live in the bench run

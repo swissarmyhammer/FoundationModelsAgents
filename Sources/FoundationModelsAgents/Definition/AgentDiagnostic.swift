@@ -12,13 +12,14 @@ public struct AgentDiagnostic: Sendable, Equatable {
     ///
     /// An `advisory` does not change how the agent loads. A `warning` comes
     /// with an agent that loads, possibly with a changed visibility. A `skip`
-    /// means that the agent did not load.
+    /// means that the agent did not load, or that it is in the catalog and
+    /// does not start (``Code/failedRender``).
     public enum Severity: String, Sendable, Equatable, CaseIterable {
         /// The agent loads with no change.
         case advisory
         /// The agent loads, possibly with a changed visibility.
         case warning
-        /// The agent does not load.
+        /// The agent does not load, or it does not start.
         case skip
     }
 

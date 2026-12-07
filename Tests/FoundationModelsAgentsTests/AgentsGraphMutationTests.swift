@@ -567,6 +567,20 @@ struct AgentsGraphMutationTests {
         #expect(device.codes.isEmpty, "\(device.text)")
     }
 
+    /// A body whose template does not parse gives `INVALID_AGENT` and changes
+    /// no file, as a separate field and as the `content` of the file.
+    @Test func aBodyThatDoesNotParseIsRefused() async throws {
+        let body = "{% if tools %}Use the tools."
+        let content = AgentFolderFixture.agentText(name: Self.id, body: body)
+
+        for fields in [["description": .string(Self.description), "body": .string(body)], ["content": .string(content)]]
+            as [[String: Map]] {
+            let input = fields.merging(["id": .string(Self.id)]) { given, _ in given }
+            try await Self.expectInvalid(Self.addMutation, input, user: [])
+            try await Self.expectInvalid(Self.updateMutation, input, user: [Self.id])
+        }
+    }
+
     /// The endpoint of the registry, ``AgentRegistry/agentsGraph()``, writes
     /// too: it reloads the registry after the write.
     @Test func theEndpointOfTheRegistryWrites() async throws {

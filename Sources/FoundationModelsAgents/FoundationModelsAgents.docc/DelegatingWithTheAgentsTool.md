@@ -369,15 +369,18 @@ the message, the id of the agent, and the file:
 - ERROR NO_FRONTMATTER: <message> (agent `reviewer`, file `/path/reviewer/AGENT.md`)
 ```
 
-The severity is `ERROR` (the agent does not load), `WARNING`, or `ADVISORY`.
+The severity is `ERROR` (the agent does not load or does not start), `WARNING`, or `ADVISORY`.
 The line of a folder whose name is not a valid id gives only the file. A
 catalog with no diagnostic gives "The catalog has no diagnostics."
 
 The codes of the diagnostics (``AgentDiagnostic/Code``):
 
 - The load of a file: `INVALID_ID`, `NO_FRONTMATTER`, `DECODE_FAILURE`,
-  `OLD_FORMAT`, `NOT_LOCAL`, `FAILED_READ`, `DISABLED_AGENT` and
-  `INVALID_ENABLED`.
+  `OLD_FORMAT`, `NOT_LOCAL`, `FAILED_READ`, `FAILED_RENDER`,
+  `DISABLED_AGENT` and `INVALID_ENABLED`. `FAILED_RENDER` is a syntax error in the
+  template of the body. The agent stays in the catalog, and it does not start. The
+  load only parses the template, thus an error in a partial or in a value shows
+  when the agent starts.
 - The layers: `HIDDEN_COPY` and `DUPLICATE_DEFAULT`.
 - The frontmatter: `MISSING_NAME`, `MISMATCHED_NAME`, `MISSING_DESCRIPTION`,
   `LONG_DESCRIPTION`, `EMPTY_MODEL`, `INVALID_ACCESS_KEY`, `UNSUPPORTED_KEY`,

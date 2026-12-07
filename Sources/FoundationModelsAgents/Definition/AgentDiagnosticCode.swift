@@ -33,6 +33,10 @@ extension AgentDiagnostic {
         /// skipped.
         case failedRead = "FAILED_READ"
 
+        /// The template of the body has a syntax error. The agent is in the
+        /// catalog, and it does not start.
+        case failedRender = "FAILED_RENDER"
+
         /// The winning copy has `enabled: false`. The agent is in the catalog,
         /// and it is off.
         case disabledAgent = "DISABLED_AGENT"

@@ -134,6 +134,43 @@ enum AgentDefinitionRules {
         (checksName ? frontmatterRules : displayNameRules).flatMap { rule in rule(id, frontmatter) }
     }
 
+    /// Applies the rule of the body, then each frontmatter rule. The load and
+    /// the writer use this one function.
+    ///
+    /// - Parameters:
+    ///   - id: The name of the agent folder.
+    ///   - frontmatter: The decoded frontmatter.
+    ///   - body: The raw body.
+    ///   - layer: The layer of the file.
+    ///   - checksName: Whether the `name` rule applies.
+    /// - Returns: The findings of all the rules, in order.
+    static func findings(
+        id: String, frontmatter: AgentFrontmatter, body: String, in layer: DotfolderStack.Layer, checksName: Bool
+    ) -> [AgentFinding] {
+        bodyFindings(of: body, in: layer) + findings(id: id, frontmatter: frontmatter, checksName: checksName)
+    }
+
+    /// Checks the syntax of the template of a body, with no render.
+    ///
+    /// - Parameters:
+    ///   - body: The raw body.
+    ///   - layer: The layer of the file. The trust of the template comes from
+    ///     it.
+    /// - Returns: One `skip` with the cause when the body does not parse, else
+    ///   no finding. A body that fails only at the render gives no finding.
+    private static func bodyFindings(of body: String, in layer: DotfolderStack.Layer) -> [AgentFinding] {
+        do {
+            try AgentBodyRenderer.checkSyntax(of: body, in: layer)
+            return []
+        } catch {
+            return [
+                AgentFinding(
+                    code: .failedRender, severity: .skip,
+                    message: "`body` does not render, and the agent does not start: \(error)")
+            ]
+        }
+    }
+
     /// Tells if `text` holds a character that is not white space.
     ///
     /// - Parameter text: The value of a key, or `nil`.

@@ -83,7 +83,7 @@ struct AgentsGraphMarketplace: Codable, Equatable, Sendable {
 extension CatalogDiagnostic.Severity {
     /// Gives the severity of the catalog contract (D251) of a diagnostic of
     /// the agents: `ERROR` for a ``AgentDiagnostic/Severity/skip``, because
-    /// the agent does not load. The endpoint and the `agents` tool name a
+    /// the agent does not load or does not start. The endpoint and the `agents` tool name a
     /// severity with this value.
     ///
     /// - Parameter severity: The severity of the diagnostic.

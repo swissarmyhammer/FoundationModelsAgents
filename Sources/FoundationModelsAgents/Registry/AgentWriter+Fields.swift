@@ -8,7 +8,7 @@ import FoundationModelsExtras
 
 extension AgentWriter {
     /// Writes a new agent from the full text of its `AGENT.md`, or from its
-    /// separate fields. The findings rule (``checkFindings(of:id:replacing:)``)
+    /// separate fields. The findings rule (``checkFindings(of:id:replacing:in:)``)
     /// always applies to the separate fields.
     ///
     /// - Parameters:
@@ -31,7 +31,7 @@ extension AgentWriter {
                 throw .contentWithFields
             }
             if refusesFindings {
-                try Self.checkFindings(of: content, id: id, replacing: nil)
+                try Self.checkFindings(of: content, id: id, replacing: nil, in: targetLayer(layer))
             }
             return try add(id: id, content: content, layer: layer)
         }
@@ -47,7 +47,7 @@ extension AgentWriter {
         } catch {
             throw .writeFailed(String(describing: error))
         }
-        try Self.checkFindings(of: text, id: id, replacing: nil)
+        try Self.checkFindings(of: text, id: id, replacing: nil, in: targetLayer(layer))
         return try add(id: id, content: text, layer: layer)
     }
 
@@ -62,7 +62,7 @@ extension AgentWriter {
     ///   - fields: The separate fields, for ``change(id:with:in:)``.
     ///   - layer: The target layer.
     ///   - refusesFindings: Whether the findings rule
-    ///     (``checkFindings(of:id:replacing:)``) also applies to a `content`
+    ///     (``checkFindings(of:id:replacing:in:)``) also applies to a `content`
     ///     for the `AGENT.md`. The endpoint gives `true`. The tool gives
     ///     `false`: it writes the text and reports the diagnostics.
     /// - Returns: The URL of the file, or an empty list when there is nothing
@@ -87,7 +87,7 @@ extension AgentWriter {
             // A current file that cannot be read has no findings to compare.
             // The new text can then correct it.
             let current = try? documentText(of: id, in: layer)
-            try Self.checkFindings(of: content, id: id, replacing: current)
+            try Self.checkFindings(of: content, id: id, replacing: current, in: targetLayer(layer))
         }
         return try edit(id: id, document: path ?? Self.agentDocument, content: content, layer: layer)
     }
@@ -152,7 +152,7 @@ extension AgentWriter {
         guard let text = changed else {
             throw .unreadableFrontmatter(id)
         }
-        try Self.checkFindings(of: text, id: id, replacing: current)
+        try Self.checkFindings(of: text, id: id, replacing: current, in: targetLayer(layer))
         return try edit(id: id, content: text, layer: layer)
     }
 
@@ -162,25 +162,31 @@ extension AgentWriter {
     /// finding that the file had before does not stop a different change.
     ///
     /// The finding of an agent that is off is an advisory, thus it does not
-    /// stop a change of the `enabled` key.
+    /// stop a change of the `enabled` key. The check of the body does not
+    /// depend on that key, thus an agent with a broken body can be turned on
+    /// and off.
     ///
     /// - Parameters:
     ///   - text: The full text of the new file.
     ///   - id: The id of the agent.
     ///   - current: The full text of the current file, or `nil` for a new
     ///     agent.
+    ///   - layer: The target layer. The trust of the body comes from it.
     /// - Throws: `invalidID`, or `invalidFile` with each new finding.
     static func checkFindings(
-        of text: String, id: String, replacing current: String?
+        of text: String, id: String, replacing current: String?, in layer: DotfolderStack.Layer
     ) throws(AgentWriterError) {
         let isDefault = id == AgentCatalog.defaultAgentID
         guard isDefault || AgentDefinitionRules.isValidID(id) else {
             throw .invalidID(id)
         }
         let findings = { (text: String) -> [AgentFinding]? in
-            FrontmatterDocument.split(text: text).frontmatter.flatMap(AgentFrontmatter.decode).map { frontmatter in
-                AgentDefinitionRules.findings(id: id, frontmatter: frontmatter, checksName: !isDefault)
-                    .filter { $0.severity != .advisory }
+            let document = FrontmatterDocument.split(text: text)
+            return document.frontmatter.flatMap(AgentFrontmatter.decode).map { frontmatter in
+                AgentDefinitionRules.findings(
+                    id: id, frontmatter: frontmatter, body: document.body, in: layer, checksName: !isDefault
+                )
+                .filter { $0.severity != .advisory }
             }
         }
         guard let new = findings(text) else {

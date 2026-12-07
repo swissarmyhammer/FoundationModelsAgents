@@ -258,7 +258,7 @@ struct AgentWriter: Sendable {
     /// - Parameter layer: The write layer.
     /// - Returns: The highest local layer with the source of `layer`.
     /// - Throws: `layerUnavailable` when no local layer has that source.
-    private func targetLayer(_ layer: AgentWriteLayer) throws(AgentWriterError) -> DotfolderStack.Layer {
+    func targetLayer(_ layer: AgentWriteLayer) throws(AgentWriterError) -> DotfolderStack.Layer {
         guard let target = localLayers.last(where: { $0.source == layer.source }) else {
             throw .layerUnavailable(layer)
         }
