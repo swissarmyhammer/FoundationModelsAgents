@@ -318,7 +318,15 @@ run with the old token.
 A run marks its session as ended with the host closure
 ``AgentEnvironment/withSessionEnding(_:)``. It does this when it reaches a real
 end: it finished, it failed, or a user cancelled it. The mark is durable
-before the result goes anywhere. If the mark fails, the run posts no result.
+before the result goes anywhere. If the mark fails, for example on a full disk, the run logs the
+error and gives its result all the same, so that the caller does not lose it. A
+mark that the Router refuses for a session that the host suspended for a shutdown
+is not a failure: the run posts no result, and the next start restores it. When the caller
+claimed the call, its journal has the completed call, and the next restore marks
+the child ended and does not restore it. A child whose result went only as mail has no such
+record: after a failed mark the next start can restore it again, and its work
+can run two times. This case stays until the mail has a record that the
+selection can read.
 
 ``AgentRunner/stop()`` is for the shutdown of the process. It marks nothing and
 it posts no result, thus the next start of the host can restore the runs.

@@ -12,6 +12,26 @@ comments:
     - AgentsGraphTests.theEndpointConforms: "The subscription alias probe ... agentChanges(after:) ... gave no response within 10.0 seconds."
     The run before (load ~80) and the run after (load ~53) passed with the same tests. Not run again to see it. The read of the restore path must include the first test. The three subscription tests can wait for a change that came before the subscription started; read that order too.
   timestamp: 2026-12-07T13:36:56.268424+00:00
+- actor: claude-code
+  id: 01m98cae8d6xjahp7ws8frkxer
+  text: |-
+    2026-12-07, the read of the restore path of taskPromptRestoresNestedRun, with gate tests (patch: /private/tmp/claude-501/s/678629706065/scratchpad/restore-pairs.patch).
+
+    Pairs whose order nothing fixes:
+    - P1, first life: the cut (the leaf at its gate) against the end of the first answers of the caller and of the middle. cutChain waits only for the leaf.
+      - Caller half: held by a gate on 2026-12-06; the test passed.
+      - Middle half: NOT TESTED yet. A gate step in the middle play also holds the restored middle, because a restored session continues the same play. That deadlocked the test. It needs a wait step that holds only the first life of a session.
+    - P2, second life: the answer of the restored caller to its resume prompt against the arrival of the result of the middle. Both orders forced with gates: both pass. Not the cause.
+    - P3: the same as P2, between the middle and the leaf. Not tested.
+
+    Related fact (^qdjsh5): a restored caller with no open child and no mail finishes at once with its own resume text. So a result that does not reach the caller is lost, with no hang.
+
+    Next: a one-life wait step in ScriptedAgentModel, then the middle half of P1, then P3.
+  timestamp: 2026-12-07T13:50:32.205345+00:00
+- actor: claude-code
+  id: 01m98e5rxjq2a4vnmbrb6ajmvy
+  text: 'The coordinator (2026-12-07): the three subscription tests that passed the time limit at a load of 97 wait on a time, and that is the fault. They need a seam that tells the test when the subscription is open and when the change is in the log, so that no wait depends on a time: AgentsGraphScheduleTests (:163, :225, with ChangeEvent.swift:85 responses.next()) and the conformance probe of `agentChanges` (10 seconds, in the conformance check of Extras). The restore test at RestoreEndToEndTests.swift:302 stays on the list of the pairs.'
+  timestamp: 2026-12-07T14:22:56.434117+00:00
 position_column: todo
 position_ordinal: '80'
 title: RestoreEndToEndTests.taskPromptRestoresNestedRun failed one time in a full run

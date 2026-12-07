@@ -662,11 +662,14 @@ public final class AgentRun: Sendable {
     /// (``AgentRunSignal/childEnded``).
     ///
     /// The mark is durable before the result goes anywhere. A run that a stop of the runner
-    /// cancelled posts no mark and no result, thus a later start of the host restores it. A
-    /// failed mark posts no result of a restored run, and the run stays unended, thus the host
-    /// restores it again. A live run has no way to withhold its result: the call of its caller
-    /// reads the final state. For a live run a failed mark can therefore repeat work after a
-    /// restart.
+    /// cancelled posts no mark and no result, thus a later start of the host restores it. A mark
+    /// that the Router refuses for a suspended session posts no result of a restored run, for the
+    /// same reason. A mark that fails, for example on a full disk, is logged, and the result goes
+    /// to the caller all the same: a caller must not lose the result. When the caller claimed
+    /// the call, its journal has the completed call, and the next restore marks the run ended and
+    /// does not restore it (``AgentRunner/restoreInterrupted(of:caller:directory:prompts:)``). A
+    /// result that went only as mail has no such record, thus that run can be restored again and
+    /// its work can run two times.
     ///
     /// - Parameters:
     ///   - final: The final state of the answers.
@@ -678,8 +681,8 @@ public final class AgentRun: Sendable {
         _ final: AgentRunState, wasShutdown: Bool, environment: AgentEnvironment,
         resultMail: (@Sendable (AgentRunState, String) async -> Void)?
     ) async {
-        let isMarked = await markEnded(for: final, wasShutdown: wasShutdown, environment: environment)
-        if isMarked, !wasShutdown {
+        let mark = await markEnded(for: final, wasShutdown: wasShutdown, environment: environment)
+        if mark != .suspended, !wasShutdown {
             await resultMail?(final, report(of: final))
         }
         guard resultMail != nil else {
@@ -700,10 +703,11 @@ public final class AgentRun: Sendable {
     /// - Parameters:
     ///   - final: The final state of the run.
     ///   - environment: The environment that holds the closure of the mark.
+    /// - Returns: The result of the mark: `.marked` also when there is nothing to mark.
     private func markEnded(
         for final: AgentRunState, wasShutdown: Bool, environment: AgentEnvironment
-    ) async -> Bool {
-        guard environment.sessionEnding != nil, heldSession != nil, !wasShutdown else { return true }
+    ) async -> SessionEndMark {
+        guard environment.sessionEnding != nil, heldSession != nil, !wasShutdown else { return .marked }
         let reason: SessionEndReason
         switch final {
         case .finished:
@@ -713,7 +717,7 @@ public final class AgentRun: Sendable {
         case .cancelled:
             reason = .cancelled
         case .running:
-            return true
+            return .marked
         }
         return await environment.markSessionEnded(id, reason: reason, metadata: identityMetadata)
     }

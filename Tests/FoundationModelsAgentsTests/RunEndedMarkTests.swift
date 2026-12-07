@@ -92,8 +92,8 @@ struct RunEndedMarkTests {
         #expect(events.all == ["mark", "mail"])
     }
 
-    @Test("a restored run whose mark failed mails no result to its caller")
-    func failedMarkMailsNothing() async throws {
+    @Test("a restored run whose mark failed still mails its result to its caller")
+    func failedMarkStillMails() async throws {
         struct MarkFailed: Error {}
         let events = CallRecord<String>()
         let setup = try await RestoredRunFixture.make(
@@ -103,7 +103,7 @@ struct RunEndedMarkTests {
 
         _ = try await setup.run.result()
 
-        #expect(events.all.isEmpty)
+        #expect(events.all == ["mail"])
     }
 
     @Test("a mark that the Router refuses for a suspended session is not an error, and mails nothing")

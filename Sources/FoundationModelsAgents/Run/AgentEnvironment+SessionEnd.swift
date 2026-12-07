@@ -15,21 +15,33 @@ extension AgentEnvironment {
     ///   - session: The session to mark.
     ///   - reason: Why the session ended.
     ///   - metadata: The metadata of the records, for example the identity of the run.
-    /// - Returns: `true` when the session is marked, or when the environment has no closure.
-    ///   `false` when the mark did not happen.
-    func markSessionEnded(_ session: ULID, reason: SessionEndReason, metadata: Logger.Metadata) async -> Bool {
-        guard let sessionEnding else { return true }
+    /// - Returns: The result of the mark. `.marked` also when the environment has no closure.
+    func markSessionEnded(_ session: ULID, reason: SessionEndReason, metadata: Logger.Metadata) async -> SessionEndMark {
+        guard let sessionEnding else { return .marked }
         do {
             try await sessionEnding(session, reason)
-            return true
+            return .marked
         } catch SessionEndedMarkerError.sessionSuspended {
             makeRunLogger().info("\(AgentsTelemetry.LogMessage.sessionEndMarkSuspended)", metadata: metadata)
-            return false
+            return .suspended
         } catch {
             var failed = metadata
             failed[AgentsTelemetry.LogMetadataKey.errorType] = .string(String(describing: type(of: error)))
             makeRunLogger().error("\(AgentsTelemetry.LogMessage.sessionEndMarkFailed)", metadata: failed)
-            return false
+            return .failed
         }
     }
+}
+
+/// The result of the mark of the end of a session.
+enum SessionEndMark: Sendable, Equatable {
+    /// The session is marked as ended.
+    case marked
+
+    /// The Router refused the mark, because the host suspended the session for a shutdown. The
+    /// session stays unended on purpose, so the next process restores it.
+    case suspended
+
+    /// The mark failed, for example because the disk is full. The error is logged.
+    case failed
 }

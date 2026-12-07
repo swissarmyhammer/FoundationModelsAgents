@@ -616,6 +616,42 @@ struct RestoreEndToEndTests {
         #expect(middleStatuses.values.contains(.completed(.lost)))
     }
 
+    // MARK: - A failed end mark
+
+    @Test(
+        "a restored child whose end mark fails gives its result, and the journal of its caller has the completed call",
+        .timeLimit(.minutes(1)))
+    func aFailedMarkStillGivesTheResult() async throws {
+        struct MarkFailed: Error {}
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let directory = cut.directory
+        let middleID = cut.middleID
+        let runHarness = cut.harness.runHarness
+        let environment = runHarness.environment(
+            maxDepth: 4,
+            sessionEnding: { session, reason in
+                guard session != middleID else { throw MarkFailed() }
+                try await directory.markEnded(session, reason: reason)
+            })
+        let runner = AgentRunner(
+            registry: runHarness.registry, environment: environment.withRecordingRoot(cut.recordingRoot))
+
+        let report = await runner.restoreInterrupted(of: cut.rootID, caller: nil, directory: directory)
+        let callerRun = try #require(report.restored.first)
+        report.resumeAll()
+        cut.leafGate.open()
+        let result = try await callerRun.result()
+        _ = try await report.restored[1].result()
+        let callerStatuses = try await directory.runStatuses(of: cut.callerID)
+
+        #expect(result.contains("e2e-middle"), "got: \(result)")
+        #expect(callerStatuses.values.contains(.completed(.succeeded)), "\(callerStatuses)")
+    }
+
     // MARK: - The task prompt record
 
     @Test("a child of the host session that a kill cut before its first generate is restored with its task prompt")

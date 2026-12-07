@@ -327,7 +327,9 @@ let environment = baseEnvironment.withSessionEnding { session, reason in
 
 A run calls the closure when it reaches a real end: it finished, it failed, or
 a user cancelled it. The mark is durable before the result goes anywhere. If
-the mark fails, the run posts no result. `runner.stop()` is for the shutdown of
+the mark fails, the run logs the error and gives its result all the same, and a
+child whose caller claimed its call is marked ended at the next restore, not run again.
+`runner.stop()` is for the shutdown of
 the process. It marks nothing and posts no result, thus a later start of the
 host can restore the runs. `runner.cancelRuns(caller:)` is for a session that a
 user closes, and it marks the runs as cancelled.
@@ -417,10 +419,12 @@ Rules that the host must know:
   the result. For a caller that is not a run, give `withClaimCompletion` to the environment: a
   closure that completes the claim on the live session of the caller and returns `true` when it
   did.
-- The mark is durable before the result goes out. If the mark fails, a restored run mails
-  nothing and stays unended, and the host restores it again. A live run cannot withhold its
-  result from the call of its caller, thus a failed mark can repeat its work after a restart.
-  Treat a failing mark closure as an error of the host.
+- The mark is durable before the result goes out. If the mark fails, the run logs the error and
+  gives its result all the same, so that the caller does not lose it. The restore marks a child
+  ended, and does not run it again, when its call in the journal of its caller is completed. A
+  result that went only as mail has no such record, thus after a failed mark that child can be
+  restored again and its work can run two times. Treat a failing mark closure as an error of
+  the host.
 - A crash between the mark and the mail loses the result. This is at most once by design. The
   model sees that the call was interrupted, and it can run the agent again.
 - The quit path of the host calls `runner.stop()`, never `cancelRuns(caller:)`. `stop()` marks
