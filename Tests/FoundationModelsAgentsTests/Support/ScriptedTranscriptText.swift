@@ -35,6 +35,16 @@ enum ScriptedTranscriptText {
             .joined(separator: "\n\n")
     }
 
+    /// Tells if a `.prompt` entry of `transcript` has `text`.
+    ///
+    /// - Parameters:
+    ///   - text: The text.
+    ///   - transcript: The transcript to read.
+    /// - Returns: `true` when a prompt contains the text.
+    static func hasPrompt(_ text: String, in transcript: Transcript) -> Bool {
+        prompts(of: transcript).contains { $0.contains(text) }
+    }
+
     /// The text of the last `.prompt` entry of `transcript`.
     ///
     /// - Parameter transcript: The transcript to read.

@@ -121,8 +121,8 @@ struct RestoreEndToEndTests {
         let middlePlay = ScriptedAgentPlay(
             key: middleKey,
             steps: firstMiddleGate.map { gate in
-                [NestedRunTests.startStep(leaf, prompt: leafKey), .wait(gate), .finalText(NestedRunTests.startedText),
-                 .finalTextOfLaterPrompts]
+                [NestedRunTests.startStep(leaf, prompt: leafKey), .waitInFirstLife(gate), .finalText(NestedRunTests.startedText),
+                 .finalTextOfLaterPrompts] + spare
             } ?? NestedRunTests.parentPlay(middleKey, children: [(leaf, leafKey)]).steps + spare)
         let leafPlay = ScriptedAgentPlay(
             key: leafKey, steps: [.wait(leafGate), .finalText(continuing ? leafResult : "lost")]
