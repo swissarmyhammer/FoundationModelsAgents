@@ -6,8 +6,7 @@ import FoundationModelsExtras
 /// The reader puts each known key into its field, and each other key into
 /// `unknownFields`. `FrontmatterEnablement` of FoundationModelsExtras reads
 /// `enabled`. A value of the wrong type is left out, and the reader records
-/// its key in `wrongTypeKeys`. The reader reads the keys in sorted order,
-/// thus the recorded keys are in sorted order.
+/// its key and its value in `wrongTypeFields`.
 struct ScheduleFrontmatterReader {
     /// The frontmatter that the reader fills in.
     private var frontmatter = ScheduleFrontmatter()
@@ -19,15 +18,15 @@ struct ScheduleFrontmatterReader {
     /// Reads `fields` into a new frontmatter.
     ///
     /// - Parameter fields: The top-level mapping of the frontmatter.
-    /// - Returns: The frontmatter, with the key of each value of the wrong
-    ///   type in `wrongTypeKeys`.
+    /// - Returns: The frontmatter, with each key of a value of the wrong type
+    ///   in `wrongTypeFields`.
     static func read(_ fields: [String: YAMLValue]) -> ScheduleFrontmatter {
         var reader = ScheduleFrontmatterReader()
         reader.frontmatter.enablement = FrontmatterEnablement(mapping: .dictionary(fields))
         for (key, value) in fields.sorted(by: { $0.key < $1.key }) {
             reader.read(value, forKey: key)
         }
-        reader.frontmatter.wrongTypeKeys = reader.values.wrongTypeKeys
+        reader.frontmatter.wrongTypeFields = reader.values.wrongTypeValues
         return reader.frontmatter
     }
 

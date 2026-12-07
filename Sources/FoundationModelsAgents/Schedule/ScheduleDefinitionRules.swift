@@ -154,9 +154,10 @@ struct ScheduleDefinitionRules {
     ///
     /// - Returns: The findings, in sorted key order.
     private func wrongTypeFindings() -> [ScheduleFinding] {
-        frontmatter.wrongTypeKeys.compactMap { key in
+        frontmatter.wrongTypeFields.sorted { $0.key < $1.key }.compactMap { key, value in
             ScheduleFrontmatterField.byKey[key].map { field in
-                ScheduleFinding.skip(.wrongType, "the value of '\(key)' is not \(field.kind.rawValue)")
+                ScheduleFinding.skip(
+                    .wrongType, "the value '\(value.flowText)' of '\(key)' is not \(field.kind.rawValue)")
             }
         }
     }
@@ -190,7 +191,7 @@ struct ScheduleDefinitionRules {
     ///   does not read.
     private mutating func schedule(in timeZone: TimeZone) -> AgentScheduleSpec? {
         guard let text = Self.given(frontmatter.schedule) else {
-            let isWrongType = frontmatter.wrongTypeKeys.contains(ScheduleFrontmatterField.scheduleKey)
+            let isWrongType = frontmatter.wrongTypeFields[ScheduleFrontmatterField.scheduleKey] != nil
             return isWrongType ? nil : refuse(.skip(.missingSchedule, "the frontmatter has no 'schedule'"))
         }
         switch AgentScheduleSpec.parse(text, timeZone: timeZone, now: Self.readTime) {

@@ -13,6 +13,10 @@ struct FrontmatterValueReader {
     /// A YAML list with an item that is not text also puts its key here.
     private(set) var wrongTypeKeys: [String] = []
 
+    /// The value of each key of ``wrongTypeKeys``, as the file writes it, for
+    /// a message that names the bad value.
+    private(set) var wrongTypeValues: [String: YAMLValue] = [:]
+
     /// Splits a comma-separated text into its entries.
     ///
     /// A comma in parentheses does not split, thus `Agent(a, b)` stays one
@@ -81,7 +85,7 @@ struct FrontmatterValueReader {
         switch value {
         case .null: return nil
         case .string(let text): return text
-        case .int, .double, .bool, .array, .dictionary: return wrongType(of: key)
+        case .int, .double, .bool, .array, .dictionary: return wrongType(value, of: key)
         }
     }
 
@@ -96,7 +100,7 @@ struct FrontmatterValueReader {
         case .null: return nil
         case .string(let text): return Self.entries(inCommaSeparated: text)
         case .array(let items): return listEntries(items, for: key)
-        case .int, .double, .bool, .dictionary: return wrongType(of: key)
+        case .int, .double, .bool, .dictionary: return wrongType(value, of: key)
         }
     }
 
@@ -113,7 +117,7 @@ struct FrontmatterValueReader {
             return text
         }
         if texts.count != items.count {
-            recordWrongType(of: key)
+            recordWrongType(.array(items), of: key)
         }
         return texts.map(Self.trimmed).filter { !$0.isEmpty }
     }
@@ -128,7 +132,7 @@ struct FrontmatterValueReader {
         switch value {
         case .null: return nil
         case .int(let number): return number
-        case .string, .double, .bool, .array, .dictionary: return wrongType(of: key)
+        case .string, .double, .bool, .array, .dictionary: return wrongType(value, of: key)
         }
     }
 
@@ -142,23 +146,46 @@ struct FrontmatterValueReader {
         switch value {
         case .null: return nil
         case .bool(let flag): return flag
-        case .string, .int, .double, .array, .dictionary: return wrongType(of: key)
+        case .string, .int, .double, .array, .dictionary: return wrongType(value, of: key)
         }
     }
 
     /// Records `key` as a key of the wrong type, and gives no value.
     ///
-    /// - Parameter key: The key whose value has the wrong type.
+    /// - Parameters:
+    ///   - value: The value of the key, as the file writes it.
+    ///   - key: The key whose value has the wrong type.
     /// - Returns: `nil`, because the value is ignored.
-    private mutating func wrongType<Value>(of key: String) -> Value? {
-        recordWrongType(of: key)
+    private mutating func wrongType<Value>(_ value: YAMLValue, of key: String) -> Value? {
+        recordWrongType(value, of: key)
         return nil
     }
 
-    /// Records `key` in `wrongTypeKeys`.
+    /// Records `key` in `wrongTypeKeys`, and its value in `wrongTypeValues`.
     ///
-    /// - Parameter key: The key whose value has the wrong type.
-    private mutating func recordWrongType(of key: String) {
+    /// - Parameters:
+    ///   - value: The value of the key, as the file writes it.
+    ///   - key: The key whose value has the wrong type.
+    private mutating func recordWrongType(_ value: YAMLValue, of key: String) {
         wrongTypeKeys.append(key)
+        wrongTypeValues[key] = value
+    }
+}
+
+extension YAMLValue {
+    /// The text of this value in the YAML flow form, for a message: a text
+    /// as it is, a list as `[a, b]`, and a mapping as `{a: b}` in sorted key
+    /// order.
+    var flowText: String {
+        switch self {
+        case .string(let text): text
+        case .int(let number): String(number)
+        case .double(let number): String(number)
+        case .bool(let flag): String(flag)
+        case .null: "null"
+        case .array(let items): "[\(items.map(\.flowText).joined(separator: ", "))]"
+        case .dictionary(let fields):
+            "{\(fields.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.flowText)" }.joined(separator: ", "))}"
+        }
     }
 }

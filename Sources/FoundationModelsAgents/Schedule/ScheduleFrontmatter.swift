@@ -5,8 +5,8 @@ import FoundationModelsExtras
 /// Each field holds the value as the file writes it. This type does not
 /// check a value: `ScheduleDefinitionRules` applies the rules. A field is
 /// `nil` when the file does not write the key, when the value is null, or
-/// when the value has the wrong type. A wrong type also puts the key into
-/// `wrongTypeKeys`.
+/// when the value has the wrong type. A wrong type also puts the key and
+/// its value into `wrongTypeFields`.
 struct ScheduleFrontmatter: Sendable, Equatable {
     /// The `title` key: the name to show.
     var title: String?
@@ -50,9 +50,10 @@ struct ScheduleFrontmatter: Sendable, Equatable {
     /// kept for the advisories.
     var unknownFields: [String: YAMLValue] = [:]
 
-    /// The keys whose value has the wrong type, in sorted order. A YAML list
-    /// with an item that is not text also puts its key here.
-    var wrongTypeKeys: [String] = []
+    /// The keys whose value has the wrong type, with the value as the file
+    /// writes it. A YAML list with an item that is not text also puts its key
+    /// here.
+    var wrongTypeFields: [String: YAMLValue] = [:]
 
     /// Decodes the raw frontmatter text of one schedule file.
     ///
