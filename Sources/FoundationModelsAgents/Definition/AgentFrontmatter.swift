@@ -131,9 +131,11 @@ extension AgentFrontmatter {
         "permissionMode", "mcpServers", "hooks", "memory", "effort", "isolation", "initialPrompt"
     ]
 
+    /// The keys that the colon retry can put in quotes: `description`.
+    static let colonRetryKeys = ["description"]
+
     /// The note that a decode records when the colon retry made it succeed.
-    static let colonRetryNote =
-        "the frontmatter YAML did not decode until the unquoted 'description:' value was put in quotes"
+    static let colonRetryNote = FrontmatterColonRetry.note(quoting: colonRetryKeys)
 
     /// The advisory text for a value that does not have the type of its key.
     ///
@@ -159,24 +161,10 @@ extension AgentFrontmatter {
     ///   fields. `nil` when the text does not parse after the retry, or when
     ///   its top level is not a mapping.
     public static func decode(_ yaml: String) -> AgentFrontmatter? {
-        if let frontmatter = decodeOnce(yaml) {
+        FrontmatterValueReader.decodedMapping(of: yaml, retryingKeys: colonRetryKeys).map { decoded in
+            var frontmatter = AgentFrontmatterReader.read(decoded.fields)
+            frontmatter.notes += decoded.notes
             return frontmatter
         }
-        guard let retried = DescriptionColonRetry.quotingDescription(in: yaml),
-            var frontmatter = decodeOnce(retried)
-        else {
-            return nil
-        }
-        frontmatter.notes.append(colonRetryNote)
-        return frontmatter
-    }
-
-    /// Parses `yaml` one time and reads its top-level mapping.
-    ///
-    /// - Parameter yaml: The frontmatter text.
-    /// - Returns: The frontmatter, or `nil` when the text does not parse or
-    ///   its top level is not a mapping.
-    private static func decodeOnce(_ yaml: String) -> AgentFrontmatter? {
-        FrontmatterValueReader.topLevelMapping(of: yaml).map(AgentFrontmatterReader.read)
     }
 }

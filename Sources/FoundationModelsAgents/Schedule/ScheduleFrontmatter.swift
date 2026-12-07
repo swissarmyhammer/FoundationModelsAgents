@@ -55,16 +55,29 @@ struct ScheduleFrontmatter: Sendable, Equatable {
     /// here.
     var wrongTypeFields: [String: YAMLValue] = [:]
 
+    /// The decode notes: a colon retry.
+    var notes: [String] = []
+
     /// Decodes the raw frontmatter text of one schedule file.
     ///
     /// The signature is the `decode` of `FrontmatterDocumentStack`. The parse
     /// is `YAMLValue.parse(_:)`. The decode never throws.
     ///
+    /// When the text does not parse, the decode retries one time with the
+    /// colon retry of the agent file: it puts an unquoted value of a
+    /// free-text key (`ScheduleFrontmatterField.colonRetryKeys`) in quotes.
+    /// A retry that succeeds adds one note.
+    ///
     /// - Parameter yaml: The text between the `---` fences.
     /// - Returns: The frontmatter. An empty text gives a frontmatter with no
-    ///   fields. `nil` when the text does not parse, or when its top level
-    ///   is not a mapping.
+    ///   fields. `nil` when the text does not parse after the retry, or when
+    ///   its top level is not a mapping.
     static func decode(_ yaml: String) -> ScheduleFrontmatter? {
-        FrontmatterValueReader.topLevelMapping(of: yaml).map(ScheduleFrontmatterReader.read)
+        FrontmatterValueReader.decodedMapping(of: yaml, retryingKeys: ScheduleFrontmatterField.colonRetryKeys)
+            .map { decoded in
+                var frontmatter = ScheduleFrontmatterReader.read(decoded.fields)
+                frontmatter.notes = decoded.notes
+                return frontmatter
+            }
     }
 }

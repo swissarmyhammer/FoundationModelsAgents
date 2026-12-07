@@ -45,6 +45,31 @@ struct FrontmatterValueReader {
         return entries.map(Self.trimmed).filter { !$0.isEmpty }
     }
 
+    /// Parses a frontmatter text, and gives its top-level mapping, with the
+    /// colon retry (`FrontmatterColonRetry`) when the text does not parse.
+    ///
+    /// The agent file and the schedule file decode with this one function.
+    ///
+    /// - Parameters:
+    ///   - yaml: The text between the `---` fences.
+    ///   - keys: The keys whose value the retry can put in quotes.
+    /// - Returns: The mapping and the decode notes: one note when the retry
+    ///   made the decode succeed. `nil` when the text does not parse after
+    ///   the retry, or when its top level is not a mapping.
+    static func decodedMapping(
+        of yaml: String, retryingKeys keys: [String]
+    ) -> (fields: [String: YAMLValue], notes: [String])? {
+        if let fields = topLevelMapping(of: yaml) {
+            return (fields, [])
+        }
+        guard let retry = FrontmatterColonRetry.quoting(keys: keys, in: yaml),
+            let fields = topLevelMapping(of: retry.text)
+        else {
+            return nil
+        }
+        return (fields, [FrontmatterColonRetry.note(quoting: retry.quotedKeys)])
+    }
+
     /// Parses a frontmatter text, and gives its top-level mapping.
     ///
     /// The parse is `YAMLValue.parse(_:)`, which uses Yams.
@@ -53,7 +78,7 @@ struct FrontmatterValueReader {
     /// - Returns: The mapping. An empty text gives an empty mapping. `nil`
     ///   when the text does not parse, or when its top level is not a
     ///   mapping.
-    static func topLevelMapping(of yaml: String) -> [String: YAMLValue]? {
+    private static func topLevelMapping(of yaml: String) -> [String: YAMLValue]? {
         guard let tree = try? YAMLValue.parse(yaml) else {
             return nil
         }

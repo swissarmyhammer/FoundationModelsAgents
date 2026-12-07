@@ -40,6 +40,14 @@ public struct ScheduleDiagnostic: Sendable, Equatable {
         /// schedule is skipped.
         case failedRead = "FAILED_READ"
 
+        /// The frontmatter did not decode, also after the colon retry, and
+        /// the reader tells why. The no-frontmatter skip follows.
+        case decodeFailure = "DECODE_FAILURE"
+
+        /// A note of the decode of the frontmatter: a value that the colon
+        /// retry put in quotes.
+        case decodeNote = "DECODE_NOTE"
+
         // MARK: The layers
 
         /// A higher layer holds a copy of the same schedule, and hides the

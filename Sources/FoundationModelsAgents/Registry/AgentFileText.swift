@@ -115,8 +115,8 @@ enum AgentFileText {
         if case .mapping(let mapping)? = try? Yams.compose(yaml: frontmatter) ?? .mapping([:]) {
             return mapping
         }
-        guard let retried = DescriptionColonRetry.quotingDescription(in: frontmatter),
-            case .mapping(let mapping)? = try? Yams.compose(yaml: retried)
+        guard let retried = FrontmatterColonRetry.quoting(keys: AgentFrontmatter.colonRetryKeys, in: frontmatter),
+            case .mapping(let mapping)? = try? Yams.compose(yaml: retried.text)
         else {
             return nil
         }

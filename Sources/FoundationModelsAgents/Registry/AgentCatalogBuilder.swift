@@ -388,12 +388,13 @@ enum AgentCatalogBuilder {
     }
 }
 
-/// The decode failures that a `FrontmatterDocumentStack` reports while the
-/// builder reads one file.
+/// The decode failures that a `FrontmatterDocumentStack` reports while a
+/// builder reads one file. The agent build and the schedule build
+/// (`ScheduleCatalogBuilder`) use it.
 ///
 /// The hook of the stack is a `@Sendable` closure, thus the log keeps the
 /// failures behind a `Mutex`.
-private final class DecodeFailureLog: Sendable {
+final class DecodeFailureLog: Sendable {
     /// The failures since the last `removeAll()`.
     private let failures = Mutex<[DotfolderStack.Diagnostic]>([])
 

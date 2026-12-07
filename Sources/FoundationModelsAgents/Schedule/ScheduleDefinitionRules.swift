@@ -139,7 +139,7 @@ struct ScheduleDefinitionRules {
         let folder = folder()
         let notify = notify()
         let prompt = prompt(of: body)
-        findings += unknownKeyFindings() + enabledFindings()
+        findings += noteFindings() + unknownKeyFindings() + enabledFindings()
         guard !findings.contains(where: { $0.severity == .skip }), let zone, let schedule, let agent, let prompt
         else {
             return nil
@@ -306,6 +306,13 @@ struct ScheduleDefinitionRules {
     /// - Returns: The body, or `nil` when it holds no text.
     private mutating func prompt(of body: String) -> String? {
         AgentDefinitionRules.holdsText(body) ? body : refuse(.skip(.missingPrompt, "the body holds no prompt"))
+    }
+
+    /// The decode note rule: each decode note is an advisory.
+    ///
+    /// - Returns: The findings, in the order of the notes.
+    private func noteFindings() -> [ScheduleFinding] {
+        frontmatter.notes.map { note in ScheduleFinding(code: .decodeNote, severity: .advisory, message: note) }
     }
 
     /// The unknown key rule: each unknown key is an advisory.

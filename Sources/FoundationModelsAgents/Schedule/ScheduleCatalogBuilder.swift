@@ -84,7 +84,9 @@ enum ScheduleCatalogBuilder {
     ///
     /// A placeholder gives one `skip` with `notLocalMessage`. A sync engine
     /// then downloads the file, and the next build loads it. A coordinated
-    /// read that fails gives one `skip` that states the cause.
+    /// read that fails gives one `skip` that states the cause. A frontmatter
+    /// that does not decode gives one `advisory` with the reason of the
+    /// document stack, before the skip of the rules.
     ///
     /// - Parameters:
     ///   - winner: The winning copy.
@@ -99,14 +101,22 @@ enum ScheduleCatalogBuilder {
         guard winner.state == .document else {
             return skip(ScheduleFinding(code: .notLocal, severity: .skip, message: notLocalMessage), schedule, provenance)
         }
+        let decodeFailures = DecodeFailureLog()
         let documents = FrontmatterDocumentStack(
-            base: DotfolderStack(layers: [layer]), decode: ScheduleFrontmatter.decode)
+            base: DotfolderStack(layers: [layer]), decode: ScheduleFrontmatter.decode,
+            onDiagnostic: decodeFailures.record)
         switch FileCoordination.run(.reading([]), at: provenance.url, { _ in documents.item(at: winner.path) }) {
         case .failure(let failure):
             let message = "the coordinated read of the schedule document failed: \(failure.reason)"
             return skip(ScheduleFinding(code: .failedRead, severity: .skip, message: message), schedule, provenance)
         case .success(let document):
-            var diagnostics: [ScheduleDiagnostic] = []
+            // As for an agent: the one failure of a document that is off is
+            // its `enabled` value, and the rules give the finding of that value.
+            let failures = document?.value.isEnabled == false ? [] : decodeFailures.removeAll()
+            var diagnostics = failures.map { failure in
+                ScheduleFinding(code: .decodeFailure, severity: .advisory, message: failure.message)
+                    .diagnostic(schedule: schedule, provenance: provenance)
+            }
             let definition = ScheduleDefinition(
                 id: winner.id, document: document, layer: winner.layer, provenance: provenance,
                 diagnostics: &diagnostics)

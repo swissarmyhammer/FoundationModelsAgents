@@ -14,6 +14,10 @@ enum ScheduleFrontmatterField: Sendable {
     /// The `schedule` key: the one key that a schedule file must write.
     static let scheduleKey = "schedule"
 
+    /// The free-text keys: the keys whose value the colon retry can put in
+    /// quotes.
+    static let colonRetryKeys = ["title", "scheduleText"]
+
     /// Each known field other than `enabled`, by its key as the file writes
     /// it.
     static let byKey: [String: ScheduleFrontmatterField] = [
