@@ -90,8 +90,12 @@ struct AgentsGraphTests {
     /// resumes after the cursor before one catalog change, and `reload()`
     /// returns when that change is in the log, thus the response comes from
     /// the buffer of the change log. The endpoint states the count of the
-    /// stored responses (`storedResponseCount`), thus the check ends its wait
-    /// on that fact and not on a clock.
+    /// stored responses (`storedResponseCount`): a count of 0 ends the wait
+    /// at once. For a count of 1 or more, the check races the read against a
+    /// wait of ``GraphQLEndpointConformance/firstResponseLimit`` on the clock
+    /// that the test gives. The test gives a `ManualRunClock` that it never
+    /// advances, thus that wait never ends, and the result does not depend
+    /// on the real time.
     @Test func theEndpointConforms() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
         defer { try? layer.delete() }
@@ -101,7 +105,7 @@ struct AgentsGraphTests {
 
         let problems = await GraphQLEndpointConformance.problems(
             of: fixture.graph, scope: .sessionFolder, probes: [Self.agentNameProbe, changesProbe],
-            codes: AgentsGraphError.codes)
+            codes: AgentsGraphError.codes, clock: ManualRunClock())
 
         #expect(problems == [])
         #expect(fixture.graph.name == "agents")
