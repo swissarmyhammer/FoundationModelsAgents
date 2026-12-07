@@ -99,6 +99,12 @@ struct RestoreEndToEndTests {
     ///     session, as the host does on a normal quit.
     ///   - logger: The logger of each run of the two lives, or `nil` (the default) for a new
     ///     logger for each run.
+    ///   - restoredCallerGate: Holds the answer of the restored caller to its resume prompt, or
+    ///     `nil` for no hold.
+    ///   - firstMiddleGate: Holds the first answer of the middle, only in its first life, or `nil`
+    ///     for no hold. Not with `restoredMiddleGate`.
+    ///   - restoredMiddleGate: Holds the answer of the restored middle to its resume prompt, or
+    ///     `nil` for no hold. Not with `firstMiddleGate`.
     /// - Returns: The cut chain.
     /// - Throws: The error of the setup.
     private static func cutChain(
@@ -106,6 +112,11 @@ struct RestoreEndToEndTests {
         logger: Logger? = nil, restoredCallerGate: ScriptedGate? = nil, firstMiddleGate: ScriptedGate? = nil,
         restoredMiddleGate: ScriptedGate? = nil
     ) async throws -> Cut {
+        // The play of the first-life middle gate has its own steps for the second life, thus it
+        // cannot also hold the restored middle at a gate.
+        precondition(
+            firstMiddleGate == nil || restoredMiddleGate == nil,
+            "cutChain takes firstMiddleGate or restoredMiddleGate, not both")
         let leafGate = ScriptedGate()
         let restoredLeafGate = ScriptedGate()
         let layer = try TemporaryLayer.make(holding: agentFiles)
