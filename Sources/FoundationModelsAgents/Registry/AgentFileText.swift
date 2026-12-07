@@ -66,15 +66,14 @@ enum AgentFileText {
     /// The text of a new `AGENT.md`: a frontmatter block with each field
     /// that is not `nil`, and then the body.
     ///
-    /// The keys go in first, and the body after them. Thus a body that
-    /// starts with a `---` line stays the body.
+    /// The keys go in first, and the body after them (`FrontmatterFile`).
+    /// Thus a body that starts with a `---` line stays the body.
     ///
     /// - Parameter fields: The fields of the new agent.
     /// - Returns: The full text of the file.
     /// - Throws: The ``FrontmatterEditError`` of the line edit.
     static func make(_ fields: AgentFileFields) throws(FrontmatterEditError) -> String {
-        let frontmatter = try FrontmatterLineEdit.edited("", changes: changes(of: fields))
-        return try FrontmatterLineEdit.edited(frontmatter, changes: [], body: newBody(of: fields) ?? "")
+        try FrontmatterFile.make(changes: changes(of: fields), body: newBody(of: fields) ?? "")
     }
 
     /// The text of an existing `AGENT.md` with the fields that are not `nil`.

@@ -28,8 +28,8 @@ struct ScheduleKeyChange {
 enum ScheduleFileText {
     /// The text of a new `SCHEDULE.md`.
     ///
-    /// The keys go in first, and the prompt after them. Thus a prompt that
-    /// starts with a `---` line stays the body.
+    /// The keys go in first, and the prompt after them (`FrontmatterFile`).
+    /// Thus a prompt that starts with a `---` line stays the body.
     ///
     /// - Parameters:
     ///   - changes: The keys of the new file, in their order. A change with
@@ -38,8 +38,7 @@ enum ScheduleFileText {
     /// - Returns: The full text of the file.
     /// - Throws: The ``FrontmatterEditError`` of the line edit.
     static func make(_ changes: [ScheduleKeyChange], prompt: String) throws(FrontmatterEditError) -> String {
-        let frontmatter = try FrontmatterLineEdit.edited("", changes: changes.map(\.change))
-        return try FrontmatterLineEdit.edited(frontmatter, changes: [], body: prompt)
+        try FrontmatterFile.make(changes: changes.map(\.change), body: prompt)
     }
 
     /// The text of an existing `SCHEDULE.md` with changed keys and an
