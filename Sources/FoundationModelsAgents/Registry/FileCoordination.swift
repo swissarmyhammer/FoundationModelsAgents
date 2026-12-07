@@ -5,8 +5,8 @@ import Foundation
 /// A sync engine that presents the item can give the current version before
 /// a read, and can see a write or a delete. The coordinated read of
 /// `AgentCatalogBuilder` and the coordinated writes and deletes of
-/// `AgentWriter` use this one helper. Each caller maps a ``Failure`` to its
-/// own error type.
+/// `AgentWriter` and of `ScheduleWriter` use this one helper. Each caller
+/// maps a ``Failure`` or a ``WriteFailure`` to its own error type.
 enum FileCoordination {
     /// The kind of a coordinated access, with the options of the coordinator.
     enum Access {

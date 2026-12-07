@@ -197,8 +197,14 @@ struct LoadingBoundaryTests {
             // The writer splits the text that it writes, to change some keys
             // and keep the others, for the `agents` endpoint (D190) and the
             // `agents` tool. The text comes from the stack of Extras; this is
-            // not a load.
-            exemptFiles: ["Sources/FoundationModelsAgents/Registry/AgentWriter+Fields.swift"]),
+            // not a load. The schedule writer does the same for a
+            // `SCHEDULE.md`: it splits the text to change some keys, and it
+            // splits each new text to check it with the schedule rules.
+            exemptFiles: [
+                "Sources/FoundationModelsAgents/Registry/AgentWriter+Fields.swift",
+                "Sources/FoundationModelsAgents/Schedule/ScheduleFileRead.swift",
+                "Sources/FoundationModelsAgents/Schedule/ScheduleFileText.swift",
+            ]),
         Rule(
             name: "TemplateEngine",
             reason: "StenciledDotfolderStack of Extras runs each render",
