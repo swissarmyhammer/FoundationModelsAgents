@@ -111,7 +111,7 @@ enum ToolSpec: Sendable, Equatable {
             return nil
         }
         let names = text.dropFirst(agentListOpening.count).dropLast(agentListClosing.count)
-        return .agent(allowed: AgentFrontmatterReader.entries(inCommaSeparated: String(names)))
+        return .agent(allowed: FrontmatterValueReader.entries(inCommaSeparated: String(names)))
     }
 
     /// Parses the MCP patterns.

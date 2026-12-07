@@ -226,7 +226,8 @@ struct AgentFolderFormScan {
                 id: id, layerIndex: layerIndex, path: kind.documentPath(of: id), kind: kind, state: .document)
         }
         let prefix = folder.map { "\($0)\(separator)" } ?? ""
-        return names.sorted().first(where: AgentPlaceholderName.standsForDocument).map { name in
+        let isPlaceholder = { DocumentPlaceholderName.isPlaceholder($0, of: MarketplaceLayer.agentDocumentName) }
+        return names.sorted().first(where: isPlaceholder).map { name in
             AgentCopy(id: id, layerIndex: layerIndex, path: prefix + name, kind: kind, state: .notLocal)
         }
     }
@@ -236,22 +237,22 @@ struct AgentFolderFormScan {
 /// file that is not local yet.
 ///
 /// The rule uses the names only. It names no sync service and calls no API
-/// of one.
-private enum AgentPlaceholderName {
+/// of one. The agent scan and the schedule scan (`ScheduleLayerScan`) use
+/// this one rule.
+enum DocumentPlaceholderName {
     /// The first character of a hidden name, and the character between the
     /// document name and the suffix of a placeholder name.
     private static let dot = "."
 
-    /// The start of each placeholder name of an agent document:
-    /// `.AGENT.md.`.
-    private static let documentPrefix = dot + MarketplaceLayer.agentDocumentName + dot
-
-    /// Tells whether `name` is a placeholder of an agent document: the name
-    /// `.AGENT.md.<suffix>`, with a suffix that is not empty.
+    /// Tells whether `name` is a placeholder of the document `documentName`:
+    /// the name `.<documentName>.<suffix>`, with a suffix that is not empty.
     ///
-    /// - Parameter name: A file name.
-    /// - Returns: `true` for a placeholder of `AGENT.md`.
-    static func standsForDocument(_ name: String) -> Bool {
-        name.hasPrefix(documentPrefix) && name.count > documentPrefix.count
+    /// - Parameters:
+    ///   - name: A file name.
+    ///   - documentName: The name of the document, for example `AGENT.md`.
+    /// - Returns: `true` for a placeholder of the document.
+    static func isPlaceholder(_ name: String, of documentName: String) -> Bool {
+        let prefix = dot + documentName + dot
+        return name.hasPrefix(prefix) && name.count > prefix.count
     }
 }
