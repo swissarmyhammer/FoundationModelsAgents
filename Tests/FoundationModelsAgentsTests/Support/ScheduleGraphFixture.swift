@@ -156,4 +156,17 @@ struct ScheduleGraphFixture {
     func firstEvent(after start: String) async throws -> ChangeEvent {
         try await ChangeEvent.first(after: start, of: graph, field: ChangeEvent.scheduleChangesKey)
     }
+
+    /// Gives each event of `scheduleChanges` after `start`, through the event of `end`, from the
+    /// buffer of the change log (``ChangeEvent/events(after:through:of:field:)``).
+    ///
+    /// - Parameters:
+    ///   - start: The cursor to resume after.
+    ///   - end: The cursor of the last event, which ``cursor()`` gave before the call.
+    /// - Returns: The events, oldest first.
+    /// - Throws: The fault of the endpoint, or a failed requirement when the stream ends before
+    ///   the event of `end`.
+    func events(after start: String, through end: String) async throws -> [ChangeEvent] {
+        try await ChangeEvent.events(after: start, through: end, of: graph, field: ChangeEvent.scheduleChangesKey)
+    }
 }

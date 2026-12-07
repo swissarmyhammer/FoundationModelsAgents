@@ -78,10 +78,51 @@ struct ChangeEvent {
     static func first(
         after start: String, of endpoint: any GraphQLEndpoint, field: String = changesKey
     ) async throws -> ChangeEvent {
-        var responses = try await endpoint.subscribe(
+        var responses = try await subscription(after: start, of: endpoint, field: field)
+        return try ChangeEvent(response: try #require(try await responses.next()), at: field)
+    }
+
+    /// Gives each event after `start`, through the event whose cursor is `end`.
+    ///
+    /// The test reads `end` from the endpoint before the call, thus each event through `end` is
+    /// in the buffer of the change log when the subscription starts. The log gives the buffered
+    /// events to the stream in the same step that opens the subscription, thus the read takes
+    /// them from the stream at once and does not wait for a live change.
+    ///
+    /// - Parameters:
+    ///   - start: The cursor to resume after.
+    ///   - end: The cursor of the last event to read, which the endpoint gave before the call.
+    ///   - endpoint: The endpoint.
+    ///   - field: The field of the subscription.
+    /// - Returns: The events after `start` through `end`, oldest first. Empty when `end` is
+    ///   `start`.
+    /// - Throws: The fault of the endpoint, or a failed requirement when the stream ends before
+    ///   the event of `end`.
+    static func events(
+        after start: String, through end: String, of endpoint: any GraphQLEndpoint, field: String = changesKey
+    ) async throws -> [ChangeEvent] {
+        var responses = try await subscription(after: start, of: endpoint, field: field)
+        var events: [ChangeEvent] = []
+        while (events.last?.cursor ?? start) != end {
+            events.append(try ChangeEvent(response: try #require(try await responses.next()), at: field))
+        }
+        return events
+    }
+
+    /// Opens the subscription of `field` after a cursor.
+    ///
+    /// - Parameters:
+    ///   - start: The cursor to resume after.
+    ///   - endpoint: The endpoint.
+    ///   - field: The field of the subscription.
+    /// - Returns: The iterator of the responses.
+    /// - Throws: The fault of the endpoint.
+    private static func subscription(
+        after start: String, of endpoint: any GraphQLEndpoint, field: String
+    ) async throws -> AsyncThrowingStream<String, Error>.AsyncIterator {
+        try await endpoint.subscribe(
             query: "subscription { \(field)(after: \"\(start)\") { \(eventFields) } }", variables: [:],
             operationName: nil, viewer: nil
         ).makeAsyncIterator()
-        return try ChangeEvent(response: try #require(try await responses.next()), at: field)
     }
 }

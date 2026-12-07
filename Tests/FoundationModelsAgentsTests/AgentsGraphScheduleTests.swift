@@ -160,21 +160,26 @@ struct AgentsGraphScheduleTests {
 
     /// The firing and its result are two changes. The run can end before or
     /// after the firing is recorded, thus the test reads the two.
-    @Test("a firing and its result give a change each, and the schedule has the last result", .timeLimit(.minutes(1)))
+    ///
+    /// The tick returns after the change of the firing is in the log. The run
+    /// of the firing puts the change of its result in the log before it gives
+    /// its final state. Thus after that final state the test reads the cursor,
+    /// and reads the two changes from the buffer of the log with no wait.
+    @Test("a firing and its result give a change each, and the schedule has the last result")
     func changesOfAFiring() async throws {
         let fixture = try await ScheduleGraphFixture.make()
         defer { fixture.delete() }
-        let task = await fixture.schedule(owner: ULID())
+        let owner = ULID()
+        let task = await fixture.schedule(owner: owner)
         let start = try await fixture.cursor()
         fixture.clock.advance(by: ScheduleGraphFixture.interval)
         await fixture.runner.scheduler.tick()
+        _ = try await NestedRunTests.onlyRun(of: fixture.runner, caller: owner).finalState()
 
-        let first = try await fixture.firstEvent(after: start)
-        let second = try await fixture.firstEvent(after: first.cursor)
+        let events = try await fixture.events(after: start, through: fixture.cursor())
         let schedule = try await fixture.schedule(id: task.id)
 
-        #expect(first.ids == ChangedIDs(changed: [task.id.description]))
-        #expect(second.ids == ChangedIDs(changed: [task.id.description]))
+        #expect(events.map(\.ids) == [ChangedIDs](repeating: ChangedIDs(changed: [task.id.description]), count: 2))
         #expect(schedule["runCount"] as? Int == 1)
         #expect((schedule["lastResult"] as? String)?.contains(ScheduleGraphFixture.report) == true)
     }
