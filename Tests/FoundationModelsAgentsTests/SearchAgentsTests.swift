@@ -25,6 +25,10 @@ struct SearchAgentsTests {
             items { item { id } snippets } nextCursor unknownKeys } }
         """
 
+    /// The levels of a deep query: far more than a recursive parser can
+    /// take, the number of the case of the metadata registry (48e17f3).
+    private static let deepLevels = 10_000
+
     /// A limit above the count of the agents of the layer.
     private static let largeLimit = 100
 
@@ -185,6 +189,26 @@ struct SearchAgentsTests {
         let answer = try await setup.harness.call("list agents", ["filter": filter])
 
         #expect(Self.ids(in: answer) == expected, "\(answer)")
+    }
+
+    @Test(
+        "a deep query gives a result or INVALID_QUERY on each path, and does not stop the process",
+        arguments: [String(repeating: "(", count: deepLevels), String(repeating: "(", count: deepLevels) + "login"
+            + String(repeating: ")", count: deepLevels)])
+    func aDeepQueryDoesNotStopTheProcess(query: String) async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let searched = try await setup.search(query)
+        let listed = try await setup.harness.call("list agents", ["filter": query])
+        let response = try await setup.send(query)
+
+        for answer in [searched, listed] {
+            #expect(answer.hasPrefix("INVALID_QUERY: ") || answer.hasPrefix("- "), "\(answer.prefix(200))")
+        }
+        let errors = response["errors"] as? [[String: Any]]
+        let data = response["data"] as? [String: Any]
+        #expect(errors?.isEmpty == false || data?["searchAgents"] is [String: Any], "\(response)")
     }
 
     @Test("a blank filter of list agents is the same as no filter", arguments: ["", " \n"])
