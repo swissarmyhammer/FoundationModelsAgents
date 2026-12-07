@@ -41,6 +41,32 @@ enum FrontmatterColonRetry {
         return "the frontmatter YAML did not decode until the unquoted \(names) \(verb) put in quotes"
     }
 
+    /// Parses `yaml` with `parse`, and parses it one more time with the
+    /// colon retry when the first parse gives no value.
+    ///
+    /// The decode of an agent file, the decode of a schedule file
+    /// (`FrontmatterValueReader.decodedMapping`) and the edit of an agent file
+    /// (`AgentFileText`) use this one retry.
+    ///
+    /// - Parameters:
+    ///   - yaml: The text between the `---` fences.
+    ///   - keys: The keys whose value the retry can put in quotes.
+    ///   - parse: The parse. A parse that throws or gives `nil` failed.
+    /// - Returns: The value and the decode notes: one note when the retry
+    ///   made the parse succeed. `nil` when the text does not parse after
+    ///   the retry.
+    static func parse<Value>(
+        _ yaml: String, retryingKeys keys: [String], with parse: (String) throws -> Value?
+    ) -> (value: Value, notes: [String])? {
+        if let value = try? parse(yaml) {
+            return (value, [])
+        }
+        guard let retry = quoting(keys: keys, in: yaml), let value = try? parse(retry.text) else {
+            return nil
+        }
+        return (value, [note(quoting: retry.quotedKeys)])
+    }
+
     /// Puts the value of each named key of `yaml` in double quotes.
     ///
     /// - Parameters:
@@ -51,38 +77,41 @@ enum FrontmatterColonRetry {
     ///   with a value that is not empty and not in quotes: a retry of the
     ///   same text cannot succeed.
     static func quoting(keys: [String], in yaml: String) -> Retry? {
-        var lines = yaml.components(separatedBy: "\n")
-        let quotedKeys = keys.filter { key in quote(key, in: &lines) }
-        guard !quotedKeys.isEmpty else {
+        let lines = yaml.components(separatedBy: "\n")
+        let quotedLines = keys.compactMap { key in quotedLine(of: key, in: lines) }
+        guard !quotedLines.isEmpty else {
             return nil
         }
-        return Retry(text: lines.joined(separator: "\n"), quotedKeys: quotedKeys)
+        let newLineByIndex = Dictionary(quotedLines.map { ($0.index, $0.line) }) { first, _ in first }
+        let rewritten = lines.indices.map { index in newLineByIndex[index] ?? lines[index] }
+        return Retry(text: rewritten.joined(separator: "\n"), quotedKeys: quotedLines.map(\.key))
     }
 
-    /// Puts the value of the first top-level line of `key` in double quotes.
+    /// Gives the first top-level line of `key` with its value in double
+    /// quotes. The call changes no line.
     ///
     /// - Parameters:
     ///   - key: The key.
-    ///   - lines: The lines of the frontmatter. The call changes the line of
-    ///     the key.
-    /// - Returns: `true` when the call changed the line.
-    private static func quote(_ key: String, in lines: inout [String]) -> Bool {
+    ///   - lines: The lines of the frontmatter.
+    /// - Returns: The key, the index of its line and the new line, or `nil`
+    ///   when the key has no top-level line, or its value is empty or
+    ///   already in quotes.
+    private static func quotedLine(of key: String, in lines: [String]) -> (key: String, index: Int, line: String)? {
         let linePrefix = key + keySeparator
         guard let index = lines.firstIndex(where: { $0.hasPrefix(linePrefix) }) else {
-            return false
+            return nil
         }
         let line = lines[index]
         let hasCarriageReturn = line.hasSuffix(carriageReturn)
         let content = hasCarriageReturn ? String(line.dropLast()) : line
         let value = content.dropFirst(linePrefix.count).trimmingCharacters(in: .whitespaces)
         guard !value.isEmpty, !isQuoted(value) else {
-            return false
+            return nil
         }
         let escaped = value
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
-        lines[index] = "\(linePrefix) \"\(escaped)\"" + (hasCarriageReturn ? carriageReturn : "")
-        return true
+        return (key, index, "\(linePrefix) \"\(escaped)\"" + (hasCarriageReturn ? carriageReturn : ""))
     }
 
     /// Reports whether `value` starts and ends with the same quote mark.

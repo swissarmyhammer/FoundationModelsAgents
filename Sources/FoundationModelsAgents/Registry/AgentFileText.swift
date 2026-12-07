@@ -112,15 +112,12 @@ enum AgentFileText {
     /// - Returns: The mapping, empty for an empty text, or `nil` when the text
     ///   is not a YAML mapping.
     private static func topLevelMapping(of frontmatter: String) -> Node.Mapping? {
-        if case .mapping(let mapping)? = try? Yams.compose(yaml: frontmatter) ?? .mapping([:]) {
+        FrontmatterColonRetry.parse(frontmatter, retryingKeys: AgentFrontmatter.colonRetryKeys) { text in
+            guard case .mapping(let mapping) = try Yams.compose(yaml: text) ?? .mapping([:]) else {
+                return nil
+            }
             return mapping
-        }
-        guard let retried = FrontmatterColonRetry.quoting(keys: AgentFrontmatter.colonRetryKeys, in: frontmatter),
-            case .mapping(let mapping)? = try? Yams.compose(yaml: retried.text)
-        else {
-            return nil
-        }
-        return mapping
+        }?.value
     }
 
     /// A scalar node of `text` that the emitter writes in double quotes,

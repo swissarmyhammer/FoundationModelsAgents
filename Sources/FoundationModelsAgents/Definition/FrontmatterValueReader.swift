@@ -59,15 +59,9 @@ struct FrontmatterValueReader {
     static func decodedMapping(
         of yaml: String, retryingKeys keys: [String]
     ) -> (fields: [String: YAMLValue], notes: [String])? {
-        if let fields = topLevelMapping(of: yaml) {
-            return (fields, [])
+        FrontmatterColonRetry.parse(yaml, retryingKeys: keys, with: topLevelMapping).map { parsed in
+            (parsed.value, parsed.notes)
         }
-        guard let retry = FrontmatterColonRetry.quoting(keys: keys, in: yaml),
-            let fields = topLevelMapping(of: retry.text)
-        else {
-            return nil
-        }
-        return (fields, [FrontmatterColonRetry.note(quoting: retry.quotedKeys)])
     }
 
     /// Parses a frontmatter text, and gives its top-level mapping.
