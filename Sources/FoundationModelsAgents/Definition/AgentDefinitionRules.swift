@@ -75,7 +75,7 @@ enum AgentDefinitionRules {
 
     /// The ids that are names of settings folders of the root settings
     /// folder. They are valid ids, but they are not agents.
-    static let reservedIDs: Set<String> = ["skills", "profiles"]
+    static let reservedIDs: Set<String> = ["skills", "profiles", ScheduleLayerScan.directoryName]
 
     /// Tells if `id` is a reserved id: the name of a settings folder.
     ///
@@ -84,6 +84,10 @@ enum AgentDefinitionRules {
     static func isReservedID(_ id: String) -> Bool {
         reservedIDs.contains(id)
     }
+
+    /// The rule of a valid id, as text for a message.
+    static let idRule =
+        "1 to \(AgentDefinition.idCharacterLimit) of [a-z0-9-] with no leading, trailing, or doubled hyphen"
 
     /// Tells if `id` is a valid agent id: 1 to 64 of `[a-z0-9-]`, with no
     /// leading, trailing, or doubled hyphen.
@@ -105,8 +109,7 @@ enum AgentDefinitionRules {
     static func invalidIDFinding(_ id: String) -> AgentFinding {
         AgentFinding(
             code: .invalidID, severity: .skip,
-            message: "the folder name '\(id)' is not 1 to \(AgentDefinition.idCharacterLimit) of [a-z0-9-] "
-                + "with no leading, trailing, or doubled hyphen; the file is skipped")
+            message: "the folder name '\(id)' is not \(idRule); the file is skipped")
     }
 
     /// The warning for an agent file of the old format: a `.md` file

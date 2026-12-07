@@ -41,6 +41,28 @@ struct FrontmatterValueReader {
         return entries.map(Self.trimmed).filter { !$0.isEmpty }
     }
 
+    /// Parses a frontmatter text, and gives its top-level mapping.
+    ///
+    /// The parse is `YAMLValue.parse(_:)`, which uses Yams.
+    ///
+    /// - Parameter yaml: The text between the `---` fences.
+    /// - Returns: The mapping. An empty text gives an empty mapping. `nil`
+    ///   when the text does not parse, or when its top level is not a
+    ///   mapping.
+    static func topLevelMapping(of yaml: String) -> [String: YAMLValue]? {
+        guard let tree = try? YAMLValue.parse(yaml) else {
+            return nil
+        }
+        switch tree {
+        case .null:
+            return [:]
+        case .dictionary(let fields):
+            return fields
+        case .string, .int, .double, .bool, .array:
+            return nil
+        }
+    }
+
     /// Removes the white space at the two ends of `text`.
     ///
     /// - Parameter text: The text to trim.

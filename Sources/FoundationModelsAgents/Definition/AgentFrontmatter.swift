@@ -177,16 +177,6 @@ extension AgentFrontmatter {
     /// - Returns: The frontmatter, or `nil` when the text does not parse or
     ///   its top level is not a mapping.
     private static func decodeOnce(_ yaml: String) -> AgentFrontmatter? {
-        guard let tree = try? YAMLValue.parse(yaml) else {
-            return nil
-        }
-        switch tree {
-        case .null:
-            return AgentFrontmatter()
-        case .dictionary(let fields):
-            return AgentFrontmatterReader.read(fields)
-        case .string, .int, .double, .bool, .array:
-            return nil
-        }
+        FrontmatterValueReader.topLevelMapping(of: yaml).map(AgentFrontmatterReader.read)
     }
 }

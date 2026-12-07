@@ -247,6 +247,16 @@ public final class AgentRegistry: Sendable {
         currentBuild.catalog()
     }
 
+    /// Gives the cached schedule catalog: each
+    /// `<layer root>/schedules/<id>/SCHEDULE.md` of the user layer and the
+    /// project layers. This call does no I/O.
+    ///
+    /// - Returns: The schedule catalog of the last build, or an empty catalog
+    ///   before the first `load()`.
+    public func scheduleCatalog() -> ScheduleCatalog {
+        currentBuild.scheduleCatalog()
+    }
+
     /// Gives the one `agents` endpoint of the registry (EXTRAS-9 rule 1).
     ///
     /// A host calls it to get the endpoint of the catalog with no `agents`
@@ -344,7 +354,8 @@ public final class AgentRegistry: Sendable {
         /// The build before the first `load()`: number zero, no marketplace
         /// layer, and an empty catalog.
         fileprivate static let empty = Generation(
-            number: .zero, marketplaceLayers: [], catalog: AgentCatalog(definitions: [], diagnostics: []))
+            number: .zero, marketplaceLayers: [], catalog: AgentCatalog(definitions: [], diagnostics: []),
+            schedules: .empty)
 
         /// The number of the build. A later build has a larger number.
         fileprivate let number: Int
@@ -355,7 +366,12 @@ public final class AgentRegistry: Sendable {
         /// The catalog of the build.
         fileprivate let catalog: AgentCatalog
 
-        /// Builds the catalog of the marketplace layers and the local layers.
+        /// The schedule catalog of the build: the schedules of the local
+        /// layers.
+        fileprivate let schedules: ScheduleCatalog
+
+        /// Builds the catalog of the marketplace layers and the local layers,
+        /// and the schedule catalog of the local layers.
         ///
         /// - Parameters:
         ///   - number: The number of the build.
@@ -373,7 +389,8 @@ public final class AgentRegistry: Sendable {
                 number: number,
                 marketplaceLayers: marketplaceLayers,
                 catalog: AgentCatalogBuilder.build(marketplaceLayers: marketplaceLayers, localLayers: localLayers)
-                    .readingConflicts(from: conflictVersions).readingFileDates())
+                    .readingConflicts(from: conflictVersions).readingFileDates(),
+                schedules: ScheduleCatalogBuilder.build(localLayers: localLayers))
         }
     }
 }
@@ -448,6 +465,14 @@ extension AgentRegistry {
         ///   first `load()`.
         func catalog() -> AgentCatalog {
             generation.withLock { $0.catalog }
+        }
+
+        /// Gives the schedule catalog of the build. This call does no I/O.
+        ///
+        /// - Returns: The schedule catalog of the build, or an empty catalog
+        ///   before the first `load()`.
+        func scheduleCatalog() -> ScheduleCatalog {
+            generation.withLock { $0.schedules }
         }
 
         /// Gives the catalog of the build with the number of the build.

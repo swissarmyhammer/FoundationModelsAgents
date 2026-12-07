@@ -126,7 +126,7 @@ struct RootSettingsFolderTests {
 
     @Test(
         "a settings folder of the root gives no agent and no diagnostic, also with an AGENT.md in it",
-        arguments: ["_skills", "_rules", AgentFolderFixture.partialsFolderName, ".git", "skills", "profiles"])
+        arguments: ["_skills", "_rules", AgentFolderFixture.partialsFolderName, ".git", "skills", "profiles", "schedules"])
     func settingsFolderIsNotAnAgent(folder: String) async throws {
         let root = try TemporaryLayer.make(holding: [
             AgentFolderFixture.documentPath(of: Self.rootID): AgentFolderFixture.agentText(name: Self.rootID),
