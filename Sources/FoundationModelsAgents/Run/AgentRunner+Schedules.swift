@@ -111,10 +111,10 @@ extension AgentRunner {
     /// Starts the run of one firing of `task`: a child run of the owner of
     /// the task, with the mail route to it.
     ///
-    /// The definition of the agent is read from the current catalog, thus a
-    /// reload changes the next firing. The default agent can fire, though the
-    /// `agents` tool never starts it. The run has the depth, the slot and the
-    /// folder that a `start agent` call of the owner gives its child.
+    /// The definition of the agent is read from the current catalog with
+    /// `AgentCatalog.firingDefinition(named:)`. The run has the depth, the
+    /// slot and the folder that a `start agent` call of the owner gives its
+    /// child.
     ///
     /// - Parameters:
     ///   - task: The task.
@@ -123,13 +123,11 @@ extension AgentRunner {
     func startFiring(
         of task: AgentScheduledTask, resultMail: @escaping @Sendable (AgentRunState, String) async -> Void
     ) async -> AgentFiringStart {
-        guard let definition = registry.catalog().definition(named: task.agent) else {
-            let available = registry.catalog().modelVisible.map(\.id)
-            return .failed(AgentsToolText.unknownAgent(task.agent, available: available))
-        }
-        guard definition.isEnabled else {
-            let available = registry.catalog().modelVisible.map(\.id)
-            return .failed(AgentsToolText.disabledAgent(task.agent, available: available))
+        let definition: AgentDefinition
+        do {
+            definition = try registry.catalog().firingDefinition(named: task.agent)
+        } catch {
+            return .failed(error.reason)
         }
         retireEndedRuns()
         let ownerRun = task.owner.flatMap { openRuns[$0] }
