@@ -5,17 +5,22 @@ import FoundationModelsRouter
 import FoundationModelsSkills
 import Synchronization
 
-/// One agent of the search index: its id, its description and its metadata.
+/// One agent of the search index: its id, its description, its body and its
+/// metadata.
 ///
-/// The search ranks the id and the description, and the selection model reads
-/// them. The entry holds no body, thus a search never shows the system prompt
-/// of an agent.
+/// The search ranks the short metadata, and the description with the body. The
+/// selection model reads only the id and the description, and a snippet shows
+/// only the description. Thus a search never shows the system prompt of an
+/// agent.
 struct AgentSearchEntry: SearchableMetadata {
     /// The id of the agent.
     let id: String
 
     /// The description of the agent, or `nil` when the file has none.
     let description: String?
+
+    /// The body of the file, not rendered.
+    let body: String
 
     /// The frontmatter, the facts and the marketplace of the agent.
     let searchMetadata: SearchMetadata
@@ -28,15 +33,48 @@ struct AgentSearchEntry: SearchableMetadata {
     init(_ definition: AgentDefinition, in catalog: AgentCatalog) {
         id = definition.id
         description = definition.description
+        body = definition.body
         searchMetadata = SearchMetadata(definition, dates: catalog.fileDates(of: definition.id))
     }
 
-    /// Gives the text that the search ranks, embeds, and shows to the
-    /// selection model: the id, then the description on the next line.
+    /// Gives the text that the search shows to the selection model: the id,
+    /// then the description on the next line.
     ///
     /// - Returns: The text of the entry.
     func renderBlock() -> String {
         [id, description].compactMap(\.self).joined(separator: "\n")
+    }
+
+    /// Gives the body, which the search ranks and embeds with the description.
+    ///
+    /// - Parameter block: The text of ``renderBlock()``. The body is not in it.
+    /// - Returns: The body, or `nil` for an agent with no body.
+    func renderBody(from block: String) -> String? {
+        AgentDefinitionRules.holdsText(body) ? body : nil
+    }
+
+    /// Gives a length that cuts no snippet of `entries`: a snippet comes from
+    /// the description and the body, and ``renderBlock()`` is longer than the
+    /// description and its separator.
+    ///
+    /// - Parameter entries: The entries of a catalog.
+    /// - Returns: The length, in characters.
+    static func uncutSnippetLength(of entries: [AgentSearchEntry]) -> Int {
+        entries.map { $0.renderBlock().count + $0.body.count }.max() ?? 0
+    }
+
+    /// Gives the description when a word of the query is in it. The body stays
+    /// out of the result.
+    ///
+    /// - Parameter snippet: The snippet of this entry, with no cut.
+    /// - Returns: The description, or no text.
+    func descriptionSnippets(of snippet: SearchSnippet?) -> [String] {
+        guard let snippet, let text = description?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
+            let place = snippet.text.range(of: text)
+        else { return [] }
+        let start = snippet.text.distance(from: snippet.text.startIndex, to: place.lowerBound)
+        let characters = start..<(start + text.count)
+        return snippet.ranges.contains(where: characters.overlaps) ? [text] : []
     }
 
     /// Gives the entry of each agent of `catalog`. A search gives only the
@@ -71,9 +109,10 @@ struct ProfileEmbedding: PooledEmbedding {
 /// The search over the agents of one registry: the one search of the metadata
 /// registry (`MetadataSearcher`), with the query syntax of its `QUERY.md`.
 ///
-/// `find agents`, `search agents` and the `filter` of `list agents` of the
-/// tool, and `searchAgents` of the endpoint, all use it. This package has no
-/// query parser and no filter after the search.
+/// `find agents` and `search agents` of the tool, and `searchAgents` of the
+/// endpoint, all use it. The `filter` of `list agents` is a test with the same
+/// query syntax, not a search. This package has no query parser and no filter
+/// after the search.
 ///
 /// With a selection model, the searcher is in `.auto` mode: the selection
 /// model picks among the candidate agents, and the retrieval rank (keywords
@@ -90,7 +129,7 @@ struct ProfileEmbedding: PooledEmbedding {
 /// a `Sendable` type, thus the class needs no lock.
 final class AgentSearch: Sendable {
     /// The index that answers each search.
-    private let index: AgentSearchIndex
+    let index: AgentSearchIndex
 
     /// The task that brings the index up to date at each reload, or `nil` for
     /// a search over one catalog.
@@ -191,32 +230,22 @@ final class AgentSearchIndex: Sendable {
             selection: selectionModel.map { SelectionConfig(model: $0) })
     }
 
-    /// Brings the keyword index to the current catalog. The call does not wait
-    /// for the embed.
+    /// Brings the keyword index to the current catalog. Each search that starts
+    /// after this call has the new catalog. The call does not wait for the
+    /// embed (the promise of `MetadataSearcher.update(items:)`).
     func update() async {
-        await startUpdate(of: searcher)
+        await update(searcher)
     }
 
-    /// Starts the update on the actor of the searcher.
-    ///
-    /// The read of the catalog and the change of the keyword index are one step
-    /// on the actor, thus an older catalog never replaces a newer one.
-    /// `MetadataSearcher.update(items:)` changes the keyword index before it
-    /// suspends for the embed, and `Task.immediate` runs it to that point
-    /// before this call returns.
+    /// Updates the searcher on its actor, thus an older catalog does not replace
+    /// a newer one.
     ///
     /// - Parameter searcher: The searcher.
-    private func startUpdate(of searcher: isolated MetadataSearcher<AgentSearchEntry>) {
+    private func update(_ searcher: isolated MetadataSearcher<AgentSearchEntry>) async {
         let (number, catalog) = build.numberedCatalog()
-        let isNewer = indexedNumber.withLock { indexed in
-            defer { indexed = max(indexed, number) }
-            return number > indexed
-        }
-        guard isNewer else { return }
-        let entries = AgentSearchEntry.entries(of: catalog)
-        Task.immediate {
-            await searcher.update(items: entries)
-        }
+        guard number > indexedNumber.withLock(\.self) else { return }
+        await searcher.update(items: AgentSearchEntry.entries(of: catalog))
+        indexedNumber.withLock { $0 = max($0, number) }
     }
 }
 

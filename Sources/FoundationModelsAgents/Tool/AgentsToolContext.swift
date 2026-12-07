@@ -256,7 +256,15 @@ public struct AgentsToolContext: Sendable {
     ///
     /// - Returns: The agents, in catalog order.
     func listedAgents() -> [AgentDefinition] {
-        runner.registry.catalog().definitions.filter { canStart($0) || showsAsDisabled($0) }
+        listedAgents(in: runner.registry.catalog())
+    }
+
+    /// Gives the agents of ``listedAgents()`` for one catalog.
+    ///
+    /// - Parameter catalog: The catalog.
+    /// - Returns: The agents, in catalog order.
+    func listedAgents(in catalog: AgentCatalog) -> [AgentDefinition] {
+        catalog.definitions.filter { canStart($0) || showsAsDisabled($0) }
     }
 
     /// Waits for `run`, and gives its final message text.

@@ -96,7 +96,7 @@ surface transfer. Decisions about text in the current context do not.
 Decision D61 of the SwissArmyHammer app replaces the earlier decision "`search
 skill`: not copied". A model finds an agent for a task in the same way that it
 finds a skill: `{"op": "find agents", "query": "<the task>"}`. The search
-first ranks the descriptions of the agents with keywords and with the
+first ranks the descriptions and the bodies of the agents with keywords and with the
 embedding model of the profile. Then the selection model picks the best
 matches. The selection model is the `skillsSelectionModel` of
 `AgentEnvironment.make`, thus the `skills` tool and the `agents` tool choose

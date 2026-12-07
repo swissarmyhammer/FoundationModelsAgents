@@ -46,8 +46,44 @@ extension AgentsToolContext {
         var next: SearchCursor?
     }
 
-    /// Searches `agents`, and gives the answer of `search agents`,
-    /// `find agents` and `list agents` with a `filter`.
+    /// Gives the answer of `list agents`: the listed agents, in catalog order.
+    ///
+    /// A filter is a test of each agent (`SearchQuery.matches`), not a search. A
+    /// search ranks, and it can give an agent that does not have the words. A
+    /// call with a filter waits for each reload in progress, as a search does.
+    ///
+    /// - Parameter filter: The text of the query, or `nil` for each agent.
+    /// - Returns: The lines and the delegation sentence, or the text that there
+    ///   is no agent or no match. A corrective for a query that does not parse.
+    /// - Throws: A cancellation, or the error of the token counter.
+    func listAnswer(filter: String?) async throws -> AgentsToolAnswer {
+        let query: SearchQuery?
+        do throws(AgentSearchError) {
+            query = try filter.map { text throws(AgentSearchError) in try AgentSearchInput(query: text, cursor: nil).query }
+        } catch {
+            return .corrective(AgentsToolText.refusal(of: error))
+        }
+        if query != nil {
+            try await runner.registry.currentBuild.progress.wait()
+        }
+        let catalog = runner.registry.catalog()
+        let listed = listedAgents(in: catalog)
+        guard !listed.isEmpty else {
+            return .success(AgentsToolText.noAgents)
+        }
+        guard let query else {
+            return .success(AgentsToolText.listing(of: listed))
+        }
+        let agents = listed.filter { query.matches(AgentSearchEntry($0, in: catalog)) }
+        guard !agents.isEmpty else {
+            return .success(AgentsToolText.noMatchingAgents)
+        }
+        return .success(
+            try await AgentsToolText.searchPage(agents, next: nil, in: ToolContext.current?.modelTextBudget))
+    }
+
+    /// Searches `agents`, and gives the answer of `search agents` and
+    /// `find agents`.
     ///
     /// With no `limit`, the answer has the agents that fit the text budget of
     /// the call, and the cursor of the rest. A call with no budget gives each

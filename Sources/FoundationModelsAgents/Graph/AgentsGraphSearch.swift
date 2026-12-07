@@ -76,16 +76,15 @@ extension AgentsGraphResolver {
         do {
             let input = try AgentSearchInput(query: arguments.query, cursor: arguments.after)
             let search = directory.runners.first?.agentSearch ?? AgentSearch(build: context.build)
-            // The longest text of the catalog, thus a snippet has no cut.
-            let longestText = AgentSearchEntry.entries(of: catalog).map { $0.renderBlock().count }.max() ?? 0
+            let snippetLength = AgentSearchEntry.uncutSnippetLength(of: AgentSearchEntry.entries(of: catalog))
             let page = try await search.search(
-                query: input.query, limit: arguments.first, cursor: input.cursor, snippetLength: longestText,
+                query: input.query, limit: arguments.first, cursor: input.cursor, snippetLength: snippetLength,
                 visible: { catalog.definition(named: $0) != nil })
             let items = page.hits.compactMap { hit in
                 catalog.definition(named: hit.id).map { definition in
                     AgentsGraphSearchItem(
                         item: AgentsGraphAgent(definition, in: catalog),
-                        snippets: hit.snippet.flatMap { $0.ranges.isEmpty ? nil : [$0.text] } ?? [])
+                        snippets: hit.item.descriptionSnippets(of: hit.snippet))
                 }
             }
             return AgentsGraphSearchPage(
@@ -106,7 +105,7 @@ extension AgentsGraphAPI {
         Type(AgentsGraphSearchItem.self, as: "AgentSearchItem") {
             Field("item", at: \.item).description("The agent.")
             Field("snippets", at: \.snippets)
-                .description("The text of the agent with the words of the query. Empty when no word of it matches.")
+                .description("The description of the agent, when it has a word of the query. Empty when the match is in another text.")
         }
         .description("One agent of a search.")
     }

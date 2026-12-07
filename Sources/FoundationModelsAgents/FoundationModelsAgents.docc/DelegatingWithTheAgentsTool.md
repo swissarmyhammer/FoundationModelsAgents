@@ -107,8 +107,8 @@ A model calls it with the task, or the kind of work, as the query:
 The search does the same steps as the `search skill` operation of the
 `skills` tool, with the same parts of FoundationModelsSkills:
 
-1. A `MetadataSearcher` ranks the descriptions with keywords and with the
-   cosine of the embedding. The embedding model is the `embedding` slot of the
+1. A `MetadataSearcher` ranks the descriptions and the bodies with keywords and
+   with the cosine of the embedding. The embedding model is the `embedding` slot of the
    profile.
 2. The selection model picks the best matches among the candidates. It is the
    `skillsSelectionModel` of
@@ -128,9 +128,10 @@ syntax as the query of `search agents`.
 ### Search the agents
 
 `search agents` searches each agent that `list agents` shows, also an agent that
-is off. `list agents` with a `filter` is the same search, with the `filter` as
-the query. Plain words in a `filter` put the list in order, and can keep an agent
-that does not have them. A phrase in quotes or a key keeps only the matches.
+is off. It puts the best matches first, and it can give an agent that does not
+have each word. The `filter` of `list agents` has the same syntax, but it is a
+test: the list has only the agents that pass each term, in the order of the
+catalog.
 
 ```json
 {"op": "search agents", "query": "model:flash", "limit": 10}
@@ -146,6 +147,9 @@ FoundationModelsMetadataRegistry owns the search and the query syntax: see
   list, or a text that is one tag.
 - `created` and `updated`: the dates of the file when the frontmatter has none.
 - The cross reference to the marketplace of the agent.
+
+The search also reads the body of each agent. A result does not show the body: a
+snippet of the endpoint is the description, when it has a word of the query.
 
 With no `limit`, the answer has the agents that fit the text budget of the call
 (`ToolContext.modelTextBudget`). A call with no budget gives each match. When
@@ -430,9 +434,20 @@ fields are null for an agent of a local layer.
 The root `cursor` query and the `changes(after:)` subscription give the
 changes of the catalog (EXTRAS-9 rule 9). Each reload that adds, changes, or
 removes an agent gives one `AgentChange` with the ids in `added`, `changed`,
-and `removed`; a reload that changes nothing gives none. A client reads
-`agents` and `cursor`, then subscribes after that cursor, and queries
-`agent(id:)` again for each added or changed id. The registry has one change
+and `removed`; a reload that changes nothing gives none.
+
+A client that follows the catalog does these steps in this order:
+
+1. Query `cursor`.
+2. Query the state, for example `agents`, in a second request.
+3. Subscribe to `changes(after:)` with the cursor of step 1.
+
+Do not query the state before the cursor, or the two in one request: a change
+that comes between them can be lost. With the correct order, a change can come
+that the state already has. Thus the client queries `agent(id:)` again for each
+added or changed id. After `RESYNC_REQUIRED`, it does the three steps again.
+
+The registry has one change
 log, thus each endpoint over the registry gives the same cursor, and a
 `reload()` returns after its change is in the log. A cursor of another run of
 the host, a cursor that is too old for the log, or a cursor after the newest
@@ -480,7 +495,9 @@ The endpoint also gives the scheduled agents (see "Scheduled agents" below):
   schedules, from a change log of their own. A new or restored schedule is in
   `added`. A pause, a resume, an edit, a firing, a result and an end put the id
   in `changed`. The close of the session and the end of the runner put it in
-  `removed`. A cursor that cannot resume gives `RESYNC_REQUIRED`.
+  `removed`. A cursor that cannot resume gives `RESYNC_REQUIRED`. The order of a
+  client is the same: query `scheduleCursor`, then `schedules` in a second
+  request, then subscribe with that cursor.
 - `addSchedule` schedules an agent for the session `sessionId` of its input.
   The only ``AgentRunner`` of a registry accepts each valid session id. With
   several runners, the runner that knows the session gets the schedule, and a

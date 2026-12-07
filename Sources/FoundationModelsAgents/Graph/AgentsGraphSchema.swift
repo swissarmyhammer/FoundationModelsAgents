@@ -13,12 +13,16 @@ import GraphQL
 ///
 /// The call reads the cursor of the change log first, then the catalog. The
 /// change log takes the change of a build only after the build swapped its
-/// catalog in, thus each change up to the cursor is in the catalog: a client
-/// that reads `agents` and `cursor`, then subscribes to `changes(after:)`
-/// with that cursor, misses no change (EXTRAS-9 rule 9). A change can come
-/// one time more, never one time less. The call reads the cursor of the
-/// change log of the schedules too, and each field reads the schedules after
-/// it, thus the same holds for `scheduleCursor` and `scheduleChanges(after:)`.
+/// catalog in, thus each change up to the cursor is in the catalog. The call
+/// reads the cursor of the change log of the schedules before the schedules
+/// too.
+///
+/// A client does not rely on this order inside one call. It uses the order of
+/// the catalog contract: it queries `cursor`, then `agents` in a second
+/// request, then it subscribes to `changes(after:)` with that cursor. A change
+/// can come that the state already has, thus the client reads the object of
+/// each change again. The order for the schedules is the same:
+/// `scheduleCursor`, `schedules`, `scheduleChanges(after:)`.
 struct AgentsGraphContext: GraphQLRunContext {
     /// The warnings of the call.
     let warnings = ResponseWarnings()
@@ -349,8 +353,7 @@ struct AgentsGraphAPI: API {
     /// - Returns: The field.
     private static func cursorField() -> QueryField {
         Field("cursor", at: AgentsGraphResolver.cursor)
-            .description(
-                "The cursor of the newest change of the catalog that this call reads, for changes(after:).")
+            .description(GraphQLChangeFeedText.cursor)
     }
 
     /// The `Query.agents` field.
@@ -392,6 +395,7 @@ struct AgentsGraphAPI: API {
         }
         .description(
             "One change for each reload that adds, changes or removes an agent. "
+                + "A change can come that you already have: query the agent again. "
                 + "A cursor that cannot resume gives RESYNC_REQUIRED.")
     }
 }

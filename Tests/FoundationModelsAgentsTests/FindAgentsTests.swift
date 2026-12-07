@@ -200,7 +200,7 @@ struct FindAgentsTests {
             AgentFolderFixture.agentText(name: Self.laterName, description: Self.laterDescription),
             at: AgentDocumentPath.of(Self.laterName))
         try await registry.reload()
-        for await batch in embedder.batches where batch.contains(where: { $0.contains(Self.laterName) }) {
+        for await batch in embedder.batches where batch.contains(where: { $0.contains(Self.laterDescription) }) {
             break
         }
 
@@ -218,7 +218,7 @@ struct FindAgentsTests {
         let gate = ScriptedGate()
         defer { gate.open() }
         let search = AgentSearch(
-            registry: registry, selectionModel: nil, embedder: GatedEmbedder(heldText: Self.laterName, gate: gate))
+            registry: registry, selectionModel: nil, embedder: GatedEmbedder(heldText: Self.laterDescription, gate: gate))
 
         try layer.write(
             AgentFolderFixture.agentText(name: Self.laterName, description: Self.laterDescription),

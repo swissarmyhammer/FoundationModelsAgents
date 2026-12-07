@@ -168,14 +168,44 @@ struct SearchAgentsTests {
         #expect(page.next == nil)
     }
 
-    @Test("the filter of list agents is the search")
-    func theFilterIsTheSearch() async throws {
+    @Test(
+        "the filter of list agents keeps only the agents that pass each term, in catalog order, also with an embedder",
+        arguments: [
+            ("tests", ["beta"]), ("reviews old", ["delta"]), ("reviews", ["alpha", "delta"]),
+            ("#testing || #security", ["alpha", "beta"]), ("color:green", [])
+        ] as [(String, [String])])
+    func theFilterIsATest(filter: String, expected: [String]) async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+        let search = await setup.harness.runner.agentSearch
+        await search.index.update()
+        _ = try await setup.search("login")
+        await search.index.searcher.waitForEmbeddings()
+
+        let answer = try await setup.harness.call("list agents", ["filter": filter])
+
+        #expect(Self.ids(in: answer) == expected, "\(answer)")
+    }
+
+    @Test("a blank filter of list agents is the same as no filter", arguments: ["", " \n"])
+    func aBlankFilterIsNoFilter(filter: String) async throws {
         let setup = try await Self.makeSetup()
         defer { setup.delete() }
 
-        let listed = try await setup.harness.call("list agents", ["filter": "#security || #testing"])
+        let answer = try await setup.harness.call("list agents", ["filter": filter])
 
-        #expect(try await setup.search("#security || #testing") == listed)
+        #expect(try await setup.harness.call("list agents") == answer)
+        #expect(Self.ids(in: answer) == ["alpha", "beta", "delta", "gamma"])
+    }
+
+    @Test("a filter of list agents that does not parse gives INVALID_QUERY")
+    func aWrongFilterIsRefused() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let answer = try await setup.harness.call("list agents", ["filter": "(tests"])
+
+        #expect(answer.hasPrefix("INVALID_QUERY: "), "\(answer)")
     }
 
     @Test("find agents gives no agent that is off")
@@ -221,6 +251,25 @@ struct SearchAgentsTests {
 
         #expect(text.contains("\"id\":\"plain\""), "\(text)")
         #expect(text.contains("Reads the maps."), "\(text)")
+    }
+
+    @Test(
+        "a word of the body gives the agent, and a snippet shows only the description",
+        arguments: [("compass", "[]"), ("maps", #"["Reads the maps."]"#), ("maps compass", #"["Reads the maps."]"#)])
+    func theBodyIsInTheSearchAndNotInTheSnippets(query: String, snippets: String) async throws {
+        let layer = try TemporaryLayer.make(holding: [
+            AgentDocumentPath.of("plain"): AgentFolderFixture.agentText(
+                name: "plain", description: "Reads the maps.", body: "Hold the compass.\nThen walk north.")
+        ])
+        defer { try? layer.delete() }
+        let registry = AgentRegistry(layers: [layer.layer])
+        try await registry.load()
+
+        let text = try await registry.agentsGraph().execute(
+            query: Self.document, variables: ["query": .string(query), "first": 1], operationName: nil, viewer: nil)
+
+        #expect(text.contains("\"id\":\"plain\""), "\(text)")
+        #expect(text.contains("\"snippets\":\(snippets)"), "\(text)")
     }
 
     @Test("a marketplace agent refers to its marketplace")

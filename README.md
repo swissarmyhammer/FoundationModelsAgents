@@ -258,8 +258,9 @@ to the tool.
 
 A client follows the catalog with the root `cursor` and the subscription
 `changes(after:)`: one `AgentChange` for each reload that adds, changes or
-removes an agent, with the ids in `added`, `changed` and `removed`. The
-registry has one change log, thus each endpoint over it gives the same
+removes an agent, with the ids in `added`, `changed` and `removed`. The client
+queries `cursor` first, then the agents in a second request, then it subscribes
+with that cursor. The registry has one change log, thus each endpoint over it gives the same
 cursor. A `reload()` returns after its change is in the log. A cursor of
 another run of the host, a cursor that is too old, or a cursor after the
 newest change gives `RESYNC_REQUIRED`, and the client reads the catalog again.
@@ -268,7 +269,8 @@ The endpoint also gives the scheduled agents. `schedules` gives those of each
 `AgentRunner` over the registry, and `schedules(sessionId:)` gives those of
 one session. `schedule(id:)` gives one. A client follows them with
 `scheduleCursor` and `scheduleChanges(after:)`: one `ScheduleChange` for each
-change of a schedule, for example a pause, a firing or a result. The mutations
+change of a schedule, for example a pause, a firing or a result. The order is the
+same: the cursor, then the schedules, then the subscription. The mutations
 `addSchedule`, `updateSchedule` and `removeSchedule` change them, with the
 input checks of the `agents` tool. `enabled` of `updateSchedule` pauses and
 resumes a schedule. `addSchedule` takes the `sessionId` of the session that gets

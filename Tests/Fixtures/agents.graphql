@@ -139,7 +139,7 @@ type AgentSearchItem {
   item: Agent!
 
   """
-  The text of the agent with the words of the query. Empty when no word of it matches.
+  The description of the agent, when it has a word of the query. Empty when the match is in another text.
   """
   snippets: [String!]!
 }
@@ -506,7 +506,7 @@ input RemoveScheduleInput {
 
 type Query {
   """
-  The cursor of the newest change of the catalog that this call reads, for changes(after:).
+  The cursor of the newest change. To follow the changes: Query cursor first, then query the state in a second request, then subscribe to changes(after:) with that cursor. You can get a change that the state already has: read the changed object again.
   """
   cursor: String!
 
@@ -541,7 +541,7 @@ type Query {
   diagnostics: [Diagnostic!]!
 
   """
-  The cursor of the newest change of the schedules, for scheduleChanges(after:).
+  The cursor of the newest change of the schedules, for scheduleChanges(after:). Query it first, then query the schedules in a second request, then subscribe with this cursor.
   """
   scheduleCursor: String!
 
@@ -610,7 +610,7 @@ type Mutation {
 
 type Subscription {
   """
-  One change for each reload that adds, changes or removes an agent. A cursor that cannot resume gives RESYNC_REQUIRED.
+  One change for each reload that adds, changes or removes an agent. A change can come that you already have: query the agent again. A cursor that cannot resume gives RESYNC_REQUIRED.
   """
   changes(
     """
