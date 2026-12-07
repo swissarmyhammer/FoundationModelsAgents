@@ -34,8 +34,8 @@ enum ScheduleEnd: Sendable, Equatable {
     ///   - now: The current time.
     /// - Returns: The end, or `nil` when the file shows no end.
     static func of(schedule: AgentScheduleSpec, until: Date?, at now: Date) -> ScheduleEnd? {
-        if case .once(let time) = schedule, time <= now {
-            return .oneTimePassed(time)
+        if let end = oneTimeEnd(of: schedule, at: now) {
+            return end
         }
         if let until, until <= now {
             return .untilPassed(until)
@@ -43,6 +43,21 @@ enum ScheduleEnd: Sendable, Equatable {
         // The end of a `count` needs the run count of this machine, which
         // the file does not hold: `of(_:record:)` gives it.
         return nil
+    }
+
+    /// Gives the end of a one-time schedule whose time is not later than
+    /// `date`. The file check reads the current time; the record check reads
+    /// the time after which this machine fires the schedule.
+    ///
+    /// - Parameters:
+    ///   - schedule: When the schedule fires.
+    ///   - date: The time to compare.
+    /// - Returns: The end, or `nil` for a recurring schedule or a later time.
+    private static func oneTimeEnd(of schedule: AgentScheduleSpec, at date: Date) -> ScheduleEnd? {
+        guard case .once(let time) = schedule, time <= date else {
+            return nil
+        }
+        return .oneTimePassed(time)
     }
 
     /// Gives why the schedule has ended, as a person reads it.
@@ -76,10 +91,10 @@ enum ScheduleEnd: Sendable, Equatable {
         if let count = definition.count, record.runCount >= count {
             return .countReached(count)
         }
+        if let end = oneTimeEnd(of: definition.schedule, at: record.firingBase) {
+            return end
+        }
         guard let next = record.nextFiring(of: definition) else {
-            if case .once(let time) = definition.schedule {
-                return .oneTimePassed(time)
-            }
             return .noNextFiring
         }
         if let until = definition.until, next > until {

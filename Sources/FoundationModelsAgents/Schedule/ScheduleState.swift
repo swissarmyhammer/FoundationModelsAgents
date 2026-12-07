@@ -136,7 +136,12 @@ extension ScheduleRecord {
     /// - Parameter definition: The schedule of the record.
     /// - Returns: The time, or `nil` when the schedule does not fire again.
     func nextFiring(of definition: ScheduleDefinition) -> Date? {
-        let after = max(created, lastFiring ?? created, resumedAt ?? created)
-        return definition.schedule.next(after: after, anchor: created, timeZone: definition.timeZone)
+        definition.schedule.next(after: firingBase, anchor: created, timeZone: definition.timeZone)
+    }
+
+    /// The time after which this machine fires the schedule: the latest of
+    /// the first sight, the last firing and the resume.
+    var firingBase: Date {
+        max(created, lastFiring ?? created, resumedAt ?? created)
     }
 }
