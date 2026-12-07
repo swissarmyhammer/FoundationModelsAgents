@@ -6,7 +6,7 @@ import Marketplace
 ///
 /// Each case has a corrective ``message``. The `agents` tool gives the
 /// message to the model, thus the message tells the model what to do next.
-enum AgentWriterError: Error, Equatable {
+enum AgentWriterError: CoordinatedWriteError, Equatable {
     /// The id is not a valid agent id (`AgentDefinitionRules.isValidID`).
     case invalidID(String)
 
@@ -61,16 +61,6 @@ enum AgentWriterError: Error, Equatable {
     /// The file system refused the write or the delete. The value is the
     /// description of its error.
     case writeFailed(String)
-
-    /// Makes the error of a coordinated write or delete that failed.
-    ///
-    /// - Parameter failure: The failure of `FileCoordination`.
-    init(_ failure: FileCoordination.WriteFailure) {
-        switch failure {
-        case .coordinationFailed(let reason): self = .coordinationFailed(reason)
-        case .writeFailed(let reason): self = .writeFailed(reason)
-        }
-    }
 
     /// Why an id is reserved, for each reserved id with a reason of its own.
     private static let reservedReasons = [

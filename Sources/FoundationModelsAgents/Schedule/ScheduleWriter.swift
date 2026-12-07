@@ -48,13 +48,6 @@ struct ScheduleWriter: Sendable {
     /// The local layers of the registry, lowest precedence first.
     let localLayers: [DotfolderStack.Layer]
 
-    /// Makes a writer over local layers.
-    ///
-    /// - Parameter localLayers: The local layers, lowest precedence first.
-    init(localLayers: [DotfolderStack.Layer]) {
-        self.localLayers = localLayers
-    }
-
     /// Writes a new schedule: `<root>/schedules/<id>/SCHEDULE.md`.
     ///
     /// The caller gives the id, as for `add agent`. A schedule of the same id
@@ -83,7 +76,7 @@ struct ScheduleWriter: Sendable {
         let text = try Self.emitted { () throws in try ScheduleFileText.make(changes, prompt: fields.prompt ?? "") }
         try Self.checkFindings(of: ScheduleFileRead(text: text, layer: layer), id: id, replacing: nil)
         let url = target.root.appending(path: ScheduleLayerScan.documentPath(of: id), directoryHint: .notDirectory)
-        try Self.write(text, to: url)
+        try FileCoordination.write(text, to: url, failingWith: ScheduleWriterError.self)
         return [url]
     }
 
@@ -136,11 +129,7 @@ struct ScheduleWriter: Sendable {
         let folder = target.root.appending(
             path: ScheduleLayerScan.directoryName, directoryHint: .isDirectory
         ).appending(path: id, directoryHint: .isDirectory)
-        do {
-            try FileCoordination.delete(folder)
-        } catch {
-            throw ScheduleWriterError(error)
-        }
+        try FileCoordination.delete(folder, failingWith: ScheduleWriterError.self)
         return [folder]
     }
 
@@ -279,7 +268,7 @@ struct ScheduleWriter: Sendable {
         guard text != current.text else {
             return []
         }
-        try Self.write(text, to: current.url)
+        try FileCoordination.write(text, to: current.url, failingWith: ScheduleWriterError.self)
         return [current.url]
     }
 
@@ -424,7 +413,7 @@ struct ScheduleWriter: Sendable {
         ScheduleKeyChange(key: tagsKey, value: tags.isEmpty ? nil : ScheduleFieldChanges.list(tags))
     }
 
-    // MARK: - The file system
+    // MARK: - The YAML emitter
 
     /// Runs a text build of `ScheduleFileText`.
     ///
@@ -436,20 +425,6 @@ struct ScheduleWriter: Sendable {
             return try build()
         } catch {
             throw .writeFailed(String(describing: error))
-        }
-    }
-
-    /// Writes `text` to the file at `url` in a coordinated write.
-    ///
-    /// - Parameters:
-    ///   - text: The full text of the file.
-    ///   - url: The file.
-    /// - Throws: `coordinationFailed` or `writeFailed`.
-    private static func write(_ text: String, to url: URL) throws(ScheduleWriterError) {
-        do {
-            try FileCoordination.write(text, to: url)
-        } catch {
-            throw ScheduleWriterError(error)
         }
     }
 }

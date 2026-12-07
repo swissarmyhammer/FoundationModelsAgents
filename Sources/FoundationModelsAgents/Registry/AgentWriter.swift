@@ -111,7 +111,7 @@ struct AgentWriter: Sendable {
         }
         let kind: AgentDocumentKind = id == AgentCatalog.defaultAgentID ? .rootDocument : .agentFolder
         let url = target.root.appending(path: kind.documentPath(of: id), directoryHint: .notDirectory)
-        try AgentFileCoordination.write(content, to: url)
+        try FileCoordination.write(content, to: url, failingWith: AgentWriterError.self)
         return [url]
     }
 
@@ -144,7 +144,7 @@ struct AgentWriter: Sendable {
             try Self.checkDefaultDocument(document, besides: layerScan)
         }
         let url = folder.appending(path: document, directoryHint: .notDirectory)
-        try AgentFileCoordination.write(content, to: url)
+        try FileCoordination.write(content, to: url, failingWith: AgentWriterError.self)
         return [url]
     }
 
@@ -170,7 +170,7 @@ struct AgentWriter: Sendable {
             throw notFound(id, in: layer)
         }
         for folder in folders {
-            try AgentFileCoordination.delete(folder)
+            try FileCoordination.delete(folder, failingWith: AgentWriterError.self)
         }
         return folders
     }
@@ -346,40 +346,6 @@ struct AgentWriter: Sendable {
         let first = document.split(separator: separator).first.map(String.init) ?? document
         guard !otherItems.contains(first) else {
             throw .unsafeDocument(document)
-        }
-    }
-}
-
-/// The coordinated writes and deletes of `AgentWriter`.
-///
-/// Each access goes through `FileCoordination.write(_:to:)` or
-/// `FileCoordination.delete(_:)`, and each failure becomes an
-/// `AgentWriterError`.
-private enum AgentFileCoordination {
-    /// Writes `content` to the file at `url`, and makes each folder that the
-    /// path needs.
-    ///
-    /// - Parameters:
-    ///   - content: The full text of the file.
-    ///   - url: The file.
-    /// - Throws: `coordinationFailed` or `writeFailed`.
-    static func write(_ content: String, to url: URL) throws(AgentWriterError) {
-        do {
-            try FileCoordination.write(content, to: url)
-        } catch {
-            throw AgentWriterError(error)
-        }
-    }
-
-    /// Deletes the file or the folder at `url`.
-    ///
-    /// - Parameter url: The file or the folder.
-    /// - Throws: `coordinationFailed` or `writeFailed`.
-    static func delete(_ url: URL) throws(AgentWriterError) {
-        do {
-            try FileCoordination.delete(url)
-        } catch {
-            throw AgentWriterError(error)
         }
     }
 }

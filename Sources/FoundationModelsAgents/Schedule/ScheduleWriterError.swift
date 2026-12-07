@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Each case has a corrective ``message``: what is wrong, and what to do
 /// next.
-enum ScheduleWriterError: Error, Equatable {
+enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     /// The id is not a valid schedule id: the id rule of an agent folder name
     /// (`AgentDefinitionRules.isValidID`).
     case invalidID(String)
@@ -58,16 +58,6 @@ enum ScheduleWriterError: Error, Equatable {
     /// The file system refused the write or the delete. The value is the
     /// description of its error.
     case writeFailed(String)
-
-    /// Makes the error of a coordinated write or delete that failed.
-    ///
-    /// - Parameter failure: The failure of `FileCoordination`.
-    init(_ failure: FileCoordination.WriteFailure) {
-        switch failure {
-        case .coordinationFailed(let reason): self = .coordinationFailed(reason)
-        case .writeFailed(let reason): self = .writeFailed(reason)
-        }
-    }
 
     /// The sentence of each corrective of an ended schedule.
     static let reactivation = "An edit of 'until', 'count' or 'schedule' makes an ended schedule active again."
