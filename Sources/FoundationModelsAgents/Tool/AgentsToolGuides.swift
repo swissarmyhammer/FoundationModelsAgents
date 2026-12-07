@@ -1,3 +1,5 @@
+import FoundationModelsExtras
+
 /// The guides of the parameters that more than one operation of the `agents`
 /// tool declares.
 ///
@@ -45,6 +47,17 @@ enum AgentsToolGuides {
     static let timeZone =
         "Optional. An IANA time zone, for example America/New_York. The default of schedule agent is "
         + "the local time zone."
+
+    /// The guide of `limit`: true for `find agents`, `search agents` and
+    /// `list diagnostics`.
+    static let limit =
+        "Optional. The most items to give. find agents and search agents with no limit give as many agents as "
+        + "fit. list diagnostics with no limit gives \(ListPaging.defaultSize)."
+
+    /// The guide of `cursor`: true for `search agents` and `list diagnostics`.
+    static let cursor =
+        "Optional. The nextCursor of the page before. Leave it out to get the first page. search agents also "
+        + "needs the same query."
 
     /// The guide of `sessionId`.
     static let sessionId =

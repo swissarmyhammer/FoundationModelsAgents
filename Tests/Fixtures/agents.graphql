@@ -322,6 +322,17 @@ type Diagnostic {
   message: String!
 }
 
+"""One page of the findings of the load of the catalog."""
+type DiagnosticPage {
+  """The findings of the page, in the order of the list."""
+  items: [Diagnostic!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+}
+
 """The state of a schedule."""
 enum ScheduleState {
   """The schedule fires."""
@@ -537,8 +548,16 @@ type Query {
     after: String
   ): AgentSearchPage!
 
-  """Each finding of the load of the catalog."""
-  diagnostics: [Diagnostic!]!
+  """
+  Each finding of the load of the catalog, one page at a time, in the order of the list. A finding has no unique id, so the cursor names a position. When the list changed, the call gives INVALID_CURSOR: start again with no cursor.
+  """
+  diagnostics(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): DiagnosticPage!
 
   """
   The cursor of the newest change. To follow the changes: Query scheduleCursor first, then query the state in a second request, then subscribe to scheduleChanges(after:) with that cursor. You can get a change that the state already has: read the changed object again.

@@ -54,6 +54,16 @@ struct GraphQLReply {
         try #require(data?[name] as? [[String: Any]], "no list \(name) in \(text)")
     }
 
+    /// The items of one page field of `data`: a `<Noun>Page` with `items`
+    /// and `nextCursor`.
+    ///
+    /// - Parameter name: The response key of the page field.
+    /// - Returns: The objects of `items`, in the order of the response.
+    /// - Throws: A failed requirement when the field is not a page.
+    func pageItems(_ name: String) throws -> [[String: Any]] {
+        try #require((data?[name] as? [String: Any])?["items"] as? [[String: Any]], "no page \(name) in \(text)")
+    }
+
     /// Tells whether one field of `data` is JSON `null`.
     ///
     /// - Parameter name: The response key of the field.

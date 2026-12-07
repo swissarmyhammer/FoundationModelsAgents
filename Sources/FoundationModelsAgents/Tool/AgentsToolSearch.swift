@@ -16,11 +16,11 @@ struct SearchAgents {
     var query: String
 
     /// The most agents of the page, or `nil` for as many agents as fit.
-    @Guide(description: "Optional. The most agents to give. Leave it out to get as many agents as fit.")
+    @Guide(description: AgentsToolGuides.limit)
     var limit: Int?
 
     /// The cursor of the page before, or `nil` for the first page.
-    @Guide(description: "Optional. The nextCursor of the page before, with the same query. Leave it out to get the first page.")
+    @Guide(description: AgentsToolGuides.cursor)
     var cursor: String?
 }
 

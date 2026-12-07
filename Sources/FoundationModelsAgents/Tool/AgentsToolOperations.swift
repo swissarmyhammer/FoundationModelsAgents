@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import FoundationModelsExtras
 import FoundationModelsRouter
 import FoundationModelsSkills
 import Operations
@@ -89,21 +90,44 @@ extension ShowAgent {
 @Generable
 @Operation(
     verb: "list", noun: "diagnostics",
-    description: "List each problem of the agent files, with its severity, its agent and its file.",
+    description: "List each problem of the agent files, with its severity, its agent and its file. You get one page, and the cursor of the next page.",
     isReadOnly: true)
-struct ListDiagnostics {}
+struct ListDiagnostics {
+    /// The most diagnostics of the page, or `nil` for
+    /// `ListPaging.defaultSize`. `first`, the name of the endpoint, is an
+    /// alias.
+    @Guide(description: AgentsToolGuides.limit)
+    @OperationParam(aliases: ["first"])
+    var limit: Int?
+
+    /// The cursor of the page before, or `nil` for the first page. `after`,
+    /// the name of the endpoint, is an alias.
+    @Guide(description: AgentsToolGuides.cursor)
+    @OperationParam(aliases: ["after"])
+    var cursor: String?
+}
 
 extension ListDiagnostics {
-    /// Gives one line for each diagnostic of the catalog, also of a file that
+    /// Gives one page of the diagnostics of the catalog, also of a file that
     /// gave no agent: the findings that the `diagnostics` query of the
-    /// `agents` endpoint (``AgentsGraph``) gives. The agents that the tool can
-    /// start do not limit the list.
+    /// `agents` endpoint (``AgentsGraph``) gives, cut into pages with the same
+    /// cursor. The agents that the tool can start do not limit the list.
     ///
     /// - Parameter context: The shared context of the tool.
-    /// - Returns: The lines, or "The catalog has no diagnostics.". Both are a
-    ///   success.
+    /// - Returns: One line for each diagnostic of the page, then the cursor of
+    ///   the next page while more diagnostics follow, or "The catalog has no
+    ///   diagnostics.". A `limit` below one or a text that is not a cursor
+    ///   gives the corrective of the page error.
+    /// - Throws: The error of the token counter of the host.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        .success(AgentsToolText.diagnosticsListing(of: context.runner.registry.catalog().diagnostics))
+        let diagnostics = context.runner.registry.catalog().diagnostics.map(CatalogDiagnostic.init(_:))
+        let page: Page<CatalogDiagnostic>
+        do throws(PageError) {
+            page = try CatalogDiagnostic.page(of: diagnostics, request: PageRequest(size: limit, cursor: cursor))
+        } catch {
+            return .corrective(AgentsToolText.pageRefusal(error))
+        }
+        return .success(try await AgentsToolText.diagnosticsPage(page, in: ToolContext.current?.modelTextBudget))
     }
 }
 
@@ -124,7 +148,7 @@ struct FindAgents {
     var query: String
 
     /// The most agents to give, or `nil` for as many agents as fit.
-    @Guide(description: "Optional. The most agents to give. Leave it out to get as many agents as fit.")
+    @Guide(description: AgentsToolGuides.limit)
     var limit: Int?
 }
 

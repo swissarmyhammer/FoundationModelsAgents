@@ -154,6 +154,14 @@ enum AgentsToolWriteText {
     /// - Returns: `- <SEVERITY> <CODE>: <message>`, with the severity of the
     ///   catalog contract: `ERROR`, `WARNING` or `ADVISORY`.
     static func line(of diagnostic: AgentDiagnostic) -> String {
-        "- \(CatalogDiagnostic.Severity(diagnostic.severity).rawValue) \(diagnostic.code.rawValue): \(diagnostic.message)"
+        line(of: CatalogDiagnostic(diagnostic))
+    }
+
+    /// Gives the line of one diagnostic of the catalog contract.
+    ///
+    /// - Parameter diagnostic: The diagnostic.
+    /// - Returns: `- <SEVERITY> <CODE>: <message>`.
+    static func line(of diagnostic: CatalogDiagnostic) -> String {
+        "- \(diagnostic.severity.rawValue) \(diagnostic.code): \(diagnostic.message)"
     }
 }

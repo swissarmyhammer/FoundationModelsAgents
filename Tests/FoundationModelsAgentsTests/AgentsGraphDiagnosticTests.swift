@@ -64,7 +64,7 @@ struct AgentsGraphDiagnosticTests {
 
         let agent = try await fixture.agent(AgentFolderFixture.helperID).object("agent")
         let onAgent = try #require(agent["diagnostics"] as? [[String: Any]])
-        let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).objects("diagnostics")
+        let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).pageItems("diagnostics")
         let diagnostic = try #require(onAgent.first)
 
         #expect(onAgent.map { $0["code"] as? String } == ["MISSING_DESCRIPTION"])
@@ -84,7 +84,7 @@ struct AgentsGraphDiagnosticTests {
         defer { try? layer.delete() }
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
-        let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).objects("diagnostics")
+        let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).pageItems("diagnostics")
         let agents = try await fixture.run(AgentsGraphFixture.agentsQuery).objects("agents")
 
         #expect(root.map { $0["code"] as? String } == ["NOT_LOCAL"])
@@ -100,7 +100,7 @@ struct AgentsGraphDiagnosticTests {
         defer { try? layer.delete() }
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
-        let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).objects("diagnostics")
+        let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).pageItems("diagnostics")
         let diagnostic = try #require(root.first)
 
         #expect(root.map { $0["code"] as? String } == ["INVALID_ID"])
@@ -114,10 +114,10 @@ struct AgentsGraphDiagnosticTests {
         defer { try? layer.delete() }
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
-        let reply = try await fixture.run("{ diagnostics { agent } }")
+        let reply = try await fixture.run("{ diagnostics { items { agent } } }")
 
         #expect(reply.codes.isEmpty)
-        #expect(try reply.objects("diagnostics").map { $0["agent"] as? String } == [AgentFolderFixture.helperID])
+        #expect(try reply.pageItems("diagnostics").map { $0["agent"] as? String } == [AgentFolderFixture.helperID])
         #expect(reply.rewrites.contains { $0.from == "agent" && $0.to == "id" })
     }
 

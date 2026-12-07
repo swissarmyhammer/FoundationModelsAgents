@@ -1,4 +1,6 @@
+import FoundationModels
 @testable import FoundationModelsAgents
+import FoundationModelsExtras
 import Testing
 
 /// Pins the `list diagnostics` operation of the `agents` tool (D251): one
@@ -43,7 +45,7 @@ struct AgentsToolDiagnosticsTests {
 
         let answer = try await setup.harness.call(Self.operation)
         let page = try await setup.harness.runHarness.registry.agentsGraph().execute(
-            query: "{ diagnostics { code severity id path message } }", variables: [:], operationName: nil,
+            query: "{ diagnostics { items { code severity id path message } } }", variables: [:], operationName: nil,
             viewer: nil)
 
         #expect(answer.hasPrefix("- ERROR FAILED_RENDER: "), "\(answer)")
@@ -177,5 +179,125 @@ struct AgentsToolDiagnosticsTests {
         }
 
         #expect(try await harness.call(Self.operation) == "The catalog has no diagnostics.")
+    }
+
+    // MARK: - Pages
+
+    /// The start of the line of the cursor of the next page.
+    private static let cursorPrefix = "nextCursor: "
+
+    /// The count of agents of the page rows: one more than a page.
+    private static let pagedAgentCount = ListPaging.defaultSize + 1
+
+    /// Makes the tool over a layer with ``pagedAgentCount`` agents with no
+    /// frontmatter: each gives one diagnostic.
+    ///
+    /// - Returns: The tool harness and its layer.
+    private static func pagedSetup() async throws -> (AgentsToolHarness, TemporaryLayer) {
+        let files = Dictionary(uniqueKeysWithValues: (1...pagedAgentCount).map { number in
+            (AgentFolderFixture.documentPath(of: "helper-\(number)"), noFrontmatterText)
+        })
+        let layer = try TemporaryLayer.make(holding: files)
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        return (harness, layer)
+    }
+
+    /// Calls `list diagnostics` with a page size and a cursor.
+    ///
+    /// - Parameters:
+    ///   - harness: The tool harness.
+    ///   - limit: The page size, or `nil` for none.
+    ///   - cursor: The cursor, or `nil` for none.
+    /// - Returns: The answer.
+    private static func list(
+        _ harness: AgentsToolHarness, limit: Int? = nil, cursor: String? = nil
+    ) async throws -> String {
+        var fields: [(String, any ConvertibleToGeneratedContent)] = [("op", operation)]
+        if let limit { fields.append(("limit", limit)) }
+        if let cursor { fields.append(("cursor", cursor)) }
+        return try await harness.tool.call(
+            arguments: GeneratedContent(properties: fields, uniquingKeysWith: { _, last in last }))
+    }
+
+    /// Gives the diagnostic lines of an answer.
+    ///
+    /// - Parameter answer: The answer of `list diagnostics`.
+    /// - Returns: Each line that starts with `- `.
+    private static func diagnosticLines(of answer: String) -> [Substring] {
+        answer.split(separator: "\n").filter { $0.hasPrefix("- ") }
+    }
+
+    /// Gives the cursor of the next page of an answer.
+    ///
+    /// - Parameter answer: The answer of `list diagnostics`.
+    /// - Returns: The cursor, or `nil` when the answer has none.
+    private static func nextCursor(of answer: String) -> String? {
+        answer.split(separator: "\n").first { $0.hasPrefix(cursorPrefix) }.map { line in
+            String(line.dropFirst(cursorPrefix.count))
+        }
+    }
+
+    @Test("with no limit, the answer is a page of 10 diagnostics with the cursor of the next page")
+    func noLimitGivesAPageOfTen() async throws {
+        let (harness, layer) = try await Self.pagedSetup()
+        defer {
+            try? harness.delete()
+            try? layer.delete()
+        }
+
+        let answer = try await Self.list(harness)
+
+        #expect(Self.diagnosticLines(of: answer).count == ListPaging.defaultSize)
+        #expect(Self.nextCursor(of: answer) != nil)
+    }
+
+    @Test("the cursor of a page gives the next diagnostics, and the last page has no cursor")
+    func theCursorGivesTheNextPage() async throws {
+        let (harness, layer) = try await Self.pagedSetup()
+        defer {
+            try? harness.delete()
+            try? layer.delete()
+        }
+        let messages = harness.runHarness.registry.catalog().diagnostics.map(\.message)
+
+        let first = try await Self.list(harness, limit: ListPaging.defaultSize)
+        let cursor: String = try #require(Self.nextCursor(of: first))
+        let last = try await Self.list(harness, cursor: cursor)
+
+        #expect(Self.diagnosticLines(of: last).count == 1)
+        #expect(last.contains(try #require(messages.last)))
+        #expect(Self.nextCursor(of: last) == nil)
+    }
+
+    @Test("the cursor of the tool is a cursor of the diagnostics page of the endpoint")
+    func theToolCursorWorksInTheEndpoint() async throws {
+        let (harness, layer) = try await Self.pagedSetup()
+        defer {
+            try? harness.delete()
+            try? layer.delete()
+        }
+        let paths = harness.runHarness.registry.catalog().diagnostics.map(\.provenance.url.path)
+
+        let cursor = try #require(Self.nextCursor(of: try await Self.list(harness, limit: 1)))
+        let reply = try await harness.runHarness.registry.agentsGraph().execute(
+            query: "{ diagnostics(first: 1, after: \"\(cursor)\") { items { path } } }", variables: [:],
+            operationName: nil, viewer: nil)
+
+        #expect(reply.contains(paths[1]), "\(reply)")
+    }
+
+    @Test(
+        "a limit below one and a cursor that is not a cursor give the page error",
+        arguments: [(0, nil, "INVALID_PAGE_SIZE"), (nil, "not-a-cursor", "INVALID_CURSOR")] as [(Int?, String?, String)])
+    func badPageArgumentsGiveThePageError(limit: Int?, cursor: String?, code: String) async throws {
+        let (harness, layer) = try await Self.pagedSetup()
+        defer {
+            try? harness.delete()
+            try? layer.delete()
+        }
+
+        let answer = try await Self.list(harness, limit: limit, cursor: cursor)
+
+        #expect(answer.hasPrefix("\(code): "), "\(answer)")
     }
 }

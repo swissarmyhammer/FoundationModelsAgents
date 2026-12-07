@@ -27,7 +27,7 @@ struct AgentsGraphFixture {
     static let agentQuery = "query($id: ID!) { agent(id: $id) \(agentFields) }"
 
     /// The query of each diagnostic of the catalog.
-    static let diagnosticsQuery = "{ diagnostics \(diagnosticFields) }"
+    static let diagnosticsQuery = "{ diagnostics { items \(diagnosticFields) nextCursor } }"
 
     // MARK: - The objects
 

@@ -103,8 +103,8 @@ The layers are, from lowest to highest: the marketplace layers, then
 highest layer wins, and the registry records an advisory for each lower copy.
 An agent that is not valid gives a diagnostic, and the good agents next to it
 load. `list diagnostics` of the `agents` tool and the `diagnostics` query of
-the `agents` endpoint give each diagnostic, with the severity `ERROR` (the
-agent does not load), `WARNING`, or `ADVISORY`.
+the `agents` endpoint give each diagnostic in pages of 10 with a cursor, with
+the severity `ERROR` (the agent does not load), `WARNING`, or `ADVISORY`.
 
 ## Skills and agents
 

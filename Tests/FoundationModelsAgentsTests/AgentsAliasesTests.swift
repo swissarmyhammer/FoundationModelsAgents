@@ -580,10 +580,10 @@ struct AgentsAliasesTests {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let reply = try await fixture.run("{ listDiagnostics { code } }")
+        let reply = try await fixture.run("{ listDiagnostics { items { code } } }")
 
         #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.objects("listDiagnostics").isEmpty)
+        #expect(try reply.pageItems("listDiagnostics").isEmpty)
     }
 
     /// `createAgent`, `editAgent` and `deleteAgent` give the three mutations.

@@ -102,7 +102,7 @@ struct AgentsToolSchemaTests {
                 "remove agent": ["id", "layer?"],
                 "enable agent": ["id"],
                 "disable agent": ["id"],
-                "list diagnostics": [],
+                "list diagnostics": ["limit?", "cursor?"],
                 "send agent": ["id", "message"],
                 "send caller": ["message"],
                 "schedule agent": ["schedule", "prompt", "agent?", "until?", "count?", "title?", "timeZone?", "sessionId?"],

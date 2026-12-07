@@ -121,13 +121,59 @@ enum AgentsToolText {
         guard !diagnostics.isEmpty else {
             return noDiagnostics
         }
-        return diagnostics.map { diagnostic in
+        return diagnosticLines(diagnostics.map(CatalogDiagnostic.init(_:)))
+    }
+
+    /// Gives one line for each diagnostic.
+    ///
+    /// - Parameter diagnostics: The diagnostics, in the order of the catalog.
+    /// - Returns: The lines, each
+    ///   ``- <SEVERITY> <CODE>: <message> (agent `<id>`, file `<path>`)``.
+    private static func diagnosticLines(_ diagnostics: [CatalogDiagnostic]) -> String {
+        diagnostics.map { diagnostic in
             let place = [
-                diagnostic.agent.map { "agent `\($0)`" },
-                "file `\(diagnostic.provenance.url.path)`"
+                diagnostic.id.map { "agent `\($0)`" },
+                diagnostic.path.map { "file `\($0)`" }
             ].compactMap(\.self).joined(separator: listSeparator)
             return "\(AgentsToolWriteText.line(of: diagnostic)) (\(place))"
         }.joined(separator: "\n")
+    }
+
+    /// The sentence after the cursor of a page of `list diagnostics`.
+    static let moreDiagnostics = "More diagnostics follow. To get them, call list diagnostics with this cursor."
+
+    /// The sentence for a diagnostic that alone does not fit the room of one
+    /// result: the text of the line is cut.
+    static let readingCutDiagnostic =
+        "The line of this diagnostic is cut. Call show agent with its agent to read its diagnostics in full."
+
+    /// Gives the answer of `list diagnostics` for one page: one line for each
+    /// diagnostic, then the cursor of the next page while more diagnostics
+    /// follow. A page that does not fit the room of one result gives fewer
+    /// lines, and its cursor names the last line that stays
+    /// (`Page.fitted(in:render:readingItem:)` of Extras).
+    ///
+    /// - Parameters:
+    ///   - page: The page of the diagnostics.
+    ///   - budget: The text budget of the call, or `nil` for no limit.
+    /// - Returns: The text, or ``noDiagnostics`` for an empty page.
+    /// - Throws: The error of the token counter of the host.
+    static func diagnosticsPage(_ page: Page<CatalogDiagnostic>, in budget: ModelTextBudget?) async throws -> String {
+        guard !page.items.isEmpty else {
+            return noDiagnostics
+        }
+        let fitted = try await page.fitted(in: budget, render: diagnosticLines) { _ in readingCutDiagnostic }
+        let end = fitted.nextCursor.map { cursor in "\(blockSeparator)nextCursor: \(cursor)\n\(moreDiagnostics)" }
+        return fitted.text + (end ?? "")
+    }
+
+    /// Gives the corrective of a page error: the code, then what to do.
+    ///
+    /// - Parameter error: The error of the page request.
+    /// - Returns: The text, for example `INVALID_CURSOR: The cursor is not a
+    ///   cursor of this list. Start again with no cursor.`.
+    static func pageRefusal(_ error: PageError) -> String {
+        "\(error.code): \(error.message)"
     }
 
     /// Gives the answer of `show agent`: one `field: value` line for each

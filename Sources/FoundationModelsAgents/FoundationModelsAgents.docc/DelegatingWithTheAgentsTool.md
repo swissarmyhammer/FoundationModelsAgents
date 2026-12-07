@@ -23,7 +23,7 @@ operations on agents and on runs. The schedule operations are in
 | `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
 | `enable agent` | `id` | The file that the call changed and its layer, then the diagnostics of the agent. When the agent is already on, a sentence that says so. |
 | `disable agent` | `id` | The same for an agent that goes off. The agent stays in `list agents`, but it cannot start. |
-| `list diagnostics` | none | One line for each diagnostic of the catalog. See "List the diagnostics" below. |
+| `list diagnostics` | `limit?`, `cursor?` | One page of the diagnostics of the catalog, one line for each, then the cursor of the next page. See "List the diagnostics" below. |
 | `send agent` | `id`, `message` | At once: "The message was sent to Agent `name` (`id`)." The run answers the message before it ends. |
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
 
@@ -370,8 +370,15 @@ agent. The tool of a host session is not a run, and it offers each agent.
 ### List the diagnostics
 
 `list diagnostics` gives each diagnostic of the catalog, also of a file that
-gave no agent. It takes no parameter. Each line has the severity, the code,
-the message, the id of the agent, and the file:
+gave no agent, in pages. A page has 10 diagnostics; `limit` gives another
+page size, 1 or more, with no largest size. While more diagnostics follow,
+the answer ends with `nextCursor: <cursor>`, and a call with that `cursor`
+gives the next page. A page that does not fit the room of one result gives
+fewer lines, and its cursor follows the last line that it gives. A `limit`
+below one gives `INVALID_PAGE_SIZE`, and a text that is not a cursor gives
+`INVALID_CURSOR`. The cursor is also a cursor of the `diagnostics` query of
+the endpoint. Each line has the severity, the code, the message, the id of the
+agent, and the file:
 
 ```text
 - ERROR NO_FRONTMATTER: <message> (agent `reviewer`, file `/path/reviewer/AGENT.md`)
@@ -425,7 +432,10 @@ endpoint too: the endpoint reads the catalog of the session folder, not the
 grant of the model, and a host lists the endpoint of the session folder, not
 of one run.
 
-The `diagnostics` query and the `diagnostics` field of an agent give the
+The `diagnostics` query gives one `DiagnosticPage` with `items` and
+`nextCursor`: `diagnostics(first: Int = 10, after: String)`. `limit` is an
+alias of `first`, and `cursor` is an alias of `after`. The `diagnostics` field
+of an agent gives each diagnostic of the agent, with no page. Both give the
 shared `Diagnostic` type of FoundationModelsExtras: `code`, `severity`, `id`,
 `path`, and `message`. The `id` is the id of the agent, or null, and `agent`
 is an alias of it. The `severity` is `ERROR`, `WARNING`, or `ADVISORY`, the
