@@ -346,3 +346,30 @@ advisory, then the skip. Each skip names the file in its provenance, and its
 message names the key and the bad value. An `until` that is a date with no
 time gets a correct example of the same day, for example
 `2027-01-01T00:00:00Z`.
+
+#### The writes of a schedule
+
+`ScheduleWriter` adds, edits, removes, turns on, turns off, tags and untags
+one schedule file, with the coordinated writes of `AgentWriter`
+(`NSFileCoordinator`). A write goes only to a layer with the source `user` or
+`project`; a `defaults` layer and a marketplace layer never get a write. An
+add goes to the layer that the call names, and to the user layer by default.
+Each other write goes to the layer that the call names, or else to the layer
+of the highest precedence that holds the schedule. The caller gives the id
+of a new schedule, as for `add agent`.
+
+An edit changes only the lines of each changed key. The other keys, their
+order, and the comments of the file stay; a comment at the end of a changed
+key line also stays. The schedule reader then reads the new file: a write
+that gives the file a new diagnostic is refused, except the off advisory of
+a disable.
+
+The writer has no clock: each write that checks a time takes the current
+time as a parameter. A `schedule` is written in its normalized form, and a
+one-time `schedule` must be later than the current time. An `until` must be
+later than the current time, and is written with the offset of the time zone
+of the schedule. A schedule whose file shows an end, a one-time `schedule` or
+an `until` that is past, cannot be turned on: the corrective tells why, and
+that an edit of `until`, `count` or `schedule` makes it active again. The end
+of a `count` needs the run count of each machine, which the file does not
+hold.
