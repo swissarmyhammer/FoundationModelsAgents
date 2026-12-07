@@ -77,15 +77,11 @@ extension AgentsGraphAPI {
 
     /// The `Query.scheduleCursor` field.
     ///
-    /// `GraphQLChangeFeedText.cursor` names `cursor` and `changes(after:)`, which
-    /// follow the agents. Thus this field has a text with its own names.
-    ///
     /// - Returns: The field.
     static func scheduleCursorField() -> QueryField {
         Field("scheduleCursor", at: AgentsGraphResolver.scheduleCursor)
             .description(
-                "The cursor of the newest change of the schedules, for scheduleChanges(after:). Query it first, then "
-                    + "query the schedules in a second request, then subscribe with this cursor.")
+                GraphQLChangeFeedText.makeCursor(cursorField: "scheduleCursor", changesField: "scheduleChanges"))
     }
 
     /// The `Query.schedules(sessionId:)` field.

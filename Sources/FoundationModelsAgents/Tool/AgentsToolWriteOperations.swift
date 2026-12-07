@@ -14,7 +14,7 @@ import Operations
 @Generable
 @Operation(
     verb: "add", noun: "agent",
-    description: "Make a new agent. Give its id, and its description and body, or the full text of its AGENT.md as content.",
+    description: "Make a new agent: write its AGENT.md in the user or the project layer. Give its id, and its description and body, or the full text of its AGENT.md as content.",
     mount: ToolMount(mode: .runToCompletion))
 struct AddAgent {
     /// The id of the new agent: the name of its folder. The other names are
@@ -187,7 +187,7 @@ extension EditAgent {
 @Generable
 @Operation(
     verb: "remove", noun: "agent",
-    description: "Delete an agent folder from one layer.",
+    description: "Delete an agent folder, with all its files, from one layer.",
     mount: ToolMount(mode: .runToCompletion))
 struct RemoveAgent {
     /// The id of the agent. The other names are `name`, and the aliases of

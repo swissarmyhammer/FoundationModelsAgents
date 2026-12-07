@@ -8,7 +8,8 @@ import Operations
 @Generable
 @Operation(
     verb: "search", noun: "agents",
-    description: "Search the agents with a query. You get one page, the best matches first, and the cursor of the next page.")
+    description: "Search the agents with a query. You get one page, the best matches first, and the cursor of the next page.",
+    isReadOnly: true)
 struct SearchAgents {
     /// The text of the query. The metadata registry gives the guide.
     @Guide(description: SearchQuery.syntaxSummary)

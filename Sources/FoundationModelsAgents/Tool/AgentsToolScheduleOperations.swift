@@ -11,7 +11,7 @@ import ULID
 @Generable
 @Operation(
     verb: "schedule", noun: "agent",
-    description: "Run an agent on a schedule. Each firing is a new run, and its result comes to you as mail.")
+    description: "Schedule an agent: each firing starts a new run, with no new call from you. Each result comes to you as mail.")
 struct ScheduleAgent {
     /// The schedule text. The other names of this field and of `until`,
     /// `count`, `title` and `timeZone` are in ``AgentsAliases/toolNouns``.
@@ -91,7 +91,7 @@ extension ScheduleAgent {
 
 /// Lists the scheduled agents of the session (`list schedules`).
 @Generable
-@Operation(verb: "list", noun: "schedules", description: "List each scheduled agent that you made, with its state.")
+@Operation(verb: "list", noun: "schedules", description: "List each scheduled agent that you made, with its state.", isReadOnly: true)
 struct ListSchedules {
     /// The session whose tasks to list, or `nil` for the calling session.
     @Guide(description: AgentsToolGuides.sessionId)
@@ -131,7 +131,9 @@ extension ListSchedules {
 /// Shows one scheduled agent (`show schedule`). The verb alias `get` gives
 /// `show`, thus `get schedule` is this operation too.
 @Generable
-@Operation(verb: "show", noun: "schedule", description: "Show one scheduled agent, with its prompt and its last result.")
+@Operation(
+    verb: "show", noun: "schedule", description: "Show one scheduled agent, with its prompt and its last result.",
+    isReadOnly: true)
 struct ShowSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
@@ -162,7 +164,7 @@ extension ShowSchedule {
 @Generable
 @Operation(
     verb: "edit", noun: "schedule",
-    description: "Change a scheduled agent. A field that you leave out does not change.")
+    description: "Replace the given fields of a scheduled agent, for example its schedule or its prompt. A field that you leave out does not change.")
 struct EditSchedule {
     /// The id of the task.
     @Guide(description: AgentsToolGuides.id)
@@ -234,7 +236,7 @@ extension EditSchedule {
 @Generable
 @Operation(
     verb: "cancel", noun: "schedule",
-    description: "Stop a scheduled agent for good. A run that works now goes on.")
+    description: "End a scheduled agent for good: you cannot resume it. A run that works now goes on.")
 struct CancelSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
@@ -259,7 +261,9 @@ extension CancelSchedule {
 
 /// Pauses one scheduled agent (`pause schedule`).
 @Generable
-@Operation(verb: "pause", noun: "schedule", description: "Pause a scheduled agent until you resume it.")
+@Operation(
+    verb: "pause", noun: "schedule",
+    description: "Pause a scheduled agent: it does not run on its schedule until you resume it.")
 struct PauseSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
@@ -286,7 +290,7 @@ extension PauseSchedule {
 @Generable
 @Operation(
     verb: "resume", noun: "schedule",
-    description: "Resume a paused scheduled agent. The firings of the pause do not run.")
+    description: "Resume a paused scheduled agent: it runs on its schedule again. The firings of the pause do not run.")
 struct ResumeSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field

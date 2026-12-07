@@ -541,7 +541,7 @@ type Query {
   diagnostics: [Diagnostic!]!
 
   """
-  The cursor of the newest change of the schedules, for scheduleChanges(after:). Query it first, then query the schedules in a second request, then subscribe with this cursor.
+  The cursor of the newest change. To follow the changes: Query scheduleCursor first, then query the state in a second request, then subscribe to scheduleChanges(after:) with that cursor. You can get a change that the state already has: read the changed object again.
   """
   scheduleCursor: String!
 

@@ -9,7 +9,7 @@ import Operations
 @Generable
 @Operation(
     verb: "enable", noun: "agent",
-    description: "Enable an agent, so that it can start.",
+    description: "Enable an agent in its AGENT.md, so that it can start.",
     mount: ToolMount(mode: .runToCompletion))
 struct EnableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
@@ -37,7 +37,7 @@ extension EnableAgent {
 @Generable
 @Operation(
     verb: "disable", noun: "agent",
-    description: "Disable an agent. It stays in list agents, but it cannot start.",
+    description: "Disable an agent in its AGENT.md, so that it cannot start until you enable it. It stays in list agents.",
     mount: ToolMount(mode: .runToCompletion))
 struct DisableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of

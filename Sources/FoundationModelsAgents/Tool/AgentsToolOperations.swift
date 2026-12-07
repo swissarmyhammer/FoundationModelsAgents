@@ -15,7 +15,10 @@ typealias AgentsToolAnswer = CorrectiveOutcome<String>
 /// Lists the agents that the model can start, and the agents that are off
 /// (`list agents`).
 @Generable
-@Operation(verb: "list", noun: "agents", description: "List each agent, with its description. An agent with enabled: false is off and cannot start.")
+@Operation(
+    verb: "list", noun: "agents",
+    description: "List each agent, with its description. An agent with enabled: false is off and cannot start.",
+    isReadOnly: true)
 struct ListAgents {
     /// The query that each agent of the list must pass, or `nil` for each
     /// agent.
@@ -47,7 +50,8 @@ extension ListAgents {
 @Generable
 @Operation(
     verb: "show", noun: "agent",
-    description: "Show one agent: its settings, its file, its diagnostics and its full instructions.")
+    description: "Show one agent: its settings, its file, its diagnostics and its full instructions.",
+    isReadOnly: true)
 struct ShowAgent {
     /// The id of the agent. `name` is an alias, because the operation has no
     /// display name. The other aliases are those of the `id` of
@@ -85,7 +89,8 @@ extension ShowAgent {
 @Generable
 @Operation(
     verb: "list", noun: "diagnostics",
-    description: "List each problem of the agent files, with its severity, its agent and its file.")
+    description: "List each problem of the agent files, with its severity, its agent and its file.",
+    isReadOnly: true)
 struct ListDiagnostics {}
 
 extension ListDiagnostics {
@@ -110,7 +115,8 @@ extension ListDiagnostics {
 @Generable
 @Operation(
     verb: "find", noun: "agents",
-    description: "Find the agents whose descriptions match a task. You get the best matches first.")
+    description: "Find the agents whose descriptions match a task. You get the best matches first.",
+    isReadOnly: true)
 struct FindAgents {
     /// The task, or the kind of work, to find agents for. The metadata
     /// registry gives the guide.
@@ -329,7 +335,7 @@ extension CheckAgent {
 
 /// Cancels a run (`cancel agent`).
 @Generable
-@Operation(verb: "cancel", noun: "agent", description: "Cancel a run and the runs that it started.")
+@Operation(verb: "cancel", noun: "agent", description: "Stop a run and the runs that it started, before their work is done.")
 struct CancelAgent {
     /// The id of the run to cancel.
     @Guide(description: AgentsToolGuides.id)
