@@ -34,6 +34,11 @@ public struct ScheduleSessionStarter: ScheduleFiringStarter {
 
     /// Starts the run of one firing in a new root session.
     ///
+    /// The run that the starter gives is the run of the host, with the same
+    /// id. Its result is the result of the host, and the read of that result
+    /// also sends the `notify` mail. Thus the one reader of the result, the
+    /// scheduler, sends the mail one time, when the run ended.
+    ///
     /// - Parameters:
     ///   - definition: The schedule.
     ///   - number: The number of the firing on this machine, from 1.

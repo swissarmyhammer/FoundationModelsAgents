@@ -1,6 +1,6 @@
 /// Why the agent of a firing cannot start: the corrective of the `agents`
 /// tool for that agent.
-struct AgentFiringRefusal: Error, Equatable {
+struct AgentFiringRefusal: Error {
     /// The corrective as a person reads it: the agent is unknown or off,
     /// with the names of the agents that can start.
     let reason: String
