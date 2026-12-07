@@ -1,7 +1,9 @@
 import Foundation
 import FoundationModels
+import FoundationModelsExtras
 import FoundationModelsRouter
 import FoundationModelsSkills
+import Synchronization
 
 /// One agent of the search index: its id, its description and its metadata.
 ///
@@ -78,20 +80,20 @@ struct ProfileEmbedding: PooledEmbedding {
 /// and the cosine of the embedding) answers when the model fails. With no
 /// selection model, the searcher is in `.retrieval` mode.
 ///
-/// The init over a registry subscribes to `AgentRegistry.onReload` first, then
-/// reads the seed catalog. Thus no catalog of a reload between the two reads
-/// is lost. One task follows the subscription, and gives each new catalog to
-/// the searcher. The task holds the stream and the searcher, and never `self`.
-/// The `deinit` cancels it.
+/// Before each search, the index gets the keywords of the current catalog
+/// (``AgentSearchIndex``). Thus a search never misses an agent of the catalog,
+/// and it does not wait for the embed of that agent. One task also follows
+/// `AgentRegistry.onReload`, thus the embed starts at the reload. The task
+/// never holds `self`, and the `deinit` cancels it.
 ///
 /// `final class ... Sendable`: each stored property is an immutable `let` of
 /// a `Sendable` type, thus the class needs no lock.
 final class AgentSearch: Sendable {
-    /// The searcher that answers each search.
-    private let searcher: MetadataSearcher<AgentSearchEntry>
+    /// The index that answers each search.
+    private let index: AgentSearchIndex
 
-    /// The task that gives each catalog of `onReload` to the searcher, or
-    /// `nil` for a search over one catalog.
+    /// The task that brings the index up to date at each reload, or `nil` for
+    /// a search over one catalog.
     private let following: Task<Void, Never>?
 
     /// Makes the search over the agents of `registry`, and starts to follow
@@ -111,25 +113,23 @@ final class AgentSearch: Sendable {
         embedder: (any PooledEmbedding)?
     ) {
         let reloads = registry.onReload
-        let searcher = MetadataSearcher(
-            index: MetadataIndex(items: AgentSearchEntry.entries(of: registry.catalog())),
-            mode: selectionModel == nil ? .retrieval : .auto, embedder: embedder,
-            selection: selectionModel.map { SelectionConfig(model: $0) })
-        self.searcher = searcher
+        let index = AgentSearchIndex(
+            build: registry.currentBuild, selectionModel: selectionModel, embedder: embedder)
+        self.index = index
         following = Task {
-            for await catalog in reloads {
-                await searcher.update(items: AgentSearchEntry.entries(of: catalog))
+            for await _ in reloads {
+                await index.update()
             }
         }
     }
 
-    /// Makes a search over one catalog, with the keyword rank. The endpoint
-    /// uses it for a registry with no runner, which has no model.
+    /// Makes a search over the current catalog of a build, with the keyword
+    /// rank. The endpoint uses it for a registry with no runner, which has no
+    /// model.
     ///
-    /// - Parameter catalog: The catalog.
-    init(catalog: AgentCatalog) {
-        searcher = MetadataSearcher(
-            index: MetadataIndex(items: AgentSearchEntry.entries(of: catalog)), mode: .retrieval)
+    /// - Parameter build: The build.
+    init(build: AgentRegistry.CurrentBuild) {
+        index = AgentSearchIndex(build: build, selectionModel: nil, embedder: nil)
         following = nil
     }
 
@@ -154,8 +154,115 @@ final class AgentSearch: Sendable {
         query: SearchQuery, limit: Int, cursor: SearchCursor? = nil, snippetLength: Int? = nil,
         visible: @escaping @Sendable (String) -> Bool
     ) async throws -> SearchPage<AgentSearchEntry> {
-        try await searcher.search(
+        await index.update()
+        return try await index.searcher.search(
             query: query, limit: limit, snippetLength: snippetLength, cursor: cursor, visible: visible)
+    }
+}
+
+/// The searcher of the metadata registry, and the number of the build that its
+/// keyword index has.
+final class AgentSearchIndex: Sendable {
+    /// The searcher.
+    let searcher: MetadataSearcher<AgentSearchEntry>
+
+    /// The current build of the registry.
+    private let build: AgentRegistry.CurrentBuild
+
+    /// The number of the build of the keyword index.
+    private let indexedNumber: Mutex<Int>
+
+    /// Makes the index of the current catalog.
+    ///
+    /// - Parameters:
+    ///   - build: The current build of the registry.
+    ///   - selectionModel: The selection model, or `nil` for none.
+    ///   - embedder: The embedder, or `nil` for keywords only.
+    init(
+        build: AgentRegistry.CurrentBuild, selectionModel: (any FoundationModels.LanguageModel)?,
+        embedder: (any PooledEmbedding)?
+    ) {
+        let (number, catalog) = build.numberedCatalog()
+        self.build = build
+        indexedNumber = Mutex(number)
+        searcher = MetadataSearcher(
+            index: MetadataIndex(items: AgentSearchEntry.entries(of: catalog)),
+            mode: selectionModel == nil ? .retrieval : .auto, embedder: embedder,
+            selection: selectionModel.map { SelectionConfig(model: $0) })
+    }
+
+    /// Brings the keyword index to the current catalog. The call does not wait
+    /// for the embed.
+    func update() async {
+        await startUpdate(of: searcher)
+    }
+
+    /// Starts the update on the actor of the searcher.
+    ///
+    /// The read of the catalog and the change of the keyword index are one step
+    /// on the actor, thus an older catalog never replaces a newer one.
+    /// `MetadataSearcher.update(items:)` changes the keyword index before it
+    /// suspends for the embed, and `Task.immediate` runs it to that point
+    /// before this call returns.
+    ///
+    /// - Parameter searcher: The searcher.
+    private func startUpdate(of searcher: isolated MetadataSearcher<AgentSearchEntry>) {
+        let (number, catalog) = build.numberedCatalog()
+        let isNewer = indexedNumber.withLock { indexed in
+            defer { indexed = max(indexed, number) }
+            return number > indexed
+        }
+        guard isNewer else { return }
+        let entries = AgentSearchEntry.entries(of: catalog)
+        Task.immediate {
+            await searcher.update(items: entries)
+        }
+    }
+}
+
+/// A search that the tool and the endpoint refuse, with the code that is the
+/// same for each noun of the catalog contract.
+enum AgentSearchError: CodedError, Equatable {
+    /// `INVALID_QUERY`: the text of the query does not parse. The message has
+    /// the place of the error.
+    case invalidQuery(message: String)
+
+    /// `INVALID_CURSOR`: the cursor is not a cursor, or it belongs to another
+    /// query.
+    case invalidCursor
+
+    /// Makes the error of a query that does not parse.
+    ///
+    /// - Parameter error: The error of the parser.
+    init(_ error: SearchQueryError) {
+        let place = error.term.isEmpty
+            ? "" : " The error is at character \(error.position.lowerBound) of the query."
+        self = .invalidQuery(message: error.localizedDescription + place)
+    }
+
+    /// The code for a query that does not parse.
+    static let invalidQueryCode = "INVALID_QUERY"
+
+    /// The code for a wrong cursor.
+    static let invalidCursorCode = "INVALID_CURSOR"
+
+    /// Each code of this type, for rule 8 of EXTRAS-9.
+    static let codes = [invalidQueryCode, invalidCursorCode]
+
+    /// The code of the error.
+    var code: String {
+        switch self {
+        case .invalidQuery: Self.invalidQueryCode
+        case .invalidCursor: Self.invalidCursorCode
+        }
+    }
+
+    /// The message of the error: what is wrong, and how to correct the call.
+    var message: String {
+        switch self {
+        case .invalidQuery(let message): message
+        case .invalidCursor: "The cursor is not a cursor of this query. Leave it out to get the first page."
+        }
     }
 }
 
@@ -163,15 +270,6 @@ final class AgentSearch: Sendable {
 /// tool and the endpoint read their text here, thus they accept the same
 /// queries.
 struct AgentSearchInput: Sendable {
-    /// Why a search cannot start.
-    struct Problem: Error, Equatable {
-        /// What is wrong, and how to correct it.
-        let message: String
-    }
-
-    /// The message for a cursor that is not a cursor of the query.
-    static let wrongCursor = "The cursor is not a cursor of this query. Leave it out to get the first page."
-
     /// The query.
     let query: SearchQuery
 
@@ -184,19 +282,19 @@ struct AgentSearchInput: Sendable {
     ///   - query: The text of the query. The metadata registry parses it.
     ///   - cursor: The text of the cursor. `nil` or a blank text is the first
     ///     page.
-    /// - Throws: ``Problem``.
-    init(query: String, cursor: String?) throws(Problem) {
+    /// - Throws: ``AgentSearchError``.
+    init(query: String, cursor: String?) throws(AgentSearchError) {
         do {
             self.query = try SearchQuery(parsing: query, timeZone: .current)
         } catch {
-            throw Problem(message: error.localizedDescription)
+            throw AgentSearchError(error)
         }
         guard let cursor, AgentDefinitionRules.holdsText(cursor) else {
             self.cursor = nil
             return
         }
         guard let place = SearchCursor(cursor) else {
-            throw Problem(message: Self.wrongCursor)
+            throw .invalidCursor
         }
         self.cursor = place
     }

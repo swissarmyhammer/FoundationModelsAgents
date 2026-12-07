@@ -19,11 +19,17 @@ typealias AgentsToolAnswer = CorrectiveOutcome<String>
 struct ListAgents {
     /// The query of a search, or `nil` for each agent. A call with a filter is
     /// `search agents`.
-    @Guide(description: SearchQuery.syntaxSummary)
+    @Guide(description: ListAgents.filterGuide)
     var filter: String?
 }
 
 extension ListAgents {
+    /// The guide of `filter`: the query syntax of the metadata registry, and
+    /// the effect of plain words on the list.
+    static let filterGuide = SearchQuery.syntaxSummary
+        + " Plain words put the list in order, and can keep an agent that does not have them."
+        + " To keep only the agents with a text, write it in quotes or use a key."
+
     /// Gives one `- name: description` line for each agent that the tool
     /// can start, then the delegation sentence. An agent that is off has a
     /// `- name (enabled: false): description` line. With a `filter` that holds
@@ -34,10 +40,11 @@ extension ListAgents {
     ///   available." when there is no agent. Both are a success.
     /// - Throws: The error of the search.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        let agents = context.listedAgents()
         if let filter, AgentDefinitionRules.holdsText(filter) {
-            return try await context.searchAnswer(query: filter, limit: nil, cursor: nil, among: agents)
+            return try await context.searchAnswer(
+                query: filter, limit: nil, cursor: nil, among: context.listedAgents)
         }
+        let agents = context.listedAgents()
         guard !agents.isEmpty else {
             return .success(AgentsToolText.noAgents)
         }
@@ -139,7 +146,7 @@ extension FindAgents {
     ///   ``AgentsToolContext/searchAnswer(query:limit:cursor:among:)``.
     /// - Throws: The error of the search.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await context.searchAnswer(query: query, limit: limit, cursor: nil, among: context.startableAgents())
+        try await context.searchAnswer(query: query, limit: limit, cursor: nil, among: context.startableAgents)
     }
 }
 

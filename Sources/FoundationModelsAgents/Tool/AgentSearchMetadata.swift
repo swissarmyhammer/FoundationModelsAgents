@@ -37,6 +37,22 @@ extension AgentFrontmatter {
         let others = unsupportedFields.merging(unknownFields) { known, _ in known }
         return decoded.merging(others.mapValues(MetadataValue.init)) { known, _ in known }
     }
+
+    /// The tags of the agent: those of the key `tags`, then those of `tags` in
+    /// the map `metadata`. Each one is a list or a comma-separated text.
+    var tags: [String] {
+        var sources = [unknownFields[SearchMetadata.Key.tags]]
+        if case .dictionary(let metadata)? = unknownFields[SearchMetadata.metadataKey] {
+            sources.append(metadata[SearchMetadata.Key.tags])
+        }
+        return sources.flatMap { source -> [String] in
+            switch source {
+            case .string(let text): AgentFrontmatterReader.entries(inCommaSeparated: text)
+            case .array(let elements): elements.compactMap { if case .string(let tag) = $0 { tag } else { nil } }
+            default: []
+            }
+        }
+    }
 }
 
 extension SearchMetadata {
@@ -45,6 +61,9 @@ extension SearchMetadata {
 
     /// The key that tells if an agent is on.
     private static let enabledKey = "enabled"
+
+    /// The frontmatter key of the map that can also hold tags.
+    static let metadataKey = "metadata"
 
     /// The noun of the cross reference to the marketplace of an agent.
     private static let marketplaceNoun = "marketplace"
@@ -56,7 +75,7 @@ extension SearchMetadata {
     /// - Parameters:
     ///   - definition: The agent.
     ///   - dates: The dates of the file of the agent, or `nil`.
-    init(_ definition: AgentDefinition, dates: AgentFileDates?) {
+    init(_ definition: AgentDefinition, dates: FileDates?) {
         let facts: [String: MetadataValue] = [
             Key.name: .text(definition.displayName),
             Self.layerKey: .text(CatalogLayer.Name(definition.layer.source).rawValue),
@@ -64,6 +83,10 @@ extension SearchMetadata {
         ]
         var values = definition.frontmatter.metadataValues.filter { key, _ in facts[key.lowercased()] == nil }
         values.merge(facts) { _, fact in fact }
+        let tags = definition.frontmatter.tags
+        if !tags.isEmpty {
+            values[Key.tags] = .list(tags.map(MetadataValue.text))
+        }
         let keys = Set(values.filter { $0.value != .null }.keys.map { $0.lowercased() })
         for (key, date) in [(Key.created, dates?.created), (Key.updated, dates?.updated)] where !keys.contains(key) {
             values[key] = date.map(MetadataValue.date)

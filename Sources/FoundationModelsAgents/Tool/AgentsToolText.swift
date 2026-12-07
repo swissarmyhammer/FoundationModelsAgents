@@ -27,8 +27,13 @@ enum AgentsToolText {
             + unknownKeys.joined(separator: listSeparator) + "."
     }
 
-    /// The corrective for a cursor that is not a cursor of the query.
-    static let wrongCursor = AgentSearchInput.wrongCursor
+    /// Gives the corrective for a query or a cursor that is not valid.
+    ///
+    /// - Parameter error: The error.
+    /// - Returns: The code of the endpoint, then the message.
+    static func refusal(of error: AgentSearchError) -> String {
+        "\(error.code): \(error.message)"
+    }
 
     /// Gives the text of one page of a search, with no cut.
     ///
@@ -83,12 +88,12 @@ enum AgentsToolText {
     }
 
     /// The corrective of a search with a query that holds no text.
-    static let blankQuery = """
-        The query is blank. Put the task, or the kind of work, that you want an agent for in the query.
-        """
+    static let blankQuery = refusal(
+        of: .invalidQuery(
+            message: "The query is blank. Put the task, or the kind of work, that you want an agent for in the query."))
 
     /// The corrective of a search with a limit below one.
-    static let limitBelowOne = "The limit must be one or more. Leave it out to get as many agents as fit."
+    static let limitBelowOne = "\(AgentsAliases.agent.errorCodes.invalid): The limit must be one or more. Leave it out to get as many agents as fit."
 
     /// Gives the answer of `list agents`: one
     /// `- name: description` line for each agent, then the delegation

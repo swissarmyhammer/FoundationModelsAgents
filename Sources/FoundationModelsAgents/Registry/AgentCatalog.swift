@@ -1,3 +1,5 @@
+import FoundationModelsExtras
+
 /// One generation of the agent catalog: every agent that loaded, and every
 /// diagnostic of the load.
 ///
@@ -30,7 +32,7 @@ public struct AgentCatalog: Sendable {
     private let conflictsByID: [String: [AgentConflictVersion]]
 
     /// The dates of the file of each agent, by id.
-    private let fileDatesByID: [String: AgentFileDates]
+    private let fileDatesByID: [String: FileDates]
 
     /// The listing of each agent that loaded, sorted by id.
     public var listing: [AgentListing] {
@@ -69,7 +71,7 @@ public struct AgentCatalog: Sendable {
     ///     is no dates.
     init(
         definitions: [AgentDefinition], diagnostics: [AgentDiagnostic],
-        conflicts: [String: [AgentConflictVersion]] = [:], fileDates: [String: AgentFileDates] = [:]
+        conflicts: [String: [AgentConflictVersion]] = [:], fileDates: [String: FileDates] = [:]
     ) {
         self.definitions = definitions.sorted { $0.id < $1.id }
         self.diagnostics = diagnostics
@@ -82,7 +84,7 @@ public struct AgentCatalog: Sendable {
     ///
     /// - Parameter id: The id of the agent.
     /// - Returns: The dates, or `nil` when the build did not read them.
-    func fileDates(of id: String) -> AgentFileDates? {
+    func fileDates(of id: String) -> FileDates? {
         fileDatesByID[id]
     }
 
@@ -93,7 +95,7 @@ public struct AgentCatalog: Sendable {
     func readingFileDates() -> AgentCatalog {
         AgentCatalog(
             definitions: definitions, diagnostics: diagnostics, conflicts: conflictsByID,
-            fileDates: Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, AgentFileDates(of: $0.url)) }))
+            fileDates: Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, FileDates(of: $0.url)) }))
     }
 
     /// Gives the unresolved conflict versions of the file of one agent.

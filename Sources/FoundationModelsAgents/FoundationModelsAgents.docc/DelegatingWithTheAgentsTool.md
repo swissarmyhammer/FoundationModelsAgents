@@ -129,7 +129,8 @@ syntax as the query of `search agents`.
 
 `search agents` searches each agent that `list agents` shows, also an agent that
 is off. `list agents` with a `filter` is the same search, with the `filter` as
-the query.
+the query. Plain words in a `filter` put the list in order, and can keep an agent
+that does not have them. A phrase in quotes or a key keeps only the matches.
 
 ```json
 {"op": "search agents", "query": "model:flash", "limit": 10}
@@ -141,6 +142,8 @@ FoundationModelsMetadataRegistry owns the search and the query syntax: see
 - Each key of the frontmatter with its value. `tools`, `disallowedTools` and
   `skills` are lists.
 - `name`, the name to show, `layer`, and `enabled`.
+- `tags`: the key `tags`, and the key `tags` in the map `metadata`. Each one is a
+  list or a comma-separated text.
 - `created` and `updated`: the dates of the file when the frontmatter has none.
 - The cross reference to the marketplace of the agent.
 
@@ -157,14 +160,20 @@ The endpoint has the same search as `searchAgents(query:first:after:)`, over
 each agent that `agents` gives. `first` is required, `limit` is an alias of it,
 and `cursor` is an alias of `after`. The page has `items`, each with the `item`
 and its `snippets`, the `nextCursor`, and the `unknownKeys` of the query. An
-item has no score. A query, a `first` or a cursor that is not valid gives
-`INVALID_AGENT`. The endpoint uses the search of a runner of the registry, thus
+item has no score. The endpoint uses the search of a runner of the registry, thus
 the tool and the endpoint rank in the same way. A registry with no runner has no
 model, and its search ranks with keywords only.
 
+The tool and the endpoint give the same codes for a wrong search. In the tool,
+the answer starts with the code. `INVALID_QUERY` is a query that does not parse,
+and the message has the place of the error. `INVALID_CURSOR` is a cursor that is
+not valid or that belongs to another query. `INVALID_AGENT` is a `limit` or a
+`first` below one.
+
 ``AgentRunner`` holds one index for the tools of the host session and of each
-run. The index follows each catalog of `AgentRegistry.onReload`, thus an agent
-that a reload adds is found, also by a tool that was made before the reload.
+run. A search waits for each reload that is in progress, and for the keywords of
+the new catalog. Thus it finds each agent that a reload adds, also in a tool that
+was made before the reload. It does not wait for the embedding of that agent.
 
 ### Messages between a run and its caller
 
@@ -450,7 +459,9 @@ The errors of the agents:
 | `NOT_FOUND` | No layer holds the agent of `updateAgent` or `removeAgent`. |
 | `AGENT_EXISTS` | The layer already holds the agent of `addAgent`. |
 | `AGENT_READ_ONLY` | Only a read-only layer holds the agent, or the input names a read-only layer. |
-| `INVALID_AGENT` | The input or the new file is not valid, or the query, the `first` or the cursor of `searchAgents` is not valid. |
+| `INVALID_AGENT` | The input or the new file is not valid, or the `first` of `searchAgents` is below one. |
+| `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. |
+| `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. |
 | `EXTERNAL_CLIENT_READ_ONLY` | An `external` client sent a mutation. |
 
 The endpoint also gives the scheduled agents (see "Scheduled agents" below):

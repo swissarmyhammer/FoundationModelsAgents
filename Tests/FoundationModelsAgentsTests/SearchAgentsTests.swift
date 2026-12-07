@@ -3,6 +3,7 @@ import FoundationModels
 import FoundationModelsExtras
 import FoundationModelsSkills
 import GraphQL
+import Synchronization
 import Testing
 import ULID
 
@@ -31,7 +32,7 @@ struct SearchAgentsTests {
     private static let agents = [
         "alpha": "description: Reviews the login code.\ntags: [security, review]\nmodel: flash\ntools: Read, Grep\ncreated: 2026-01-10\nupdated: 2026-02-10",
         "beta": "description: Writes the login tests.\ntags: [testing]\nmodel: standard\ncreated: 2026-03-10\nupdated: 2026-04-10",
-        "gamma": "description: Code for the login screen.\nmetadata:\n  author: me\nupdated: 2026-06-10",
+        "gamma": "description: Code for the login screen.\nmetadata:\n  author: me\n  tags: screen, login-ui\nupdated: 2026-06-10",
         "delta": "description: Reviews old login code.\nenabled: false\nupdated: 2026-05-10"
     ]
 
@@ -41,6 +42,8 @@ struct SearchAgentsTests {
         ("\"login code\" -old", ["alpha"]),
         ("#security", ["alpha"]),
         ("#security || #testing", ["alpha", "beta"]),
+        ("#screen", ["gamma"]),
+        ("tags:login-ui", ["gamma"]),
         ("model:flash", ["alpha"]),
         ("tools:Grep", ["alpha"]),
         ("metadata.author:me", ["gamma"]),
@@ -224,7 +227,7 @@ struct SearchAgentsTests {
         defer { try? provider.delete() }
         let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []))
         try await registry.load()
-        let search = AgentSearch(catalog: registry.catalog())
+        let search = AgentSearch(build: registry.currentBuild)
 
         for query in ["@", "marketplace:"].map({ "\($0)\"\(FixtureMarketplaceProvider.marketplaceID)\"" }) {
             let input = try AgentSearchInput(query: query, cursor: nil)
@@ -288,6 +291,37 @@ struct SearchAgentsTests {
         #expect(Self.ids(in: first) + Self.ids(in: rest) == Self.ids(in: full))
     }
 
+    // MARK: - The reloads
+
+    @Test("a search that starts during a reload gives the new agent", arguments: [true, false])
+    func aSearchWaitsForTheReload(usesTool: Bool) async throws {
+        let layer = try TemporaryLayer.make(holding: [
+            AgentDocumentPath.of("first"): AgentFolderFixture.agentText(name: "first")
+        ])
+        let gate = ReloadGate()
+        let registry = AgentRegistry(layers: [layer.layer], conflictVersions: gate)
+        let setup = Setup(harness: try await AgentsToolHarness.make(registry: registry), layer: layer)
+        defer { setup.delete() }
+        try layer.write(AgentFolderFixture.agentText(name: "later"), at: AgentDocumentPath.of("later"))
+
+        gate.close()
+        let reload = Task { try await registry.reload() }
+        await gate.waitForArrival()
+        let isDone = Mutex(false)
+        async let found = {
+            defer { isDone.withLock { $0 = true } }
+            return usesTool ? Self.ids(in: try await setup.search("^later")) : try await setup.page("^later").ids
+        }()
+        while registry.currentBuild.progress.waiterCount == 0, !isDone.withLock({ $0 }) {
+            await Task.yield()
+        }
+        #expect(!isDone.withLock { $0 }, "the search waits for the reload")
+        gate.open()
+
+        #expect(try await found == ["later"])
+        try await reload.value
+    }
+
     // MARK: - The problems
 
     @Test("a query, a limit and a cursor that are not valid give the problem on the two sides")
@@ -296,16 +330,23 @@ struct SearchAgentsTests {
         defer { setup.delete() }
         let otherCursor = try #require(try await setup.page("layer:project", first: 1).next)
 
-        for (query, cursor, message) in [
-            ("updated:yesterday", nil, "YYYY-MM-DD"), ("(login", nil, "has no ')'"),
-            ("login", "no cursor", AgentSearchInput.wrongCursor), ("login", otherCursor, AgentSearchInput.wrongCursor)
-        ] as [(String, String?, String)] {
+        let wrongCursor = AgentSearchError.invalidCursor.message
+        for (query, cursor, code, message) in [
+            ("login updated:yesterday", nil, "INVALID_QUERY", "character 6"),
+            ("(login", nil, "INVALID_QUERY", "character 0"),
+            ("login", "no cursor", "INVALID_CURSOR", wrongCursor),
+            ("login", otherCursor, "INVALID_CURSOR", wrongCursor)
+        ] as [(String, String?, String, String)] {
             let answer = try await setup.search(query, cursor: cursor)
             let response = "\(try await setup.send(query, after: cursor))"
+            #expect(answer.hasPrefix("\(code): "), "\(query): \(answer)")
             #expect(answer.contains(message), "\(query): \(answer)")
-            #expect(response.contains("INVALID_AGENT"), "\(query): \(response)")
+            #expect(response.contains(code), "\(query): \(response)")
+            #expect(response.contains(message), "\(query): \(response)")
         }
-        #expect(try await setup.search("login", limit: 0) == AgentsToolText.limitBelowOne)
+        #expect(try await setup.search("login", limit: 0).hasPrefix("INVALID_AGENT: "))
+        #expect(try await setup.search(" ").hasPrefix("INVALID_QUERY: "))
+        #expect("\(try await setup.send(" "))".contains("INVALID_QUERY"))
         #expect("\(try await setup.send("login", first: 0))".contains("INVALID_AGENT"))
     }
 

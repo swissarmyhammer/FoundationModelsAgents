@@ -83,11 +83,6 @@ public final class AgentRegistry: Sendable {
     /// The one `agents` endpoint of the registry (EXTRAS-9 rule 1).
     private let graphPort: AgentsGraphPort
 
-    /// The number of the last build that started. A build swaps in only when
-    /// its number is larger than the number of the current build. Thus an
-    /// earlier build that ends last does not replace a later build.
-    private let lastBuildNumber = Mutex(Generation.empty.number)
-
     /// The loop that follows the changes and publishes `onReload`.
     let reloads = AgentReloadLoop()
 
@@ -317,10 +312,8 @@ public final class AgentRegistry: Sendable {
     ///   build.
     private func build() async throws {
         try Task.checkCancellation()
-        let number = lastBuildNumber.withLock { last in
-            last += 1
-            return last
-        }
+        let number = currentBuild.progress.begin()
+        defer { currentBuild.progress.end(number) }
         reloads.follow(registry: self) { [marketplaces] in marketplaces?.layerUpdates }
         let marketplaceLayers = marketplaces?.marketplaceLayers() ?? []
         reloads.watch(roots: watchedRoots(marketplaceLayers: marketplaceLayers), conflictVersions: conflictVersions)
@@ -409,6 +402,12 @@ extension AgentRegistry {
         /// The build. It is the empty build until the first `load()`.
         private let generation = Mutex(Generation.empty)
 
+        /// The builds in progress. It gives each build its number. A build
+        /// swaps in only when its number is larger than the number of the
+        /// current build. Thus an earlier build that ends last does not
+        /// replace a later build.
+        let progress = AgentBuildProgress(after: Generation.empty.number)
+
         /// The change log of the catalog: one event for each swap that adds,
         /// changes or removes an agent.
         let changeLog: ChangeLog<ChangedIDs>
@@ -449,6 +448,14 @@ extension AgentRegistry {
         ///   first `load()`.
         func catalog() -> AgentCatalog {
             generation.withLock { $0.catalog }
+        }
+
+        /// Gives the catalog of the build with the number of the build.
+        ///
+        /// - Returns: The number, which is larger for a later build, and the
+        ///   catalog.
+        func numberedCatalog() -> (number: Int, catalog: AgentCatalog) {
+            generation.withLock { ($0.number, $0.catalog) }
         }
 
         /// Swaps `rebuilt` in when it is later than the build, publishes its

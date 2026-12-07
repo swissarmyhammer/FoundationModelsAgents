@@ -52,23 +52,30 @@ extension AgentsGraphResolver {
     /// the oldest runner of the registry, which the tool uses too. A registry
     /// with no runner has no model, thus its search has the keyword rank.
     ///
+    /// The search waits for each reload that is in progress, then it reads the
+    /// current catalog, which can be newer than the catalog of the call.
+    ///
     /// - Parameters:
     ///   - context: The context of the call.
     ///   - arguments: The query and the page.
     /// - Returns: The page.
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load of
-    ///   the registry. `INVALID_AGENT` for a query, a `first` or a cursor that
-    ///   is not valid. The error of the search.
+    ///   the registry. `INVALID_QUERY` for a query that does not parse,
+    ///   `INVALID_CURSOR` for a wrong cursor, and `INVALID_AGENT` for a `first`
+    ///   below one. The error of the search.
     func searchAgents(
         context: AgentsGraphContext, arguments: AgentsGraphSearchArguments
     ) async throws -> AgentsGraphSearchPage {
-        let catalog = try context.loadedCatalog()
         guard arguments.first >= 1 else {
             throw AgentsGraphWriteError.invalidAgent(message: "first must be one or more.")
         }
+        try await context.build.progress.wait()
+        guard let catalog = context.build.loadedCatalog() else {
+            throw AgentsGraphError.catalogNotLoaded
+        }
         do {
             let input = try AgentSearchInput(query: arguments.query, cursor: arguments.after)
-            let search = directory.runners.first?.agentSearch ?? AgentSearch(catalog: catalog)
+            let search = directory.runners.first?.agentSearch ?? AgentSearch(build: context.build)
             // The longest text of the catalog, thus a snippet has no cut.
             let longestText = AgentSearchEntry.entries(of: catalog).map { $0.renderBlock().count }.max() ?? 0
             let page = try await search.search(
@@ -83,10 +90,8 @@ extension AgentsGraphResolver {
             }
             return AgentsGraphSearchPage(
                 items: items, nextCursor: page.next?.description, unknownKeys: page.unknownKeys)
-        } catch let problem as AgentSearchInput.Problem {
-            throw AgentsGraphWriteError.invalidAgent(message: problem.message)
         } catch is SearchCursorMismatch {
-            throw AgentsGraphWriteError.invalidAgent(message: AgentSearchInput.wrongCursor)
+            throw AgentSearchError.invalidCursor
         }
     }
 }
@@ -130,6 +135,8 @@ extension AgentsGraphAPI {
             Argument("after", at: \.after)
                 .description("The nextCursor of the page before, with the same query. Omit it for the first page.")
         }
-        .description("Searches the agents of the catalog of the session folder.")
+        .description(
+            "Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or "
+                + "INVALID_AGENT for a wrong argument.")
     }
 }

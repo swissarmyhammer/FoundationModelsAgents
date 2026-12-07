@@ -169,7 +169,7 @@ struct AgentsToolSchemaTests {
 
         let property = try Self.property(named: name, in: harness.tool.parameters)
 
-        #expect(property["description"] as? String == SearchQuery.syntaxSummary)
+        #expect((property["description"] as? String)?.hasPrefix(SearchQuery.syntaxSummary) == true)
     }
 
     @Test("the guide of the one enabled field names add agent and edit schedule")

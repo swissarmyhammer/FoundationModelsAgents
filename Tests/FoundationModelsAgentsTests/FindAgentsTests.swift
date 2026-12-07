@@ -207,6 +207,27 @@ struct FindAgentsTests {
         #expect(try await Self.ids(of: Self.laterQuery, in: search, visible: [Self.firstName, Self.laterName]).first == Self.laterName)
     }
 
+    @Test("a search after a reload gives the new agent, and does not wait for its embed")
+    func aSearchDoesNotWaitForTheEmbed() async throws {
+        let layer = try TemporaryLayer.make(holding: [
+            AgentDocumentPath.of(Self.firstName): AgentFolderFixture.agentText(name: Self.firstName)
+        ])
+        defer { try? layer.delete() }
+        let registry = AgentRegistry(layers: [layer.layer])
+        try await registry.load()
+        let gate = ScriptedGate()
+        defer { gate.open() }
+        let search = AgentSearch(
+            registry: registry, selectionModel: nil, embedder: GatedEmbedder(heldText: Self.laterName, gate: gate))
+
+        try layer.write(
+            AgentFolderFixture.agentText(name: Self.laterName, description: Self.laterDescription),
+            at: AgentDocumentPath.of(Self.laterName))
+        try await registry.reload()
+
+        #expect(try await Self.ids(of: "^\(Self.laterName)", in: search, visible: [Self.laterName]) == [Self.laterName])
+    }
+
     // MARK: - Support
 
     /// Searches with a query of plain words.

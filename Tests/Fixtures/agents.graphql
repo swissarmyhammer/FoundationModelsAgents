@@ -519,7 +519,9 @@ type Query {
     id: ID!
   ): Agent
 
-  """Searches the agents of the catalog of the session folder."""
+  """
+  Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or INVALID_AGENT for a wrong argument.
+  """
   searchAgents(
     """
     The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD.

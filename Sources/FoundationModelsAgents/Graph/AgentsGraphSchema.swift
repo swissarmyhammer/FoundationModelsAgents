@@ -38,6 +38,9 @@ struct AgentsGraphContext: GraphQLRunContext {
     /// registry.
     private let catalog: AgentCatalog?
 
+    /// The current build of the registry.
+    let build: AgentRegistry.CurrentBuild
+
     /// Reads the cursors, then the catalog of the current build of a
     /// registry.
     ///
@@ -51,6 +54,7 @@ struct AgentsGraphContext: GraphQLRunContext {
         cursor = await build.changeLog.cursor
         scheduleCursor = await schedules.changeLog.cursor
         catalog = build.loadedCatalog()
+        self.build = build
         self.viewer = viewer
     }
 

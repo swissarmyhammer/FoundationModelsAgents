@@ -32,7 +32,7 @@ extension SearchAgents {
     ///   ``AgentsToolContext/searchAnswer(query:limit:cursor:among:)``.
     /// - Throws: The error of the search.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await context.searchAnswer(query: query, limit: limit, cursor: cursor, among: context.listedAgents())
+        try await context.searchAnswer(query: query, limit: limit, cursor: cursor, among: context.listedAgents)
     }
 }
 
@@ -57,13 +57,14 @@ extension AgentsToolContext {
     ///   - query: The text of the query.
     ///   - limit: The most agents to give, or `nil` for as many as fit.
     ///   - cursor: The text of the cursor, or `nil` for the first page.
-    ///   - agents: The agents that the caller can see.
+    ///   - visibleAgents: Gives the agents that the caller can see. The call
+    ///     waits for each reload in progress before it reads them.
     /// - Returns: The lines, or the text that no agent matches. A corrective
     ///   for a query, a limit or a cursor that is not valid.
     /// - Throws: A cancellation, or the error of the embedder or of the token
     ///   counter.
     func searchAnswer(
-        query: String, limit: Int?, cursor: String?, among agents: [AgentDefinition]
+        query: String, limit: Int?, cursor: String?, among visibleAgents: () -> [AgentDefinition]
     ) async throws -> AgentsToolAnswer {
         guard AgentDefinitionRules.holdsText(query) else {
             return .corrective(AgentsToolText.blankQuery)
@@ -71,6 +72,8 @@ extension AgentsToolContext {
         guard limit.map({ $0 >= 1 }) ?? true else {
             return .corrective(AgentsToolText.limitBelowOne)
         }
+        try await runner.registry.currentBuild.progress.wait()
+        let agents = visibleAgents()
         guard !agents.isEmpty else {
             return .success(AgentsToolText.noAgents)
         }
@@ -98,10 +101,10 @@ extension AgentsToolContext {
                 return .success(AgentsToolText.noMatchingAgents(unknownKeys: unknownKeys))
             }
             return .success(try await AgentsToolText.searchPage(found.agents, next: found.next, in: budget))
-        } catch let problem as AgentSearchInput.Problem {
-            return .corrective(problem.message)
+        } catch let error as AgentSearchError {
+            return .corrective(AgentsToolText.refusal(of: error))
         } catch is SearchCursorMismatch {
-            return .corrective(AgentsToolText.wrongCursor)
+            return .corrective(AgentsToolText.refusal(of: AgentSearchError.invalidCursor))
         }
     }
 

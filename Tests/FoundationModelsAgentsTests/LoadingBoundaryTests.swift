@@ -146,10 +146,6 @@ struct LoadingBoundaryTests {
     /// does not reach it. Neither Extras nor the Router has an API that writes or reads it.
     private static let taskPromptRecordFile = "\(sourcesPath)/Run/AgentTaskPromptRecord.swift"
 
-    /// The file that reads the dates of each agent file for the search. Extras
-    /// gives no dates of a file.
-    private static let fileDatesFile = "\(sourcesPath)/Registry/AgentFileDates.swift"
-
     /// Every rule of the loading boundary, with the reason of each one.
     static let rules: [Rule] = [
         Rule(
@@ -176,7 +172,7 @@ struct LoadingBoundaryTests {
         Rule(
             name: "resourceValues",
             reason: "the stack of Extras reads the attributes of a file",
-            exemptFiles: [fileDatesFile]),
+            exemptFiles: []),
         Rule(
             name: "contentsOfDirectory",
             reason: "the stack of Extras gives the union of the paths of the layers",
