@@ -154,7 +154,7 @@ final class AgentReloadLoop: Sendable {
     private let requests: AsyncStream<Void>.Continuation
 
     /// The broadcaster of `onReload`.
-    private let broadcaster = AgentCatalogBroadcaster()
+    private let broadcaster = AsyncBroadcaster<AgentCatalog>()
 
     /// What the loop does now.
     private let phase: Mutex<Phase>

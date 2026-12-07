@@ -1,18 +1,19 @@
 import Synchronization
 
-/// Gives each catalog that it publishes to each current subscriber.
+/// Gives each value that it publishes to each current subscriber, for
+/// example each catalog of `AgentRegistry.onReload`.
 ///
 /// Two `for await` loops over one `AsyncStream` divide its values between
 /// them. Thus each `subscribe()` call makes a stream of its own, and
-/// `publish(_:)` yields the catalog to each of those streams.
+/// `publish(_:)` yields the value to each of those streams.
 ///
 /// The table of subscribers is in a `Mutex`. Thus the class is `Sendable`,
 /// and the compiler checks it.
-final class AgentCatalogBroadcaster: Sendable {
+final class AsyncBroadcaster<Value: Sendable>: Sendable {
     /// The current subscribers, and the id that the next subscriber gets.
     private struct Subscribers {
         /// The continuation of each current subscriber, by id.
-        var continuations: [Int: AsyncStream<AgentCatalog>.Continuation] = [:]
+        var continuations: [Int: AsyncStream<Value>.Continuation] = [:]
 
         /// The id of the next subscriber.
         var nextID = 0
@@ -21,13 +22,13 @@ final class AgentCatalogBroadcaster: Sendable {
     /// The subscribers of this broadcaster.
     private let subscribers = Mutex(Subscribers())
 
-    /// Makes a new subscriber stream. The stream gets each catalog that
+    /// Makes a new subscriber stream. The stream gets each value that
     /// `publish(_:)` gives after this call.
     ///
     /// - Returns: The stream of the subscriber. It finishes when the caller
     ///   cancels it or releases it, or when `finishAll()` runs.
-    func subscribe() -> AsyncStream<AgentCatalog> {
-        let (stream, continuation) = AsyncStream<AgentCatalog>.makeStream()
+    func subscribe() -> AsyncStream<Value> {
+        let (stream, continuation) = AsyncStream<Value>.makeStream()
         let id = subscribers.withLock { state in
             let id = state.nextID
             state.nextID += 1
@@ -38,12 +39,12 @@ final class AgentCatalogBroadcaster: Sendable {
         return stream
     }
 
-    /// Gives one catalog to each current subscriber.
+    /// Gives one value to each current subscriber.
     ///
-    /// - Parameter catalog: The catalog to give.
-    func publish(_ catalog: AgentCatalog) {
+    /// - Parameter value: The value to give.
+    func publish(_ value: Value) {
         for continuation in subscribers.withLock({ Array($0.continuations.values) }) {
-            continuation.yield(catalog)
+            continuation.yield(value)
         }
     }
 
