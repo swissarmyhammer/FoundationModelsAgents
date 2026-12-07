@@ -26,6 +26,18 @@ struct RestoreEndToEndTests {
     /// The final text of the restored leaf.
     private static let leafResult = "e2e-leaf-result-text"
 
+    /// The prompt of the one answer of the root session before a Router fork of it.
+    private static let beforeForkPrompt = "e2e-root: answer once before the fork"
+
+    /// The answer of the root session to ``beforeForkPrompt``.
+    private static let beforeForkText = "e2e-root-before-fork-text"
+
+    /// The name of the file that a host keeps in its own folder of a fork, with no `index.md`.
+    private static let hostFileName = "history.jsonl"
+
+    /// The client that asks for the Router fork of the root session.
+    private static let forkClient = "e2e-fork-client"
+
     private static let agentFiles = [
         AgentDocumentPath.of(caller): """
             ---
@@ -105,12 +117,14 @@ struct RestoreEndToEndTests {
     ///     for no hold. Not with `restoredMiddleGate`.
     ///   - restoredMiddleGate: Holds the answer of the restored middle to its resume prompt, or
     ///     `nil` for no hold. Not with `firstMiddleGate`.
+    ///   - forkingRoot: `true` when the chain starts in a Router fork of the root session
+    ///     (``chainRoot(of:in:forking:)``). Then ``Cut/rootID`` is the id of the fork.
     /// - Returns: The cut chain.
     /// - Throws: The error of the setup.
     private static func cutChain(
         holdRestoredLeaf: Bool = false, orderlyQuit: Bool = false, continuing: Bool = false,
         logger: Logger? = nil, restoredCallerGate: ScriptedGate? = nil, firstMiddleGate: ScriptedGate? = nil,
-        restoredMiddleGate: ScriptedGate? = nil
+        restoredMiddleGate: ScriptedGate? = nil, forkingRoot: Bool = false
     ) async throws -> Cut {
         // The play of the first-life middle gate has its own steps for the second life, thus it
         // cannot also hold the restored middle at a gate.
@@ -123,9 +137,11 @@ struct RestoreEndToEndTests {
         // A restored session also matches the play of its first prompt, thus the plays of the
         // restored sessions come first.
         let spare: [ScriptedAgentStep] = continuing ? [.finalTextOfLastPrompt, .finalTextOfLastPrompt, .finalTextOfLastPrompt] : []
+        // A fork copies the answer of its source before the cut, thus the fork plays the next step.
         let rootPlay = ScriptedAgentPlay(
             key: NestedRunTests.rootKey,
-            steps: [NestedRunTests.startStep(caller, prompt: callerKey), .finalText(NestedRunTests.rootText)])
+            steps: (forkingRoot ? [.finalText(beforeForkText)] : [])
+                + [NestedRunTests.startStep(caller, prompt: callerKey), .finalText(NestedRunTests.rootText)])
         let callerPlay = ScriptedAgentPlay(
             key: callerKey,
             steps: NestedRunTests.parentPlay(callerKey, children: [(middle, middleKey)]).steps
@@ -161,14 +177,17 @@ struct RestoreEndToEndTests {
         }
         let harness = try await AgentsToolHarness.make(
             script: script, registry: AgentRegistry(layers: [layer.layer]), telemetry: HarnessTelemetry(logger: logger))
-        let root = harness.makeRootSession(instructions: NestedRunTests.rootKey)
+        let source = harness.makeRootSession(instructions: NestedRunTests.rootKey)
+        let root = try await chainRoot(of: source, in: harness, forking: forkingRoot)
         _ = try await root.respond(to: NestedRunTests.rootPrompt)
         try await NestedRunTests.arrival(ofPromptContaining: leafKey, in: script)
         let callerRun = try await NestedRunTests.onlyRun(of: harness.runner, caller: root.id)
         let middleRun = try await NestedRunTests.onlyRun(of: harness.runner, caller: callerRun.id)
         let leafRun = try await NestedRunTests.onlyRun(of: harness.runner, caller: middleRun.id)
         try #require(await leafGate.waitForArrival(orEndOf: leafRun))
-        let folder = root.recordingDirectory.deletingLastPathComponent()
+        // A fork records inside the folder of its source, thus the recording root is the folder
+        // that holds the folder of the source.
+        let folder = source.recordingDirectory.deletingLastPathComponent()
         if orderlyQuit {
             for session in [root, callerRun.heldSession, middleRun.heldSession, leafRun.heldSession].compactMap(\.self) {
                 session.suspend()
@@ -181,6 +200,31 @@ struct RestoreEndToEndTests {
         return Cut(
             harness: harness, rootID: root.id, directory: directory, layer: layer, leafGate: leafGate, restoredLeafGate: restoredLeafGate,
             middleFolder: middleRun.recordingDirectory, recordingRoot: folder, callerID: callerRun.id, middleID: middleRun.id, leafID: leafRun.id, layerAgentFile: AgentDocumentPath.of(middle))
+    }
+
+    /// The session that starts the chain: `source` itself, or a Router fork of it.
+    ///
+    /// The fork is the fork of a host (`RouterSessionDirectory.fork(_:)`): the directory of the
+    /// router builds it with the tools of the source and registers it with the source as its
+    /// parent. The source answers one time first, because the fork is cut at the last completed
+    /// turn of the source.
+    ///
+    /// - Parameters:
+    ///   - source: The root session of the harness.
+    ///   - harness: The harness, whose router holds the session directory.
+    ///   - forking: `true` for a fork of `source`.
+    /// - Returns: The session that gets the root prompt.
+    /// - Throws: The error of the answer, of the fork, or of `#require` when the directory has no
+    ///   live fork.
+    private static func chainRoot(
+        of source: any RoutedSession, in harness: AgentsToolHarness, forking: Bool
+    ) async throws -> any RoutedSession {
+        guard forking else { return source }
+        _ = try await source.respond(to: beforeForkPrompt)
+        let directory = harness.runHarness.router.sessionDirectory
+        let summary = try await directory.fork(
+            SessionForkRequest(sourceID: source.id, cut: .lastCompletedTurn, forker: .user(clientID: forkClient)))
+        return try #require(directory.session(id: summary.id))
     }
 
     /// The unended children of `parent`, as a host selects them.
@@ -641,6 +685,80 @@ struct RestoreEndToEndTests {
         #expect(report.failed.first?.isDescendantOfFailed == false)
         let middleStatuses = try await cut.directory.runStatuses(of: cut.middleID)
         #expect(middleStatuses.values.contains(.completed(.lost)))
+    }
+
+    // MARK: - A Router fork
+
+    /// The case of ACPAgent `aLauncherRestoreOfAForkRestoresTheChildOfTheFork`: the chain starts
+    /// in a Router fork of the root session, and the host restores the fork by its own id. The
+    /// directory has the fork with the root session as its parent, unlike a plain root.
+    @Test("the restore of a Router fork by its id restores the chain of the fork, and resumeAll finishes it")
+    func forkRestoreFinishesTheChain() async throws {
+        let cut = try await Self.cutChain(continuing: true, forkingRoot: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let report = await Self.secondRunner(cut).restoreInterrupted(
+            of: cut.rootID, caller: nil, directory: cut.directory)
+        let callerRun = try #require(report.restored.first)
+        report.resumeAll()
+        cut.leafGate.open()
+        let result = try await callerRun.result()
+
+        #expect(report.restored.map(\.id) == [cut.callerID, cut.middleID, cut.leafID], "\(report.failed)")
+        #expect(callerRun.caller == cut.rootID)
+        #expect(result.contains("e2e-middle"), "got: \(result)")
+    }
+
+    /// The close path of the ACPAgent launcher after the restore of a fork: no run is resumed,
+    /// the close of the fork cancels the runs of the fork (`cancelRuns(caller:)`), and the stop
+    /// of the runner ends the others. Each restored run must end.
+    @Test("a close of a restored Router fork with no resume ends every restored run")
+    func forkRestoreThenCloseEndsEveryRun() async throws {
+        let cut = try await Self.cutChain(continuing: true, forkingRoot: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let runner = Self.secondRunner(cut)
+        let report = await runner.restoreInterrupted(of: cut.rootID, caller: nil, directory: cut.directory)
+
+        await runner.cancelRuns(caller: cut.rootID)
+        await runner.stop()
+        let finals = await report.restored.asyncMap { await $0.finalState() }
+
+        #expect(finals == [.cancelled, .cancelled, .cancelled], "\(report.failed)")
+    }
+
+    /// A host keeps files of its own in a direct folder of the recording root that is named by
+    /// the id of a fork, with no `index.md` (ACPAgent keeps the history of a fork there, because
+    /// the recording of the fork sits in the folder of its source). That folder must not hide the
+    /// recorded fork from the restore of the fork by its id.
+    @Test("a host folder named by the id of a fork, with no index.md, does not hide the chain of the fork")
+    func hostFolderOfAForkDoesNotHideItsChain() async throws {
+        let cut = try await Self.cutChain(continuing: true, forkingRoot: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let hostFolder = cut.recordingRoot.appendingPathComponent(cut.rootID.description, isDirectory: true)
+        try FileManager.default.createDirectory(at: hostFolder, withIntermediateDirectories: true)
+        try Data(Self.forkClient.utf8).write(to: hostFolder.appendingPathComponent(Self.hostFileName))
+
+        // The lookup of a host that restores the fork by its id (ACPAgent
+        // `restoreSessionForDirectory(id:)`) reads the summary of the fork first.
+        let summary = try await cut.directory.summary(of: cut.rootID)
+        let report = await Self.secondRunner(cut).restoreInterrupted(
+            of: cut.rootID, caller: nil, directory: cut.directory)
+
+        #expect(summary?.kind == .fork)
+        #expect(
+            report.restored.map(\.id) == [cut.callerID, cut.middleID, cut.leafID],
+            "failed: \(report.failed), unreadable: \(report.unreadable)")
+        report.resumeAll()
+        cut.leafGate.open()
+        _ = await report.restored.asyncMap { await $0.finalState() }
     }
 
     // MARK: - A failed end mark
