@@ -171,6 +171,17 @@ struct ScheduleRunnerTests {
         await setup.tearDown()
     }
 
+    @Test("a schedule with no machine gives why no Mac fires it, and how to fire it on this Mac")
+    func noMachineGivesTheReason() async throws {
+        let setup = try await Self.fired([Self.everyMinute])
+
+        #expect(
+            await setup.runner.state(of: ScheduleFixture.id)?.machineReason
+                == "No machine is set, thus no Mac fires it. To fire it on this Mac, edit the schedule and set "
+                + "'machine' to '\(Self.machine)'.")
+        await setup.tearDown()
+    }
+
     @Test("a schedule that its file turns off does not fire")
     func offDoesNotFire() async throws {
         let setup = try await Self.fired(Self.minutely + ["enabled: false"])

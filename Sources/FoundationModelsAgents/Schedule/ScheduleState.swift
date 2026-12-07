@@ -22,6 +22,10 @@ public struct ScheduleState: Sendable, Equatable {
         /// The schedule does not fire again: its `until` time, its `count`,
         /// or its one time is past.
         case ended
+
+        /// The schedule names no machine, thus no Mac fires it.
+        /// ``ScheduleState/machineReason`` tells how to fire it.
+        case unassigned
     }
 
     /// The id of the schedule: the name of its folder.
@@ -33,6 +37,10 @@ public struct ScheduleState: Sendable, Equatable {
 
     /// Why the schedule ended, or `nil` while it has not ended.
     public let endReason: String?
+
+    /// Why no Mac fires the schedule, as a person reads it: the schedule
+    /// names no machine. `nil` when it names a machine.
+    public let machineReason: String?
 
     /// The time of the next firing of an active schedule, or `nil` for a
     /// paused or an ended schedule. A time that is not later than the
@@ -70,6 +78,7 @@ public struct ScheduleState: Sendable, Equatable {
         id = definition.id
         state = Self.status(of: definition, end: end)
         endReason = end?.reason(in: definition.timeZone)
+        machineReason = nil
         nextFiring = state == .active ? record.nextFiring(of: definition) : nil
         lastFiring = record.lastFiring
         lastResult = record.lastResult
@@ -77,6 +86,28 @@ public struct ScheduleState: Sendable, Equatable {
         runCount = record.runCount
         skippedCount = record.skippedCount
         missedCount = record.missedCount
+    }
+
+    /// Reads a schedule that names no machine. No Mac fires it, thus no Mac
+    /// has a record of it.
+    ///
+    /// - Parameters:
+    ///   - definition: The schedule.
+    ///   - machine: The id of this machine, for the edit that fires the
+    ///     schedule here.
+    init(unassigned definition: ScheduleDefinition, machine: String) {
+        id = definition.id
+        state = .unassigned
+        endReason = nil
+        machineReason = "No machine is set, thus no Mac fires it. To fire it on this Mac, edit the schedule and set "
+            + "'machine' to '\(machine)'."
+        nextFiring = nil
+        lastFiring = nil
+        lastResult = nil
+        liveRunID = nil
+        runCount = 0
+        skippedCount = 0
+        missedCount = 0
     }
 
     /// Gives whether a schedule fires. An end wins over the `enabled` key.

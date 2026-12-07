@@ -14,7 +14,8 @@ import Logging
 ///
 /// The runner fires only a schedule whose `machine` key is the id of this
 /// machine. A schedule with no `machine` key fires on no machine, thus two
-/// Macs never fire the same schedule. A schedule that is paused or ended
+/// Macs never fire the same schedule: its state is `unassigned`, and its
+/// ``ScheduleState/machineReason`` tells how to fire it on this Mac. A schedule that is paused or ended
 /// does not fire (``ScheduleState``).
 ///
 /// The runner keeps one ``ScheduleRecord`` for each schedule of this machine,
@@ -182,16 +183,19 @@ public actor ScheduleRunner {
 
     // MARK: - State
 
-    /// Gives the state of one schedule of this machine.
+    /// Gives the state of one schedule of this machine, or of a schedule
+    /// that names no machine.
     ///
     /// - Parameter id: The id of the schedule.
-    /// - Returns: The state, or `nil` when the catalog has no schedule of
-    ///   this machine with the id, or before its first pass.
+    /// - Returns: The state, or `nil` when the catalog has no such schedule
+    ///   with the id, or before the first pass of a schedule of this
+    ///   machine.
     public func state(of id: String) -> ScheduleState? {
         currentStates()[id]
     }
 
-    /// Gives the state of each schedule of this machine.
+    /// Gives the state of each schedule of this machine, and of each
+    /// schedule that names no machine.
     ///
     /// - Returns: The states, sorted by id.
     public func states() -> [ScheduleState] {
@@ -199,14 +203,19 @@ public actor ScheduleRunner {
     }
 
     /// Gives the state of each schedule of the catalog that this machine
-    /// fires and has a record of.
+    /// fires and has a record of, and of each schedule that names no
+    /// machine.
     ///
     /// - Returns: The states, by id.
     private func currentStates() -> [String: ScheduleState] {
-        let states = ownDefinitions().compactMap { definition in
+        let catalog = registry.scheduleCatalog().definitions
+        let own = catalog.filter { $0.machine == machine }.compactMap { definition in
             records[definition.id].map { ScheduleState(definition: definition, record: $0) }
         }
-        return Dictionary(uniqueKeysWithValues: states.map { ($0.id, $0) })
+        let unassigned = catalog.filter { $0.machine == nil }.map { definition in
+            ScheduleState(unassigned: definition, machine: machine)
+        }
+        return Dictionary(uniqueKeysWithValues: (own + unassigned).map { ($0.id, $0) })
     }
 
     /// Gives each schedule of the catalog whose `machine` key is this

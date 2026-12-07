@@ -391,7 +391,9 @@ try await runner.start()
   one pass for each catalog of ``AgentRegistry/onReload``. Thus a reload adds,
   changes and drops schedules.
 - The runner fires only a schedule whose `machine` key is the id of this
-  machine. A schedule with no `machine` key fires on no machine.
+  machine. A schedule with no `machine` key fires on no machine: its state is
+  `unassigned`, and ``ScheduleState/machineReason`` tells the person to set
+  `machine` to the id of this Mac.
 - `enabled: false` gives the state `paused`. A schedule ends when it ran its
   `count`, when its next firing is later than its `until` time, or when its
   one time fired. An end wins over `enabled: false`.
