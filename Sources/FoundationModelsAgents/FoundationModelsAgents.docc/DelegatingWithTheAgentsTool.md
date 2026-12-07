@@ -152,8 +152,8 @@ FoundationModelsMetadataRegistry owns the search and the query syntax: see
 - `created` and `updated`: the dates of the file when the frontmatter has none.
 - The cross reference to the marketplace of the agent.
 
-The search also reads the body of each agent. A result does not show the body: a
-snippet of the endpoint is the description, when it has a word of the query.
+The search also reads the body of each agent. A snippet of the endpoint is the
+sentence of the description or the body with the most words of the query.
 
 With no `limit`, the answer has the agents that fit the text budget of the call
 (`ToolContext.modelTextBudget`). A call with no budget gives each match. When

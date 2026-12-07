@@ -278,9 +278,9 @@ struct SearchAgentsTests {
     }
 
     @Test(
-        "a word of the body gives the agent, and a snippet shows only the description",
-        arguments: [("compass", "[]"), ("maps", #"["Reads the maps."]"#), ("maps compass", #"["Reads the maps."]"#)])
-    func theBodyIsInTheSearchAndNotInTheSnippets(query: String, snippets: String) async throws {
+        "a word of the body gives the agent, and the snippet is the sentence with the most words of the query",
+        arguments: [("compass", #"["Hold the compass."]"#), ("maps", #"["Reads the maps."]"#), ("maps compass", #"["Reads the maps."]"#)])
+    func theBodyIsInTheSearchAndItsSnippets(query: String, snippets: String) async throws {
         let layer = try TemporaryLayer.make(holding: [
             AgentDocumentPath.of("plain"): AgentFolderFixture.agentText(
                 name: "plain", description: "Reads the maps.", body: "Hold the compass.\nThen walk north.")
@@ -431,9 +431,11 @@ struct SearchAgentsTests {
         defer { setup.delete() }
 
         let answer = try await setup.search("flavor:sweet")
+        let listed = try await setup.harness.call("list agents", ["filter": "flavor:sweet"])
         let page = try await setup.page("flavor:sweet")
 
         #expect(answer == AgentsToolText.noMatchingAgents(unknownKeys: ["flavor"]))
+        #expect(listed == answer)
         #expect(answer.contains("flavor"))
         #expect(page.ids.isEmpty)
         #expect(page.unknownKeys == ["flavor"])

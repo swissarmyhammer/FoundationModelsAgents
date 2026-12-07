@@ -139,7 +139,7 @@ type AgentSearchItem {
   item: Agent!
 
   """
-  The description of the agent, when it has a word of the query. Empty when the match is in another text.
+  The sentence of the description or the body with the most words of the query. Empty when no word of the query is in them.
   """
   snippets: [String!]!
 }

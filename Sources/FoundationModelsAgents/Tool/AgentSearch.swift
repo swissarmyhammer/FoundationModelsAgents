@@ -9,9 +9,8 @@ import Synchronization
 /// metadata.
 ///
 /// The search ranks the short metadata, and the description with the body. The
-/// selection model reads only the id and the description, and a snippet shows
-/// only the description. Thus a search never shows the system prompt of an
-/// agent.
+/// selection model reads only the id and the description. A snippet is the
+/// sentence of the description or the body with the most words of the query.
 struct AgentSearchEntry: SearchableMetadata {
     /// The id of the agent.
     let id: String
@@ -53,32 +52,8 @@ struct AgentSearchEntry: SearchableMetadata {
         AgentDefinitionRules.holdsText(body) ? body : nil
     }
 
-    /// Gives a length that cuts no snippet of `entries`: a snippet comes from
-    /// the description and the body, and ``renderBlock()`` is longer than the
-    /// description and its separator.
-    ///
-    /// - Parameter entries: The entries of a catalog.
-    /// - Returns: The length, in characters.
-    static func uncutSnippetLength(of entries: [AgentSearchEntry]) -> Int {
-        entries.map { $0.renderBlock().count + $0.body.count }.max() ?? 0
-    }
-
-    /// Gives the description when a word of the query is in it. The body stays
-    /// out of the result.
-    ///
-    /// - Parameter snippet: The snippet of this entry, with no cut.
-    /// - Returns: The description, or no text.
-    func descriptionSnippets(of snippet: SearchSnippet?) -> [String] {
-        guard let snippet, let text = description?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
-            let place = snippet.text.range(of: text)
-        else { return [] }
-        let start = snippet.text.distance(from: snippet.text.startIndex, to: place.lowerBound)
-        let characters = start..<(start + text.count)
-        return snippet.ranges.contains(where: characters.overlaps) ? [text] : []
-    }
-
     /// Gives the entry of each agent of `catalog`. A search gives only the
-    /// agents that its caller can see (``AgentSearch/search(query:limit:cursor:snippetLength:visible:)``).
+    /// agents that its caller can see (``AgentSearch/search(query:limit:cursor:snippet:visible:)``).
     ///
     /// - Parameter catalog: A catalog of the registry.
     /// - Returns: The entries, in catalog order.
@@ -183,19 +158,18 @@ final class AgentSearch: Sendable {
     ///   - query: The query.
     ///   - limit: The most agents of the page.
     ///   - cursor: The cursor of the page before, or `nil` for the first page.
-    ///   - snippetLength: The most characters of a snippet, or `nil` for no
-    ///     snippets.
+    ///   - snippet: The form of the snippets, or `nil` for no snippets.
     ///   - visible: Tells if the caller can see the agent with an id.
     /// - Returns: The page.
     /// - Throws: `SearchCursorMismatch` for a cursor of a different query, a
     ///   cancellation, or the error of the embedder.
     func search(
-        query: SearchQuery, limit: Int, cursor: SearchCursor? = nil, snippetLength: Int? = nil,
+        query: SearchQuery, limit: Int, cursor: SearchCursor? = nil, snippet: SearchSnippet.Form? = nil,
         visible: @escaping @Sendable (String) -> Bool
     ) async throws -> SearchPage<AgentSearchEntry> {
         await index.update()
         return try await index.searcher.search(
-            query: query, limit: limit, snippetLength: snippetLength, cursor: cursor, visible: visible)
+            query: query, limit: limit, snippet: snippet, cursor: cursor, visible: visible)
     }
 }
 

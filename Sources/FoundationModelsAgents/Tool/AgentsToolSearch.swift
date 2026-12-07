@@ -55,7 +55,8 @@ extension AgentsToolContext {
     ///
     /// - Parameter filter: The text of the query, or `nil` for each agent.
     /// - Returns: The lines and the delegation sentence, or the text that there
-    ///   is no agent or no match. A corrective for a query that does not parse.
+    ///   is no agent or no match, with each key of the query that no listed
+    ///   agent has. A corrective for a query that does not parse.
     /// - Throws: A cancellation, or the error of the token counter.
     func listAnswer(filter: String?) async throws -> AgentsToolAnswer {
         let query: SearchQuery?
@@ -75,10 +76,12 @@ extension AgentsToolContext {
         guard let query else {
             return .success(AgentsToolText.listing(of: listed))
         }
-        let agents = listed.filter { query.matches(AgentSearchEntry($0, in: catalog)) }
-        guard !agents.isEmpty else {
-            return .success(AgentsToolText.noMatchingAgents)
+        let entries = listed.map { AgentSearchEntry($0, in: catalog) }
+        let ids = Set(entries.filter(query.matches).map(\.id))
+        guard !ids.isEmpty else {
+            return .success(AgentsToolText.noMatchingAgents(unknownKeys: query.unknownKeys(in: entries)))
         }
+        let agents = listed.filter { ids.contains($0.id) }
         return .success(
             try await AgentsToolText.searchPage(agents, next: nil, in: ToolContext.current?.modelTextBudget))
     }
