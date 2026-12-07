@@ -428,6 +428,31 @@ try await runner.start()
   and end of a schedule, with the schedule id, the firing number and the
   reason. No record holds the prompt of a schedule or the result of a run.
 
+A host gives ``ScheduleSessionStarter`` as the starter, and implements only
+``ScheduleSessionHost``: it opens a new root session, and it mails a session
+that is open. The starter does the other steps of each firing:
+
+```swift
+let starter = ScheduleSessionStarter(registry: agents, host: sessionHost)
+let runner = ScheduleRunner(
+    registry: agents, machine: machineID, store: stateStore, starter: starter)
+```
+
+- It reads the agent of the schedule from the current catalog. An unknown
+  agent or an agent that is off starts no run, with the corrective of the
+  `agents` tool, and the host opens no session.
+- It applies the folder rule (``ScheduleDefinition/firingFolder``). A schedule
+  of a project layer starts in its project folder: the folder that holds the
+  layer root `.agents/`. A schedule of the user layer starts in its `folder`.
+  With no `folder`, the rule gives ``ScheduleFiringFolder/newFolder``, and the
+  host makes a new empty folder for the schedule in its app container.
+- When the schedule has a `notify` session, the starter mails it the result
+  of the run, or the reason that no run started, under the line
+  `Schedule "<title>" (<id>), firing <n>, agent <agent>:`. The host sends the
+  mail only when that session is open. When it is not open, the starter
+  writes one log record with the schedule id, the firing number and the
+  session id. No record holds the prompt or the result.
+
 The state of a schedule on this machine is a record of what occurred, not a
 cache. The host stores one ``ScheduleRecord`` for each schedule of this
 machine, by id, through its ``ScheduleStateStore``, out of the synced files.
