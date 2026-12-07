@@ -60,7 +60,10 @@ public actor ScheduleRunner {
     private let registry: AgentRegistry
 
     /// The id of this machine: the `machine` key of each schedule that this
-    /// runner fires.
+    /// runner fires. The value is an opaque id that the host gives: a hash of
+    /// the hardware id of the Mac. It is never a computer name or a plain
+    /// hardware id, because a schedule of a project layer can go into git.
+    /// The computer name is a display name only.
     public nonisolated let machine: String
 
     /// The store of the records of this machine.
@@ -111,7 +114,11 @@ public actor ScheduleRunner {
     ///
     /// - Parameters:
     ///   - registry: The registry of the schedules.
-    ///   - machine: The id of this machine.
+    ///   - machine: The id of this machine: an opaque id that the host
+    ///     gives, a hash of the hardware id of the Mac. It is never a
+    ///     computer name or a plain hardware id, because a schedule of a
+    ///     project layer can go into git. The computer name is a display
+    ///     name only.
     ///   - store: The store of the records of this machine.
     ///   - starter: The seam of the host that starts each firing.
     ///   - clock: The time source. The default is the clock of the system.

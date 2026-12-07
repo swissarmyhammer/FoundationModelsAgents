@@ -311,7 +311,10 @@ The body is the prompt of each firing, and it must hold text. The keys are:
   in: an absolute path, or a path that starts with `~`. A schedule of a
   project layer starts in its project folder, thus its `folder` key is
   ignored, with an advisory.
-- `machine`: the id of the one Mac that fires the schedule.
+- `machine`: the id of the one Mac that fires the schedule. The value is an
+  opaque id that the host gives: a hash of the hardware id of the Mac. It is
+  never a computer name or a plain hardware id, because a schedule of a
+  project layer can go into git. The computer name is a display name only.
 - `notify`: the id of a session that also gets the result of each firing as
   mail.
 

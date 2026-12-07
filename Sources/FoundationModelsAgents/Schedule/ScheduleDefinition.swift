@@ -60,7 +60,11 @@ public struct ScheduleDefinition: Sendable {
     public let folder: URL?
 
     /// The `machine` key: the id of the one Mac that fires the schedule, or
-    /// `nil` when the key is absent or holds no text.
+    /// `nil` when the key is absent or holds no text. The value is an opaque
+    /// id that the host gives: a hash of the hardware id of the Mac. It is
+    /// never a computer name or a plain hardware id, because a schedule of a
+    /// project layer can go into git. The computer name is a display name
+    /// only.
     public let machine: String?
 
     /// The `notify` key: the session that also gets the result of each
