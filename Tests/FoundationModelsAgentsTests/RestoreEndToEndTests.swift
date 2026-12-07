@@ -318,9 +318,14 @@ struct RestoreEndToEndTests {
     /// The result mail of a restored child comes before the end of the child, and the child has
     /// no open call in the session of its caller. The hooks hold the child until the caller answered
     /// the mail and used the `workEnded` after that answer, the last event that gives an idle check.
-    @Test(
-        "a caller that answers the result of a restored child before the child ends still finishes",
-        .timeLimit(.minutes(1)))
+    ///
+    /// No wait of the test reads a clock. The wait for the first answer also ends when the middle
+    /// ends. The leaf sends `childEnded` to the signals of the middle before its final state is
+    /// given, thus after that final state the test cancels the middle: the cancel comes after
+    /// `childEnded` in the same signals, and the middle reads them in order. A middle that makes its
+    /// idle check on `childEnded` finishes before it reads the cancel. A middle that makes no such
+    /// check ends as cancelled, and the test fails at once and does not wait.
+    @Test("a caller that answers the result of a restored child before the child ends still finishes")
     func callerAnswersBeforeTheRestoredChildEnds() async throws {
         let cut = try await Self.cutChain()
         defer {
@@ -348,12 +353,15 @@ struct RestoreEndToEndTests {
         restored.leaf.install(AgentRunIdleHooks(afterResultMail: { try? await resultAnswer.wait() }))
 
         restored.middle.resume()
-        try await firstAnswer.wait()
+        try await firstAnswer.wait(orEndOf: restored.middle)
         restored.leaf.resume()
-        let result = try await restored.middle.result()
+        let leafFinal = await restored.leaf.finalState()
+        restored.middle.cancel()
+        let middleFinal = await restored.middle.finalState()
 
-        #expect(result.contains(AgentsToolText.claimedResultWake))
-        #expect(restored.leaf.state == .finished(Self.leafResult))
+        #expect(leafFinal == .finished(Self.leafResult))
+        #expect(middleFinal != .cancelled, "the middle made no idle check after the end of the leaf")
+        #expect(try await restored.middle.result().contains(AgentsToolText.claimedResultWake))
     }
 
     @Test("a user cancel marks the run ended, and it is not restored again")
