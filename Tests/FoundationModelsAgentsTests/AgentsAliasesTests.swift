@@ -43,6 +43,13 @@ struct AgentsAliasesTests {
         "subagent_type"
     ]
 
+    /// The aliases of the id of an agent that are also aliases of the id of a
+    /// run, in `check agent`, `cancel agent` and `send agent`.
+    private static let runIDAliases = ["agent", "agentID", "agentId"]
+
+    /// The aliases of the id of an agent that name only an agent, never a run.
+    private static let agentOnlyAliases = agentIDAliases.filter { !runIDAliases.contains($0) }
+
     /// The aliases of the id of a schedule.
     private static let scheduleIDAliases = [
         "scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId", "name", "scheduleName",
@@ -419,7 +426,7 @@ struct AgentsAliasesTests {
 
     // MARK: - The tool: the id of a run
 
-    @Test("the name of an agent is never the id of a run", arguments: agentIDAliases)
+    @Test("an alias of the id of an agent that can also name a run is never a name of a run", arguments: runIDAliases)
     func anAgentNameGivesTheUnknownRunCorrective(_ key: String) async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
@@ -432,12 +439,30 @@ struct AgentsAliasesTests {
         #expect([checked, cancelled, sent] == [corrective, corrective, corrective])
     }
 
-    @Test("the id of a run wins over the name of an agent", arguments: ["name"] + agentIDAliases)
-    func theRunIDWinsOverAnAgentName(_ key: String) async throws {
+    @Test(
+        "a name that only an agent has is not the id of a run: check agent gives each run, cancel and send ask for the id",
+        arguments: agentOnlyAliases)
+    func anAgentOnlyNameIsNotTheIDOfARun(_ key: String) async throws {
+        let fixture = try await ToolFixture.make()
+        defer { fixture.delete() }
+        let missingID = "Missing required parameter(s): id."
+
+        let checked = try await fixture.harness.call("check agent", [key: Self.unknownName])
+        let cancelled = try await fixture.harness.call("cancel agent", [key: Self.unknownName])
+        let sent = try await fixture.harness.call("send agent", [key: Self.unknownName, "message": Self.prompt])
+
+        #expect([checked, cancelled, sent] == [AgentsToolText.noRuns, missingID, missingID])
+    }
+
+    @Test(
+        "the id of a run with the same value in an alias, or with the name of an agent, acts on the id",
+        arguments: [(["name"] + agentOnlyAliases).map { ($0, otherName) }, runIDAliases.map { ($0, unknownName) }]
+            .joined().map { $0 })
+    func theRunIDWinsOverAnAgentName(_ key: String, value: String) async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
         let corrective = AgentsToolText.unknownRun(Self.unknownName, ids: [])
-        let fields = ["id": Self.unknownName, key: Self.otherName]
+        let fields = ["id": Self.unknownName, key: value]
 
         let checked = try await fixture.harness.call("check agent", fields)
         let cancelled = try await fixture.harness.call("cancel agent", fields)

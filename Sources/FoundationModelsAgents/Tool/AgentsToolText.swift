@@ -409,7 +409,30 @@ enum AgentsToolText {
     ///   - ids: The ids of the runs of the caller.
     /// - Returns: The corrective, with the ids of the caller.
     static func unknownRun(_ id: String, ids: [String]) -> String {
-        "\(noRun(id)) " + sentence(listing: ids, after: "The ids of your runs are:", whenEmpty: noRuns)
+        "\(noRun(id)) " + idsOfYourRuns(ids)
+    }
+
+    /// Gives the corrective of `check agent`, `cancel agent`, or `send agent`
+    /// with the id of a run and the name of an agent that is not the agent of
+    /// that run. The model probably means another run, thus nothing changes.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the run that the model gave.
+    ///   - agent: The id of the agent of that run.
+    ///   - name: The name of the agent that the model gave.
+    ///   - ids: The ids of the runs of the caller.
+    /// - Returns: The corrective, with the ids of the caller.
+    static func otherAgentOfRun(_ id: String, of agent: String, named name: String, ids: [String]) -> String {
+        "The run \(id) is a run of the agent \(agent), not of \(name). Nothing changed. "
+            + "Give only the id of the run that you mean. " + idsOfYourRuns(ids)
+    }
+
+    /// Gives the sentence that lists the ids of the runs of the caller.
+    ///
+    /// - Parameter ids: The ids of the runs of the caller.
+    /// - Returns: The sentence, or ``noRuns`` when there is no run.
+    private static func idsOfYourRuns(_ ids: [String]) -> String {
+        sentence(listing: ids, after: "The ids of your runs are:", whenEmpty: noRuns)
     }
 
     /// Gives the corrective of `check agent`, `cancel agent`, or

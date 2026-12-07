@@ -142,6 +142,13 @@ enum AgentsAliases {
     /// aliases. `name` is not one of them.
     static let idKeys = [idParameter] + agent.parameters[idParameter, default: []]
 
+    /// The names of an agent that name only an agent, never a run.
+    static let agentOnlyNames = ["agentName", "agentType", "subagent", "subagentType"]
+
+    /// The canonical verbs of the operations on an agent whose `id` is the id
+    /// of the agent.
+    static let agentIDVerbs = ["show", "add", "edit", "remove", "enable", "disable"]
+
     /// The tables that the endpoint reads.
     static let endpointNouns = [agent, schedule]
 
@@ -156,13 +163,19 @@ enum AgentsAliases {
     /// fill it.
     /// `schedule agent` also takes the aliases of the fields of a schedule.
     ///
-    /// The resolver reads a table by the noun, not by the verb. Thus the
-    /// aliases of the `id` also reach `check agent`, `cancel agent` and
-    /// `send agent`, whose `id` is the id of a run. No run has the name of an
-    /// agent as its id, thus such a call gets the unknown-run corrective. A
-    /// call that also gives `id` acts on that run.
+    /// The id of `check agent`, `cancel agent` and `send agent` is the id of a
+    /// run. Thus the names of an agent that are not also the name of a run
+    /// (``agentOnlyNames``) are aliases of the `id` only for the verbs whose
+    /// `id` is an agent (``agentIDVerbs``), in `operationParameters`. `agent`,
+    /// `agentId` and `agentID` stay aliases of the `id` of each verb.
     static let toolNouns: [NounAliasTable] = {
         var table = agent
+        table.parameters[idParameter] = table.parameters[idParameter, default: []].filter { name in
+            !agentOnlyNames.contains(name)
+        }
+        for verb in agentIDVerbs {
+            table.operationParameters[verb, default: [:]][idParameter, default: []].append(contentsOf: agentOnlyNames)
+        }
         table.parameters[agentParameter] = agentNames.filter { $0 != agentParameter } + [workerName]
         table.parameters.merge(scheduleFields) { existing, added in existing + added }
         table.parameters[titleParameter, default: []].append(scheduleNameParameter)

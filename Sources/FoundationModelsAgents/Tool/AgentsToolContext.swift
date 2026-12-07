@@ -459,7 +459,7 @@ public struct AgentsToolContext: Sendable {
     ///
     /// - Parameter id: The id that the model gave.
     /// - Returns: The run, or `nil` when `id` names no run.
-    private func run(named id: String) async -> AgentRun? {
+    func run(named id: String) async -> AgentRun? {
         let key = Self.key(of: id)
         await startedRuns.waitForStart(ofCall: key)
         if let runID = ULID(ulidString: key), let run = await runner.run(id: runID) {

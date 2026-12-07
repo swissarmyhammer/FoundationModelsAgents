@@ -73,6 +73,8 @@ public struct AgentEnvironment: Sendable {
     /// The source is decision D72 of the host app: the tree of the runs has a
     /// maximum depth of 3, as a guard against a loop of agents that start each
     /// other, and there is no limit on the runs that work at the same time.
+    /// The user confirmed the depth of 3 on 2026-12-07: a root session, its
+    /// subagents, and their subagents.
     /// A start above the depth gives the caller a corrective with the limit.
     public static let defaultMaxDepth = 3
 

@@ -284,6 +284,9 @@ public struct AgentsTool: Tool {
         if let conflict = Self.agentNameConflict(in: arguments) {
             return conflict
         }
+        if let mismatch = await runAgentMismatch(in: arguments) {
+            return mismatch
+        }
         let answer = try await operationTool.call(arguments: arguments)
         return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
     }
@@ -393,18 +396,75 @@ public struct AgentsTool: Tool {
         else {
             return nil
         }
-        let valuesByKey = Dictionary(
-            properties.map { (normalizedKey($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
         var names: [String] = []
-        for key in keys {
-            guard case .string(let text)? = valuesByKey[normalizedKey(key)]?.kind else { continue }
-            let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !name.isEmpty, !names.contains(name) {
-                names.append(name)
-            }
+        for name in keys.compactMap({ text(of: $0, in: properties) }) where !names.contains(name) {
+            names.append(name)
         }
         guard names.count > 1, let field = keys.first else { return nil }
         return AgentsToolText.conflictingAgentNames(names[0], names[1], field: field)
+    }
+
+    /// The ops whose `id` is the id of a run: `check agent`, `cancel agent`
+    /// and `send agent`, as ``compactOps(ofVerbs:nouns:)`` gives them, and
+    /// `check` alone, which no other operation has.
+    private static let runIDOps = compactOps(
+        ofVerbs: [CheckAgent.verb, CancelAgent.verb, SendAgent.verb], nouns: AgentsAliases.agent.allNouns
+    ).union(compactOps(ofVerbs: [CheckAgent.verb], nouns: [""]))
+
+    /// The keys that name an agent in a call on a run, and are not the `id`.
+    private static let runAgentNameKeys = [AgentsAliases.nameParameter] + AgentsAliases.agentOnlyNames
+
+    /// The keys of the `id` of a call on a run: `id` and its aliases in the
+    /// table of the tool.
+    private static let runIDKeys =
+        [AgentsAliases.idParameter] + (AgentsAliases.toolNouns.first?.parameters[AgentsAliases.idParameter] ?? [])
+
+    /// Gives the corrective for a call on a run whose agent name is not the
+    /// agent of that run (``AgentsToolText/otherAgentOfRun(_:of:named:ids:)``).
+    ///
+    /// The resolver drops a key that is not a parameter, thus without this
+    /// check `cancel agent` with the id of one run and the name of another
+    /// agent would cancel a run that the model probably did not mean. The
+    /// name of the agent, or its name to show, in any case, is accepted.
+    ///
+    /// - Parameter arguments: The payload of the model, after
+    ///   ``resolvingOp(in:)``.
+    /// - Returns: The corrective, or `nil` when the call is not a call on a run
+    ///   of the caller, or it names no agent, or it names the agent of the run.
+    private func runAgentMismatch(in arguments: GeneratedContent) async -> String? {
+        guard case .structure(let properties, _) = arguments.kind,
+            let op = Self.explicitOp(of: properties), Self.runIDOps.contains(Self.compactOp(op)),
+            let id = Self.runIDKeys.lazy.compactMap({ Self.text(of: $0, in: properties) }).first,
+            let name = Self.runAgentNameKeys.lazy.compactMap({ Self.text(of: $0, in: properties) }).first
+        else {
+            return nil
+        }
+        let caller = ToolContext.current?.sessionID
+        guard let run = await context.run(named: id), run.caller == caller else {
+            return nil
+        }
+        let names = [run.agent.id, run.agent.displayName].map { $0.lowercased() }
+        guard !names.contains(name.lowercased()) else {
+            return nil
+        }
+        let ids = await context.runner.runs(caller: caller).map(\.id.description)
+        return AgentsToolText.otherAgentOfRun(id, of: run.agent.id, named: name, ids: ids)
+    }
+
+    /// Gives the text of a key of a payload, with white space removed, or
+    /// `nil` when the key has no text. Keys compare with case, `_` and `-`
+    /// removed (``normalizedKey(_:)``).
+    ///
+    /// - Parameters:
+    ///   - key: The key.
+    ///   - properties: The fields of the payload.
+    /// - Returns: The text.
+    private static func text(of key: String, in properties: [String: GeneratedContent]) -> String? {
+        let wanted = normalizedKey(key)
+        guard case .string(let value)? = properties.first(where: { normalizedKey($0.key) == wanted })?.value.kind
+        else { return nil }
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
     }
 
     /// The keys of `start agent`: its fields and the aliases of its agent

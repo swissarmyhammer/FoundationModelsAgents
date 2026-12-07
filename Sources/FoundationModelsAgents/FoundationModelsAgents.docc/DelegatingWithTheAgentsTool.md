@@ -50,8 +50,12 @@ of `addAgent` and `updateAgent`, `name` is the display name, not the `id`.
 for `layer`, `content`, `path`, and the `id` of an agent.
 
 The `id` of `check agent`, `cancel agent` and `send agent` is the id of a run.
-The name of an agent in `agent`, with no `id`, gives the corrective of an
-unknown run.
+There, `agent`, `agentId` and `agentID` are aliases of the `id`, and the name of
+an agent in `agent`, with no `id`, gives the corrective of an unknown run.
+`agentName`, `agentType`, `subagent` and `subagentType` name only an agent, and
+are not aliases of that `id`. With an `id`, a name of an agent in one of them, or
+in `name`, must be the agent of that run, or its name to show. Another agent gives
+a corrective that names the two, and the call changes nothing.
 
 The `workingDirectory` field of `start agent` names the working folder of the
 new run. With no field, the new run works in the folder of its creator, the
@@ -535,7 +539,9 @@ wrong and what it can do now:
   or a cursor of a different query.
 - A start that makes a run deeper than ``AgentEnvironment/maxDepth``. A
   host-started run has depth one, and a child has the depth of its parent
-  plus one.
+  plus one. The default is 3 (decision D72 of the host app, which the user
+  confirmed on 2026-12-07): a root session, its subagents, and their
+  subagents.
 - An unknown id, or the id of a run of a different caller, with the ids of
   this caller.
 

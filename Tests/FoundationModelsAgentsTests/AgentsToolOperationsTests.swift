@@ -21,6 +21,9 @@ struct AgentsToolOperationsTests {
     /// the `flash` slot.
     private static let reviewer = AgentRunTests.reviewer
 
+    /// An agent of the fixture library that is not the agent of the gated run.
+    private static let otherAgent = "test-writer"
+
     /// The prompt of each run. It is also the key of the play of the run.
     private static let prompt = "operations-run-key: review the diff"
 
@@ -216,6 +219,52 @@ struct AgentsToolOperationsTests {
         let answer = try await harness.call("check agent", Self.idFields(run))
 
         #expect(answer == "Agent code-reviewer (\(run.id)) failed: the model failed: \(failureText).")
+    }
+
+    @Test(
+        "cancel agent with the id of a run and the name of another agent changes nothing, and names the two",
+        arguments: ["name", "agentName", "agentType", "subagent", "subagentType", "agent_name"])
+    func cancelWithAnotherAgentNameChangesNothing(key: String) async throws {
+        let gate = ScriptedGate()
+        let harness = try await AgentsToolHarness.make(script: Self.script([.wait(gate), .finalText(Self.finalText)]))
+        defer { try? harness.delete() }
+        let (_, run) = try await Self.startGatedRun(in: harness, gate: gate)
+
+        let answer = try await harness.call("cancel agent", ["id": run.id.description, key: Self.otherAgent])
+
+        #expect(answer == AgentsToolText.otherAgentOfRun(run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description]))
+        #expect(run.state == .running)
+        gate.open()
+    }
+
+    @Test("check agent and send agent with the id of a run and the name of another agent are refused")
+    func checkAndSendWithAnotherAgentNameAreRefused() async throws {
+        let gate = ScriptedGate()
+        let harness = try await AgentsToolHarness.make(script: Self.script([.wait(gate), .finalText(Self.finalText)]))
+        defer { try? harness.delete() }
+        let (_, run) = try await Self.startGatedRun(in: harness, gate: gate)
+        let fields = ["id": run.id.description, "agentName": Self.otherAgent]
+        let corrective = AgentsToolText.otherAgentOfRun(
+            run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description])
+
+        let checked = try await harness.call("check agent", fields)
+        let sent = try await harness.call("send agent", fields.merging(["message": Self.prompt]) { given, _ in given })
+
+        #expect([checked, sent] == [corrective, corrective])
+        gate.open()
+    }
+
+    @Test("an agent name that is the agent of the run is accepted, in any case")
+    func theAgentOfTheRunIsAccepted() async throws {
+        let gate = ScriptedGate()
+        let harness = try await AgentsToolHarness.make(script: Self.script([.wait(gate), .finalText(Self.finalText)]))
+        defer { try? harness.delete() }
+        let (_, run) = try await Self.startGatedRun(in: harness, gate: gate)
+
+        let answer = try await harness.call("check agent", ["id": run.id.description, "agentName": Self.reviewer.uppercased()])
+
+        #expect(answer == Self.gatedReport(of: run))
+        gate.open()
     }
 
     @Test("cancel agent sends the cancel, check agent then tells cancelled, and a second cancel finds it ended")
