@@ -18,8 +18,24 @@ comments:
   id: 01m992we1k2at62sjh7n5z3b5g
   text: '2026-12-07: the Extras move of this card goes to Extras main 1446b55 (or later): it has the line edit with `nestedKey` gone. Same move, one small commit: Extras 1446b55 has `GraphQLEndpoint.storedResponseCount(ofSubscription:variables:operationName:) async -> Int?` (requirement, default nil). The conformance check reads it when the subscription started: 0 ends the wait at once with "<subject> gave no response."; a stored response wins at once with no clock advance. Give the count in the agents endpoint (the change log knows the stored entries after the cursor), so that AgentsGraphTests.theEndpointConforms no longer needs the manual clock that never advances (78a09b4).'
   timestamp: 2026-12-07T20:24:50.483919+00:00
-position_column: todo
-position_ordinal: '9180'
+- actor: claude-code
+  id: 01m995zjy8egjgv3bnaw7rzf19
+  text: '2026-12-07 implement: pin moved to Extras 1446b55275facd38475f6ad1dc14bc56ae4ad4d1 (Package.resolved and IntegrationTests/Package.resolved, foundationmodelsextras only; resolve ok, build ok, no other pin needed). Conformance problems unchanged at the new pin (Catalog conformance + Agents graph + Known problem suites green, 2 known issues = KnownProblemTests by design). Findings: (1) Extras FrontmatterChange.key is internal, thus ScheduleKeyChange stays as (key, FrontmatterValue?) with a `change` mapping. (2) Extras edited(body:) on a text with no frontmatter puts the body first, so make() runs the keys first and the body second (a body that starts with `---` stays the body). (3) ChangeLog has no public count of entries after a cursor; the count is made by reading changes(after:) up to the newest cursor. (4) AgentsToolEnableTests.aFindingDoesNotStopTheSwitch had a colon-retry argument ("description: Deploy: run the tests"); by the card decision that file is now refused, so the argument moves to a new refusal test.'
+  timestamp: 2026-12-07T21:18:59.528623+00:00
+- actor: claude-code
+  id: 01m997n911sn7wyxc61eyckj0h
+  text: |-
+    ### implement — changed
+    - Extras pin: 1446b55275facd38475f6ad1dc14bc56ae4ad4d1 (both Package.resolved files; no other pin moved; Package.swift unchanged).
+    - Commits (local, not pushed): 278628b refactor(schedule) the schedule writer uses the one frontmatter line edit of Extras; 588e33e fix(agents) edit agent keeps each comment of the frontmatter; 83f80c4 feat(graph) the agents endpoint states the stored responses of a subscription (manual clock gone from theEndpointConforms).
+    - Red then green: ScheduleFileTextTests (changeKeepsOtherLines, endOfLineCommentStays, newKeyGoesLast, changedListKeepsInnerComments, flowMappingIsRefused [was flowMappingIsWrittenAgain], listFrontmatterIsRefused [was listFrontmatterGivesNil], makeWritesKeysInOrder, makeKeepsFencedPromptAsBody [new; red came from the quote form]); ScheduleWriterTests (addNormalizesSchedule, editKeepsOtherLines, editOfFlowMappingIsRefused [new], editOfColonRetryTextIsRefused [new]); AgentsToolWriteTests.editOfOneKeyKeepsEachOtherByte [new, "an edit of one key leaves each other byte of the file as it was"]; AgentsToolEnableTests.aColonRetryFileIsRefused [new; the colon-retry argument left aFindingDoesNotStopTheSwitch]; AgentsGraphTests aCursorBeforeOneChangeStatesOneStoredResponse, noCursorStatesNoStoredResponse(x2), aCursorOfAnotherRunStatesOneStoredResponse [new].
+    - Full run: 1352 tests in 152 suites passed, 2 known issues (KnownProblemTests by design), no warnings. IntegrationTests build --build-tests: Build complete.
+    - Conformance known-problem list: no change at the new pin.
+    - Open point for the coordinator: Extras ends the wait at once only for a count of 0. For a count of 1 or more (and for nil, e.g. the broken document "{"), the read still races a 10 s sleep on the real clock (ContinuousRunClock, the default now that the test gives no clock). The stored response wins at once in practice, but the race of 78a09b4 is not fully gone.
+    - next: /review
+  timestamp: 2026-12-07T21:48:18.849977+00:00
+position_column: doing
+position_ordinal: '80'
 title: 'edit agent keeps each comment of the frontmatter: one shared line edit with the schedule writer'
 ---
 Decided by the coordinator (2026-12-07). Today an `edit agent` loses each comment of the frontmatter: AgentFileText rebuilds the frontmatter with Yams. That is a loss of what the person wrote. The schedule writer (S2, ScheduleFileText) changes only the lines of the changed keys.
@@ -29,8 +45,8 @@ Work: the agent writer gets the same line edit, with ONE shared implementation (
 WAIT before the agent part: the coordinator asks Skills and Rules if their writers lose comments too. If they do, the line edit goes into Extras, and the coordinator says so before this card is built.
 
 ## Acceptance Criteria
-- [ ] One line-edit implementation serves the agent writer and the schedule writer (or Extras, if the coordinator says so).
-- [ ] A test: an edit of one key leaves each other byte of the file unchanged.
-- [ ] Each new test red, then green.
+- [x] One line-edit implementation serves the agent writer and the schedule writer (or Extras, if the coordinator says so).
+- [x] A test: an edit of one key leaves each other byte of the file unchanged.
+- [x] Each new test red, then green.
 
 #bug
