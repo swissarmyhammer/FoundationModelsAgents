@@ -197,6 +197,37 @@ public final class AgentsGraph: GraphQLEndpoint {
             formattedWith: .sortedKeys, context: context)
     }
 
+    /// The number of responses that a subscription stored in its stream when
+    /// ``subscribe(query:variables:operationName:viewer:)`` returned.
+    ///
+    /// `changes(after:)` and `scheduleChanges(after:)` give one response for
+    /// each change of their change log after the cursor, thus the count is
+    /// the count of the changes after the cursor
+    /// (``AgentsGraphStoredResponses``). With no cursor, and with the cursor
+    /// of the newest change, it is 0. A cursor that the log cannot resume
+    /// after gives 1: the response with `RESYNC_REQUIRED`. The conformance
+    /// check of Extras ends its wait for the first response on this count,
+    /// and not on a clock.
+    ///
+    /// - Parameters:
+    ///   - query: The subscription document.
+    ///   - variables: The values of the variables of the document.
+    ///   - operationName: The operation of the document, or `nil`.
+    /// - Returns: The count, or `nil` for a document that does not parse or
+    ///   is not one of the two subscriptions.
+    public func storedResponseCount(
+        ofSubscription query: String, variables: [String: Map], operationName: String?
+    ) async -> Int? {
+        let changeLogs = [
+            AgentsGraphAPI.changesFieldName: build.changeLog,
+            AgentsGraphAPI.scheduleChangesFieldName: schedules.changeLog,
+        ]
+        let subscription = AgentsGraphStoredResponses(
+            query: query, variables: variables, operationName: operationName, schema: api.schema.schema,
+            rules: Self.rules, changeLogs: changeLogs)
+        return await subscription?.count()
+    }
+
     /// Starts one GraphQL subscription.
     ///
     /// `changes(after:)` and `scheduleChanges(after:)` give one response for

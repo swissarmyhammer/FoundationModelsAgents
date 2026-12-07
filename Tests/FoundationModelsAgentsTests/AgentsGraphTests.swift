@@ -89,11 +89,9 @@ struct AgentsGraphTests {
     /// The check reads the first response of each subscription. The probe
     /// resumes after the cursor before one catalog change, and `reload()`
     /// returns when that change is in the log, thus the response comes from
-    /// the buffer of the change log. The check races each read against a
-    /// wait of ``GraphQLEndpointConformance/firstResponseLimit`` on the clock
-    /// that the test gives. The test gives a `ManualRunClock` that it never
-    /// advances, thus that wait never ends, and the result does not depend
-    /// on the real time.
+    /// the buffer of the change log. The endpoint states the count of the
+    /// stored responses (`storedResponseCount`), thus the check ends its wait
+    /// on that fact and not on a clock.
     @Test func theEndpointConforms() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
         defer { try? layer.delete() }
@@ -103,11 +101,51 @@ struct AgentsGraphTests {
 
         let problems = await GraphQLEndpointConformance.problems(
             of: fixture.graph, scope: .sessionFolder, probes: [Self.agentNameProbe, changesProbe],
-            codes: AgentsGraphError.codes, clock: ManualRunClock())
+            codes: AgentsGraphError.codes)
 
         #expect(problems == [])
         #expect(fixture.graph.name == "agents")
         #expect(fixture.graph.version == "2")
+    }
+
+    /// A subscription that resumes before one change of the catalog stored
+    /// that one change: the endpoint states one stored response, also for
+    /// the alias `agentChanges`.
+    @Test func aCursorBeforeOneChangeStatesOneStoredResponse() async throws {
+        let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
+        defer { try? layer.delete() }
+        let registry = AgentRegistry(layers: [layer.layer])
+        let fixture = try await AgentsGraphFixture.make(registry: registry)
+        let probe = try await Self.makeChangesProbe(of: fixture, registry: registry, layer: layer)
+
+        let count = await fixture.graph.storedResponseCount(
+            ofSubscription: probe.query, variables: probe.variables, operationName: nil)
+
+        #expect(count == 1)
+    }
+
+    /// A subscription with no cursor gives only the changes after its start,
+    /// thus the endpoint states no stored response.
+    @Test(arguments: [changesField, "scheduleChanges"])
+    func noCursorStatesNoStoredResponse(field: String) async throws {
+        let fixture = try await AgentsGraphFixture.make(layers: [])
+
+        let count = await fixture.graph.storedResponseCount(
+            ofSubscription: "subscription { \(field) { cursor } }", variables: [:], operationName: nil)
+
+        #expect(count == 0)
+    }
+
+    /// A cursor that the change log cannot resume after gives the one
+    /// response with `RESYNC_REQUIRED`.
+    @Test func aCursorOfAnotherRunStatesOneStoredResponse() async throws {
+        let fixture = try await AgentsGraphFixture.make(layers: [])
+
+        let count = await fixture.graph.storedResponseCount(
+            ofSubscription: "subscription { \(Self.changesField)(after: \"another-run:1\") { cursor } }",
+            variables: [:], operationName: nil)
+
+        #expect(count == 1)
     }
 
     /// Each type, field, argument and enum value of the schema has a

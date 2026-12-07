@@ -173,6 +173,16 @@ struct AgentsGraphAPI: API {
     /// The type of a root field of the schema: a query or a subscription.
     typealias QueryField = FieldComponent<AgentsGraphResolver, AgentsGraphContext>
 
+    /// The name of the subscription of the changes of the catalog.
+    static let changesFieldName = "changes"
+
+    /// The name of the subscription of the changes of the schedules.
+    static let scheduleChangesFieldName = "scheduleChanges"
+
+    /// The argument of a change subscription that holds the cursor to resume
+    /// after.
+    static let cursorArgumentName = "after"
+
     /// The text of the description of a `diagnostics` field of an agent.
     private static let diagnosticsDescription =
         "Each finding of the load of the catalog that names this agent, for example a missing description."
@@ -382,7 +392,7 @@ struct AgentsGraphAPI: API {
     /// - Returns: The field.
     private static func changesField() -> QueryField {
         SubscriptionField(
-            "changes",
+            changesFieldName,
             at: { (entry: ChangeLogEntry<ChangedIDs>) in
                 { (_: AgentsGraphContext, _: AgentsGraphChangesArguments) async throws -> IDChange in
                     IDChange(entry)
@@ -390,7 +400,7 @@ struct AgentsGraphAPI: API {
             },
             atSub: AgentsGraphResolver.changes
         ) {
-            Argument("after", at: \.after)
+            Argument(cursorArgumentName, at: \.after)
                 .description("The cursor to resume after, from cursor or a change. Omit it for the new changes only.")
         }
         .description(

@@ -114,7 +114,7 @@ extension AgentsGraphAPI {
     /// - Returns: The field.
     static func scheduleChangesField() -> QueryField {
         SubscriptionField(
-            "scheduleChanges",
+            scheduleChangesFieldName,
             at: { (entry: ChangeLogEntry<ChangedIDs>) in
                 { (_: AgentsGraphContext, _: AgentsGraphChangesArguments) async throws -> AgentsGraphScheduleChange in
                     AgentsGraphScheduleChange(change: IDChange(entry))
@@ -122,7 +122,7 @@ extension AgentsGraphAPI {
             },
             atSub: AgentsGraphResolver.scheduleChanges
         ) {
-            Argument("after", at: \.after)
+            Argument(cursorArgumentName, at: \.after)
                 .description(
                     "The cursor to resume after, from scheduleCursor or a change. Omit it for the new changes only.")
         }
