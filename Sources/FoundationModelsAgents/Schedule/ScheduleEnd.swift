@@ -16,6 +16,10 @@ enum ScheduleEnd: Sendable, Equatable {
     /// The `until` time of the schedule is not later than the current time.
     case untilPassed(Date)
 
+    /// The next firing of the schedule on this machine is later than its
+    /// `until` time: the end that the scheduler reads from the record.
+    case untilReached(Date)
+
     /// The schedule ran its `count` of firings on this machine.
     case countReached(Int)
 
@@ -52,6 +56,8 @@ enum ScheduleEnd: Sendable, Equatable {
             "its one-time time \(AgentScheduleSpec.formatted(time, in: timeZone)) is past"
         case .untilPassed(let until):
             "its 'until' time \(AgentScheduleSpec.formatted(until, in: timeZone)) is past"
+        case .untilReached(let until):
+            "its next firing is later than its 'until' time \(AgentScheduleSpec.formatted(until, in: timeZone))"
         case .countReached(let count):
             "it ran its 'count' of \(count) firing\(count == 1 ? "" : "s")"
         case .noNextFiring:
@@ -77,7 +83,7 @@ enum ScheduleEnd: Sendable, Equatable {
             return .noNextFiring
         }
         if let until = definition.until, next > until {
-            return .untilPassed(until)
+            return .untilReached(until)
         }
         return nil
     }

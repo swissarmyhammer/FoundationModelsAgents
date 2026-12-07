@@ -76,7 +76,7 @@ struct ScheduleStateTests {
         EndRow(name: "a one-time schedule that this machine first saw after its time has ended",
             lines: ["schedule: \(text(-1))"], end: .oneTimePassed(time(-1))),
         EndRow(name: "an until before the next firing ends the schedule", lines: [hourly, "until: \(text(0.5))"],
-            end: .untilPassed(time(0.5))),
+            end: .untilReached(time(0.5))),
         EndRow(name: "an until at the next firing does not end the schedule", lines: [hourly, "until: \(text(1))"],
             end: nil)
     ]
@@ -160,6 +160,15 @@ struct ScheduleStateTests {
         let state = ScheduleState(definition: definition, record: Self.record(runCount: Self.count))
 
         #expect(state.state == .ended)
+    }
+
+    @Test("an until before the next firing gives why it ended, as the scheduler sees it")
+    func untilGivesTheReason() throws {
+        let definition = try Self.definition([Self.hourly, "until: \(Self.text(0.5))", "timeZone: UTC"])
+
+        let state = ScheduleState(definition: definition, record: Self.record())
+
+        #expect(state.endReason == "its next firing is later than its 'until' time 2027-01-15T08:30:00Z")
     }
 
     @Test("an ended schedule gives why it ended")

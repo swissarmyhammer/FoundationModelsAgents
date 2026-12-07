@@ -375,7 +375,10 @@ of the schedule. A schedule whose file shows an end, a one-time `schedule` or
 an `until` that is past, cannot be turned on: the corrective tells why, and
 that an edit of `until`, `count` or `schedule` makes it active again. The end
 of a `count` needs the run count of each machine, which the file does not
-hold: the ``ScheduleRecord`` of a machine holds it.
+hold: the ``ScheduleRecord`` of a machine holds it. The corrective says that
+the file shows the end, and that the scheduler of each Mac decides the end
+from its own record: for example, a firing that was missed before `until`
+still fires one time at the start.
 
 #### The scheduler and the state of a schedule
 

@@ -417,6 +417,17 @@ struct ScheduleWriterTests {
         #expect(message.contains(ScheduleWriterError.reactivation))
     }
 
+    @Test("the corrective of an ended schedule says that its file shows the end, and that the scheduler decides")
+    func endedCorrectiveNamesTheFileView() {
+        let message = ScheduleWriterError.ended(id: Self.id, end: .oneTimePassed(Self.now), timeZone: .gmt).message
+
+        #expect(
+            message.hasPrefix(
+                "The schedule '\(Self.id)' cannot be turned on: its file shows that it has ended, because its "
+                    + "one-time time 2027-01-01T00:00:00Z is past. The scheduler of each Mac decides the end from its "
+                    + "own record of the schedule."))
+    }
+
     @Test("an edit of until to a later time, with enabled true, makes an ended schedule active")
     func editOfUntilMakesActive() throws {
         let stack = try ScheduleWriterStack.make(

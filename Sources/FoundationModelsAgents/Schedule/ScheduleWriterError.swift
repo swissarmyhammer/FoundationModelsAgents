@@ -59,7 +59,14 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     /// description of its error.
     case writeFailed(String)
 
-    /// The sentence of each corrective of an ended schedule.
+    /// The sentence of ``ended(id:end:timeZone:)`` that tells that the
+    /// writer reads the file alone, and that `ScheduleRunner` decides the
+    /// end from its record. Thus the corrective and the state of the
+    /// scheduler do not disagree in front of a person.
+    static let fileView = "The scheduler of each Mac decides the end from its own record of the schedule."
+
+    /// The sentence of ``ended(id:end:timeZone:)`` that tells how a schedule
+    /// becomes active again.
     static let reactivation = "An edit of 'until', 'count' or 'schedule' makes an ended schedule active again."
 
     /// The text for the caller: what is wrong, and what to do.
@@ -89,8 +96,8 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
             "The 'until' value '\(value)' is not later than now, thus the schedule would end at once. "
                 + "Give a later time, or remove 'until'."
         case .ended(let id, let end, let timeZone):
-            "The schedule '\(id)' cannot be turned on: it has ended, because \(end.reason(in: timeZone)). "
-                + "\(Self.reactivation) \(Self.correction(of: end)) Use 'edit schedule' with it, and with "
+            "The schedule '\(id)' cannot be turned on: its file shows that it has ended, because "
+                + "\(end.reason(in: timeZone)). \(Self.fileView) \(Self.reactivation) \(Self.correction(of: end)) Use 'edit schedule' with it, and with "
                 + "'enabled' true when the schedule is off."
         case .cannotRemove(let key, let reason):
             "The key '\(key)' cannot be removed: \(reason)."
@@ -111,7 +118,7 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
         switch end {
         case .oneTimePassed:
             "Here, give a new 'schedule': a later time, or a schedule that fires more than one time."
-        case .untilPassed:
+        case .untilPassed, .untilReached:
             "Here, give a later 'until', or remove 'until'."
         case .countReached:
             "Here, give a larger 'count', or remove 'count'."
