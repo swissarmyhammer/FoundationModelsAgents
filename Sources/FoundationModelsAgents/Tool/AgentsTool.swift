@@ -12,8 +12,11 @@ import Operations
 /// A model reads the name, the description, and the schema of a tool before
 /// it plans. `description` holds the fixed sentences on delegation, then the
 /// agents that the tool can start (`AgentsToolDescription`). `parameters` is
-/// the fused schema of the operations (`AgentsToolSchema`), and its `name`
-/// field is a plain string.
+/// the fused schema of the operations (`SchemaFusion` of `Operations`). Its
+/// `name` field is a plain string, not an enum of the agent names: an enum is
+/// fixed when the tool is made, thus the model could not start an agent that a
+/// reload adds. The schema has no root description, because `description`
+/// holds the agent list already.
 ///
 /// The description is fixed when `make(context:catalogCharacterLimit:)`
 /// makes the tool, thus the tool definition stays the same for the whole
@@ -89,7 +92,7 @@ public struct AgentsTool: Tool {
     ///     made.
     ///   - endpoint: The one `agents` endpoint of the registry of
     ///     `context.runner`.
-    /// - Throws: The error of `AgentsToolSchema.make(name:operations:)`.
+    /// - Throws: The error of `SchemaFusion.fuse`.
     init(
         operationTool: OperationTool<AgentsToolContext>, context: AgentsToolContext, notices: AgentCatalogNotices,
         endpoint: AgentsGraph
@@ -98,7 +101,7 @@ public struct AgentsTool: Tool {
         self.context = context
         self.notices = notices
         self.endpoint = endpoint
-        parameters = try AgentsToolSchema.make(name: operationTool.name, operations: operationTool.operations)
+        parameters = try SchemaFusion.fuse(operationTool.operations, name: operationTool.name)
     }
 
     /// The model-facing name of the tool: `agents`.

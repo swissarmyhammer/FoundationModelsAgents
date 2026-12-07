@@ -45,20 +45,16 @@ struct AgentsToolSchemaTests {
 
     // MARK: - The operations
 
-    /// An `.object` parameter is a JSON object or text that holds one, so its
-    /// schema is anyOf a string and an object, and it names no single `type`.
-    @Test func anObjectParameterTakesAnObjectOrText() throws {
-        let probe = DynamicGenerationSchema(
-            name: "Probe",
-            properties: [
-                DynamicGenerationSchema.Property(
-                    name: "value", schema: AgentsToolSchema.typeSchema(for: .object, named: "Probe.value"))
-            ])
-        let schema = try GenerationSchema(root: probe, dependencies: [])
+    @Test("the schema of the tool is the fusion of the Operations runtime")
+    func theSchemaIsTheFusionOfTheOperations() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
 
-        let value = try Self.property(named: "value", in: schema)
+        let fused = try SchemaFusion.fuse(harness.tool.operationTool.operations, name: "agents")
 
-        #expect(value["type"] == nil)
+        #expect(try encoder.encode(harness.tool.parameters) == encoder.encode(fused))
     }
 
     @Test func theToolIsNamedAgents() async throws {
@@ -184,7 +180,7 @@ struct AgentsToolSchemaTests {
         #expect(guide.contains("For edit schedule, false pauses"))
     }
 
-    @Test("the guide of the one sessionId field names list schedules, and the limit of schedule agent")
+    @Test("the guide of the one sessionId field says that only list schedules takes a different session")
     func theSessionIDFieldNamesEachUse() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
@@ -192,8 +188,7 @@ struct AgentsToolSchemaTests {
         let property = try Self.property(named: "sessionId", in: harness.tool.parameters)
         let guide = try #require(property["description"] as? String)
 
-        #expect(guide.contains("For list schedules"))
-        #expect(guide.contains("schedule agent takes only the id of your session"))
+        #expect(guide.contains("Only list schedules takes the id of a different session"))
     }
 
     @Test("the guide of the one id field names an agent, a run and a scheduled agent")

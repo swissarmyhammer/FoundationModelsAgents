@@ -14,7 +14,7 @@ import Operations
 struct EnableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
-    @Guide(description: "The id of the agent: the name of its folder.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["name"])
     var id: String
 }
@@ -42,7 +42,7 @@ extension EnableAgent {
 struct DisableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
-    @Guide(description: "The id of the agent: the name of its folder.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["name"])
     var id: String
 }

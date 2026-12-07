@@ -581,7 +581,8 @@ struct RestoreEndToEndTests {
         #expect(instructions.contains(Self.leafKey))
         report.resumeAll()
         cut.leafGate.open()
-        #expect(try await report.restored[0].result().contains("e2e-middle"))
+        let rootResult = try await report.restored[0].result()
+        #expect(rootResult.contains("e2e-middle"), "got: \(rootResult)")
     }
 
     @Test("a child with no recorded task prompt and no host prompt is failed, and its claim ends as lost")
@@ -652,7 +653,8 @@ struct RestoreEndToEndTests {
         #expect(try !Self.restoreChangedInstructions(of: leafRun))
         report.resumeAll()
         cut.leafGate.open()
-        #expect(try await report.restored[0].result().contains("e2e-middle"))
+        let rootResult = try await report.restored[0].result()
+        #expect(rootResult.contains("e2e-middle"), "got: \(rootResult)")
     }
 
     @Test("a task prompt record that cannot be read logs one warning, and the restore uses the next prompt source")

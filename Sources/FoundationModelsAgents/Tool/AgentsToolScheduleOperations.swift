@@ -15,26 +15,21 @@ import ULID
 struct ScheduleAgent {
     /// The schedule text. The other names of this field and of `until`,
     /// `count`, `title` and `timeZone` are in ``AgentsAliases/toolNouns``.
-    @Guide(
-        description: """
-            When to run: a 5-field cron expression (0 9 * * 1-5), one ISO date and time \
-            (2026-11-10T09:00), an interval (every 10 minutes), or plain English (weekdays at 9 AM). \
-            The shortest schedule is 1 minute.
-            """)
+    @Guide(description: AgentsToolGuides.schedule)
     var schedule: String
 
     /// The task of each firing.
-    @Guide(description: "The full task of each firing. The agent sees only this text.")
+    @Guide(description: AgentsToolGuides.prompt)
     @OperationParam(aliases: ["task", "message", "instructions", "instruction", "text", "query", "job"])
     var prompt: String
 
     /// The agent of each firing, or `nil` for the default agent. The other
     /// names are in ``AgentsAliases/toolNouns``.
-    @Guide(description: "Optional. The name of the agent to run. Leave it out to run the default agent.")
+    @Guide(description: AgentsToolGuides.agent)
     var agent: String?
 
     /// The end of a recurring task, or `nil`.
-    @Guide(description: "Optional. An ISO date and time after which the task stops. Default: no end.")
+    @Guide(description: AgentsToolGuides.until)
     var until: String?
 
     /// The most firings of a recurring task, or `nil`.
@@ -46,7 +41,7 @@ struct ScheduleAgent {
     var title: String?
 
     /// The time zone, or `nil` for the local time zone.
-    @Guide(description: "Optional. An IANA time zone, for example America/New_York. Default: the local time zone.")
+    @Guide(description: AgentsToolGuides.timeZone)
     var timeZone: String?
 
     /// The session that owns the task: the calling session, or `nil` for it.
@@ -54,7 +49,7 @@ struct ScheduleAgent {
     ///
     /// The schema of the tool has one `sessionId` field with this guide, thus
     /// the guide also names the use of `list schedules`.
-    @Guide(description: "Optional. For list schedules: the id of the session that owns the scheduled agents. Leave it out for your session. schedule agent takes only the id of your session.")
+    @Guide(description: AgentsToolGuides.sessionId)
     var sessionId: String?
 }
 
@@ -99,7 +94,7 @@ extension ScheduleAgent {
 @Operation(verb: "list", noun: "schedules", description: "List each scheduled agent that you made, with its state.")
 struct ListSchedules {
     /// The session whose tasks to list, or `nil` for the calling session.
-    @Guide(description: "Optional. The id of the session that owns the scheduled agents. Leave it out for your session.")
+    @Guide(description: AgentsToolGuides.sessionId)
     var sessionId: String?
 }
 
@@ -141,7 +136,7 @@ struct ShowSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
-    @Guide(description: "The id of the scheduled agent.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
@@ -170,23 +165,23 @@ extension ShowSchedule {
     description: "Change a scheduled agent. A field that you leave out does not change.")
 struct EditSchedule {
     /// The id of the task.
-    @Guide(description: "The id of the scheduled agent.")
+    @Guide(description: AgentsToolGuides.id)
     var id: String
 
     /// The new schedule text, or `nil`.
-    @Guide(description: "Optional. When to run, as in schedule agent.")
+    @Guide(description: AgentsToolGuides.schedule)
     var schedule: String?
 
     /// The new task of each firing, or `nil`.
-    @Guide(description: "Optional. The full task of each firing. The agent sees only this text.")
+    @Guide(description: AgentsToolGuides.prompt)
     var prompt: String?
 
     /// The new agent of each firing, or `nil`.
-    @Guide(description: "Optional. The name of the agent to run.")
+    @Guide(description: AgentsToolGuides.agent)
     var agent: String?
 
     /// The new end of a recurring task, or `nil`.
-    @Guide(description: "Optional. An ISO date and time after which the task stops.")
+    @Guide(description: AgentsToolGuides.until)
     var until: String?
 
     /// The new count of firings of a recurring task, or `nil`.
@@ -198,7 +193,7 @@ struct EditSchedule {
     var title: String?
 
     /// The new time zone, or `nil`.
-    @Guide(description: "Optional. An IANA time zone, for example America/New_York.")
+    @Guide(description: AgentsToolGuides.timeZone)
     var timeZone: String?
 
     /// `true` to resume the task, `false` to pause it, or `nil`. The guide text
@@ -244,7 +239,7 @@ struct CancelSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
-    @Guide(description: "The id of the scheduled agent.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
@@ -269,7 +264,7 @@ struct PauseSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
-    @Guide(description: "The id of the scheduled agent.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
@@ -296,7 +291,7 @@ struct ResumeSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
-    @Guide(description: "The id of the scheduled agent.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }
@@ -324,7 +319,7 @@ struct StartSchedule {
     /// The id of the task. The other names are in ``AgentsAliases/schedule``,
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
-    @Guide(description: "The id of the scheduled agent.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["schedule", "task"])
     var id: String
 }

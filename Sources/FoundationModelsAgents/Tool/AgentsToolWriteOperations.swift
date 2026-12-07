@@ -19,11 +19,11 @@ import Operations
 struct AddAgent {
     /// The id of the new agent: the name of its folder. The other names are
     /// the aliases of the `id` of ``AgentsAliases/agent``.
-    @Guide(description: "The id of the agent: the name of its folder.")
+    @Guide(description: AgentsToolGuides.id)
     var id: String
 
     /// The display name, or `nil` for the id.
-    @Guide(description: "Optional. The name to show.")
+    @Guide(description: AgentsToolGuides.name)
     var name: String?
 
     /// The description, or `nil` for a call with `content`.
@@ -104,11 +104,11 @@ extension AddAgent {
 struct EditAgent {
     /// The id of the agent. The other names are the aliases of the `id` of
     /// ``AgentsAliases/agent``.
-    @Guide(description: "The id of the agent: the name of its folder.")
+    @Guide(description: AgentsToolGuides.id)
     var id: String
 
     /// The display name, or `nil` for no change.
-    @Guide(description: "Optional. The name to show.")
+    @Guide(description: AgentsToolGuides.name)
     var name: String?
 
     /// The description, or `nil` for no change.
@@ -192,7 +192,7 @@ extension EditAgent {
 struct RemoveAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
-    @Guide(description: "The id of the agent: the name of its folder.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["name"])
     var id: String
 

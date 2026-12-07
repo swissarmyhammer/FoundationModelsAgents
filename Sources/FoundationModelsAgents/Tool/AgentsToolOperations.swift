@@ -65,7 +65,7 @@ struct ShowAgent {
     /// The schema of the tool has one `id` field with the guide of the first
     /// operation that declares it. Thus this guide names each use of the
     /// field.
-    @Guide(description: "For show agent, add agent, edit agent, remove agent, enable agent and disable agent: the id of the agent, the name of its folder. For check agent, cancel agent and send agent: the id of the run. With no id, check agent gives each run that you started. For a schedule operation: the id of the scheduled agent.")
+    @Guide(description: AgentsToolGuides.id)
     @OperationParam(aliases: ["name"])
     var id: String
 }
@@ -170,12 +170,12 @@ struct StartAgent {
     /// The fused schema has one `name` field, and this operation declares it
     /// first. Thus the guide also tells the use in `add agent` and
     /// `edit agent`.
-    @Guide(description: "For start agent, the name of the agent to start. For add agent and edit agent, optional: the name to show. Leave it out of add agent for the id.")
+    @Guide(description: AgentsToolGuides.name)
     @OperationParam(aliases: ["agent", "agentName", "agentId", "agentID", "agentType", "subagent", "subagentType"])
     var name: String
 
     /// The full task for the agent.
-    @Guide(description: "The full task. The agent sees only this text.")
+    @Guide(description: AgentsToolGuides.prompt)
     var prompt: String
 
     /// The working folder of the run, or `nil` for the folder of the creator
@@ -307,7 +307,7 @@ extension StartAgent {
 @Operation(verb: "check", noun: "agent", description: "Get the state of a run. The call never waits.")
 struct CheckAgent {
     /// The id of the run, or `nil` for each run of the caller.
-    @Guide(description: "The id of the run. With no id, you get each run that you started.")
+    @Guide(description: AgentsToolGuides.id)
     var id: String?
 }
 
@@ -341,7 +341,7 @@ extension CheckAgent {
 @Operation(verb: "cancel", noun: "agent", description: "Cancel a run and the runs that it started.")
 struct CancelAgent {
     /// The id of the run to cancel.
-    @Guide(description: "The id of the run to cancel.")
+    @Guide(description: AgentsToolGuides.id)
     var id: String
 }
 
@@ -369,11 +369,11 @@ extension CancelAgent {
     description: "Send a message to a run that you started. The run answers it before it ends.")
 struct SendAgent {
     /// The id of the run that gets the message.
-    @Guide(description: "The id of the run that gets the message.")
+    @Guide(description: AgentsToolGuides.id)
     var id: String
 
     /// The text of the message.
-    @Guide(description: "The full text of the message. The run sees only this text.")
+    @Guide(description: AgentsToolGuides.message)
     var message: String
 }
 
@@ -464,7 +464,7 @@ extension SendAgent {
         """)
 struct SendCaller {
     /// The text of the message.
-    @Guide(description: "The full text of the message. The session that started you sees only this text.")
+    @Guide(description: AgentsToolGuides.message)
     var message: String
 }
 
