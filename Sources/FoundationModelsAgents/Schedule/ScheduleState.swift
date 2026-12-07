@@ -1,0 +1,110 @@
+import Foundation
+import ULID
+
+/// The state of one schedule on this machine: its file and its record, read
+/// together.
+///
+/// The stored fields come from the ``ScheduleRecord``: ``lastFiring``,
+/// ``lastResult``, ``liveRunID``, ``runCount``, ``skippedCount`` and
+/// ``missedCount``. The derived fields come from the definition and the
+/// record, and are never stored: ``state``, ``endReason`` and
+/// ``nextFiring``.
+public struct ScheduleState: Sendable, Equatable {
+    /// Whether a schedule fires.
+    public enum Status: Sendable, Equatable {
+        /// The schedule fires on its schedule.
+        case active
+
+        /// The `enabled` key of the file is `false`: the schedule does not
+        /// fire until it is turned on.
+        case paused
+
+        /// The schedule does not fire again: its `until` time, its `count`,
+        /// or its one time is past.
+        case ended
+    }
+
+    /// The id of the schedule: the name of its folder.
+    public let id: String
+
+    /// Whether the schedule fires. An ended schedule is ended also when its
+    /// file turns it off.
+    public let state: Status
+
+    /// Why the schedule ended, or `nil` while it has not ended.
+    public let endReason: String?
+
+    /// The time of the next firing of an active schedule, or `nil` for a
+    /// paused or an ended schedule. A time that is not later than the
+    /// current time is a firing that is due now.
+    public let nextFiring: Date?
+
+    /// The time of the last firing, or `nil` before the first firing.
+    public let lastFiring: Date?
+
+    /// The result of the last run that ended, or why the last firing could
+    /// not start a run.
+    public let lastResult: String?
+
+    /// The run of the firing that works now, or `nil`.
+    public let liveRunID: ULID?
+
+    /// The count of firings that started a run, or that tried to.
+    public let runCount: Int
+
+    /// The count of firings that were skipped, because the run of the
+    /// previous firing still worked.
+    public let skippedCount: Int
+
+    /// The count of firings that were missed while the process was down or
+    /// the computer slept.
+    public let missedCount: Int
+
+    /// Reads a definition and its record together.
+    ///
+    /// - Parameters:
+    ///   - definition: The schedule.
+    ///   - record: What occurred to the schedule on this machine.
+    init(definition: ScheduleDefinition, record: ScheduleRecord) {
+        let end = ScheduleEnd.of(definition, record: record)
+        id = definition.id
+        state = Self.status(of: definition, end: end)
+        endReason = end?.reason(in: definition.timeZone)
+        nextFiring = state == .active ? record.nextFiring(of: definition) : nil
+        lastFiring = record.lastFiring
+        lastResult = record.lastResult
+        liveRunID = record.liveRunID
+        runCount = record.runCount
+        skippedCount = record.skippedCount
+        missedCount = record.missedCount
+    }
+
+    /// Gives whether a schedule fires. An end wins over the `enabled` key.
+    ///
+    /// - Parameters:
+    ///   - definition: The schedule.
+    ///   - end: The end of the schedule, or `nil`.
+    /// - Returns: The status.
+    private static func status(of definition: ScheduleDefinition, end: ScheduleEnd?) -> Status {
+        guard end == nil else {
+            return .ended
+        }
+        return definition.isEnabled ? .active : .paused
+    }
+}
+
+extension ScheduleRecord {
+    /// Gives the next firing of `definition` on this machine: the first
+    /// firing after the last firing, after the time that the schedule fired
+    /// here again, and after the first sight of the schedule.
+    ///
+    /// The `until` time and the `count` do not limit it: ``ScheduleEnd``
+    /// reads them.
+    ///
+    /// - Parameter definition: The schedule of the record.
+    /// - Returns: The time, or `nil` when the schedule does not fire again.
+    func nextFiring(of definition: ScheduleDefinition) -> Date? {
+        let after = max(created, lastFiring ?? created, resumedAt ?? created)
+        return definition.schedule.next(after: after, anchor: created, timeZone: definition.timeZone)
+    }
+}

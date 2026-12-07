@@ -89,7 +89,7 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
             "The 'until' value '\(value)' is not later than now, thus the schedule would end at once. "
                 + "Give a later time, or remove 'until'."
         case .ended(let id, let end, let timeZone):
-            "The schedule '\(id)' cannot be turned on: it has ended, because \(Self.reason(of: end, in: timeZone)). "
+            "The schedule '\(id)' cannot be turned on: it has ended, because \(end.reason(in: timeZone)). "
                 + "\(Self.reactivation) \(Self.correction(of: end)) Use 'edit schedule' with it, and with "
                 + "'enabled' true when the schedule is off."
         case .cannotRemove(let key, let reason):
@@ -103,21 +103,6 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
         }
     }
 
-    /// Gives why a schedule has ended.
-    ///
-    /// - Parameters:
-    ///   - end: The end.
-    ///   - timeZone: The time zone of the schedule, for the time.
-    /// - Returns: The reason, for the message of ``ended(id:end:timeZone:)``.
-    private static func reason(of end: ScheduleEnd, in timeZone: TimeZone) -> String {
-        switch end {
-        case .oneTimePassed(let time):
-            "its one-time time \(AgentScheduleSpec.formatted(time, in: timeZone)) is past"
-        case .untilPassed(let until):
-            "its 'until' time \(AgentScheduleSpec.formatted(until, in: timeZone)) is past"
-        }
-    }
-
     /// Gives the edit that makes a schedule with this end active again.
     ///
     /// - Parameter end: The end.
@@ -128,6 +113,10 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
             "Here, give a new 'schedule': a later time, or a schedule that fires more than one time."
         case .untilPassed:
             "Here, give a later 'until', or remove 'until'."
+        case .countReached:
+            "Here, give a larger 'count', or remove 'count'."
+        case .noNextFiring:
+            "Here, give a new 'schedule' that has a next firing."
         }
     }
 

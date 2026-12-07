@@ -71,4 +71,13 @@ enum ScheduleFixture {
     static func catalog(holding text: String, source: DotfolderStack.Source = .user) throws -> ScheduleCatalog {
         try catalog(of: [documentPath(): text], source: source)
     }
+
+    /// Reads the one schedule `id` of a file with the frontmatter `lines`.
+    ///
+    /// - Parameter lines: The lines of the frontmatter, with no fences.
+    /// - Returns: The schedule, or `nil` when the file does not load.
+    /// - Throws: The error of the file system.
+    static func definition(_ lines: [String]) throws -> ScheduleDefinition? {
+        try catalog(holding: text(lines)).definition(named: id)
+    }
 }
