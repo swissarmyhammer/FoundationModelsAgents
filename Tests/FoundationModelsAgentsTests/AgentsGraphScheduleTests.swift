@@ -226,8 +226,13 @@ struct AgentsGraphScheduleTests {
         await next.stop()
     }
 
-    /// The release queues the change, and the subscription waits for it.
-    @Test("the release of a runner with no stop removes its schedules", .timeLimit(.minutes(1)))
+    /// The release queues the change of the removal in the change feed of the
+    /// registry, and no call waits for it. The feed puts the changes in the
+    /// log in queue order. Thus the test adds a task on the first runner after
+    /// the release: that call returns when its change is in the log, and the
+    /// removal is then in the log before it. The test reads the two changes
+    /// from the buffer of the log with no wait.
+    @Test("the release of a runner with no stop removes its schedules")
     func releaseOfARunner() async throws {
         let fixture = try await ScheduleGraphFixture.make()
         defer { fixture.delete() }
@@ -235,15 +240,23 @@ struct AgentsGraphScheduleTests {
         let task = await fixture.schedule(on: second, owner: nil)
         let cursor = try await fixture.cursor()
         weak var released: AgentRunner?
+        weak var releasedScheduler: AgentScheduler?
         released = second
+        releasedScheduler = await second?.scheduler
 
         second = nil
-        let event = try await fixture.firstEvent(after: cursor)
+        try #require(releasedScheduler == nil, "the release did not end the scheduler, thus it queued no removal")
+        let later = await fixture.schedule(owner: nil)
+        let end = try await fixture.cursor()
+        let events = try await fixture.events(after: cursor, through: end)
         let left = try await fixture.run(Self.idsQuery)
 
         #expect(released == nil)
-        #expect(event.ids == ChangedIDs(removed: [task.id.description]))
-        #expect(try Self.ids(in: left).isEmpty)
+        #expect(
+            events.map(\.ids) == [
+                ChangedIDs(removed: [task.id.description]), ChangedIDs(added: [later.id.description]),
+            ])
+        #expect(try Self.ids(in: left) == [later.id.description])
     }
 
     @Test("a change of a schedule does not move the cursor of the agents")
