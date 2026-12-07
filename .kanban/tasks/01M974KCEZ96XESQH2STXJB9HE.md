@@ -32,6 +32,19 @@ comments:
   id: 01m98e5rxjq2a4vnmbrb6ajmvy
   text: 'The coordinator (2026-12-07): the three subscription tests that passed the time limit at a load of 97 wait on a time, and that is the fault. They need a seam that tells the test when the subscription is open and when the change is in the log, so that no wait depends on a time: AgentsGraphScheduleTests (:163, :225, with ChangeEvent.swift:85 responses.next()) and the conformance probe of `agentChanges` (10 seconds, in the conformance check of Extras). The restore test at RestoreEndToEndTests.swift:302 stays on the list of the pairs.'
   timestamp: 2026-12-07T14:22:56.434117+00:00
+- actor: claude-code
+  id: 01m98ehv2nxsd8xnvx5b9ch4qx
+  text: |-
+    2026-12-07 08:30, stopped for the pause of the user (09:00 to 10:00).
+
+    Done, not committed (the working tree has it):
+    - `ScriptedAgentStep.waitInFirstLife(_:)` in Tests/.../Support/ScriptedAgentModel.swift, with `ScriptedTranscriptText.hasPrompt(_:in:)`: it holds a session only while its transcript has no restored-run prompt.
+    - RestoreEndToEndTests: `cutChain` has `restoredCallerGate` and `firstMiddleGate`; the tests `pairTwoResultFirst`, `pairTwoResumeFirst` (P2, both orders) and `pairOneMiddle` (P1 middle half, with and without the hidden leaf prompt). All pass alone.
+
+    Results: P1 caller half, P1 middle half and P2 (both orders) give the text of the middle. None is the cause.
+
+    Next after the pause: P3 (the restored middle answers its resume prompt before and after the leaf result), then a full run, the review, and a commit of the gate tests with proper names, or their removal.
+  timestamp: 2026-12-07T14:29:31.861721+00:00
 position_column: todo
 position_ordinal: '80'
 title: RestoreEndToEndTests.taskPromptRestoresNestedRun failed one time in a full run
