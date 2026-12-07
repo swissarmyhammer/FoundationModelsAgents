@@ -372,4 +372,52 @@ of the schedule. A schedule whose file shows an end, a one-time `schedule` or
 an `until` that is past, cannot be turned on: the corrective tells why, and
 that an edit of `until`, `count` or `schedule` makes it active again. The end
 of a `count` needs the run count of each machine, which the file does not
-hold.
+hold: the ``ScheduleRecord`` of a machine holds it.
+
+#### The scheduler and the state of a schedule
+
+``ScheduleRunner`` is the one scheduler of a process. A host makes one runner
+over the registry of the user layer and the open project layers, with the id
+of this machine, a ``ScheduleStateStore`` and a ``ScheduleFiringStarter``, and
+calls ``ScheduleRunner/start()`` after the first `load()` of the registry.
+
+```swift
+let runner = ScheduleRunner(
+    registry: agents, machine: machineID, store: stateStore, starter: firingStarter)
+try await runner.start()
+```
+
+- The runner reads ``AgentRegistry/scheduleCatalog()`` at each pass, and makes
+  one pass for each catalog of ``AgentRegistry/onReload``. Thus a reload adds,
+  changes and drops schedules.
+- The runner fires only a schedule whose `machine` key is the id of this
+  machine. A schedule with no `machine` key fires on no machine.
+- `enabled: false` gives the state `paused`. A schedule ends when it ran its
+  `count`, when its next firing is later than its `until` time, or when its
+  one time fired. An end wins over `enabled: false`.
+- The run of each firing starts through the ``ScheduleFiringStarter`` of the
+  host, which starts a new root session in the folder of the schedule. A
+  firing that is due while the run of the previous firing works is skipped,
+  and counted.
+- One timer waits for the earliest next firing on the clock seam
+  (``AgentScheduleClock``), and at most one minute at a time, thus a change
+  of the system clock is seen.
+- ``ScheduleRunner/changes`` gives the ids of the schedules whose state
+  changed, for each pass and each end of a run.
+
+The state of a schedule on this machine is a record of what occurred, not a
+cache. The host stores one ``ScheduleRecord`` for each schedule of this
+machine, by id, through its ``ScheduleStateStore``, out of the synced files.
+The record holds the stored fields: the first sight (`created`), the last
+firing, the last result, the live run, the run count, the skipped count, the
+missed count, and the times of the last pause and resume on this machine.
+``ScheduleState`` reads the definition and the record together, and derives
+the state, the end reason and the next firing, which are never stored. The
+next firing is the first firing after the last firing, the resume and the
+first sight. Thus a resumed schedule does not run the firings of its pause.
+
+At ``ScheduleRunner/start()``, the runner reads the records of the last
+process. A firing that was due while the process was down fires one time at
+the start, also after several missed firings, and the missed count counts
+the other firings of the gap. The run of a firing does not outlive its
+process, thus the start clears the live run of each record.

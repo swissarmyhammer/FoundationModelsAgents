@@ -79,6 +79,13 @@ skill.
 - ``ScheduleCatalog``
 - ``ScheduleDefinition``
 - ``ScheduleDiagnostic``
+- ``ScheduleRunner``
+- ``ScheduleRecord``
+- ``ScheduleState``
+- ``ScheduleStateStore``
+- ``ScheduleFiringStarter``
+- ``ScheduleFiringStart``
+- ``ScheduleFiringRun``
 
 ### Runs
 
