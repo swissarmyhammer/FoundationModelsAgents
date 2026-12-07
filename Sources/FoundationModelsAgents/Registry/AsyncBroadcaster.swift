@@ -30,6 +30,18 @@ final class AsyncBroadcaster<Value: Sendable>: Sendable {
     ///   cancels it or releases it, or when `finishAll()` runs.
     func subscribe() -> AsyncStream<Value> {
         let (stream, continuation) = AsyncStream<Value>.makeStream()
+        subscribe(continuation)
+        return stream
+    }
+
+    /// Adds a subscriber whose stream the caller owns. Each value that
+    /// `publish(_:)` gives after this call goes into `continuation` at once,
+    /// in the call of `publish(_:)`.
+    ///
+    /// - Parameter continuation: The continuation of the stream of the
+    ///   subscriber. The broadcaster drops it when the caller finishes it,
+    ///   or when `finishAll()` runs.
+    func subscribe(_ continuation: AsyncStream<Value>.Continuation) {
         let id = subscribers.withLock { state in
             let id = state.nextID
             state.nextID += 1
@@ -37,7 +49,6 @@ final class AsyncBroadcaster<Value: Sendable>: Sendable {
             return id
         }
         continuation.onTermination = { [weak self] _ in self?.unsubscribe(id: id) }
-        return stream
     }
 
     /// Gives one value to each current subscriber.

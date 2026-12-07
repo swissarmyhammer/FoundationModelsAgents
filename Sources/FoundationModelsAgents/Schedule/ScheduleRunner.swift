@@ -8,8 +8,9 @@ import Logging
 /// the user layer and the open project layers, and calls ``start()`` after
 /// the first `load()` of the registry. The runner reads
 /// ``AgentRegistry/scheduleCatalog()`` at each pass. Thus each reload of the
-/// registry adds, changes and drops schedules: the runner follows
-/// ``AgentRegistry/onReload`` and makes one pass for each new catalog.
+/// registry adds, changes and drops schedules: the runner follows each new
+/// catalog of the registry, as ``AgentRegistry/onReload`` gives it, and makes
+/// one pass for each.
 ///
 /// The runner fires only a schedule whose `machine` key is the id of this
 /// machine. A schedule with no `machine` key fires on no machine, thus two
@@ -90,6 +91,10 @@ public actor ScheduleRunner {
     /// id.
     private var runWatchers: [String: Task<Void, Never>] = [:]
 
+    /// The stream of the catalogs of the registry that the runner follows.
+    /// ``stop()`` finishes it.
+    private var reloads: AsyncStream<AgentCatalog>.Continuation?
+
     /// The task that makes one pass for each catalog of the registry.
     private var follow: Task<Void, Never>?
 
@@ -144,9 +149,11 @@ public actor ScheduleRunner {
         let saved = try await store.load()
         records = Dictionary(saved.map { ($0.id, $0) }) { _, last in last }
         phase = .started
-        let reloads = registry.onReload
+        let (catalogs, reloads) = AsyncStream<AgentCatalog>.makeStream()
+        registry.followReloads(into: reloads)
+        self.reloads = reloads
         follow = Task { [weak self] in
-            for await _ in reloads {
+            for await _ in catalogs {
                 await self?.tick()
             }
         }
@@ -154,13 +161,16 @@ public actor ScheduleRunner {
         await tick()
     }
 
-    /// Stops the timer and the follow of the reloads, and waits for the
-    /// step that works now. The records stay in the store for the next
-    /// process. A run that works goes on, and its result is not recorded.
+    /// Makes the pass of each reload that came before the call, then stops
+    /// the follow of the reloads and the timer, and waits for the step that
+    /// works now. The records stay in the store for the next process. A run
+    /// that works goes on, and its result is not recorded. ``changes``
+    /// finishes after the changes of those passes.
     public func stop() async {
         guard phase != .stopped else { return }
+        reloads?.finish()
+        await follow?.value
         phase = .stopped
-        follow?.cancel()
         timer?.cancel()
         for watcher in runWatchers.values {
             watcher.cancel()

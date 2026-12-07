@@ -383,11 +383,16 @@ struct ScheduleRunnerTests {
     func reloadGivesAChange() async throws {
         let setup = try await Self.makeSetup(nil)
         try await setup.runner.start()
-        var changes = setup.runner.changes.makeAsyncIterator()
+        let changes = setup.runner.changes
 
         try await setup.write(Self.minutely)
+        await setup.runner.stop()
 
-        #expect(await changes.next() == ChangedIDs(added: [ScheduleFixture.id]))
+        var received: [ChangedIDs] = []
+        for await change in changes {
+            received.append(change)
+        }
+        #expect(received == [ChangedIDs(added: [ScheduleFixture.id])])
         await setup.tearDown()
     }
 

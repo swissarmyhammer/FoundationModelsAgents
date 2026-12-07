@@ -25,6 +25,21 @@ extension AgentRegistry {
         reloads.subscribe()
     }
 
+    /// Gives each new catalog to a stream that the caller owns, as
+    /// ``onReload`` does.
+    ///
+    /// A build gives its catalog to `continuation` in the call of `load()`
+    /// or `reload()`, before that call returns. Thus a caller that finishes
+    /// `continuation` after a reload still reads the catalog of that reload
+    /// from its stream. ``ScheduleRunner`` follows the reloads this way.
+    ///
+    /// - Parameter continuation: The continuation of the stream. The registry
+    ///   drops it when the caller finishes it, and finishes it when the
+    ///   registry is released.
+    func followReloads(into continuation: AsyncStream<AgentCatalog>.Continuation) {
+        reloads.subscribe(continuation)
+    }
+
     /// Stops the follow of the changes: the watcher of the layer roots and
     /// the task of the `layerUpdates` values of the provider.
     ///
@@ -214,6 +229,13 @@ final class AgentReloadLoop: Sendable {
     ///   after this call.
     func subscribe() -> AsyncStream<AgentCatalog> {
         broadcaster.subscribe()
+    }
+
+    /// Adds a stream that the caller owns to the `onReload` streams.
+    ///
+    /// - Parameter continuation: The continuation of the stream.
+    func subscribe(_ continuation: AsyncStream<AgentCatalog>.Continuation) {
+        broadcaster.subscribe(continuation)
     }
 
     /// Gives a new catalog to each `onReload` stream.
