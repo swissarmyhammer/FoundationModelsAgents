@@ -74,6 +74,12 @@ skill.
 - ``RootAgentLoad``
 - ``AgentWriteLayer``
 
+### Schedules
+
+- ``ScheduleCatalog``
+- ``ScheduleDefinition``
+- ``ScheduleDiagnostic``
+
 ### Runs
 
 - ``AgentEnvironment``

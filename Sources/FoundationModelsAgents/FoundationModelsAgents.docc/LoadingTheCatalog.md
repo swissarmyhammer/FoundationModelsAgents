@@ -43,6 +43,7 @@ does not read `<folder>/skills/agents`.
   _partials/house-rules.md    the partials of the agents of this layer
   _skills/                    a settings folder: not an agent
   skills/                     a settings folder with a reserved id: not an agent
+  schedules/                  the schedules of this layer: not an agent
   helper/AGENT.md             the agent `helper`
   helper/checklist.md         a resource of `helper`
 ```
@@ -50,8 +51,9 @@ does not read `<folder>/skills/agents`.
 - Each `<root>/<name>/AGENT.md` is one agent. The folder name is the id.
 - A child folder of the layer root whose name is not a valid id, for example
   `_skills/`, `_rules/`, `_partials/`, or `.git/`, is not an agent. It gives no
-  agent and no diagnostic. A child folder with a reserved id, `skills/` or
-  `profiles/`, is a settings folder too, also when it holds an `AGENT.md`. A
+  agent and no diagnostic. A child folder with a reserved id, `skills/`,
+  `profiles/`, or `schedules/`, is a settings folder too, also when it holds an
+  `AGENT.md`. A
   child folder with no `AGENT.md` and no placeholder, for example `agents/`,
   is not an agent either.
 - In one layer, `<root>/<name>/AGENT.md` wins over
@@ -267,3 +269,71 @@ is a warning.
 The registry does not match the `model` key to a slot, because the registry has
 no profile. ``AgentRunner/catalog()`` gives the catalog with the model warnings
 and the tool warnings of each agent.
+
+### The schedules
+
+A local layer with the source `user` or `project` (``AgentWriteLayer``) also
+holds schedules. A schedule is one folder in the `schedules/` folder of the
+layer: `<root>/schedules/<id>/SCHEDULE.md`. The folder name is the id, with
+the id rule of an agent folder. A `defaults` layer and a marketplace layer
+hold no schedules.
+
+```markdown
+---
+title: Daily report
+schedule: "0 9 * * 1-5"
+scheduleText: every weekday at 9
+timeZone: Europe/Paris
+agent: reporter
+tags: [report]
+---
+
+Write the daily report of the open tasks.
+```
+
+The body is the prompt of each firing, and it must hold text. The keys are:
+
+- `schedule`: when the schedule fires. The key is required. Its value is a
+  direct form of ``AgentScheduleSpec``: a five-field cron text, an ISO 8601
+  time, or `every N unit`. A text in English does not load: the English text
+  goes in `scheduleText`, and its direct form in `schedule`.
+- `scheduleText`: the English text that a model read into `schedule`.
+- `title`: the name to show.
+- `timeZone`: the IANA name of the time zone. The default is the current time
+  zone.
+- `agent`: the id of the agent of each firing. The default is the agent
+  `default` (``AgentCatalog/defaultAgentID``).
+- `until`: an ISO 8601 date and time after which the schedule does not fire.
+- `count`: the most firings, 1 or more.
+- `enabled`: `false` turns the schedule off, with the rule of the agents.
+- `tags`: a list of text, or one comma-separated text.
+- `folder`: the folder that a firing of a schedule of the user layer starts
+  in: an absolute path, or a path that starts with `~`. A schedule of a
+  project layer starts in its project folder, thus its `folder` key is
+  ignored, with an advisory.
+- `machine`: the id of the one Mac that fires the schedule.
+- `notify`: the id of a session that also gets the result of each firing as
+  mail.
+
+The file holds the definition only. The state of a schedule, for example its
+next firing, is not in the file.
+
+The registry reads the schedules in each build. ``AgentRegistry/scheduleCatalog()``
+gives the ``ScheduleCatalog`` of the last build, and an empty catalog before
+the first `load()`. ``ScheduleCatalog/definitions`` gives each
+``ScheduleDefinition``, sorted by id, and ``ScheduleCatalog/definition(named:)``
+finds one by id. The precedence of the layers is the precedence of the agents:
+the highest layer that holds an id wins it, and each lower copy gives a
+hidden-copy advisory.
+
+``ScheduleCatalog/diagnostics`` gives each ``ScheduleDiagnostic``. A bad
+schedule does not stop a good schedule next to it. A schedule fires with no
+person to watch it, thus each value that does not read is a `skip`, and the
+schedule does not load: a value of the wrong type, an absent `schedule`, a
+`schedule` that is not a direct form, an unknown time zone, an `until` that is
+not a date, a `count` below 1, an `agent` that is not an id, a `folder` that is
+not an absolute path, a `notify` that is not a session id, and an empty body.
+An unknown key is an advisory. `enabled: false` is an advisory, and a value of
+`enabled` that is not `true` or `false` is a warning: with those, the schedule
+loads, and ``ScheduleDefinition/isEnabled`` is `false` for an off schedule.
+A one-time schedule whose time is past still loads: the read has no clock.
