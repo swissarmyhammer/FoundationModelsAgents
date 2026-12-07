@@ -101,16 +101,13 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// (D86): the alias tables that the `agents` tool reads too
     /// (``AgentsAliases``).
     ///
-    /// The standard query verb `find` gives the plural field, thus
-    /// `findAgent` would give `agents`. The rules leave `find` out of the
-    /// query verbs, and the table of the agents gives `findAgent` to `agent`.
-    /// `findAgents` is not a name of the list `agents`: `find` is a name of the
-    /// search (contract of 2026-12-07). The `id` of a `Diagnostic` takes
-    /// `agent`.
+    /// The rules take the standard query verbs of Extras. `find` is not one
+    /// of them: it is the search verb of the catalog contract, thus
+    /// `findAgents` names `searchAgents`, and `findAgent` names no field. The
+    /// `id` of a `Diagnostic` takes `agent`.
     static let rules = GraphQLNameRules(
         aliases: GraphQLAliasTable(byType: ["Diagnostic": ["id": ["agent"]]]),
-        nouns: AgentsAliases.endpointNouns,
-        queryVerbs: GraphQLNameRules.standardQueryVerbs.filter { verb, _ in verb != "find" }
+        nouns: AgentsAliases.endpointNouns
     )
 
     /// The name of the endpoint.
