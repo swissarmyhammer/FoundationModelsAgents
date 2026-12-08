@@ -92,6 +92,9 @@ struct ScheduleCatalogTests {
             name: "a notify that is not a session id",
             text: ScheduleFixture.text([ScheduleFixture.scheduleLine, "notify: not-a-session"]), code: .invalidValue),
         SkipRow(
+            name: "a machine that is the word this of the tool",
+            text: ScheduleFixture.text([ScheduleFixture.scheduleLine, "machine: this"]), code: .invalidValue),
+        SkipRow(
             name: "tags that are a mapping", text: ScheduleFixture.text([ScheduleFixture.scheduleLine, "tags: {a: b}"]),
             code: .wrongType),
         SkipRow(name: "an empty body", text: ScheduleFixture.text(body: "\n  \n"), code: .missingPrompt),
@@ -178,6 +181,14 @@ struct ScheduleCatalogTests {
 
         #expect(catalog.definitions.isEmpty)
         #expect(catalog.diagnostics.filter { $0.severity == .skip }.map(\.code) == [row.code])
+    }
+
+    @Test("a hand-written machine: this tells to use edit schedule, which writes the id of this Mac")
+    func machineWordTellsToUseTheEdit() throws {
+        let catalog = try ScheduleFixture.catalog(
+            holding: ScheduleFixture.text([ScheduleFixture.scheduleLine, "machine: this"]))
+
+        #expect(catalog.diagnostics.first?.message.contains("call edit schedule with this id and machine: \"this\"") == true)
     }
 
     @Test("a folder name that is not an id gives the invalid-id skip with no schedule id")

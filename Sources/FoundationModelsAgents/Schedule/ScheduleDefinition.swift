@@ -134,7 +134,7 @@ public struct ScheduleDefinition: Sendable {
         self.isEnabled = frontmatter.enablement.isEnabled
         self.tags = frontmatter.tags ?? []
         self.folder = checked.folder
-        self.machine = ScheduleDefinitionRules.given(frontmatter.machine)
+        self.machine = checked.machine
         self.notify = checked.notify
         self.prompt = checked.prompt
         self.layer = layer

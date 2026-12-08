@@ -318,6 +318,9 @@ The body is the prompt of each firing, and it must hold text. The keys are:
   opaque id that the host gives: a hash of the hardware id of the Mac. It is
   never a computer name or a plain hardware id, because a schedule of a
   project layer can go into git. The computer name is a display name only.
+  The word `this` is the word of the `schedules` tool, not an id: a file
+  with `machine: this` does not load, and its skip says to call
+  `edit schedule` with `machine: "this"`, which writes the id of this Mac.
 - `notify`: the id of a session that also gets the result of each firing as
   mail.
 

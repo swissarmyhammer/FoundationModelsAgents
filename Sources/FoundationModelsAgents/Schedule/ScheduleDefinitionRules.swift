@@ -56,6 +56,9 @@ struct CheckedSchedule: Sendable {
     /// The folder of a firing, or `nil`.
     let folder: URL?
 
+    /// The id of the one Mac that fires the schedule, or `nil`.
+    let machine: String?
+
     /// The session to notify, or `nil`.
     let notify: ULID?
 
@@ -79,6 +82,11 @@ struct ScheduleDefinitionRules {
 
     /// The character that starts an absolute path.
     private static let pathRoot = "/"
+
+    /// The one word that means "this Mac" in the `machine` field of the
+    /// `schedules` tool. The tool writes the id of this Mac in its place, thus
+    /// a file never holds the word.
+    static let thisMachineWord = "this"
 
     /// The findings of the rules, in order.
     private(set) var findings: [ScheduleFinding] = []
@@ -137,6 +145,7 @@ struct ScheduleDefinitionRules {
         let count = count()
         let agent = agent()
         let folder = folder()
+        let machine = machine()
         let notify = notify()
         let prompt = prompt(of: body)
         findings += noteFindings() + unknownKeyFindings() + enabledFindings()
@@ -146,7 +155,7 @@ struct ScheduleDefinitionRules {
         }
         return CheckedSchedule(
             schedule: schedule, timeZone: zone, agent: agent, until: until, count: count, folder: folder,
-            notify: notify, prompt: prompt)
+            machine: machine, notify: notify, prompt: prompt)
     }
 
     /// The wrong type rule: each key whose value has the wrong type is a
@@ -287,6 +296,28 @@ struct ScheduleDefinitionRules {
         return path.hasPrefix(Self.pathRoot)
             ? URL(filePath: path, directoryHint: .isDirectory)
             : refuse(.skip(.invalidValue, "the 'folder' value '\(text)' is not an absolute path"))
+    }
+
+    /// The `machine` rule: the value is the opaque id of a Mac. The word
+    /// ``thisMachineWord`` is the word of the `schedules` tool, not an id: a
+    /// hand-written `machine: this` is a skip that tells to use the edit of
+    /// the tool, which writes the id of this Mac.
+    ///
+    /// - Returns: The id, or `nil` when the key is absent or its value is the
+    ///   word of the tool.
+    private mutating func machine() -> String? {
+        guard let text = Self.given(frontmatter.machine) else {
+            return nil
+        }
+        guard text.lowercased() != Self.thisMachineWord else {
+            return refuse(
+                .skip(
+                    .invalidValue,
+                    "the 'machine' value '\(text)' is the word of the schedules tool, not the id of a Mac; to fire "
+                        + "the schedule on this Mac, call edit schedule with this id and machine: "
+                        + "\"\(Self.thisMachineWord)\", and the tool writes the id of this Mac"))
+        }
+        return text
     }
 
     /// The `notify` rule: the value must be a session id.
