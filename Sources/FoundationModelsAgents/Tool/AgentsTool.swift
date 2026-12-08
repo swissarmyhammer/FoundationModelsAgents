@@ -201,8 +201,7 @@ public struct AgentsTool: Tool {
             context: context,
             operations: operations(of: context.grant),
             resolver: OperationResolver(
-                nouns: AgentsAliases.toolNouns, verbAliases: AgentsAliases.trashVerbAliases, nounAliases: nounAliases,
-                inferOp: resolverProposal(of:))
+                nouns: AgentsAliases.toolNouns, nounAliases: nounAliases, inferOp: resolverProposal(of:))
         )
         return try AgentsTool(
             operationTool: operationTool, context: context, notices: notices,
@@ -217,21 +216,11 @@ public struct AgentsTool: Tool {
     ///   ``AgentsToolContext/Grant/full``, the operations that list, show,
     ///   search, start, check, and cancel agents, then the operations that add, edit,
     ///   remove, enable, and disable agents, then the operation that lists the diagnostics of
-    ///   the catalog, then the message operations, then the schedule
-    ///   operations. A child run with an `Agent` grant has the full grant,
-    ///   thus it can write agents too: AG-9 and D87 put no gate on the
-    ///   writes.
+    ///   the catalog, then the message operations. A child run with an
+    ///   `Agent` grant has the full grant, thus it can write agents too: AG-9
+    ///   and D87 put no gate on the writes. The schedules are in the
+    ///   `schedules` tool (``SchedulesTool``).
     private static func operations(of grant: AgentsToolContext.Grant) -> [AnyOperation<AgentsToolContext>] {
-        let scheduleOperations = [
-            AnyOperation(ScheduleAgent.self),
-            AnyOperation(ListSchedules.self),
-            AnyOperation(ShowSchedule.self),
-            AnyOperation(EditSchedule.self),
-            AnyOperation(PauseSchedule.self),
-            AnyOperation(ResumeSchedule.self),
-            AnyOperation(StartSchedule.self),
-            AnyOperation(CancelSchedule.self)
-        ]
         let messageOperations = [AnyOperation(SendAgent.self), AnyOperation(SendCaller.self)]
         switch grant {
         case .full:
@@ -252,7 +241,7 @@ public struct AgentsTool: Tool {
                 AnyOperation(TagAgent.self),
                 AnyOperation(UntagAgent.self),
                 AnyOperation(ListDiagnostics.self)
-            ] + messageOperations + scheduleOperations
+            ] + messageOperations
         case .messagingOnly:
             return messageOperations
         }
@@ -266,7 +255,9 @@ public struct AgentsTool: Tool {
     ]
 
     /// Resolves `arguments` to one operation and dispatches it through
-    /// `operationTool`. ``resolvingOp(in:)`` reads the op first.
+    /// `operationTool`. ``resolvingOp(in:)`` reads the op first. An op on a
+    /// schedule gets the corrective of ``scheduleCorrective(in:)``, and runs
+    /// no operation.
     ///
     /// Each operation gives plain text, and `OperationTool` encodes it as a
     /// JSON string. This call decodes that string, thus the model reads the
@@ -284,6 +275,9 @@ public struct AgentsTool: Tool {
             if let call = ToolContext.current {
                 context.startedRuns.close(call: call.completionToken)
             }
+        }
+        if let corrective = Self.scheduleCorrective(in: arguments) {
+            return corrective
         }
         let arguments = Self.resolvingOp(in: arguments)
         if let conflict = Self.agentNameConflict(in: arguments) {
@@ -306,31 +300,19 @@ public struct AgentsTool: Tool {
     /// `show agent`, `add agent`, `edit agent`, `trash agent`,
     /// `restore agent`, `enable agent`, `disable agent`, `tag agent` and
     /// `untag agent`, as ``compactOps(ofVerbs:nouns:in:)`` gives them. A verb
-    /// alone is also such an op when the resolver accepts it: when only one
-    /// operation has the verb (``agentOnlyVerbs``). `show` and `edit` alone, and their aliases,
-    /// are not, because they also name `show schedule` and `edit schedule`,
-    /// and the resolver refuses them.
+    /// alone is also such an op: no operation of a different noun has one of
+    /// these verbs, thus the resolver accepts the verb alone.
     private static let agentIDOps = compactOps(
-        ofVerbs: [ShowAgent.verb, EditAgent.verb] + agentOnlyVerbs, nouns: AgentsAliases.agent.allNouns
-    ).union(compactOps(ofVerbs: agentOnlyVerbs, nouns: [""]))
-
-    /// The verbs of ``agentIDOps`` that no operation of a different noun has.
-    private static let agentOnlyVerbs = [
-        AddAgent.verb, TrashAgent.verb, RestoreAgent.verb, EnableAgent.verb, DisableAgent.verb, TagAgent.verb,
-        UntagAgent.verb
-    ]
-
-    /// The ops of `schedule agent`, as ``compactOps(ofVerbs:nouns:in:)`` gives
-    /// them, with the verb alone.
-    private static let scheduleAgentOps = compactOps(
-        ofVerbs: [ScheduleAgent.verb], nouns: AgentsAliases.agent.allNouns + [""])
+        ofVerbs: [
+            ShowAgent.verb, AddAgent.verb, EditAgent.verb, TrashAgent.verb, RestoreAgent.verb, EnableAgent.verb,
+            DisableAgent.verb, TagAgent.verb, UntagAgent.verb
+        ],
+        nouns: AgentsAliases.agent.allNouns + [""])
 
     /// The ops of ``agentIDOps`` whose `name` is the display name, not the
-    /// id: `add agent` and `edit agent`, and `add` alone. `edit` alone is not
-    /// such an op, because it also names `edit schedule`.
+    /// id: `add agent` and `edit agent`, and `add` and `edit` alone.
     private static let displayNameOps = compactOps(
-        ofVerbs: [AddAgent.verb, EditAgent.verb], nouns: AgentsAliases.agent.allNouns
-    ).union(compactOps(ofVerbs: [AddAgent.verb], nouns: [""]))
+        ofVerbs: [AddAgent.verb, EditAgent.verb], nouns: AgentsAliases.agent.allNouns + [""])
 
     /// Gives each op of some verbs and nouns with no separator, in the two
     /// word orders that the resolver accepts.
@@ -365,8 +347,7 @@ public struct AgentsTool: Tool {
     /// The `id` is one of the keys only for ``agentIDOps``. The `id` of
     /// `check agent`, `cancel agent` and `send agent` is the id of a run, thus
     /// it can differ from the name of the agent. `name` is not one of the keys
-    /// for ``displayNameOps``. `schedule agent` also has
-    /// ``AgentsAliases/workerName``.
+    /// for ``displayNameOps``.
     ///
     /// - Parameter op: The op of the payload.
     /// - Returns: The keys, or `nil` when the op takes no agent.
@@ -377,9 +358,6 @@ public struct AgentsTool: Tool {
         }
         guard !agentIDOps.contains(compactOp) else {
             return [AgentsAliases.idParameter] + AgentsAliases.agentNames
-        }
-        guard !scheduleAgentOps.contains(compactOp) else {
-            return AgentsAliases.agentNames + [AgentsAliases.workerName]
         }
         let nouns = AgentsAliases.agent.allNouns
         guard nouns.contains(where: { compactOp.hasSuffix($0) || compactOp.hasPrefix($0) }),
@@ -517,9 +495,8 @@ public struct AgentsTool: Tool {
     /// none. The hook never gives `nil`, because a `nil` lets the resolver
     /// infer an op from the keys of the payload alone. That inference can
     /// choose an op that writes: `{"name": "reviewer"}` fits
-    /// `trash agent`, and a payload with an agent, a prompt and a schedule
-    /// fits only `schedule agent`. A call with no op must not trash an agent
-    /// or add a scheduled task, thus the tool infers only `start agent`.
+    /// `trash agent`. A call with no op must not trash an agent, thus the
+    /// tool infers only `start agent`.
     ///
     /// - Parameter arguments: The payload of the model, with no `op`.
     /// - Returns: The op that the resolver matches.

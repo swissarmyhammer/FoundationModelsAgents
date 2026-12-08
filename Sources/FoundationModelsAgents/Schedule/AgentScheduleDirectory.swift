@@ -38,25 +38,6 @@ final class AgentScheduleDirectory: Sendable {
             references.removeAll { $0 === reference }
         }
     }
-
-    /// Gives each task of each runner, oldest first.
-    ///
-    /// - Returns: The tasks.
-    func tasks() async -> [AgentScheduledTask] {
-        var tasks: [AgentScheduledTask] = []
-        for runner in runners {
-            tasks += await runner.scheduler.allTasks()
-        }
-        return tasks.sorted { $0.id < $1.id }
-    }
-
-    /// Gives each task of one session, oldest first.
-    ///
-    /// - Parameter session: The session.
-    /// - Returns: The tasks.
-    func tasks(ofSession session: ULID) async -> [AgentScheduledTask] {
-        await tasks().filter { $0.owner == session }
-    }
 }
 
 extension ULID {

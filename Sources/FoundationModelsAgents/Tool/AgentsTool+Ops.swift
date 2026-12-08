@@ -6,8 +6,7 @@ import Operations
 //
 // The resolver reads a verb and a noun by themselves. It does not read the
 // other fields of the call to choose an operation, and it does not read an op
-// of two words with no separator. A verb alias of the resolver applies to each
-// noun of the tool, thus `remove` cannot give `cancel` for a schedule only.
+// of two words with no separator.
 
 extension AgentsTool {
     /// A noun of the tool that has an operation that lists its items and an
@@ -52,39 +51,63 @@ extension AgentsTool {
     private static let shownNouns = [
         ShownNoun(
             AgentsAliases.agent, listOp: ListAgents.opString, showOp: ShowAgent.opString,
-            idNames: AgentsAliases.agentNames),
-        ShownNoun(
-            AgentsAliases.schedule, listOp: ListSchedules.opString, showOp: ShowSchedule.opString,
-            idNames: AgentsAliases.scheduleNames)
+            idNames: AgentsAliases.agentNames)
     ]
 
-    /// The verb `remove` of the table of the noun `schedule`, which has no
-    /// Trash yet: `remove schedule` is `cancel schedule`.
-    private static let removeVerb = "remove"
+    /// The verb of the old operation `schedule agent`.
+    private static let scheduleVerb = "schedule"
 
-    /// The operation of each verb that writes an item of the catalog, for a
-    /// schedule: the op, by the op that a model writes, as
-    /// ``compactOps(ofVerbs:nouns:in:)`` gives it.
-    ///
-    /// `add schedule` is `schedule agent`, `remove schedule` is
-    /// `cancel schedule`, `enable schedule` is `resume schedule`, and
-    /// `disable schedule` is `pause schedule`. `edit schedule` is an operation
-    /// of its own. Thus no op with the noun `schedule` writes an agent.
-    private static let scheduleWriteOps: [String: String] = {
-        let operations = [
-            (AddAgent.verb, ScheduleAgent.opString),
-            (EditAgent.verb, EditSchedule.opString),
-            (Self.removeVerb, CancelSchedule.opString),
-            (EnableAgent.verb, ResumeSchedule.opString),
-            (DisableAgent.verb, PauseSchedule.opString)
-        ]
-        let pairs = operations.flatMap { verb, operation in
-            compactOps(ofVerbs: [verb], nouns: AgentsAliases.schedule.allNouns, in: AgentsAliases.schedule).map { op in
-                (op, operation)
-            }
+    /// The ops of the old `schedule agent`, as
+    /// ``compactOps(ofVerbs:nouns:in:)`` gives them, with the verb alone: the
+    /// work of `add schedule` of the `schedules` tool.
+    private static let scheduleAgentOps = compactOps(
+        ofVerbs: [scheduleVerb], nouns: AgentsAliases.agent.allNouns + [""])
+
+    /// The op of the `schedules` tool for each op on a schedule that a model
+    /// writes, as ``compactOps(ofVerbs:nouns:in:)`` gives it: each operation
+    /// of that tool on the noun `schedule`, with the verb aliases and the
+    /// noun names of ``SchedulesAliases/schedule``. For example
+    /// `cancelschedule` gives `trash schedule`, and `pauseschedule` gives
+    /// `disable schedule`.
+    private static let schedulesToolOps: [String: String] = {
+        let table = SchedulesAliases.schedule
+        let pairs = SchedulesTool.operations.filter { table.allNouns.contains($0.noun) }.flatMap { operation in
+            compactOps(ofVerbs: [operation.verb], nouns: table.allNouns, in: table).map { ($0, operation.opString) }
         }
-        return Dictionary(uniqueKeysWithValues: pairs)
+        return Dictionary(pairs) { first, _ in first }
     }()
+
+    /// Gives the corrective of an op on a schedule: the schedules are in the
+    /// `schedules` tool, and this tool has no schedule operation.
+    ///
+    /// The op names the noun `schedule` in each number, with each separator
+    /// or none and in each word order, or it is the old `schedule agent`.
+    /// The corrective names the operation of the `schedules` tool that does
+    /// the work of the call (``schedulesToolOps``): `schedule agent` gives
+    /// `add schedule`. An op on a schedule that the `schedules` tool does not
+    /// have gives the corrective with no operation.
+    ///
+    /// - Parameter arguments: The payload of the model.
+    /// - Returns: The corrective, or `nil` when the op does not name a
+    ///   schedule.
+    static func scheduleCorrective(in arguments: GeneratedContent) -> String? {
+        guard case .structure(let properties, _) = arguments.kind,
+            let op = explicitOp(of: properties).map(compactOp)
+        else {
+            return nil
+        }
+        if scheduleAgentOps.contains(op) {
+            return AgentsToolText.useTheSchedulesTool(op: SchedulesAdd.opString)
+        }
+        if let scheduleOp = schedulesToolOps[op] {
+            return AgentsToolText.useTheSchedulesTool(op: scheduleOp)
+        }
+        let nouns = SchedulesAliases.schedule.allNouns
+        guard nouns.contains(where: { op.hasPrefix($0) || op.hasSuffix($0) }) else {
+            return nil
+        }
+        return AgentsToolText.useTheSchedulesTool(op: nil)
+    }
 
     /// The ops of the verb `show` with the noun `diagnostics`, in the two
     /// numbers. A diagnostic has no `id`, thus each op gives
@@ -95,14 +118,10 @@ extension AgentsTool {
     /// Gives the payload with the op of the operation that the tool runs, for
     /// the ops that need more than the resolver reads.
     ///
-    /// The verbs `add`, `edit`, `remove`, `enable` and `disable` with the noun
-    /// `schedule` give the operations of ``scheduleWriteOps``, never an
-    /// operation on an agent.
-    ///
     /// The rule of `show` is the same for each noun (D251):
     ///
     /// - The plural with no `id` gives the list: `show agents` is
-    ///   `list agents`, and `show schedules` is `list schedules`.
+    ///   `list agents`.
     /// - The plural with an `id` gives the item: `show agents` is then
     ///   `show agent`.
     /// - The singular gives the item. With no `id`, the shared tool of Extras
@@ -126,9 +145,6 @@ extension AgentsTool {
         }
         if showDiagnosticsOps.contains(op) {
             return payload(of: properties, orderedKeys: orderedKeys, withOp: ListDiagnostics.opString)
-        }
-        if let scheduleOp = scheduleWriteOps[op] {
-            return payload(of: properties, orderedKeys: orderedKeys, withOp: scheduleOp)
         }
         guard let noun = shownNouns.first(where: { $0.singularOps.contains(op) || $0.pluralOps.contains(op) }) else {
             return arguments

@@ -315,22 +315,6 @@ struct AgentSchedulerTests {
         #expect(resumed.nextFiring == Self.start.addingTimeInterval(240))
     }
 
-    @Test("run now fires a task at once and keeps its schedule")
-    func runNow() async throws {
-        let setup = try await Self.makeSetup()
-        defer { setup.delete() }
-        let task = await setup.runner.schedule(Self.everyMinute(setup))
-
-        let firing = await setup.runner.scheduler.runNow(id: task.id)
-
-        guard case .started = firing else {
-            Issue.record("run now did not start a run: \(firing)")
-            return
-        }
-        await Self.eventually { !setup.mailbox.all.isEmpty }
-        #expect(await setup.runner.scheduledTask(id: task.id)?.nextFiring == Self.start.addingTimeInterval(60))
-    }
-
     @Test("closing the owner session ends and removes its tasks")
     func sessionCloseEndsTheTasks() async throws {
         let setup = try await Self.makeSetup()

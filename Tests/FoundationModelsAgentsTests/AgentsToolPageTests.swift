@@ -6,10 +6,9 @@ import ULID
 
 @testable import FoundationModelsAgents
 
-/// Pins the pages of `list agents` and `list schedules` of the `agents`
-/// tool: pages of 10 with a cursor, the page size a parameter, and the same
-/// cursor as the lists of the `agents` endpoint (`ListPaging` of
-/// FoundationModelsExtras).
+/// Pins the pages of `list agents` of the `agents` tool: pages of 10 with a
+/// cursor, the page size a parameter, and the same cursor as the list of the
+/// `agents` endpoint (`ListPaging` of FoundationModelsExtras).
 @Suite("Agents tool pages")
 struct AgentsToolPageTests {
     /// The start of the line of the cursor of the next page.
@@ -17,9 +16,6 @@ struct AgentsToolPageTests {
 
     /// The count of the items of a list of these tests: one more than a page.
     private static let itemCount = ListPaging.defaultSize + 1
-
-    /// The agent of each schedule, which the fixture library has.
-    private static let scheduledAgent = "code-reviewer"
 
     /// The ids of the agents of ``agentsSetup()``, in the order of the list.
     private static let agentIDs = (1...itemCount).map(AgentFolderFixture.numberedID)
@@ -37,22 +33,6 @@ struct AgentsToolPageTests {
         return (harness, layer)
     }
 
-    /// Makes the tool, with ``itemCount`` scheduled agents of one owner.
-    ///
-    /// - Parameter owner: The session that owns the schedules, or `nil` for
-    ///   the host. The default is the host.
-    /// - Returns: The tool harness and the ids of the schedules, oldest
-    ///   first. The test deletes the harness.
-    /// - Throws: The error of the harness.
-    private static func schedulesSetup(owner: ULID? = nil) async throws -> (AgentsToolHarness, [String]) {
-        let harness = try await AgentsToolHarness.make()
-        for _ in 1...itemCount {
-            _ = await harness.runner.schedule(
-                AgentScheduleRequest(agent: scheduledAgent, prompt: "Review.", spec: .interval(seconds: 600), owner: owner))
-        }
-        return (harness, await harness.runner.scheduledTasks(owner: owner).map(\.id.description))
-    }
-
     /// Calls an operation with a page size and a cursor.
     ///
     /// - Parameters:
@@ -60,15 +40,13 @@ struct AgentsToolPageTests {
     ///   - op: The op.
     ///   - limit: The page size, or `nil` for none.
     ///   - cursor: The cursor, or `nil` for none.
-    ///   - sessionId: The session of the list, or `nil` for none.
     /// - Returns: The answer.
     private static func call(
-        _ harness: AgentsToolHarness, _ op: String, limit: Int? = nil, cursor: String? = nil, sessionId: String? = nil
+        _ harness: AgentsToolHarness, _ op: String, limit: Int? = nil, cursor: String? = nil
     ) async throws -> String {
         var fields: [(String, any ConvertibleToGeneratedContent)] = [("op", op)]
         if let limit { fields.append(("limit", limit)) }
         if let cursor { fields.append(("cursor", cursor)) }
-        if let sessionId { fields.append(("sessionId", sessionId)) }
         return try await harness.tool.call(
             arguments: GeneratedContent(properties: fields, uniquingKeysWith: { _, last in last }))
     }
@@ -170,23 +148,11 @@ struct AgentsToolPageTests {
         #expect(Self.ids(Self.agentIDs, in: next) == [Self.agentIDs[room]])
     }
 
-    // MARK: - list schedules
-
-    @Test("list schedules gives pages of 10 scheduled agents with a cursor, each one time")
-    func listSchedulesGivesPagesOfTen() async throws {
-        let (harness, ids) = try await Self.schedulesSetup()
-        defer { try? harness.delete() }
-
-        let pages = try await Self.pages(of: harness, "list schedules", ids: ids)
-
-        #expect(pages == [Array(ids.prefix(ListPaging.defaultSize)), [ids[ListPaging.defaultSize]]])
-    }
-
     // MARK: - The page errors
 
     @Test(
         "a limit below one and a cursor that is not a cursor give the page error",
-        arguments: ["list agents", "list schedules"],
+        arguments: ["list agents"],
         [(0, nil, "INVALID_PAGE_SIZE"), (nil, "not-a-cursor", "INVALID_CURSOR")] as [(Int?, String?, String)])
     func badPageArgumentsGiveThePageError(op: String, problem: (Int?, String?, String)) async throws {
         let (limit, cursor, code) = problem

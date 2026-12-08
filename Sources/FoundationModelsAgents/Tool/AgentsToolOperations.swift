@@ -158,8 +158,9 @@ extension ListDiagnostics {
     mount: ToolMount(mode: .background))
 struct StartAgent {
     /// The name of the agent to start. The other names are those of the
-    /// agent field of `schedule agent` and of other agent tools, thus a model
-    /// that mixes them still starts the agent (``AgentsAliases/agentNames``).
+    /// `agent` field of the `schedules` tool and of other agent tools, thus a
+    /// model that mixes them still starts the agent
+    /// (``AgentsAliases/agentNames``).
     ///
     /// The fused schema has one `name` field, and this operation declares it
     /// first. Thus the guide also tells the use in `add agent` and

@@ -1,11 +1,12 @@
 import FoundationModelsExtras
 import FoundationModelsSkills
 
-/// The end of a page of a list or of the search of the `agents` tool: the
-/// cursor of the next page, and how to get that page.
+/// The end of a page of a list or of a search of the `agents` tool and of the
+/// `schedules` tool: the cursor of the next page, and how to get that page.
 ///
-/// `list agents`, `list schedules`, `list diagnostics` and `search agents`
-/// end a page in this one form, thus the model reads one form.
+/// `list agents`, `list diagnostics` and `search agents`, and the lists and
+/// the search of the `schedules` tool, end a page in this one form, thus the
+/// model reads one form.
 struct AgentsToolPage {
     /// The op of the operation, for example `list agents`.
     let op: String

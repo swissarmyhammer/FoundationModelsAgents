@@ -13,8 +13,7 @@ enum AgentsToolGuides {
     /// The guide of `id`.
     static let id =
         "For check agent, cancel agent and send agent: the id of the run. check agent with no id "
-        + "gives each run that you started. For an operation on a schedule: the id of the scheduled "
-        + "agent. Else: the id of the agent, the name of its folder."
+        + "gives each run that you started. Else: the id of the agent, the name of its folder."
 
     /// The guide of `layer`: the write operations and the operations of the
     /// Trash.
@@ -46,26 +45,6 @@ enum AgentsToolGuides {
     static let message =
         "The full text of the message. The receiver sees only this text."
 
-    /// The guide of `schedule`.
-    static let schedule =
-        "When to run: a 5-field cron expression (0 9 * * 1-5), one ISO date and time "
-        + "(2026-11-10T09:00), an interval (every 10 minutes), or plain English (weekdays at 9 AM). "
-        + "The shortest schedule is 1 minute."
-
-    /// The guide of `agent`.
-    static let agent =
-        "Optional. The name of the agent to run. schedule agent with no agent runs the default agent."
-
-    /// The guide of `until`.
-    static let until =
-        "Optional. An ISO date and time after which the task stops. schedule agent with no until has "
-        + "no end."
-
-    /// The guide of `timeZone`.
-    static let timeZone =
-        "Optional. An IANA time zone, for example America/New_York. The default of schedule agent is "
-        + "the local time zone."
-
     /// The guide of `tags`: the tags of `tag agent` and `untag agent`. The
     /// text is the same in the two operations, because the fused schema has
     /// one `tags` field.
@@ -73,20 +52,19 @@ enum AgentsToolGuides {
         "The tags to add (tag agent) or to remove (untag agent). Two tags are the same tag when they differ only "
         + "in case, spaces, hyphens or underscores."
 
-    /// The guide of `enabled`: true for `add agent`, `edit agent` and
-    /// `edit schedule`.
+    /// The guide of `enabled`: true for `add agent` and `edit agent`.
     static let enabled =
         "Optional. For add agent, false makes a disabled agent, and the default is true; do not give it with "
-        + "content. For edit agent, false disables the agent, and true enables it; do not give it with content. "
-        + "For edit schedule, false pauses the scheduled agent, and true resumes it."
+        + "content. For edit agent, false disables the agent, and true enables it; do not give it with content."
 
     /// The guide of `content`: true for `add agent` and `edit agent`.
     static let content =
         "Optional. The full text of the file, in place of name, description, model, color, background, enabled "
         + "and body. For AGENT.md, the whole file with its frontmatter."
 
-    /// The guide of `limit`: true for `search agents`, `list agents`,
-    /// `list schedules` and `list diagnostics`.
+    /// The guide of `limit`: true for `search agents`, `list agents` and
+    /// `list diagnostics`, and for the lists and the search of the
+    /// `schedules` tool.
     static let limit = ListPaging.limitText
 
     /// The sentence of the guide of `query` that names the key of the agents
@@ -97,17 +75,14 @@ enum AgentsToolGuides {
     /// metadata registry, then ``startableQuery``.
     static let query = SearchQuery.syntaxSummary + " " + startableQuery
 
-    /// The guide of `cursor`: true for `search agents`, `list agents`,
-    /// `list schedules` and `list diagnostics`.
+    /// The guide of `cursor`: true for `search agents`, `list agents` and
+    /// `list diagnostics`, and for the lists and the search of the
+    /// `schedules` tool.
     static let cursor =
         ListPaging.cursorText + " Give the other parameters of the call before again, for example the same query."
 
-    /// The guide of `filter`: true for `list agents` and `list schedules`.
+    /// The guide of `filter`: true for `list agents`, and for
+    /// `list schedules` of the `schedules` tool.
     /// The metadata registry gives the query syntax.
     static let filter = SearchQuery.syntaxSummary + " The list has only the items that pass each term."
-
-    /// The guide of `sessionId`.
-    static let sessionId =
-        "Optional. The id of the session that owns the scheduled agents. Leave it out for your "
-        + "session. Only list schedules takes the id of a different session."
 }

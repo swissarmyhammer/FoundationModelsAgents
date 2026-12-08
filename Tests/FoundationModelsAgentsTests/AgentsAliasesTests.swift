@@ -5,8 +5,9 @@ import GraphQL
 import Operations
 import Testing
 
-/// Pins the alias tables of the nouns `agent` and `schedule`: each alias
-/// resolves in the `agents` tool and in the `agents` endpoint (D250, D251).
+/// Pins the alias table of the noun `agent`: each alias resolves in the
+/// `agents` tool and in the `agents` endpoint (D250, D251). The noun
+/// `schedule` is in the `schedules` tool (`SchedulesToolAliasTests`).
 ///
 /// Each expected name is a literal of this suite, not a read of
 /// `AgentsAliases`. Thus a name that a table loses fails a case here.
@@ -50,12 +51,6 @@ struct AgentsAliasesTests {
     /// The aliases of the id of an agent that name only an agent, never a run.
     private static let agentOnlyAliases = agentIDAliases.filter { !runIDAliases.contains($0) }
 
-    /// The aliases of the id of a schedule.
-    private static let scheduleIDAliases = [
-        "scheduleID", "scheduleId", "taskID", "taskId", "schedule", "task", "jobID", "jobId", "name", "scheduleName",
-        "schedule_id"
-    ]
-
     /// The forms of `show agents`: the aliases of the verb, the separators,
     /// no separator, and the reverse order.
     private static let showAgentsForms = [
@@ -96,17 +91,13 @@ struct AgentsAliasesTests {
         }
     }
 
-    /// The operations on one agent or one schedule that declare a list of
-    /// ``AgentsAliases`` on their `id`.
+    /// The operations on one agent that declare a list of ``AgentsAliases``
+    /// on their `id`.
     static let declaredIDAliases: [DeclaredAliases] =
         [
             AnyOperation(ShowAgent.self), AnyOperation(TrashAgent.self), AnyOperation(RestoreAgent.self),
             AnyOperation(EnableAgent.self), AnyOperation(DisableAgent.self)
         ].map { DeclaredAliases($0, parameter: "id", table: AgentsAliases.idNamesWithNoDisplayName) }
-        + [
-            AnyOperation(ShowSchedule.self), AnyOperation(CancelSchedule.self), AnyOperation(PauseSchedule.self),
-            AnyOperation(ResumeSchedule.self), AnyOperation(StartSchedule.self)
-        ].map { DeclaredAliases($0, parameter: "id", table: AgentsAliases.loneScheduleIDNames) }
 
     // MARK: - The tool: agents
 
@@ -242,44 +233,17 @@ struct AgentsAliasesTests {
         #expect(enabled.hasPrefix("Enabled the agent `\(Self.id)`"), "\(enabled)")
     }
 
-    @Test("start agent and schedule agent take each name of the id")
-    func startAndScheduleTakeEachIDName() async throws {
+    @Test("start agent takes each name of the id")
+    func startTakesEachIDName() async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
         let corrective = AgentsToolText.unknownAgent(Self.unknownName, available: [])
 
         for key in ["name"] + Self.agentIDAliases {
             let started = try await fixture.harness.call("start agent", [key: Self.unknownName, "prompt": Self.prompt])
-            let scheduled = try await fixture.harness.call(
-                "schedule agent", [key: Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
 
             #expect(started == corrective, "start agent with \(key)")
-            #expect(scheduled == corrective, "schedule agent with \(key)")
         }
-    }
-
-    /// `add schedule` is `schedule agent`, thus `name` is the agent there, and
-    /// not a name to show as in `add agent`.
-    @Test("add schedule takes each name of an agent for its agent", arguments: ["name"] + agentIDAliases)
-    func addScheduleTakesEachAgentName(_ key: String) async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-
-        let answer = try await fixture.harness.call(
-            "add schedule", [key: Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
-
-        #expect(answer == AgentsToolText.unknownAgent(Self.unknownName, available: []))
-    }
-
-    @Test("schedule agent takes worker for its agent")
-    func scheduleAgentTakesWorker() async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-
-        let answer = try await fixture.harness.call(
-            "schedule agent", ["worker": Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
-
-        #expect(answer == AgentsToolText.unknownAgent(Self.unknownName, available: []))
     }
 
     @Test("a write operation takes source and target for layer, and text for content", arguments: layerAliases)
@@ -298,18 +262,12 @@ struct AgentsAliasesTests {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
         let agents = try await fixture.harness.call("list agents")
-        let schedules = try await fixture.harness.call("list schedules")
 
         for verb in ["list", "all"] {
             #expect(try await fixture.harness.call("\(verb) agent") == agents, "\(verb) agent")
             #expect(try await fixture.harness.call("\(verb) agents") == agents, "\(verb) agents")
         }
-        for verb in ["list", "all"] {
-            #expect(try await fixture.harness.call("\(verb) schedule") == schedules, "\(verb) schedule")
-            #expect(try await fixture.harness.call("\(verb) schedules") == schedules, "\(verb) schedules")
-        }
         #expect(agents.contains(Self.id))
-        #expect(schedules == AgentsToolScheduleText.noSchedules)
     }
 
     @Test("show agent takes each name of the id", arguments: ["id", "name"] + agentIDAliases)
@@ -360,10 +318,7 @@ struct AgentsAliasesTests {
 
     @Test(
         "show with the singular and no id gives the first page of the list of the noun",
-        arguments: [
-            ("show agent", "list agents"), ("showAgent", "list agents"), ("get agent", "list agents"),
-            ("show schedule", "list schedules"), ("showSchedule", "list schedules"), ("get schedule", "list schedules"),
-        ])
+        arguments: [("show agent", "list agents"), ("showAgent", "list agents"), ("get agent", "list agents")])
     func showWithTheSingularAndNoIDGivesTheFirstPage(op: String, list: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
@@ -376,7 +331,7 @@ struct AgentsAliasesTests {
 
     @Test(
         "show with the singular and a blank id gives the corrective of the missing id",
-        arguments: ["show agent", "showAgent", "get agent", "show schedule", "showSchedule", "get schedule"])
+        arguments: ["show agent", "showAgent", "get agent"])
     func showWithTheSingularAndABlankIDNeedsAnID(op: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
@@ -386,14 +341,14 @@ struct AgentsAliasesTests {
         #expect(answer == OperationError.missingRequired(["id"]).description)
     }
 
-    @Test("show alone names two operations, thus it runs none", arguments: ["show", "get"])
-    func showAloneIsUnknown(op: String) async throws {
+    @Test("show alone is show agent, thus a call that names two agents is refused", arguments: ["show", "get"])
+    func showAloneIsShowAgent(op: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call(op, ["id": Self.id, "name": Self.otherName])
 
-        #expect(answer.hasPrefix("Unknown operation."), "\(answer)")
+        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id"))
     }
 
     @Test(
@@ -420,8 +375,6 @@ struct AgentsAliasesTests {
         let edited = try await harness.call("edit agents", ["id": Self.id, "content": Self.agentText])
         let removed = try await harness.call("remove agents", ["name": Self.id])
         let started = try await harness.call("start agents", ["name": Self.unknownName, "prompt": Self.prompt])
-        let scheduled = try await harness.call(
-            "schedule agents", ["name": Self.unknownName, "schedule": "every 10 minutes", "prompt": Self.prompt])
         let checked = try await harness.call("check agents", ["id": Self.unknownName])
         let cancelled = try await harness.call("cancel agents", ["id": Self.unknownName])
         let sent = try await harness.call("send agents", ["id": Self.unknownName, "message": Self.prompt])
@@ -429,7 +382,7 @@ struct AgentsAliasesTests {
         #expect(added.hasPrefix("Added"), "\(added)")
         #expect(edited.hasPrefix("Edited"), "\(edited)")
         #expect(removed.hasPrefix("Moved"), "\(removed)")
-        #expect([started, scheduled] == [unknownAgent, unknownAgent])
+        #expect(started == unknownAgent)
         #expect([checked, cancelled, sent] == [unknownRun, unknownRun, unknownRun])
     }
 
@@ -449,21 +402,6 @@ struct AgentsAliasesTests {
 
         #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id"))
         #expect(try TemporaryLayer.snapshot(of: [fixture.user, fixture.project]) == before)
-    }
-
-    @Test(
-        "schedule agent with a worker and a different agent is refused",
-        arguments: ["schedule agent", "schedule agents", "scheduleAgent", "schedule"], ["name", "agent"])
-    func scheduleAgentWithTwoAgentsIsRefused(op: String, key: String) async throws {
-        let fixture = try await ToolFixture.make(holding: [Self.id])
-        defer { fixture.delete() }
-
-        let answer = try await fixture.harness.call(
-            op,
-            [key: Self.id, "worker": Self.otherName, "schedule": "every 10 minutes", "prompt": Self.prompt])
-
-        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, Self.otherName))
-        #expect(try await fixture.harness.call("list schedules") == AgentsToolScheduleText.noSchedules)
     }
 
     @Test("list agents takes no agent, thus two agent names do not stop it", arguments: ["list agents", "list agent"])
@@ -573,63 +511,14 @@ struct AgentsAliasesTests {
         #expect(answer == IgnoredKeys.text(AgentsToolText.noRuns, ignoring: ["name"], has: ["id"]))
     }
 
-    // MARK: - The tool: schedules
-
-    @Test("each operation on one schedule takes each name of the id, and the plural of the noun")
-    func scheduleOperationsTakeEachIDName() async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-        let corrective = AgentsToolScheduleText.unknownSchedule(Self.unknownName)
-
-        for verb in ["show", "get", "read", "fetch", "pause", "resume", "start", "run", "cancel", "stop"] {
-            for key in ["id"] + Self.scheduleIDAliases {
-                let answer = try await fixture.harness.call("\(verb) schedule", [key: Self.unknownName])
-                #expect(answer == corrective, "\(verb) schedule with \(key)")
-            }
-            let plural = try await fixture.harness.call("\(verb) schedules", ["id": Self.unknownName])
-            #expect(plural == corrective, "\(verb) schedules")
-        }
-    }
-
-    @Test("a name does not hide the taskID of a schedule")
-    func taskIDComesBeforeName() async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-
-        let answer = try await fixture.harness.call(
-            "get schedule", ["name": Self.otherName, "taskID": Self.unknownName])
-
-        #expect(answer == AgentsToolScheduleText.unknownSchedule(Self.unknownName))
-    }
-
-    @Test("edit schedule takes each name of the id that is not the name of one of its fields")
-    func editScheduleTakesEachIDName() async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-        let corrective = AgentsToolScheduleText.unknownSchedule(Self.unknownName)
-
-        for key in ["id"] + Self.scheduleIDAliases where !["schedule", "task"].contains(key) {
-            let answer = try await fixture.harness.call(
-                "edit schedule", [key: Self.unknownName, "schedule": "every 10 minutes", "task": Self.prompt])
-            #expect(answer == corrective, "edit schedule with \(key)")
-        }
-    }
-
-    @Test("schedule agent and edit schedule have the same names for the prompt")
-    func thePromptHasOneSetOfNames() throws {
-        let prompt = try #require(ScheduleAgent.parameterMetadata.first { $0.name == "prompt" })
-
-        #expect(prompt.aliases == AgentsAliases.schedule.parameters["prompt"])
-    }
-
-    @Test("edit alone names two operations, thus it runs none", arguments: ["edit", "update"])
-    func editAloneIsUnknown(op: String) async throws {
+    @Test("edit alone is edit agent", arguments: ["edit", "update"])
+    func editAloneIsEditAgent(op: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call(op, ["id": Self.id, "content": Self.agentText])
 
-        #expect(answer.hasPrefix("Unknown operation."), "\(answer)")
+        #expect(answer.hasPrefix("Edited"), "\(answer)")
     }
 
     // MARK: - The endpoint: root fields

@@ -11,8 +11,7 @@ import FoundationModelsExtras
 /// schedule file. No name of the Extras table changes.
 enum SchedulesAliases {
     /// The verb aliases that the catalog table of Extras does not have:
-    /// `resume` for `enable`, `pause` for `disable`, `cancel` for `trash`, the
-    /// verb of the old `cancel schedule`, and the names of `show` and `start`
+    /// `resume` for `enable`, `pause` for `disable`, `cancel` for `trash`, and the names of `show` and `start`
     /// that the `agents` tool has too (``AgentsAliases/showAndStartVerbs``):
     /// `run` for `start`, and `read` and `fetch` for `show`.
     private static let scheduleVerbs: [String: [String]] = AgentsAliases.showAndStartVerbs.merging([
@@ -22,8 +21,6 @@ enum SchedulesAliases {
     ]) { $1 }
 
     /// The aliases of the fields of a schedule file, by the key of the file.
-    /// The `agents` endpoint reads the same names for the inputs of its
-    /// schedules (``AgentsAliases/schedule``).
     static let fieldNames: [String: [String]] = [
         "schedule": [
             "cron", "when", "at", "every", "interval", "frequency", "recurrence", "spec", "expression", "time",
@@ -45,12 +42,30 @@ enum SchedulesAliases {
     /// breaks (D86).
     static let taskIDNames = ["taskID", "taskId", "jobID", "jobId"]
 
+    /// The other names of the `id` of `show schedule` and of
+    /// `schedule(id:)`, whose only field is the `id`: `schedule` and `task`.
+    static let loneScheduleIDNames = ["schedule", "task"]
+
+    /// The aliases of the prompt of a schedule.
+    static let promptNames = ["task", "message", "instructions", "instruction", "text", "query", "job"]
+
+    /// The one name of the agent that only a schedule takes.
+    private static let workerName = "worker"
+
+    /// The aliases of the `agent` of a schedule: the aliases of the `id` of
+    /// an agent (``AgentsAliases/agentIDAliases``) but `agent` itself, and
+    /// `worker`.
+    static let agentNames = AgentsAliases.agentIDAliases.filter { $0 != agentParameter } + [workerName]
+
+    /// The parameter of a schedule that holds the id of its agent.
+    private static let agentParameter = "agent"
+
     /// The root query of the cursor of the change feed of an endpoint.
     private static let cursorField = "cursor"
 
     /// The root fields of the `schedules` endpoint that the catalog table of
     /// Extras does not have: `scheduleCursor` for `cursor`, the name of the
-    /// cursor of the schedules in the `agents` endpoint, and `startSchedule`,
+    /// cursor of the schedules in the old `agents` endpoint, and `startSchedule`,
     /// with `runSchedule`, the alias of the verb `run`. A root field with no
     /// alias of its own is in the table too, so that the aliases of the
     /// parameters reach its `input`.
@@ -68,12 +83,12 @@ enum SchedulesAliases {
         .adding(
             verbs: scheduleVerbs,
             parameters: fieldNames.merging([
-                "prompt": AgentsAliases.promptNames, "agent": AgentsAliases.scheduleAgentNames,
+                "prompt": promptNames, agentParameter: agentNames,
                 NounAliasTable.idParameter: taskIDNames
             ]) { $1 },
-            operationParameters: ["show": [NounAliasTable.idParameter: AgentsAliases.loneScheduleIDNames]],
+            operationParameters: ["show": [NounAliasTable.idParameter: loneScheduleIDNames]],
             rootFields: endpointRootFields,
-            arguments: ["Query.schedule": [NounAliasTable.idParameter: AgentsAliases.loneScheduleIDNames]])
+            arguments: ["Query.schedule": [NounAliasTable.idParameter: loneScheduleIDNames]])
 
     /// The aliases of the `ids` of `empty trash` in ``schedule``: `id`. The
     /// noun of the operation is `trash`, which has no table in the resolver,

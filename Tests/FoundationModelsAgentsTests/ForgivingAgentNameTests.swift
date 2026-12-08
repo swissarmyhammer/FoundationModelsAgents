@@ -3,8 +3,8 @@ import FoundationModels
 @testable import FoundationModelsAgents
 import Testing
 
-/// Pins one key for the agent of `start agent` and `schedule agent`: each op
-/// takes `name` and `agent` for it, and refuses two different values.
+/// Pins one key for the agent of `start agent`: it takes `name` and `agent`
+/// for it, and refuses two different values.
 ///
 /// A call with no `op` whose fields fit `start agent` alone, a `prompt` and
 /// an agent name, starts the agent. A call whose fields fit no op alone
@@ -12,8 +12,8 @@ import Testing
 ///
 /// Seen live in the bench run planner24: the model sent
 /// `{"op": "start agent", "agent": "planner", "prompt": "..."}` and got
-/// "Missing required parameter(s): name.", because `schedule agent` names
-/// its agent `agent` in the same fused schema.
+/// "Missing required parameter(s): name.", because the old `schedule agent`
+/// named its agent `agent` in the same fused schema.
 @Suite("Forgiving agent name")
 struct ForgivingAgentNameTests {
     /// A model-visible agent of the fixture library.
@@ -76,31 +76,6 @@ struct ForgivingAgentNameTests {
         #expect(await harness.runner.runs.isEmpty)
     }
 
-    @Test("schedule agent takes name for its agent")
-    func scheduleAgentTakesName() async throws {
-        let harness = try await Self.harness()
-        defer { try? harness.delete() }
-
-        let answer = try await harness.call(
-            "schedule agent", ["name": Self.agent, "schedule": "every 10 minutes", "prompt": Self.prompt])
-
-        #expect(answer.contains("agent \(Self.agent)."), "\(answer)")
-        #expect(await harness.runner.scheduledTasks(owner: nil).first?.agent == Self.agent)
-    }
-
-    @Test("schedule agent with a different name and agent is refused")
-    func scheduleAgentConflict() async throws {
-        let harness = try await Self.harness()
-        defer { try? harness.delete() }
-
-        let answer = try await harness.call(
-            "schedule agent",
-            ["name": Self.agent, "agent": Self.otherAgent, "schedule": "every 10 minutes", "prompt": Self.prompt])
-
-        #expect(answer == AgentsToolText.conflictingAgentNames(Self.agent, Self.otherAgent))
-        #expect(await harness.runner.scheduledTasks(owner: nil).isEmpty)
-    }
-
     @Test(
         "the description of a pending start agent call reads each form of the agent key",
         arguments: ["agent", "agent_name", "Agent-Name"])
@@ -161,7 +136,6 @@ struct ForgivingAgentNameTests {
 
             #expect(answer.contains("Unknown operation"), "\(payload): \(answer)")
             #expect(await harness.runner.runs.isEmpty)
-            #expect(await harness.runner.scheduledTasks(owner: nil).isEmpty)
         }
     }
 }

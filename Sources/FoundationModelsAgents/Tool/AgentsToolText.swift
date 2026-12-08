@@ -14,13 +14,15 @@ enum AgentsToolText {
     /// corrective when the tool can start no agent.
     static let noAgents = "No agents are available."
 
-    /// The corrective of `show agent` and `show schedule` for a blank `id`:
+    /// The corrective of `show agent` of the `agents` tool and of
+    /// `show schedule` and `start schedule` of the `schedules` tool for a
+    /// blank `id`:
     /// the corrective of the missing `id`. A blank `id` is a given `id`, thus
     /// the shared tool does not give the first page of the list for it.
     static let blankID = OperationError.missingRequired([AgentsAliases.idParameter]).description
 
-    /// Gives the corrective of `show agent` and `show schedule` for an id
-    /// that holds no text: the one rule of a blank `id` of a show.
+    /// Gives the corrective of `show agent`, and of `show schedule` and
+    /// `start schedule` of the `schedules` tool, for an id that holds no text: the one rule of a blank `id` of a show.
     ///
     /// - Parameter id: The id that the model gave.
     /// - Returns: ``blankID`` as a corrective for a blank id, or `nil` for an
@@ -488,6 +490,25 @@ enum AgentsToolText {
         "The call names two agents, \(first) and \(second). Give the agent one time, in the \(field) field."
     }
 
+    /// The first sentence of the corrective of an op on a schedule
+    /// (``useTheSchedulesTool(op:)``).
+    private static let noScheduleOperations =
+        "The agents tool has no schedule operations. Use the tool \(SchedulesTool.toolName)"
+
+    /// Gives the corrective of an op with the noun `schedule`, and of
+    /// `schedule agent`: the `schedules` tool has the schedules now.
+    ///
+    /// - Parameter op: The op of the `schedules` tool that does the work of
+    ///   the call, for example `add schedule`, or `nil` when that tool has no
+    ///   such operation.
+    /// - Returns: The corrective.
+    static func useTheSchedulesTool(op: String?) -> String {
+        guard let op else {
+            return noScheduleOperations + "."
+        }
+        return noScheduleOperations + ", with the op \"\(op)\"."
+    }
+
     /// Gives the corrective of `start agent` with a name that the catalog
     /// does not have, or that a reload removed.
     ///
@@ -499,8 +520,8 @@ enum AgentsToolText {
         "No agent has the name \(name). \(availability(available))"
     }
 
-    /// Gives the corrective of `start agent` and `schedule agent` with the
-    /// name of an agent that is off. The text tells how to turn it on.
+    /// Gives the corrective of `start agent`, and of a firing of a scheduled
+    /// agent, with the name of an agent that is off. The text tells how to turn it on.
     ///
     /// - Parameters:
     ///   - name: The name that the model gave.

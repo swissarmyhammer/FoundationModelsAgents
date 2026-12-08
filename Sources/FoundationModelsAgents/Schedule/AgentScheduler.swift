@@ -94,9 +94,8 @@ actor AgentScheduler {
     /// `true` after ``stop()``.
     private var isStopped = false
 
-    /// The last firing pass: a tick of the timer or a `start schedule`. Each
-    /// pass waits for the one before it, thus two passes never fire the same
-    /// task at the same time.
+    /// The last firing pass: a tick of the timer. Each pass waits for the one
+    /// before it, thus two passes never fire the same task at the same time.
     private var lastPass: Task<Void, Never>?
 
     /// Makes a scheduler.
@@ -140,13 +139,6 @@ actor AgentScheduler {
     /// - Returns: The task, or `nil`.
     func task(id: ULID) -> AgentScheduledTask? {
         tasks[id]
-    }
-
-    /// Gives each task of each owner.
-    ///
-    /// - Returns: The tasks, in no order.
-    func allTasks() -> [AgentScheduledTask] {
-        Array(tasks.values)
     }
 
     /// Gives each task of `owner`, oldest first.
@@ -200,25 +192,6 @@ actor AgentScheduler {
         if task.state == .paused {
             task.state = .active
             task.advance(after: clock.now)
-            tasks[id] = task
-            await persist(owner: task.owner)
-            rearm()
-        }
-        return task
-    }
-
-    /// Changes the given parts of a task that has not ended, as one change.
-    ///
-    /// - Parameters:
-    ///   - id: The id of the task.
-    ///   - edit: The checked changes.
-    /// - Returns: The task, or `nil` when no task has the id. An ended task
-    ///   does not change.
-    func edit(id: ULID, with edit: AgentScheduleEdit) async -> AgentScheduledTask? {
-        guard let current = tasks[id] else { return nil }
-        var task = current
-        task.apply(edit, now: clock.now)
-        if task != current {
             tasks[id] = task
             await persist(owner: task.owner)
             rearm()
@@ -331,7 +304,7 @@ actor AgentScheduler {
             task.state == .active && (task.nextFiring.map { $0 <= now } ?? false)
         }
         for task in due.sorted(by: { $0.id < $1.id }) {
-            _ = await fire(id: task.id, at: now, isManual: false)
+            _ = await fire(id: task.id, at: now)
         }
         rearm()
     }
@@ -341,19 +314,15 @@ actor AgentScheduler {
     /// - Parameters:
     ///   - id: The id of the task.
     ///   - now: The current time.
-    ///   - isManual: `true` for `run schedule`: the firing does not move the
-    ///     schedule, and a paused task fires too.
     /// - Returns: What the firing did.
-    func fire(id: ULID, at now: Date, isManual: Bool) async -> AgentScheduleFiring {
+    func fire(id: ULID, at now: Date) async -> AgentScheduleFiring {
         guard let snapshot = tasks[id], snapshot.state != .ended, !starting.contains(id) else { return .notFound }
-        let missed = isManual ? 0 : missedFirings(of: snapshot, before: now)
+        let missed = missedFirings(of: snapshot, before: now)
         let isLive = await isLive(snapshot)
         // Read the task again: a pause, a resume or a cancel can come during the check.
         guard var task = tasks[id], task.state != .ended else { return .notFound }
-        if !isManual {
-            task.missedCount += missed
-            task.advance(after: now)
-        }
+        task.missedCount += missed
+        task.advance(after: now)
         guard !isLive else {
             task.skippedCount += 1
             tasks[id] = task
@@ -381,18 +350,6 @@ actor AgentScheduler {
         tasks[id] = current
         await persist(owner: current.owner)
         return start
-    }
-
-    /// Fires one task now, for `run schedule`.
-    ///
-    /// - Parameter id: The id of the task.
-    /// - Returns: What the firing did.
-    func runNow(id: ULID) async -> AgentScheduleFiring {
-        await serially { scheduler in
-            let firing = await scheduler.fire(id: id, at: scheduler.clock.now, isManual: true)
-            scheduler.rearm()
-            return firing
-        }
     }
 
     /// Counts the firings of `task` after its due time and up to `now`: the

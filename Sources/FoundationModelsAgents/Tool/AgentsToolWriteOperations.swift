@@ -43,7 +43,7 @@ struct AddAgent {
     var background: Bool?
 
     /// The `enabled` key, or `nil` for no key: the agent is then on. The guide
-    /// text is the same in `edit agent` and `edit schedule`, because the fused
+    /// text is the same in `add agent` and `edit agent`, because the fused
     /// schema has one `enabled` field.
     @Guide(description: AgentsToolGuides.enabled)
     var enabled: Bool?

@@ -14,8 +14,7 @@ import Testing
 struct OperationMarkTests {
     /// The operations that only read, in tool order.
     private static let readOnly = [
-        "list agents", "show agent", "search agents", "list diagnostics", "list schedules",
-        "show schedule"
+        "list agents", "show agent", "search agents", "list diagnostics"
     ]
 
     /// The first sentence of each operation with no mark, in tool order.
@@ -36,13 +35,7 @@ struct OperationMarkTests {
         "tag agent: Add tags to an agent, thus #tag in a search or a filter finds it.",
         "untag agent: Remove tags from an agent: from its AGENT.md and from its entry in the facts file of the user layer.",
         "send agent: Send a message to a run that you started.",
-        "send caller: Send a message to the session that started you, while you go on working.",
-        "schedule agent: Schedule an agent: each firing starts a new run, with no new call from you.",
-        "edit schedule: Replace the given fields of a scheduled agent, for example its schedule or its prompt.",
-        "pause schedule: Pause a scheduled agent: it does not run on its schedule until you resume it.",
-        "resume schedule: Resume a paused scheduled agent: it runs on its schedule again.",
-        "start schedule: Run a scheduled agent now, one time.",
-        "cancel schedule: End a scheduled agent for good: you cannot resume it."
+        "send caller: Send a message to the session that started you, while you go on working."
     ]
 
     @Test("only the operations that change nothing have the read-only mark, and none has a write verb")

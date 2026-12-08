@@ -20,9 +20,7 @@ struct AgentsToolSchemaTests {
     private static let opStrings = [
         "list agents", "show agent", "search agents", "start agent", "check agent", "cancel agent",
         "add agent", "edit agent", "trash agent", "restore agent", "empty trash", "enable agent", "disable agent",
-        "tag agent", "untag agent", "list diagnostics", "send agent", "send caller",
-        "schedule agent", "list schedules", "show schedule", "edit schedule", "pause schedule", "resume schedule",
-        "start schedule", "cancel schedule"
+        "tag agent", "untag agent", "list diagnostics", "send agent", "send caller"
     ]
 
     /// The op strings of a tool with the messaging grant, in tool order.
@@ -112,17 +110,7 @@ struct AgentsToolSchemaTests {
                 "untag agent": ["id", "tags"],
                 "list diagnostics": ["limit?", "cursor?"],
                 "send agent": ["id", "message"],
-                "send caller": ["message"],
-                "schedule agent": ["schedule", "prompt", "agent?", "until?", "count?", "title?", "timeZone?", "sessionId?"],
-                "list schedules": ["sessionId?", "filter?", "limit?", "cursor?"],
-                "show schedule": ["id"],
-                "edit schedule": [
-                    "id", "schedule?", "prompt?", "agent?", "until?", "count?", "title?", "timeZone?", "enabled?"
-                ],
-                "pause schedule": ["id"],
-                "resume schedule": ["id"],
-                "start schedule": ["id"],
-                "cancel schedule": ["id"]
+                "send caller": ["message"]
             ])
     }
 
@@ -136,9 +124,8 @@ struct AgentsToolSchemaTests {
             Set(properties.keys)
                 == [
                     OperationKeys.opFieldName, "filter", "query", "limit", "cursor", "name", "prompt", "workingDirectory", "id",
-                    "message", "schedule", "agent", "until", "count", "title", "timeZone", "sessionId", "enabled",
-                    "description", "model", "color", "background", "body", "content", "path", "layer", "trashID", "ids",
-                    "tags"
+                    "message", "enabled", "description", "model", "color", "background", "body", "content", "path",
+                    "layer", "trashID", "ids", "tags"
                 ])
     }
 
@@ -154,10 +141,7 @@ struct AgentsToolSchemaTests {
 
     @Test(
         "a guide of several lines is in the schema",
-        arguments: [
-            ("workingDirectory", "A relative path starts from your working folder."),
-            ("schedule", "The shortest schedule is 1 minute.")
-        ])
+        arguments: [("workingDirectory", "A relative path starts from your working folder.")])
     func aGuideOfSeveralLinesIsInTheSchema(name: String, sentence: String) async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
@@ -187,7 +171,7 @@ struct AgentsToolSchemaTests {
         #expect((property["description"] as? String)?.hasSuffix(Self.startableQuerySentence) == true, "\(property)")
     }
 
-    @Test("the guide of the one enabled field names add agent, edit agent and edit schedule")
+    @Test("the guide of the one enabled field names add agent and edit agent")
     func theEnabledFieldNamesEachUse() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
@@ -197,21 +181,9 @@ struct AgentsToolSchemaTests {
 
         #expect(guide.contains("For add agent, false makes a disabled agent, and the default is true"))
         #expect(guide.contains("For edit agent, false disables the agent, and true enables it"))
-        #expect(guide.contains("For edit schedule, false pauses"))
     }
 
-    @Test("the guide of the one sessionId field says that only list schedules takes a different session")
-    func theSessionIDFieldNamesEachUse() async throws {
-        let harness = try await AgentsToolHarness.make()
-        defer { try? harness.delete() }
-
-        let property = try Self.property(named: "sessionId", in: harness.tool.parameters)
-        let guide = try #require(property["description"] as? String)
-
-        #expect(guide.contains("Only list schedules takes the id of a different session"))
-    }
-
-    @Test("the guide of the one id field names an agent, a run and a scheduled agent")
+    @Test("the guide of the one id field names an agent and a run")
     func theIDFieldNamesEachUse() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
@@ -221,7 +193,6 @@ struct AgentsToolSchemaTests {
 
         #expect(guide.contains("the id of the agent"))
         #expect(guide.contains("the id of the run"))
-        #expect(guide.contains("the id of the scheduled agent"))
     }
 
     // MARK: - The name field

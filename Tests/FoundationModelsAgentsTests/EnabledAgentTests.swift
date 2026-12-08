@@ -196,7 +196,7 @@ struct EnabledAgentTests {
         #expect(!found.contains(Self.offAgent))
     }
 
-    @Test("start agent and schedule agent refuse a disabled agent, and tell how to enable it")
+    @Test("start agent refuses a disabled agent, and tells how to enable it")
     func disabledAgentCannotStart() async throws {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
@@ -207,11 +207,8 @@ struct EnabledAgentTests {
         let refusal = AgentsToolText.disabledAgent(Self.offAgent, available: [Self.onAgent])
 
         let started = try await harness.call("start agent", ["name": Self.offAgent, "prompt": "check the text"])
-        let scheduled = try await harness.call(
-            "schedule agent", ["agent": Self.offAgent, "prompt": "check the text", "schedule": "every 10 minutes"])
 
         #expect(started == refusal)
-        #expect(scheduled == refusal)
         #expect(refusal.contains("use the op \"enable agent\""))
         await #expect(throws: AgentRunnerError.disabledAgent(name: Self.offAgent)) {
             try await harness.runner.start(Self.offAgent, prompt: "check the text")

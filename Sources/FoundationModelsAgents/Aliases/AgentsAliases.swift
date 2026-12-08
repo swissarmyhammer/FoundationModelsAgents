@@ -1,12 +1,13 @@
 import FoundationModelsExtras
 
-/// The alias tables of the nouns `agent` and `schedule` (D250, EXTRAS-13).
+/// The alias table of the noun `agent` (D250, EXTRAS-13).
 ///
 /// This is the one place of the names. The resolver of the `agents` tool
 /// reads ``toolNouns``, and the `agents` endpoint reads ``endpointNouns``.
-/// Each table starts from the catalog contract
+/// The table starts from the catalog contract
 /// (`NounAliasTable.makeCatalog(singular:plural:)`, D251) and adds only the
-/// names that the contract does not have.
+/// names that the contract does not have. The noun `schedule` has its own
+/// table, ``SchedulesAliases``, for the `schedules` tool and endpoint.
 enum AgentsAliases {
     /// The canonical name of the key of an item.
     static let idParameter = "id"
@@ -27,35 +28,13 @@ enum AgentsAliases {
     /// `Mutation.trashAgent` and `Mutation.restoreAgent` takes them.
     static let idNamesWithNoDisplayName = [nameParameter]
 
-    /// The parameter of `schedule agent` and of `edit schedule` that holds the
-    /// id of the agent, and the field of the same inputs of the endpoint.
+    /// The first alias of the `id` of an agent: `agent`.
     private static let agentParameter = "agent"
 
     /// The names of the id of an agent in other agent tools, for example
     /// `subagentType`. They are aliases of the `id` of ``agent``, and they name
     /// only an agent, never a run (``agentOnlyNames``).
     private static let otherToolIDNames = ["agentType", "subagent", "subagentType"]
-
-    /// The parameter that holds the name to show of a schedule.
-    private static let titleParameter = "title"
-
-    /// The one name of the agent that only a schedule takes.
-    static let workerName = "worker"
-
-    /// The name that is the `id` of a schedule, and the `title` of a new one.
-    private static let scheduleNameParameter = "scheduleName"
-
-    /// The names of the `id` of a schedule where the `id` is the only field,
-    /// for example in `show schedule` and `removeSchedule`. In `edit schedule`
-    /// and `updateSchedule`, `schedule` is the schedule text, and `task` is an
-    /// alias of the prompt. The operations of the tool declare these names on
-    /// their `id`.
-    static let loneScheduleIDNames = ["schedule", "task"]
-
-    /// The aliases of the prompt of a schedule. `schedule agent` declares the
-    /// same names on its `prompt`: the table of the agents does not have them,
-    /// because it also reaches the `prompt` of `start agent`.
-    static let promptNames = ["task", "message", "instructions", "instruction", "text", "query", "job"]
 
     /// The other names of `show` and `start` that the catalog contract does
     /// not have: `read` and `fetch` for `show`, and `run` for `start`. The
@@ -65,14 +44,10 @@ enum AgentsAliases {
         "start": ["run"],
     ]
 
-    /// The other names that the catalog contract does not have, for the two
-    /// nouns of this tool: ``showAndStartVerbs``, and `stop` for `cancel`,
-    /// the verb that stops a run.
-    private static let sharedVerbs = showAndStartVerbs.merging(["cancel": ["stop"]]) { $1 }
-
-    /// The verb aliases that only the noun `agent` has: `status` for `check`,
-    /// the verb that reads a run.
-    private static let agentVerbs: [String: [String]] = ["check": ["status"]]
+    /// The other names that the catalog contract does not have:
+    /// ``showAndStartVerbs``, `stop` for `cancel`, the verb that stops a run,
+    /// and `status` for `check`, the verb that reads a run.
+    private static let agentVerbs = showAndStartVerbs.merging(["cancel": ["stop"], "check": ["status"]]) { $1 }
 
     /// The table of the noun `agent`.
     ///
@@ -85,7 +60,7 @@ enum AgentsAliases {
     /// `untrash`, `putBack`), `empty trash`, and their root fields.
     static let agent: NounAliasTable = {
         var table = NounAliasTable.makeCatalog(singular: "agent", plural: "agents", trash: true)
-            .adding(verbs: sharedVerbs).adding(verbs: agentVerbs)
+            .adding(verbs: agentVerbs)
         let catalogNames = table.parameters[idParameter, default: []].filter { $0 != nameParameter }
         table.parameters[idParameter] = [agentParameter] + catalogNames + otherToolIDNames
         for coordinate in ["Query.agent", "Mutation.trashAgent", "Mutation.restoreAgent"] {
@@ -94,69 +69,6 @@ enum AgentsAliases {
         }
         return table
     }()
-
-    /// The table of the noun `schedule`.
-    ///
-    /// `schedule` is the second noun of the `agents` endpoint. `diagnostics`,
-    /// `cursor` and `changes` are fields of the agents, thus this table has
-    /// `scheduleCursor` and `scheduleChanges` in their place, and no
-    /// diagnostics.
-    ///
-    /// The names of the schedule operations come before the names of the
-    /// contract in the aliases of the `id`. Thus a call with `taskID` and a
-    /// `name` finds the schedule by its `taskID`.
-    ///
-    /// The names of an agent, for example `agentName`, name the `agent` of a
-    /// schedule, never its `id`. `name` and `scheduleName` name the `id`. The
-    /// input of `addSchedule` has no `id`, thus there `name` is the `agent`
-    /// and `scheduleName` is the `title`, as in `schedule agent`.
-    ///
-    /// The page of `schedules` keeps the aliases of the contract: `limit` for
-    /// `first` and `cursor` for `after`.
-    static let schedule: NounAliasTable = {
-        var table = NounAliasTable.makeCatalog(singular: "schedule", plural: "schedules").adding(verbs: sharedVerbs)
-        let idNames = ["scheduleID", "scheduleId"] + SchedulesAliases.taskIDNames
-        let catalogNames = table.parameters[idParameter, default: []].filter { !idNames.contains($0) }
-        table.parameters[idParameter] = idNames + catalogNames
-        table = table.adding(parameters: SchedulesAliases.fieldNames)
-        table.parameters["prompt"] = promptNames
-        table.parameters[agentParameter] = scheduleAgentNames
-        table.rootFields["Query"]?["diagnostics"] = nil
-        table.rootFields["Query"]?["cursor"] = nil
-        table.rootFields["Query"]?["scheduleCursor"] = []
-        table.rootFields["Subscription"] = ["scheduleChanges": ["schedulesChanges"]]
-        let listField = "Query.\(table.plural)"
-        table.arguments = [
-            listField: table.arguments[listField, default: [:]],
-            "Query.schedule": [idParameter: loneScheduleIDNames],
-            "Mutation.addSchedule": [agentParameter: [nameParameter], titleParameter: [scheduleNameParameter]],
-            "Mutation.removeSchedule": [idParameter: loneScheduleIDNames],
-            "Subscription.scheduleChanges": ["after": ["since"]]
-        ]
-        return table
-    }()
-
-    /// The aliases of the `agent` of a schedule: the aliases of the `id` of
-    /// an agent but `agent` itself, and ``workerName``. The `schedules` tool
-    /// and the schedules of the `agents` endpoint read them.
-    static let scheduleAgentNames =
-        agent.parameters[idParameter, default: []].filter { $0 != agentParameter } + [workerName]
-
-    /// The verb `trash` of ``agent``.
-    private static let trashVerb = "trash"
-
-    /// Each alias of the verb `trash` of ``agent`` (`remove`, `delete`, `rm`,
-    /// `del`), to `trash`, as the table of Extras gives them.
-    ///
-    /// The resolver of the tool merges the verb aliases of its tables, and a
-    /// later table wins. The table of ``schedule`` has no Trash yet (the
-    /// `schedules` tool, card S5, gives it one), and its verb `remove` has the
-    /// aliases `delete`, `rm` and `del` too. The resolver takes these pairs
-    /// last, thus `delete agent` is `trash agent`. The tool maps each write op
-    /// with the noun `schedule` before the resolver, thus `delete schedule`
-    /// stays `cancel schedule`.
-    static let trashVerbAliases: [String: String] = Dictionary(
-        uniqueKeysWithValues: agent.verbs[trashVerb, default: []].map { ($0, trashVerb) })
 
     /// The aliases of the `ids` of `empty trash` in the table of ``agent``:
     /// `id`. The noun of the operation is `trash`, which has no table in the
@@ -176,10 +88,6 @@ enum AgentsAliases {
     /// `disable agent` take them as aliases of their `id`.
     static let agentNames = [nameParameter] + agentIDAliases
 
-    /// Each alias of the `id` of an operation on one schedule whose only field
-    /// is the `id`, for example `show schedule`.
-    static let scheduleNames = loneScheduleIDNames + schedule.parameters[idParameter, default: []]
-
     /// Each key of the `id` of `add agent` and `edit agent`: `id` and its
     /// aliases. `name` is not one of them.
     static let idKeys = [idParameter] + agentIDAliases
@@ -195,15 +103,12 @@ enum AgentsAliases {
     static let endpointNouns = [agent]
 
     /// The tables that the resolver of the tool reads: ``agent`` with the
-    /// parameter names of `schedule agent`, and ``schedule``.
+    /// names of an agent that are not the name of a run.
     ///
-    /// `schedule agent` takes the id of its agent in `agent`, thus this
-    /// parameter gets the aliases of the `id` too. `start agent` takes the id
-    /// in `name`, and declares ``agentIDAliases`` on the operation
-    /// (``StartAgent``). They are not in the table: `name` of `add agent` and
-    /// `edit agent` is the display name, and an alias of the `id` must not
-    /// fill it.
-    /// `schedule agent` also takes the aliases of the fields of a schedule.
+    /// `start agent` takes the id in `name`, and declares ``agentIDAliases``
+    /// on the operation (``StartAgent``). They are not in the table: `name` of
+    /// `add agent` and `edit agent` is the display name, and an alias of the
+    /// `id` must not fill it.
     ///
     /// The id of `check agent`, `cancel agent` and `send agent` is the id of a
     /// run. Thus the names of an agent that are not also the name of a run
@@ -218,9 +123,6 @@ enum AgentsAliases {
         for verb in agentIDVerbs {
             table.operationParameters[verb, default: [:]][idParameter, default: []].append(contentsOf: agentOnlyNames)
         }
-        table.parameters[agentParameter] = agentNames.filter { $0 != agentParameter } + [workerName]
-        table = table.adding(parameters: SchedulesAliases.fieldNames)
-        table.parameters[titleParameter, default: []].append(scheduleNameParameter)
-        return [table, schedule]
+        return [table]
     }()
 }

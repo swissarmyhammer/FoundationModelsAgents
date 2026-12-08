@@ -185,15 +185,11 @@ public struct AgentsToolContext: Sendable {
     /// - Parameters:
     ///   - name: The name of the agent.
     ///   - startable: The names of the agents that the tool can start now.
-    ///   - includesDefault: Whether the caller can run the default agent. The
-    ///     default is `false`.
     /// - Returns: The text that tells how to enable the agent, or `nil` when
     ///   the agent is not off, or the tool does not show it.
-    func disabledCorrective(
-        forAgent name: String, startable: [String], includesDefault: Bool = false
-    ) -> String? {
+    func disabledCorrective(forAgent name: String, startable: [String]) -> String? {
         guard let definition = runner.registry.catalog().definition(named: name), !definition.isEnabled,
-            showsAsDisabled(definition) || (includesDefault && name == AgentCatalog.defaultAgentID)
+            showsAsDisabled(definition)
         else {
             return nil
         }
