@@ -8,7 +8,11 @@ import ULID
 /// Pins the save of the scheduled agents with their session: a restart or a
 /// resume restores them, a missed firing runs once, and the close of the
 /// session removes them.
+///
+/// The suite pins the deprecated scheduler of each session until a later card
+/// removes it, thus it does not warn on the deprecated types.
 @Suite("Agent schedule store")
+@diagnose(DeprecatedDeclaration, as: ignored)
 struct AgentScheduleStoreTests {
     /// The start time of the clock.
     private static let start = ISO8601DateFormatter().date(from: "2026-11-09T08:30:00-05:00")!

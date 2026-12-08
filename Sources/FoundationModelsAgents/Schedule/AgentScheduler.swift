@@ -60,6 +60,13 @@ enum AgentScheduleFiring: Sendable, Equatable {
 /// holds one `childSession` lease in the work registry of its owner, when
 /// the owner gave a ``AgentScheduleWorkSite``, from the start of its run to
 /// its end.
+///
+/// This is the old scheduler of each session. Its public types
+/// (``AgentScheduledTask``, ``AgentScheduleRequest``, ``AgentScheduleStore``
+/// and ``AgentScheduleWorkSite``) are deprecated until a later card removes
+/// them with this actor. The actor is their one implementation, thus it does
+/// not warn on their use.
+@diagnose(DeprecatedDeclaration, as: ignored)
 actor AgentScheduler {
     /// The longest single wait of the timer.
     static let maximumWait: TimeInterval = 60

@@ -23,6 +23,14 @@ extension AgentRunner {
     ///     registry of the owner, or `nil` for no lease. A pending task holds
     ///     no lease.
     /// - Returns: The task.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use `add schedule` of ``SchedulesTool``, or
+    ///   `addSchedule` of ``SchedulesGraph``: it writes a schedule file, and ``ScheduleRunner`` fires it. See
+    ///   <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     public func schedule(
         _ request: AgentScheduleRequest, workSite: AgentScheduleWorkSite? = nil
     ) async -> AgentScheduledTask {
@@ -33,6 +41,14 @@ extension AgentRunner {
     ///
     /// - Parameter id: The id of the task.
     /// - Returns: The task, or `nil`.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use `show schedule` of ``SchedulesTool``,
+    ///   `schedule(id:)` of ``SchedulesGraph``, or ``ScheduleRunner/state(of:)``. See
+    ///   <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     public func scheduledTask(id: ULID) async -> AgentScheduledTask? {
         await scheduler.task(id: id)
     }
@@ -41,6 +57,13 @@ extension AgentRunner {
     ///
     /// - Parameter owner: The session, or `nil` for the host.
     /// - Returns: The tasks.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use `list schedules` of ``SchedulesTool``, or
+    ///   `schedules` of ``SchedulesGraph``. See <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     public func scheduledTasks(owner: ULID?) async -> [AgentScheduledTask] {
         await scheduler.tasks(owner: owner)
     }
@@ -49,6 +72,13 @@ extension AgentRunner {
     ///
     /// - Parameter id: The id of the task.
     /// - Returns: The ended task, or `nil` when no task has the id.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use `trash schedule` of ``SchedulesTool``, or
+    ///   `trashSchedule` of ``SchedulesGraph``. See <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     @discardableResult
     public func cancelSchedule(id: ULID) async -> AgentScheduledTask? {
         await scheduler.cancel(id: id)
@@ -58,6 +88,13 @@ extension AgentRunner {
     ///
     /// - Parameter id: The id of the task.
     /// - Returns: The task, or `nil` when no task has the id.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use `disable schedule` of ``SchedulesTool``, or
+    ///   `updateSchedule` with `enabled: false` of ``SchedulesGraph``. See <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     @discardableResult
     public func pauseSchedule(id: ULID) async -> AgentScheduledTask? {
         await scheduler.pause(id: id)
@@ -67,6 +104,13 @@ extension AgentRunner {
     ///
     /// - Parameter id: The id of the task.
     /// - Returns: The task, or `nil` when no task has the id.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use `enable schedule` of ``SchedulesTool``, or
+    ///   `updateSchedule` with `enabled: true` of ``SchedulesGraph``. See <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     @discardableResult
     public func resumeSchedule(id: ULID) async -> AgentScheduledTask? {
         await scheduler.resume(id: id)
@@ -75,6 +119,13 @@ extension AgentRunner {
     /// Sets the store that saves the scheduled agents of each session.
     ///
     /// - Parameter store: The store.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use ``ScheduleRunner``: it keeps the state of
+    ///   each schedule in its ``ScheduleStateStore``. See <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     public func useScheduleStore(_ store: any AgentScheduleStore) async {
         await scheduler.use(store)
     }
@@ -89,6 +140,14 @@ extension AgentRunner {
     ///     session, or `nil`.
     /// - Returns: The restored tasks.
     /// - Throws: The error of the store.
+    ///
+    /// - Note: Deprecated with the old scheduler of each session. Use ``ScheduleRunner``: it reads each schedule
+    ///   file of the layers when it starts, thus no session restores a schedule. See
+    ///   <doc:ManagingSchedulesWithTheSchedulesTool>.
+    @available(
+        *, deprecated,
+        message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+    )
     public func restoreSchedules(
         of owner: ULID, workSite: AgentScheduleWorkSite? = nil
     ) async throws -> [AgentScheduledTask] {
@@ -106,7 +165,10 @@ extension AgentRunner {
     /// - Parameters:
     ///   - task: The task.
     ///   - resultMail: Gets the final state and the report of the run.
-    /// - Returns: The run, or the reason that no run started.
+    /// - Returns: The run, or the reason that no run started. The scheduler
+    ///   of each session (``AgentScheduler``) calls it with a deprecated
+    ///   ``AgentScheduledTask``, thus the call does not warn on that use.
+    @diagnose(DeprecatedDeclaration, as: ignored)
     func startFiring(
         of task: AgentScheduledTask, resultMail: @escaping @Sendable (AgentRunState, String) async -> Void
     ) async -> AgentFiringStart {

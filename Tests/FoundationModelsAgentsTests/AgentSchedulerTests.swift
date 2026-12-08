@@ -9,7 +9,11 @@ import ULID
 /// Pins the scheduler: each firing is a child run of the owner session, its
 /// result is mailed after every firing, an overlapping firing is skipped, a
 /// gap runs once, and a task ends with its count, its end, or its session.
+///
+/// The suite pins the deprecated scheduler of each session until a later card
+/// removes it, thus it does not warn on the deprecated types.
 @Suite("Agent scheduler")
+@diagnose(DeprecatedDeclaration, as: ignored)
 struct AgentSchedulerTests {
     /// The agent of the tests.
     private static let agent = "pinger"

@@ -5,6 +5,16 @@ import ULID
 /// One scheduled agent: an agent, a prompt and a schedule. Each firing is a
 /// child run of the session that made the task, and its result is mailed to
 /// that session.
+///
+/// - Note: Deprecated. This is the old scheduler of each session. A schedule
+///   is now a `SCHEDULE.md` file of a layer: ``ScheduleRunner`` fires each
+///   schedule of the process, the `schedules` tool (``SchedulesTool``) and
+///   the `schedules` endpoint (``SchedulesGraph``) manage them. See
+///   <doc:ManagingSchedulesWithTheSchedulesTool>.
+@available(
+    *, deprecated,
+    message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+)
 public struct AgentScheduledTask: Sendable, Equatable, Codable {
     /// The state of a task.
     public enum State: String, Sendable, Codable {
@@ -185,6 +195,16 @@ public struct AgentScheduledTask: Sendable, Equatable, Codable {
 }
 
 /// The inputs of a new scheduled agent.
+///
+/// - Note: Deprecated. This is the old scheduler of each session. A schedule
+///   is now a `SCHEDULE.md` file of a layer: ``ScheduleRunner`` fires each
+///   schedule of the process, the `schedules` tool (``SchedulesTool``) and
+///   the `schedules` endpoint (``SchedulesGraph``) manage them. See
+///   <doc:ManagingSchedulesWithTheSchedulesTool>.
+@available(
+    *, deprecated,
+    message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+)
 public struct AgentScheduleRequest: Sendable {
     /// The id of the agent of each firing.
     public var agent: String
@@ -251,6 +271,16 @@ public struct AgentScheduleRequest: Sendable {
 
 /// Opens the `childSession` lease of one firing in the work registry of the
 /// owner session. The argument is the id of the lease.
+///
+/// - Note: Deprecated. This is the old scheduler of each session. A schedule
+///   is now a `SCHEDULE.md` file of a layer: ``ScheduleRunner`` fires each
+///   schedule of the process, the `schedules` tool (``SchedulesTool``) and
+///   the `schedules` endpoint (``SchedulesGraph``) manage them. See
+///   <doc:ManagingSchedulesWithTheSchedulesTool>.
+@available(
+    *, deprecated,
+    message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+)
 public typealias AgentScheduleWorkSite = @Sendable (String) -> BackgroundWork
 
 /// The time source of the scheduler.
@@ -286,6 +316,16 @@ public struct SystemScheduleClock: AgentScheduleClock {
 
 /// Saves the scheduled agents of each session, so that a restart or a resume
 /// of the session restores them.
+///
+/// - Note: Deprecated. This is the old scheduler of each session. A schedule
+///   is now a `SCHEDULE.md` file of a layer: ``ScheduleRunner`` fires each
+///   schedule of the process, the `schedules` tool (``SchedulesTool``) and
+///   the `schedules` endpoint (``SchedulesGraph``) manage them. See
+///   <doc:ManagingSchedulesWithTheSchedulesTool>.
+@available(
+    *, deprecated,
+    message: "Use ScheduleRunner, SchedulesTool and SchedulesGraph; see the article ManagingSchedulesWithTheSchedulesTool"
+)
 public protocol AgentScheduleStore: Sendable {
     /// Saves each task of the session `owner`, in place of its saved tasks.
     ///
