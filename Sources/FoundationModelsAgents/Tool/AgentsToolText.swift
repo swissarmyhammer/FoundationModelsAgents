@@ -19,6 +19,16 @@ enum AgentsToolText {
     /// the shared tool does not give the first page of the list for it.
     static let blankID = OperationError.missingRequired([AgentsAliases.idParameter]).description
 
+    /// Gives the corrective of `show agent` and `show schedule` for an id
+    /// that holds no text: the one rule of a blank `id` of a show.
+    ///
+    /// - Parameter id: The id that the model gave.
+    /// - Returns: ``blankID`` as a corrective for a blank id, or `nil` for an
+    ///   id that holds text.
+    static func blankIDCorrective(_ id: String) -> AgentsToolAnswer? {
+        AgentDefinitionRules.holdsText(id) ? nil : .corrective(blankID)
+    }
+
     /// The answer of a search that finds no agent.
     static let noMatchingAgents = "No agent matches this search. Do the task yourself."
 

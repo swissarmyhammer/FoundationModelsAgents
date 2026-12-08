@@ -202,8 +202,8 @@ extension ShowSchedule {
     /// - Returns: The detail, or a corrective for an id that names no task of
     ///   the session. A blank id gives ``AgentsToolText/blankID``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        guard AgentDefinitionRules.holdsText(id) else {
-            return .corrective(AgentsToolText.blankID)
+        if let corrective = AgentsToolText.blankIDCorrective(id) {
+            return corrective
         }
         return await context.answer(forSchedule: id) { task in .success(AgentsToolScheduleText.detail(of: task)) }
     }

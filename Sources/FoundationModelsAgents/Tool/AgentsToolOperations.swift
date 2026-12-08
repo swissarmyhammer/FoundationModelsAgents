@@ -92,8 +92,8 @@ extension ShowAgent {
     ///   the catalog when no agent has the id. A blank id gives
     ///   ``AgentsToolText/blankID``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        guard AgentDefinitionRules.holdsText(id) else {
-            return .corrective(AgentsToolText.blankID)
+        if let corrective = AgentsToolText.blankIDCorrective(id) {
+            return corrective
         }
         let catalog = context.runner.registry.catalog()
         guard let definition = catalog.definition(named: id) else {
