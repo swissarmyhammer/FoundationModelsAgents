@@ -199,7 +199,9 @@ each message that it accepted before it ends, and its final message still
 comes to the caller as mail. A run that ended gets no message: the call gives
 the corrective "The run `id` ended (`state`), and it gets no more messages.
 Start a new run." An id of a run of a different caller gives the corrective of
-an unknown id.
+an unknown id. The id of the caller session is not the id of a run of the
+caller, thus it gives the corrective of an unknown id too: a run sends to its
+caller with `send caller` only.
 
 A run with a caller can send a message to that caller while it works. Each
 message wakes the caller, thus the caller sentence of the tool description

@@ -5,7 +5,8 @@ import Testing
 /// Pins `send caller` and its noun alias `send parent`: a run sends a message
 /// to the session that started it, and the run continues. The calling session
 /// gets the message as mail, and the Router starts an answer for it.
-/// `send agent` with the id of the calling session does the same.
+/// `send agent` with the id of the calling session is not a way to the caller:
+/// that id names no run of the caller.
 ///
 /// The root session is the caller. It is on the `flash` slot, and the `lead`
 /// run that it starts is on the `standard` slot. A slot has one generation
@@ -160,21 +161,21 @@ struct SendCallerTests {
         #expect(toolOutputs.contains(AgentsToolText.messageSentToCaller))
     }
 
-    @Test("send agent with the id of the caller session sends the message to the caller")
-    func sendAgentWithTheCallerIDReachesTheCaller() async throws {
+    @Test("send agent with the id of the caller session gives the unknown-run corrective, and sends nothing")
+    func sendAgentWithTheCallerIDIsAnUnknownRun() async throws {
         let send = ScriptedArguments()
-        let (events, run, _) = try await Self.runWithMessage(
-            sendStep: .deferredToolCall(name: ToolVocabulary.agentsToolName, arguments: send),
-            setUp: { root in
-                send.set(
-                    AgentsToolArguments.sendAgent(
-                        id: " \(root.id.description.lowercased()) ", message: Self.message))
-            })
+        let script = Self.script(childSteps: [
+            .deferredToolCall(name: ToolVocabulary.agentsToolName, arguments: send), .finalText(Self.childText)
+        ])
+        let (firstEvent, rootID, run, toolOutputs) = try await AgentsToolHarness.withStartedRun(
+            script: script, rootKey: Self.rootKey, rootPrompt: Self.rootPrompt,
+            setUp: { root in send.set(AgentsToolArguments.sendAgent(id: root.id.description, message: Self.message)) }
+        ) { started in
+            (try await started.nextEvent(), started.root.id, started.run, started.harness.runHarness.script.toolOutputs)
+        }
 
-        #expect(events.count == 3)
-        #expect(Self.isMessageEvent(events[0]))
-        #expect(Self.isMailAnswer(events[1], holding: Self.message))
-        #expect(run.state == .finished(Self.childText))
+        #expect(Self.isMailAnswer(firstEvent, holding: run.report))
+        #expect(toolOutputs.contains("No run has the id \(rootID). You have no runs."), "\(toolOutputs)")
     }
 
     @Test("send parent resolves to send caller")

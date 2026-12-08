@@ -368,29 +368,24 @@ extension SendAgent {
     /// run that accepts the message answers it before it ends, and its final
     /// message comes to the caller as mail.
     ///
-    /// When `id` is the id of the session that started the run of this
-    /// tool, the call does the same as `send caller`
-    /// (``AgentsToolContext/messageCaller(_:from:)``). A run id is the id of its
-    /// session, thus the id of the parent run names the caller.
+    /// The id of the session that started the run of this tool names no run
+    /// of the caller, thus it gives the corrective of an unknown run. A
+    /// message to the caller goes through `send caller` only.
     ///
     /// Each message that goes to a run, or that a run refuses because it
     /// ended, gives one `agent.message.sent` record with the `to_run`
-    /// direction. A message to the caller gives the `to_caller` record of
-    /// `send caller`. A blank message and an unknown id send nothing and give
-    /// no record.
+    /// direction. A blank message and an unknown id send nothing and give no
+    /// record.
     ///
     /// - Parameter context: The shared context of the tool.
-    /// - Returns: The sent text when the run or the caller accepted the
-    ///   message. A corrective for a blank message, for the id of the run
-    ///   that holds the tool (``AgentsToolContext/isOwnRun(_:)``), for a run
-    ///   that ended, or for an id that names no run of the caller and not the
+    /// - Returns: The sent text when the run accepted the message. A
+    ///   corrective for a blank message, for the id of the run that holds the
+    ///   tool (``AgentsToolContext/isOwnRun(_:)``), for a run that ended, or
+    ///   for an id that names no run of the caller, also the id of the
     ///   caller.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         if let corrective = AgentsToolContext.blankMessageCorrective(message) {
             return corrective
-        }
-        guard !context.isCaller(id) else {
-            return await context.messageCaller(message)
         }
         guard !context.isOwnRun(id) else {
             return .corrective(AgentsToolText.ownRun(id))
