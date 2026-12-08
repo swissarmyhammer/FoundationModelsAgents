@@ -85,7 +85,7 @@ struct AgentsGraphDiagnosticTests {
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
         let root = try await fixture.run(AgentsGraphFixture.diagnosticsQuery).pageItems("diagnostics")
-        let agents = try await fixture.run(AgentsGraphFixture.agentsQuery).objects("agents")
+        let agents = try await fixture.run(AgentsGraphFixture.agentsQuery).pageItems("agents")
 
         #expect(root.map { $0["code"] as? String } == ["NOT_LOCAL"])
         #expect(root.map { $0["severity"] as? String } == [Self.error])

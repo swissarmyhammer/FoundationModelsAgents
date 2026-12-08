@@ -31,9 +31,6 @@ struct CatalogConformanceTests {
 
     /// The open problems of the noun `agent` that are work of other cards.
     private static let knownAgentProblems = [
-        KnownProblem(text: "The field Query.agents has no argument first.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The field Query.agents has no argument after.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The field Query.agents does not give a non-null AgentPage.", card: KnownProblem.Card.pages),
         KnownProblem(text: "The argument first of Query.searchAgents is not Int = 10.", card: KnownProblem.Card.pages),
         KnownProblem(text: "The operation list agents has no parameter limit.", card: KnownProblem.Card.pages),
         KnownProblem(text: "The operation list agents has no parameter cursor.", card: KnownProblem.Card.pages),
@@ -44,14 +41,8 @@ struct CatalogConformanceTests {
     /// The open problems of the noun `schedule` that are work of other
     /// cards.
     private static let knownScheduleProblems = [
-        KnownProblem(text: "The field Query.schedules has no argument first.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The field Query.schedules has no argument after.", card: KnownProblem.Card.pages),
-        KnownProblem(
-            text: "The field Query.schedules does not give a non-null SchedulePage.", card: KnownProblem.Card.pages),
         KnownProblem(text: "The operation list schedules has no parameter limit.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list schedules has no parameter cursor.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The argument after of Query.schedules has no alias cursor.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The argument first of Query.schedules has no alias limit.", card: KnownProblem.Card.pages)
+        KnownProblem(text: "The operation list schedules has no parameter cursor.", card: KnownProblem.Card.pages)
     ]
 
     /// The names that the article on the tool does not name yet, because
@@ -310,14 +301,14 @@ struct CatalogConformanceTests {
 
         let reply = try await side.run(
             """
-            { agents { id description enabled } agent(id: "\(Self.agent)") { id description path } \
+            { agents { items { id description enabled } } agent(id: "\(Self.agent)") { id description path } \
             diagnostics { items { code severity message } } }
             """)
         let listed = try await side.call("list agents", [:])
         let shown = try await side.call("show agent", ["id": .string(Self.agent)])
         let findings = try await side.call("list diagnostics", [:])
 
-        let agents = try reply.objects("agents")
+        let agents = try reply.pageItems("agents")
         let diagnostics = try reply.pageItems("diagnostics")
         #expect(agents.count == 1)
         #expect(!diagnostics.isEmpty)
@@ -345,7 +336,7 @@ struct CatalogConformanceTests {
     /// - Returns: The object.
     /// - Throws: A failed requirement when the side has no schedule.
     private static func schedule(of side: Side) async throws -> NSDictionary {
-        try #require(try await side.run("{ schedules \(scheduleFields) }").objects("schedules").first) as NSDictionary
+        try #require(try await side.run("{ schedules { items \(scheduleFields) } }").pageItems("schedules").first) as NSDictionary
     }
 
     @Test("each write of a schedule has the same result in the tool and in the endpoint")
@@ -401,7 +392,7 @@ struct CatalogConformanceTests {
             ["agent": .string(Self.agent), "prompt": .string("Review."), "schedule": .string("0 9 * * *"),
              "title": .string("morning")])
 
-        let schedules = try await side.run("{ schedules { id title agent schedule } }").objects("schedules")
+        let schedules = try await side.run("{ schedules { items { id title agent schedule } } }").pageItems("schedules")
         let schedule = try #require(schedules.first)
         let id = try #require(schedule["id"] as? String)
         let listed = try await side.call("list schedules", [:])

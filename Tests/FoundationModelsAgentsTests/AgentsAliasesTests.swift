@@ -547,10 +547,10 @@ struct AgentsAliasesTests {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let reply = try await fixture.run("{ \(alias) { id } }")
+        let reply = try await fixture.run("{ \(alias) { items { id } } }")
 
         #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.objects(alias).map { $0["id"] as? String } == [Self.id])
+        #expect(try reply.pageItems(alias).map { $0["id"] as? String } == [Self.id])
     }
 
     /// `findAgents` is not a name of the list: `find` is a name of the search.

@@ -84,15 +84,18 @@ extension AgentsGraphAPI {
                 GraphQLChangeFeedText.makeCursor(cursorField: "scheduleCursor", changesField: "scheduleChanges"))
     }
 
-    /// The `Query.schedules(sessionId:)` field.
+    /// The `Query.schedules(first:after:sessionId:)` field.
     ///
     /// - Returns: The field.
     static func schedulesField() -> QueryField {
         Field("schedules", at: AgentsGraphResolver.schedules) {
+            Argument(GraphQLPage.firstArgument, at: \.first).defaultValue(ListPaging.defaultSize)
+                .description(ListPaging.firstText)
+            Argument(GraphQLPage.afterArgument, at: \.after).description(ListPaging.afterText)
             Argument("sessionId", at: \.sessionId)
                 .description("The session whose schedules to give. Omit it for each session.")
         }
-        .description("Each schedule of each session, oldest first.")
+        .description("One page of the schedules of each session, oldest first. With a sessionId, only those of the session.")
     }
 
     /// The `Query.schedule(id:)` field.

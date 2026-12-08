@@ -21,9 +21,9 @@ struct AgentsGraphHostTests {
 
         let endpoint: any GraphQLEndpoint = try registry.agentsGraph()
         let reply = try GraphQLReply(
-            await endpoint.execute(query: "{ agents { id } }", variables: [:], operationName: nil, viewer: nil))
+            await endpoint.execute(query: "{ agents { items { id } } }", variables: [:], operationName: nil, viewer: nil))
 
-        #expect(try reply.objects("agents").compactMap { $0["id"] as? String } == [Self.coder])
+        #expect(try reply.pageItems("agents").compactMap { $0["id"] as? String } == [Self.coder])
     }
 
     @Test("each call of a host gives the one endpoint of the registry")

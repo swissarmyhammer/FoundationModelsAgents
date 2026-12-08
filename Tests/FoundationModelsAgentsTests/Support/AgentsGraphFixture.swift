@@ -20,8 +20,8 @@ struct AgentsGraphFixture {
         path layer { name root } marketplace { id sha } marketplaceId diagnostics \(diagnosticFields) }
         """
 
-    /// The query of each agent of the catalog.
-    static let agentsQuery = "{ agents \(agentFields) }"
+    /// The query of the first page of the agents of the catalog.
+    static let agentsQuery = "{ agents { items \(agentFields) nextCursor } }"
 
     /// The query of one agent by its id.
     static let agentQuery = "query($id: ID!) { agent(id: $id) \(agentFields) }"

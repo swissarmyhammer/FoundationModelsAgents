@@ -194,7 +194,7 @@ struct AgentsGraphTests {
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
         let reply = try await fixture.run(AgentsGraphFixture.agentsQuery)
-        let ids = try reply.objects("agents").map { $0["id"] as? String }
+        let ids = try reply.pageItems("agents").map { $0["id"] as? String }
 
         #expect(reply.codes.isEmpty)
         #expect(ids == [AgentFolderFixture.helperID, Self.reviewerID])
@@ -398,10 +398,10 @@ struct AgentsGraphTests {
         defer { try? layer.delete() }
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
-        let reply = try await fixture.run("{ listAgents { id } }")
+        let reply = try await fixture.run("{ listAgents { items { id } } }")
 
         #expect(reply.codes.isEmpty)
-        #expect(try reply.objects("listAgents").map { $0["id"] as? String } == [AgentFolderFixture.helperID])
+        #expect(try reply.pageItems("listAgents").map { $0["id"] as? String } == [AgentFolderFixture.helperID])
         #expect(reply.rewrites.contains { $0.from == "listAgents" && $0.to == "agents" })
     }
 
@@ -435,8 +435,8 @@ struct AgentsGraphTests {
 
         try await registry.reload()
         let listing = try await harness.call(Self.listOperation)
-        let reply = try await AgentsGraphFixture.run("{ agents { id } }", on: graph)
-        let ids = try reply.objects("agents").map { $0["id"] as? String }
+        let reply = try await AgentsGraphFixture.run("{ agents { items { id } } }", on: graph)
+        let ids = try reply.pageItems("agents").map { $0["id"] as? String }
 
         #expect(listing.contains(Self.reviewerID))
         #expect(ids == [AgentFolderFixture.helperID, Self.reviewerID])

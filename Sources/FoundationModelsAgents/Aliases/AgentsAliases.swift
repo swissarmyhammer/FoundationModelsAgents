@@ -105,6 +105,9 @@ enum AgentsAliases {
     /// schedule, never its `id`. `name` and `scheduleName` name the `id`. The
     /// input of `addSchedule` has no `id`, thus there `name` is the `agent`
     /// and `scheduleName` is the `title`, as in `schedule agent`.
+    ///
+    /// The page of `schedules` keeps the aliases of the contract: `limit` for
+    /// `first` and `cursor` for `after`.
     static let schedule: NounAliasTable = {
         var table = NounAliasTable.makeCatalog(singular: "schedule", plural: "schedules")
         table.addVerbs(sharedVerbs)
@@ -119,7 +122,9 @@ enum AgentsAliases {
         table.rootFields["Query"]?["cursor"] = nil
         table.rootFields["Query"]?["scheduleCursor"] = []
         table.rootFields["Subscription"] = ["scheduleChanges": ["schedulesChanges"]]
+        let listField = "Query.\(table.plural)"
         table.arguments = [
+            listField: table.arguments[listField, default: [:]],
             "Query.schedule": [idParameter: loneScheduleIDNames],
             "Mutation.addSchedule": [agentParameter: [nameParameter], titleParameter: [scheduleNameParameter]],
             "Mutation.removeSchedule": [idParameter: loneScheduleIDNames],
