@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModelsExtras
 import Logging
+import ULID
 
 /// The one scheduler of a process: it fires the schedules of this machine.
 ///
@@ -293,14 +294,18 @@ public actor ScheduleRunner {
     /// Runs `body` after the step before it ends.
     ///
     /// - Parameter body: The step.
-    private func step(_ body: @escaping @Sendable (isolated ScheduleRunner) async -> Void) async {
+    /// - Returns: The value of the step.
+    @discardableResult
+    private func step<Value: Sendable>(
+        _ body: @escaping @Sendable (isolated ScheduleRunner) async -> Value
+    ) async -> Value {
         let previous = lastStep
         let current = Task {
             await previous?.value
-            await body(self)
+            return await body(self)
         }
-        lastStep = current
-        await current.value
+        lastStep = Task { _ = await current.value }
+        return await current.value
     }
 
     /// Clears the live run of each record: the run did not outlive the last
@@ -429,9 +434,11 @@ public actor ScheduleRunner {
     /// - Parameters:
     ///   - definition: The schedule.
     ///   - number: The number of the firing.
-    private func startRun(of definition: ScheduleDefinition, firing number: Int) async {
+    /// - Returns: What the start did.
+    @discardableResult
+    private func startRun(of definition: ScheduleDefinition, firing number: Int) async -> ScheduleFiringStart {
         let start = await starter.start(definition, firing: number)
-        guard var record = records[definition.id] else { return }
+        guard var record = records[definition.id] else { return start }
         switch start {
         case .started(let run):
             record.liveRunID = run.id
@@ -446,6 +453,7 @@ public actor ScheduleRunner {
                 metadata: [AgentsTelemetry.LogMetadataKey.scheduleFailure: .string(reason)])
         }
         await save(record)
+        return start
     }
 
     /// Waits for the end of a run, and then records its result.
@@ -560,6 +568,91 @@ public actor ScheduleRunner {
                 return
             }
             await self?.tick()
+        }
+    }
+}
+
+// MARK: - Start now
+
+/// What ``ScheduleRunner/startNow(_:)`` did: the answer of `start schedule`.
+enum ScheduleStartNow: Sendable, Equatable {
+    /// The firing started a run.
+    case started(runID: ULID, firing: Int)
+
+    /// The firing could not start a run. The reason is the last result of
+    /// the schedule now.
+    case failed(firing: Int, reason: String)
+
+    /// The run of an earlier firing works now, thus nothing started.
+    case running(ULID)
+
+    /// The schedule has ended on this machine, thus nothing started.
+    case ended(ScheduleEnd)
+
+    /// This machine does not fire the schedule: the schedule names another
+    /// machine or no machine, or no schedule has the id, or the runner is not
+    /// started.
+    case notOnThisMachine
+}
+
+extension ScheduleRunner {
+    /// Fires one schedule of this machine now, one time, through the seam of
+    /// the host: the work of `start schedule`.
+    ///
+    /// A paused schedule fires too, because a person asked for the run. The
+    /// firing counts in the run count, as each firing does, and its run and
+    /// its result go into the record. It does not move the schedule: the next
+    /// firing stays where it was. An ended schedule, and a schedule whose run
+    /// works now, start nothing. Only this machine fires its schedules, thus a
+    /// schedule of another machine starts nothing here.
+    ///
+    /// - Parameter id: The id of the schedule.
+    /// - Returns: What the call did.
+    func startNow(_ id: String) async -> ScheduleStartNow {
+        await step { runner in await runner.fireNow(id) }
+    }
+
+    /// Gives the end of one schedule of this machine, from its file and its
+    /// record (``ScheduleEnd/of(_:record:)``). The refusal of
+    /// `enable schedule` reads it, because only the record knows a reached
+    /// `count`.
+    ///
+    /// - Parameter id: The id of the schedule.
+    /// - Returns: The end, or `nil` when the schedule fires again, when this
+    ///   machine does not fire it, or before its first pass.
+    func end(of id: String) -> ScheduleEnd? {
+        guard let definition = ownDefinitions().first(where: { $0.id == id }), let record = records[id] else {
+            return nil
+        }
+        return ScheduleEnd.of(definition, record: record)
+    }
+
+    /// Fires one schedule now: the step of ``startNow(_:)``.
+    ///
+    /// - Parameter id: The id of the schedule.
+    /// - Returns: What the call did.
+    private func fireNow(_ id: String) async -> ScheduleStartNow {
+        guard phase == .started, let definition = ownDefinitions().first(where: { $0.id == id }),
+            var record = records[id]
+        else {
+            return .notOnThisMachine
+        }
+        if let end = ScheduleEnd.of(definition, record: record) {
+            return .ended(end)
+        }
+        if let live = record.liveRunID {
+            return .running(live)
+        }
+        let number = record.runCount + 1
+        record.runCount = number
+        await save(record)
+        let start = await startRun(of: definition, firing: number)
+        publishChanges()
+        switch start {
+        case .started(let run):
+            return .started(runID: run.id, firing: number)
+        case .failed(let reason):
+            return .failed(firing: number, reason: reason)
         }
     }
 }
