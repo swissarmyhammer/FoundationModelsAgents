@@ -252,8 +252,8 @@ in <doc:DelegatingWithTheAgentsTool>.
 An agent whose winning copy has `enabled: false` is off. It is in
 ``AgentCatalog/definitions`` with ``AgentDefinition/isEnabled`` `false`, and
 `list agents` shows it with `(enabled: false)`. A search with `enabled:true`
-does not give it, and it is not in the slash commands, and `start agent` and `schedule agent` give an error that
-tells the model to turn it on with `enable agent`. ``AgentCatalog/defaultAgent`` is `nil` when the default
+does not give it, and it is not in the slash commands, and `start agent` and a firing of a schedule give an error
+that tells the model to turn it on with `enable agent`. ``AgentCatalog/defaultAgent`` is `nil` when the default
 agent is off. One `advisory` diagnostic tells that the agent is turned off.
 `FrontmatterEnablement` of FoundationModelsExtras reads the key: a value that is
 not `true` or `false` also turns the agent off, and a `warning` gives the
@@ -280,6 +280,13 @@ holds schedules. A schedule is one folder in the `schedules/` folder of the
 layer: `<root>/schedules/<id>/SCHEDULE.md`. The folder name is the id, with
 the id rule of an agent folder. A `defaults` layer and a marketplace layer
 hold no schedules.
+
+The `schedules` tool (``SchedulesTool``) and the `schedules` endpoint
+(``SchedulesGraph``) manage the schedules (see
+<doc:ManagingSchedulesWithTheSchedulesTool>). The `agents` tool and the
+`agents` endpoint have no schedule operation and no schedule field: an op of
+the tool with the noun `schedule` gets the corrective that names the
+`schedules` tool, and a schedule field of the endpoint is an unknown field.
 
 ```markdown
 ---

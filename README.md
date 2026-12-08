@@ -19,7 +19,10 @@ agents through one tool, `agents`, with eighteen operations on agents and runs:
 `add agent`, `edit agent`, `trash agent`, `restore agent`, `empty trash`,
 `enable agent`, `disable agent`, `tag agent`, `untag agent`,
 `list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
-call). The tool also has the schedule operations.
+call). The tool has no schedule operations: the `schedules` tool has the
+schedules, and an op on a schedule, for example `schedule agent`, gets one
+corrective that names that tool and its matching operation, here
+`add schedule`.
 `add agent` and `edit agent` write an agent folder in the user layer or the
 project layer, and the registry reloads after each write. With no `layer`, an
 add writes the user layer, and an edit or a trash writes the project copy
@@ -31,7 +34,7 @@ good. `enable agent` and `disable agent` turn an agent on
 and off, and `edit agent` with `enabled` does the same. `tag agent` and
 `untag agent` change the tags of an agent. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `show agents` and `show agent`
-with no `id` give the first page of `list agents`. `list agents` and `list schedules` give pages of
+with no `id` give the first page of `list agents`. `list agents` gives pages of
 10 with a cursor, and take a `filter` in the query syntax of the search.
 `search agents` searches each agent that
 `list agents` shows, and a small model picks the best matches, as the
@@ -279,26 +282,22 @@ cursor. A `reload()` returns after its change is in the log. A cursor of
 another run of the host, a cursor that is too old, or a cursor after the
 newest change gives `RESYNC_REQUIRED`, and the client reads the catalog again.
 
-The queries `agents` and `schedules` give pages of 10 with a cursor
-(`first`, `after`), the same pages as `list agents` and `list schedules`, and
-take the same `filter`. A cursor holds its list: a cursor of a different
-`filter` or `sessionId` gives `INVALID_CURSOR`. `list schedules` with no
-`sessionId` lists the schedules of the calling session, thus its cursor is a
-cursor of `schedules(sessionId:)` with the id of the calling session, not of
-`schedules` with no `sessionId`.
+The query `agents` gives pages of 10 with a cursor (`first`, `after`), the
+same pages as `list agents`, and takes the same `filter`. A cursor holds its
+list: a cursor of a different `filter` gives `INVALID_CURSOR`.
 
-The endpoint also gives the scheduled agents. `schedules` gives those of each
-`AgentRunner` over the registry, and `schedules(sessionId:)` gives those of
-one session. `schedule(id:)` gives one. A client follows them with
-`scheduleCursor` and `scheduleChanges(after:)`: one `ScheduleChange` for each
-change of a schedule, for example a pause, a firing or a result. The order is the
-same: the cursor, then the schedules, then the subscription. The mutations
-`addSchedule`, `updateSchedule` and `removeSchedule` change them, with the
-input checks of the `agents` tool. `enabled` of `updateSchedule` pauses and
-resumes a schedule. `addSchedule` takes the `sessionId` of the session that gets
-each result: the only runner of a registry accepts each valid session id, and
-with several runners an unknown session gives `NOT_FOUND`. A client with the
-trust `external` cannot make a change.
+The `agents` endpoint has no schedule fields. `schedules`, `schedule`,
+`scheduleCursor`, `scheduleChanges`, `addSchedule`, `updateSchedule` and
+`removeSchedule` moved to the `schedules` endpoint (below). A name that moved
+to another endpoint is not an alias, thus the `agents` endpoint gives
+`GRAPHQL_VALIDATION_FAILED`, the error of an unknown field, for each of them.
+
+The Swift API of the old scheduler of each session is deprecated:
+`AgentScheduledTask`, `AgentScheduleRequest`, `AgentScheduleStore`,
+`AgentScheduleWorkSite`, and the methods `schedule`, `scheduledTask`,
+`scheduledTasks`, `cancelSchedule`, `pauseSchedule`, `resumeSchedule`,
+`useScheduleStore` and `restoreSchedules` of `AgentRunner`. Use
+`ScheduleRunner`, `SchedulesTool` and `SchedulesGraph`.
 
 ### The schedules tool
 

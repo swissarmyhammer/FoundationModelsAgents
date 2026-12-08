@@ -35,12 +35,14 @@ The package has four parts:
 - **``AgentRunner``**, **``AgentRun``**, and **``AgentsTool``** start the runs,
   drive each Router session, and give a model one tool, `agents`, with the
   operations to find an agent, to delegate a task, to add, edit, and remove
-  an agent, to send messages between a run and its caller, and to schedule
-  an agent.
+  an agent, and to send messages between a run and its caller.
 - **``ScheduleRunner``** and **``SchedulesTool``** keep the schedule files of
   the layers: one scheduler for each process fires the schedules of this Mac,
   and the `schedules` tool and the ``SchedulesGraph`` endpoint list, add,
-  edit and start them.
+  edit and start them. The `agents` tool and endpoint have no schedule
+  operation; an op on a schedule gets a corrective that names the `schedules`
+  tool. The old scheduler of each session (``AgentScheduledTask`` and the
+  schedule methods of ``AgentRunner``) is deprecated.
 
 The host makes the dependencies: the `DotfolderStack`, the `MarketplaceStore`,
 the `Router` and its resolved `LanguageModelProfile`, and the `SkillsRegistry`.

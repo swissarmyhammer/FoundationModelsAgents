@@ -6,8 +6,8 @@ ask about them, cancel them, write them, and send messages to them.
 ## Overview
 
 ``AgentsTool`` is one `OperationTool` with the name `agents`. These are its
-operations on agents and on runs. The schedule operations are in
-"Scheduled agents" below.
+operations on agents and on runs. The tool has no schedule operations: the
+schedules are in the `schedules` tool (see "Schedules" below).
 
 | Operation | Parameters | Answer |
 |---|---|---|
@@ -38,12 +38,11 @@ alias is `parent` for `caller`.
 Each operation takes the singular and the plural of its noun: `list agent` is
 the same call as `list agents`, and `remove agents` is the same call as
 `trash agent`. `show` is different: `show agents` with no `id` is
-`list agents`, and with an `id` it is `show agent`. `show schedules` follows the
-same rule, and with the plural a blank `id` is no `id`. `show agent` with no
-`id` gives the first page of `list agents`, and `show schedule` with no `id`
-gives the first page of `list schedules`. A blank `id` of `show agent` or
-`show schedule` is a given `id`, and it gives the corrective of the missing
-`id`. `show diagnostics` is `list diagnostics`. The `name` of `start agent` and the `id` of `show agent`,
+`list agents`, and with an `id` it is `show agent`. With the plural a blank
+`id` is no `id`. `show agent` with no `id` gives the first page of
+`list agents`. A blank `id` of `show agent` is a given `id`, and it gives the
+corrective of the missing `id`. `show` and `edit` alone are `show agent` and
+`edit agent`. `show diagnostics` is `list diagnostics`. The `name` of `start agent` and the `id` of `show agent`,
 `add agent`, `edit agent`, `trash agent`, `restore agent`, `enable agent` and
 `disable agent` have the aliases `agent`, `agentName`, `agentId`, `agentID`, `agentType`,
 `subagent` and `subagentType`.
@@ -107,7 +106,7 @@ for example in `id` and `name`, gives a corrective too.
 
 ### The pages of a list
 
-`list agents`, `list schedules` and `list diagnostics` give pages. A page has
+`list agents` and `list diagnostics` give pages. A page has
 10 items; `limit` gives another page size, 1 or more, with no largest size.
 While more items follow, the answer has `nextCursor: <cursor>`, and a call with
 that `cursor` gives the next page. Give the other parameters of the call
@@ -115,28 +114,18 @@ before again, for example the same `filter`. A page that does not fit the room
 of one result gives fewer lines, and its cursor follows the last line that it
 gives. A `limit` below one gives `INVALID_PAGE_SIZE`, and a text that is not a
 cursor gives `INVALID_CURSOR`. The cursor of `list agents` is a cursor of the
-`agents` query of the endpoint. The cursor of `list schedules` is a cursor of
-the `schedules` query with the same `sessionId`. With no `sessionId`,
-`list schedules` lists the schedules of the calling session, thus its cursor
-is a cursor of `schedules(sessionId:)` with the id of the calling session. It
-is not a cursor of `schedules` with no `sessionId`, which lists the schedules
-of each session.
+`agents` query of the endpoint.
 
-Each cursor holds the identity of its list: the name of the list, the
-`filter`, and for the schedules the session. A cursor of a different list, of
-a different `filter` or of a different session gives `INVALID_CURSOR` one
-time. Call again with no cursor to get the first page.
+Each cursor holds the identity of its list: the name of the list and the
+`filter`. A cursor of a different list or of a different `filter` gives
+`INVALID_CURSOR` one time. Call again with no cursor to get the first page.
 
 The cursor names the id of the last item of the page, because each list is
-sorted by id. Thus an agent or a schedule that is added or removed before the
-cursor moves no other item: the next page gives no item two times and loses
-none.
+sorted by id. Thus an agent that is added or removed before the cursor moves
+no other item: the next page gives no item two times and loses none.
 
-The `filter` of `list agents` and `list schedules` is a query of the syntax of
-the search. It tests each item, and the list keeps its order. A filter of the
-schedules reads `name` (the title), `agent`, `schedule`, `timeZone`, `state`,
-`enabled` and `created`, and a plain word reads the title and the prompt. A
-filter that does not parse gives `INVALID_QUERY`, the one code of the metadata
+The `filter` of `list agents` is a query of the syntax of the search. It tests
+each item, and the list keeps its order. A filter that does not parse gives `INVALID_QUERY`, the one code of the metadata
 registry for a query that does not parse (`SearchQuery.listPage`).
 
 ### Search the agents
@@ -481,11 +470,9 @@ grant of the model, and a host lists the endpoint of the session folder, not
 of one run.
 
 The `agents` query gives one `AgentPage` with `items` and `nextCursor`:
-`agents(first: Int = 10, after: String, filter: String)`, sorted by id. The
-`schedules` query gives one `SchedulePage` in the same form, with `sessionId`
-and `filter` too. `limit` is an alias of `first`, and `cursor` is an alias of
-`after`. The page and the filter are those of `list agents` and
-`list schedules` (see "The pages of a list").
+`agents(first: Int = 10, after: String, filter: String)`, sorted by id.
+`limit` is an alias of `first`, and `cursor` is an alias of `after`. The page
+and the filter are those of `list agents` (see "The pages of a list").
 
 The `diagnostics` query gives one `DiagnosticPage` with `items` and
 `nextCursor`: `diagnostics(first: Int = 10, after: String)`. `limit` is an
@@ -549,47 +536,16 @@ The errors of the agents:
 | `AGENT_EXISTS` | The layer already holds the agent of `addAgent`, or of the copy of `restoreAgent`. |
 | `AGENT_READ_ONLY` | Only a read-only layer holds the agent, or the input names a read-only layer. |
 | `INVALID_AGENT` | The input or the new file is not valid. |
-| `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. The `filter` of `agents` or `schedules` does not parse. |
-| `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. The cursor of `agents` or `schedules` is not valid, or it belongs to another list, filter or session. |
+| `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. The `filter` of `agents` does not parse. |
+| `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. The cursor of `agents` is not valid, or it belongs to another list or filter. |
 | `EXTERNAL_CLIENT_READ_ONLY` | An `external` client sent a mutation. |
 
-The endpoint also gives the scheduled agents (see "Scheduled agents" below):
-
-- `schedules(first:after:sessionId:filter:)` gives one page of the schedules
-  of each ``AgentRunner`` over the registry, oldest first, or only those of one
-  session. A runner registers
-  itself with its registry when it is made, and it leaves when the host stops
-  it or releases it.
-- `schedule(id:)` gives one schedule, or `null`. A `Schedule` has the state and
-  the last result that `show schedule` gives, and the `sessionId` of its
-  session.
-- `scheduleCursor` and `scheduleChanges(after:)` give the changes of the
-  schedules, from a change log of their own. A new or restored schedule is in
-  `added`. A pause, a resume, an edit, a firing, a result and an end put the id
-  in `changed`. The close of the session and the end of the runner put it in
-  `removed`. A cursor that cannot resume gives `RESYNC_REQUIRED`. The order of a
-  client is the same: query `scheduleCursor`, then `schedules` in a second
-  request, then subscribe with that cursor.
-- `addSchedule` schedules an agent for the session `sessionId` of its input.
-  The only ``AgentRunner`` of a registry accepts each valid session id. With
-  several runners, the runner that knows the session gets the schedule, and a
-  session that no runner knows gives `NOT_FOUND`.
-- `updateSchedule` changes the given fields. `enabled` pauses and resumes the
-  schedule. An ended schedule cannot change.
-- `removeSchedule` ends a schedule, as `cancel schedule` does. The schedule
-  stays in `schedules` with the state `ENDED` until its session closes, and its
-  id is in `changed`.
-
-The mutations check the input with the check of `schedule agent` and
-`edit schedule`. The errors are `INVALID_SCHEDULE`, `NOT_FOUND` for a schedule
-or a session, and `EXTERNAL_CLIENT_READ_ONLY` for an `external` client.
-`createSchedule`, `editSchedule` and `deleteSchedule` are aliases, and each
-input field has the aliases of the parameter of the operation.
-
-`listSchedules` and `allSchedules` name `schedules`, `getSchedule` and
-`showSchedule` name `schedule`, and `schedulesChanges` names
-`scheduleChanges`. The `id` of `schedule` has the aliases of the `id` of
-`show schedule`.
+The endpoint has no schedule fields: the schedules are in the `schedules`
+endpoint (``SchedulesGraph``). `schedules`, `schedule`, `scheduleCursor`,
+`scheduleChanges`, `addSchedule`, `updateSchedule` and `removeSchedule` moved
+there. A name that moved to another endpoint is not an alias here, thus each
+of these names gives `GRAPHQL_VALIDATION_FAILED`, the error of an unknown
+field. Send the call to the `schedules` endpoint (see "Schedules" below).
 
 The model sends no GraphQL text to the tool. The name, the description, and
 the schema of the tool do not change.
@@ -996,74 +952,43 @@ this package has no tag rule of its own.
   layer sees it, and the reload gives `changed` for each id whose entry
   changed.
 
-## Scheduled agents
+## Schedules
 
-The tool also runs an agent on a timer. `schedule agent` takes a `schedule`
-and a `prompt`, and optionally `agent` (the default agent when left out),
-`until`, `count`, `title` and `timeZone`. The schedule is a 5-field cron
-expression, one ISO date and time, or `every N minutes|hours|days`, read with
-no model. English goes to the flash slot (the selection model of the
-environment), whose answer must be one of these forms; an ambiguous text is
-refused with a corrective, never guessed. The shortest schedule is 1 minute.
-The answer shows the normalized schedule, the time zone, the next 3 firings
-and the end. A recurring task with no `until` and no `count` has no end: it
-fires until it is cancelled or its session closes.
+The schedules are not in the `agents` tool. The `schedules` tool
+(``SchedulesTool``) and the `schedules` endpoint (``SchedulesGraph``) list,
+show, search, add, edit, enable, disable, tag, start and trash the schedule
+files of the layers, and ``ScheduleRunner`` fires them. See
+<doc:ManagingSchedulesWithTheSchedulesTool>.
 
+The old schedule operations of the `agents` tool are gone: `schedule agent`,
 `list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
-`resume schedule`, `start schedule` (`run schedule` by the verb alias: fire
-now) and `cancel schedule` work with the tasks of the calling session.
-`list schedules` with a `sessionId` lists the tasks of that session, and with a
-`filter` only the tasks that pass it. It gives one page of 10 tasks, or `limit`
-tasks: one line for each task, then the last results, then the cursor of the
-next page (see "The pages of a list"). When the host gives the room of the
-context (`ToolContext.modelTextBudget`), the last results are cut to that room,
-and a mark tells the model to call `show schedule` for the full result.
-`schedule agent` refuses a `sessionId` of a different session, because each
-result goes to the session that owns the task.
+`resume schedule`, `start schedule` and `cancel schedule`. An op with the noun
+`schedule` or `schedules`, and `schedule agent`, runs no operation. It gets one
+corrective, which names the operation of the `schedules` tool that does the
+work, when that tool has one:
 
-`edit schedule` changes only the fields that the call gives, and an ended task
-cannot change. The other verbs of a catalog name the operations too:
+> The agents tool has no schedule operations. Use the tool schedules, with the op "add schedule".
 
-- `add schedule`, `create schedule` and `new schedule` are `schedule agent`.
-- `remove schedule`, `delete schedule`, `rm schedule` and `del schedule` are
-  `cancel schedule`. They never remove an agent.
-- `enable schedule` is `resume schedule`, and `disable schedule` is
-  `pause schedule`. They never change an agent.
-
-The `id` of a schedule has the aliases `scheduleID`, `scheduleId`, `taskID`,
-`taskId`, `jobID`, `jobId`, `name` and `scheduleName`. The operations other than `edit schedule` also take
-`schedule` and `task` for it. In `edit schedule`, `schedule` is the schedule
-text and `task` is the prompt. `agentName` and the other names of an agent name
-the `agent`.
-
-The other fields of a schedule have these aliases:
-
-| Field | Aliases |
+| Op of the `agents` tool | Operation of the `schedules` tool |
 |---|---|
-| `agent` | `worker`, and the aliases of the `id` of an agent |
-| `prompt` | `task`, `message`, `instructions`, `instruction`, `text`, `query`, `job` |
-| `schedule` | `cron`, `when`, `at`, `every`, `interval`, `frequency`, `recurrence`, `spec`, `expression`, `time`, `timing` |
-| `until` | `end`, `ends`, `endAt`, `endDate`, `endTime`, `expires`, `expiresAt`, `expiry`, `stopAt`, `deadline`, `untilDate` |
-| `count` | `times`, `repeat`, `repeats`, `maxRuns`, `runs`, `occurrences`, `iterations`, `limit`, `maxCount` |
-| `title` | `label`, `taskName`, `description` |
-| `timeZone` | `tz`, `zone`, `timezone`, `timeZoneID`, `timeZoneId`, `timeZoneName` |
+| `schedule agent`, `add schedule` | `add schedule` |
+| `list schedules` | `list schedules` |
+| `show schedule` | `show schedule` |
+| `edit schedule` | `edit schedule` |
+| `cancel schedule`, `remove schedule` | `trash schedule` |
+| `pause schedule` | `disable schedule` |
+| `resume schedule` | `enable schedule` |
+| `start schedule`, `run schedule` | `start schedule` |
 
-In `schedule agent` and `addSchedule`, which have no `id`, `name` is the
-`agent` and `scheduleName` is the `title`.
+An op on a schedule that the `schedules` tool does not have, for example
+`check schedule`, gets the corrective with no operation: "The agents tool has
+no schedule operations. Use the tool schedules."
 
-Each firing is a child run of the session that made the task, started through
-the runner as a restored child is: the caller is that session, on the mail
-route. The result of every firing is mailed to that session, with the task
-name, its id and the firing number. A firing that is due while the run of the
-previous firing still works is skipped and counted. The firings that a sleep
-or a down process missed run once, then the schedule goes on. The missed count
-of the task has each of them. A pending task
-holds no work in its session; a running firing holds one `childSession` lease
-in the work registry of its session.
-
-A task belongs to its session: ``AgentRunner/cancelRuns(caller:)`` ends and
-removes the tasks of the session. ``AgentRunner/cancelActiveRuns(caller:)``
-cancels a running firing and keeps the task for its next firing. The host saves them with
-``AgentRunner/useScheduleStore(_:)`` (an ``AgentScheduleStore`` over the
-folder of each session), and a restart or a resume restores them with
-``AgentRunner/restoreSchedules(of:workSite:)``.
+The Swift API of the old scheduler of each session is deprecated:
+``AgentScheduledTask``, ``AgentScheduleRequest``, ``AgentScheduleStore``,
+``AgentScheduleWorkSite``, and ``AgentRunner/schedule(_:workSite:)``,
+``AgentRunner/scheduledTask(id:)``, ``AgentRunner/scheduledTasks(owner:)``,
+``AgentRunner/cancelSchedule(id:)``, ``AgentRunner/pauseSchedule(id:)``,
+``AgentRunner/resumeSchedule(id:)``, ``AgentRunner/useScheduleStore(_:)`` and
+``AgentRunner/restoreSchedules(of:workSite:)``. A later version removes them.
+Use ``ScheduleRunner``, ``SchedulesTool`` and ``SchedulesGraph``.
