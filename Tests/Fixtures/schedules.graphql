@@ -67,6 +67,11 @@ type DiagnosticPage {
   The cursor of the next page, for the argument after. Null on the last page.
   """
   nextCursor: String
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """The state of a schedule on this Mac."""
@@ -220,6 +225,11 @@ type SchedulePage {
   The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.
   """
   unknownKeys: [String!]!
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """One page of a search of the schedules."""
@@ -234,6 +244,11 @@ type ScheduleSearchPage {
   The keys of the query that no schedule has. Such a key matches no schedule.
   """
   unknownKeys: [String!]!
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """One change of the schedules."""
@@ -434,7 +449,7 @@ input RestoreScheduleInput {
 }
 
 """The fields of emptyTrash."""
-input EmptyTrashInput {
+input EmptyTrashSchedulesInput {
   """
   Optional, for empty trash. The schedules to delete for good: the id of a schedule deletes each of its copies in the Trash, and a trash id one copy. Leave it out to delete each schedule in the Trash.
   """
@@ -549,7 +564,7 @@ type Mutation {
     """
     The schedules in the Trash to delete. Each field is optional: an empty input deletes each.
     """
-    input: EmptyTrashInput!
+    input: EmptyTrashSchedulesInput!
   ): EmptyTrashPayload!
 
   """

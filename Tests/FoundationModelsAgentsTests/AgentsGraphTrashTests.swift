@@ -200,6 +200,19 @@ struct AgentsGraphTrashTests {
         #expect(try reply.object("emptyTrash")["ids"] as? [String] == [Self.id], "\(reply.text)")
     }
 
+    @Test("the input of emptyTrash has the type EmptyTrashAgentsInput")
+    func emptyTrashInputTypeNamesTheNoun() async throws {
+        let side = try await Side.make(user: [Self.id])
+        defer { side.layers.delete() }
+        _ = try await side.run(Self.trashMutation, Self.idInput)
+
+        let reply = try await side.run(
+            "mutation($input: EmptyTrashAgentsInput!) { emptyTrash(input: $input) { count } }",
+            ["input": .dictionary([:])])
+
+        #expect(try reply.object("emptyTrash")["count"] as? Int == 1, "\(reply.text)")
+    }
+
     @Test("emptyTrash gives the count of the deleted copies")
     func emptyTrashGivesTheCount() async throws {
         let side = try await Side.make(user: [Self.id])

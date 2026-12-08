@@ -36,8 +36,9 @@ struct RestoreAgentInput: Codable, Sendable {
     let layer: String?
 }
 
-/// The `input` object of `emptyTrash`.
-struct EmptyTrashInput: Codable, Sendable {
+/// The `input` object of `emptyTrash` of the `agents` endpoint:
+/// `EmptyTrashAgentsInput`.
+struct EmptyTrashAgentsInput: Codable, Sendable {
     /// The copies to delete, or `nil` for each copy. The id of an agent
     /// selects each copy of it, and a trash id one copy.
     let ids: [ToolkitID]?
@@ -142,7 +143,7 @@ extension AgentsGraphResolver {
     ///   for a read-only layer; `INVALID_AGENT` for an unknown layer or an
     ///   empty list of ids.
     func emptyTrash(
-        context: AgentsGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashInput>
+        context: AgentsGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashAgentsInput>
     ) async throws -> EmptyTrashPayload {
         let registry = try writableRegistry(for: context)
         let layer = try Self.writeLayer(ofText: arguments.input.layer)
@@ -256,11 +257,11 @@ extension AgentsGraphAPI {
         .description("The fields of restoreAgent.")
     }
 
-    /// The `EmptyTrashInput` input.
+    /// The `EmptyTrashAgentsInput` input.
     ///
     /// - Returns: The input.
     static func emptyTrashInput() -> SchemaType {
-        Input(EmptyTrashInput.self) {
+        Input(EmptyTrashAgentsInput.self) {
             InputField("ids", at: \.ids)
                 .description(
                     "The agents to delete: the id of an agent deletes each of its copies in the Trash, and a "

@@ -196,7 +196,8 @@ extension SchedulesToolContext {
             let searcher = MetadataSearcher(items: entries, mode: .retrieval)
             let page = try await searcher.search(query: input.query, limit: size, snippet: nil, cursor: input.cursor)
             return ScheduleSearchResult(
-                found: page.hits.compactMap { byID[$0.id] }, next: page.next, unknownKeys: page.unknownKeys)
+                found: page.hits.compactMap { byID[$0.id] }, next: page.next, unknownKeys: page.unknownKeys,
+                total: page.total)
         } catch is SearchCursorMismatch {
             throw AgentSearchError.invalidCursor
         }
@@ -213,6 +214,10 @@ struct ScheduleSearchResult {
 
     /// The keys of the query that no schedule has.
     let unknownKeys: [String]
+
+    /// The count of the matches of this page and of each page after it
+    /// (`SearchPage.total` of the metadata registry).
+    let total: Int
 }
 
 /// Lists the diagnostics of the schedule files (`list diagnostics`).

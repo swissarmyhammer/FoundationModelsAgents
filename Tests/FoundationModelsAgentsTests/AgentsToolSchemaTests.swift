@@ -16,15 +16,20 @@ import Testing
 struct AgentsToolSchemaTests {
     // MARK: - Constants
 
-    /// The op strings of the operations, in tool order.
-    private static let opStrings = [
-        "list agents", "show agent", "search agents", "start agent", "check agent", "cancel agent",
-        "add agent", "edit agent", "trash agent", "restore agent", "empty trash", "enable agent", "disable agent",
-        "tag agent", "untag agent", "list diagnostics", "send agent", "send caller"
-    ]
-
     /// The op strings of a tool with the messaging grant, in tool order.
     private static let messageOpStrings = ["send agent", "send caller"]
+
+    /// The op choices of the schema, in tool order: the model form of each
+    /// operation (Extras `ModelOperationName`), the verb alone for the noun
+    /// of the tool, and the verb and the noun for another noun.
+    private static let opChoices = [
+        "list", "show", "search", "start", "check", "cancel", "add", "edit", "trash", "restore", "empty trash",
+        "enable", "disable", "tag", "untag", "list diagnostics", "send", "send caller"
+    ]
+
+    /// The op choices of the schema of a tool with the messaging grant, in
+    /// tool order.
+    private static let messageOpChoices = ["send", "send caller"]
 
     /// The name of the field that holds an agent name.
     static let nameFieldName = "name"
@@ -73,7 +78,7 @@ struct AgentsToolSchemaTests {
 
         let opProperty = try Self.property(named: OperationKeys.opFieldName, in: harness.tool.parameters)
 
-        #expect(opProperty["enum"] as? [String] == Self.opStrings)
+        #expect(opProperty["enum"] as? [String] == Self.opChoices)
     }
 
     @Test func eachOperationDeclaresItsParameters() async throws {
@@ -242,7 +247,7 @@ struct AgentsToolSchemaTests {
         let opProperty = try Self.property(named: OperationKeys.opFieldName, in: harness.tool.parameters)
         let properties = try Self.properties(in: harness.tool.parameters)
 
-        #expect(opProperty["enum"] as? [String] == Self.messageOpStrings)
+        #expect(opProperty["enum"] as? [String] == Self.messageOpChoices)
         #expect(Set(properties.keys) == [OperationKeys.opFieldName, "id", "message"])
     }
 

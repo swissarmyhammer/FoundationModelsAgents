@@ -232,4 +232,8 @@ struct SchedulesGraphSearchPage: Sendable {
 
     /// The keys of the query that no schedule has.
     let unknownKeys: [String]
+
+    /// The count of the matches of this page and of each page after it
+    /// (`SearchPage.total` of the metadata registry).
+    let total: Int?
 }

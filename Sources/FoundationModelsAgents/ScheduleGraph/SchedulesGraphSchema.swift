@@ -162,7 +162,7 @@ struct SchedulesGraphResolver: Sendable {
         let views = await tool.views(of: catalog)
         return SchedulesGraphSearchPage(
             items: result.found.compactMap { entry in views[entry.id].map { SchedulesGraphSchedule($0, in: catalog) } },
-            nextCursor: result.next?.description, unknownKeys: result.unknownKeys)
+            nextCursor: result.next?.description, unknownKeys: result.unknownKeys, total: result.total)
     }
 
     /// Resolves `Query.diagnostics`: the findings of `list diagnostics`.
@@ -384,6 +384,8 @@ struct SchedulesGraphAPI: API {
                 .description("The cursor of the next page, for after. Null on the last page.")
             Field("unknownKeys", at: \.unknownKeys)
                 .description("The keys of the query that no schedule has. Such a key matches no schedule.")
+            Field(GraphQLPage.totalField, at: \.total)
+                .description(AgentsGraphPage<SchedulesGraphSchedule>.totalText)
         }
         .description("One page of a search of the schedules.")
     }

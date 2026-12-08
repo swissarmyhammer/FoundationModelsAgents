@@ -29,6 +29,10 @@ struct AgentsGraphSearchPage: Sendable {
 
     /// The keys of the query that no agent has.
     let unknownKeys: [String]
+
+    /// The count of the matches of this page and of each page after it
+    /// (`SearchPage.total` of the metadata registry).
+    let total: Int?
 }
 
 /// The arguments of `Query.searchAgents`.
@@ -86,7 +90,7 @@ extension AgentsGraphResolver {
                 }
             }
             return AgentsGraphSearchPage(
-                items: items, nextCursor: page.next?.description, unknownKeys: page.unknownKeys)
+                items: items, nextCursor: page.next?.description, unknownKeys: page.unknownKeys, total: page.total)
         } catch is SearchCursorMismatch {
             throw AgentSearchError.invalidCursor
         }
@@ -118,6 +122,7 @@ extension AgentsGraphAPI {
                 .description("The cursor of the next page, for after. Null on the last page.")
             Field("unknownKeys", at: \.unknownKeys)
                 .description("The keys of the query that no agent has. Such a key matches no agent.")
+            Field(GraphQLPage.totalField, at: \.total).description(AgentsGraphPage<AgentsGraphSearchItem>.totalText)
         }
         .description("One page of a search of the agents.")
     }

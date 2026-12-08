@@ -108,11 +108,11 @@ extension SchedulesGraphAPI {
         .description("The fields of restoreSchedule.")
     }
 
-    /// The `EmptyTrashInput` input.
+    /// The `EmptyTrashSchedulesInput` input.
     ///
     /// - Returns: The input.
     static func emptyTrashInput() -> SchemaType {
-        Input(EmptyTrashInput.self) {
+        Input(EmptyTrashSchedulesInput.self) {
             InputField("ids", at: \.ids).description(SchedulesToolGuides.ids)
         }
         .description("The fields of emptyTrash.")

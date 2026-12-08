@@ -151,6 +151,14 @@ struct SchedulesGraphStartInput: Codable, Sendable {
     let id: ToolkitID
 }
 
+/// The `input` object of `emptyTrash` of the `schedules` endpoint:
+/// `EmptyTrashSchedulesInput`, the parameter of `empty trash`.
+struct EmptyTrashSchedulesInput: Codable, Sendable {
+    /// The copies to delete, or `nil` for each copy. The id of a schedule
+    /// selects each copy of it, and a trash id one copy.
+    let ids: [ToolkitID]?
+}
+
 // MARK: - Resolvers
 
 extension SchedulesGraphResolver {
@@ -255,7 +263,7 @@ extension SchedulesGraphResolver {
     /// - Returns: The count and the ids of the deleted copies.
     /// - Throws: The errors of ``mapping(_:)``.
     func emptyTrash(
-        context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashInput>
+        context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashSchedulesInput>
     ) async throws -> EmptyTrashPayload {
         try context.requireWriteAccess()
         let ids = arguments.input.ids?.map(\.text)

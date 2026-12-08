@@ -149,6 +149,11 @@ type AgentPage {
   The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.
   """
   unknownKeys: [String!]!
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """
@@ -190,6 +195,11 @@ type AgentSearchPage {
 
   """The keys of the query that no agent has. Such a key matches no agent."""
   unknownKeys: [String!]!
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """
@@ -348,7 +358,7 @@ input RestoreAgentInput {
 }
 
 """The fields of emptyTrash."""
-input EmptyTrashInput {
+input EmptyTrashAgentsInput {
   """
   The agents to delete: the id of an agent deletes each of its copies in the Trash, and a trash id one copy. Omit them to delete each agent in the Trash.
   """
@@ -401,6 +411,11 @@ type DiagnosticPage {
   The cursor of the next page, for the argument after. Null on the last page.
   """
   nextCursor: String
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """The state of a run of an agent."""
@@ -484,6 +499,11 @@ type AgentRunPage {
   The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.
   """
   unknownKeys: [String!]!
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """
@@ -638,7 +658,7 @@ type Mutation {
     """
     The agents in the Trash to delete. Each field is optional: an empty input deletes each one.
     """
-    input: EmptyTrashInput!
+    input: EmptyTrashAgentsInput!
   ): EmptyTrashPayload!
 
   """

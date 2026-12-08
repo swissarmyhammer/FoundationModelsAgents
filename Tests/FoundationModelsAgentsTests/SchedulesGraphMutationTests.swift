@@ -125,6 +125,19 @@ struct SchedulesGraphMutationTests {
         await fixture.tearDown()
     }
 
+    @Test("the input of emptyTrash has the type EmptyTrashSchedulesInput")
+    func emptyTrashInputTypeNamesTheNoun() async throws {
+        let fixture = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
+        _ = try await fixture.mutate("trashSchedule", Self.idInput, selection: "{ id }")
+
+        let emptied = try await fixture.run(
+            "mutation($input: EmptyTrashSchedulesInput!) { emptyTrash(input: $input) { count } }",
+            variables: ["input": .dictionary([:])])
+
+        #expect(try emptied.object("emptyTrash")["count"] as? Int == 1, "\(emptied.text)")
+        await fixture.tearDown()
+    }
+
     // MARK: - startSchedule
 
     @Test("startSchedule fires a schedule of this Mac now, one time, and runSchedule is its alias")

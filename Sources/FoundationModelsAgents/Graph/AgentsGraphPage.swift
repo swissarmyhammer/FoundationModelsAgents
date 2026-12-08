@@ -3,7 +3,7 @@ import Graphiti
 
 /// One page of a list of the `agents` endpoint and of the `schedules`
 /// endpoint: the `<Item>Page` type, with
-/// `items`, `nextCursor` and `unknownKeys` (`GraphQLPage` of
+/// `items`, `nextCursor`, `unknownKeys` and `total` (`GraphQLPage` of
 /// FoundationModelsExtras).
 ///
 /// The list pages the search entries of its items (``AgentsPaging``), and the
@@ -21,6 +21,18 @@ struct AgentsGraphPage<Item: Sendable>: Sendable {
     /// filtered first page is empty (`Page.unknownKeys`).
     let unknownKeys: [String]
 
+    /// The count of the items that match the request (`Page.total`), or
+    /// `nil` when the list cannot count them.
+    let total: Int?
+
+    /// The text of the field `total` of each page type of this package: the
+    /// text of `total` of the shared page of Extras, which Extras does not
+    /// make public.
+    static var totalText: String {
+        "The count of the items that match the request, when the list can count them with no extra read. Null when it "
+            + "cannot."
+    }
+
     /// Makes the page of the endpoint from a page of the list.
     ///
     /// - Parameters:
@@ -32,12 +44,13 @@ struct AgentsGraphPage<Item: Sendable>: Sendable {
         items = page.items.compactMap(item)
         nextCursor = page.nextCursor
         unknownKeys = page.unknownKeys
+        total = page.total
     }
 }
 
 extension AgentsGraphPage {
-    /// The `<Item>Page` type of a list: `items`, `nextCursor` and
-    /// `unknownKeys`, the shape of `GraphQLPage` of FoundationModelsExtras. The `agents` endpoint and
+    /// The `<Item>Page` type of a list: `items`, `nextCursor`,
+    /// `unknownKeys` and `total`, the shape of `GraphQLPage` of FoundationModelsExtras. The `agents` endpoint and
     /// the `schedules` endpoint add it for their lists.
     ///
     /// - Parameter itemType: The GraphQL name of the type of an item, for
@@ -50,6 +63,7 @@ extension AgentsGraphPage {
                 .description("The cursor of the next page, for the argument after. Null on the last page.")
             Field(GraphQLPage.unknownKeysField, at: \.unknownKeys)
                 .description("The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.")
+            Field(GraphQLPage.totalField, at: \.total).description(totalText)
         }
         .description("One page of a list of \(itemType) items.")
     }
