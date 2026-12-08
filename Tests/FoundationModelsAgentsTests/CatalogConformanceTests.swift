@@ -31,7 +31,6 @@ struct CatalogConformanceTests {
 
     /// The open problems of the noun `agent` that are work of other cards.
     private static let knownAgentProblems = [
-        KnownProblem(text: "The argument first of Query.searchAgents is not Int = 10.", card: KnownProblem.Card.pages),
         KnownProblem(
             text: "The operation edit agent has no parameter enabled.", card: KnownProblem.Card.coreOperations)
     ]

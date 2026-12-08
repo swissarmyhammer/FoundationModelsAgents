@@ -50,9 +50,7 @@ enum AgentsToolGuides {
 
     /// The guide of `limit`: true for `find agents`, `search agents`,
     /// `list agents`, `list schedules` and `list diagnostics`.
-    static let limit =
-        "Optional. The most items to give. find agents and search agents with no limit give as many agents as "
-        + "fit. The lists with no limit give \(ListPaging.defaultSize)."
+    static let limit = ListPaging.limitText
 
     /// The guide of `cursor`: true for `search agents`, `list agents`,
     /// `list schedules` and `list diagnostics`.

@@ -561,7 +561,7 @@ type Query {
   ): Agent
 
   """
-  Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or INVALID_AGENT for a wrong argument.
+  Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or INVALID_PAGE_SIZE for a wrong argument.
   """
   searchAgents(
     """
@@ -569,8 +569,8 @@ type Query {
     """
     query: String!
 
-    """The most agents of the page, one or more."""
-    first: Int!
+    """The most items of the page. The default is 10."""
+    first: Int = 10
 
     """
     The nextCursor of the page before, with the same query. Omit it for the first page.

@@ -163,7 +163,7 @@ struct FindAgents {
     @Guide(description: SearchQuery.syntaxSummary)
     var query: String
 
-    /// The most agents to give, or `nil` for as many agents as fit.
+    /// The most agents to give, or `nil` for `ListPaging.defaultSize`.
     @Guide(description: AgentsToolGuides.limit)
     var limit: Int?
 }

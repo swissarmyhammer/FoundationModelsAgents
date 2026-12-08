@@ -15,7 +15,7 @@ struct SearchAgents {
     @Guide(description: SearchQuery.syntaxSummary)
     var query: String
 
-    /// The most agents of the page, or `nil` for as many agents as fit.
+    /// The most agents of the page, or `nil` for `ListPaging.defaultSize`.
     @Guide(description: AgentsToolGuides.limit)
     var limit: Int?
 
@@ -98,13 +98,15 @@ extension AgentsToolContext {
     /// Searches `agents`, and gives the answer of `search agents` and
     /// `find agents`.
     ///
-    /// With no `limit`, the answer has the agents that fit the text budget of
-    /// the call, and the cursor of the rest. A call with no budget gives each
-    /// match.
+    /// A page has `limit` agents, or `ListPaging.defaultSize` with no
+    /// `limit`. When the page does not fit the text budget of the call, it has
+    /// the agents that fit, and the cursor of the rest. The metadata registry
+    /// owns the cursor of a search.
     ///
     /// - Parameters:
     ///   - query: The text of the query.
-    ///   - limit: The most agents to give, or `nil` for as many as fit.
+    ///   - limit: The most agents to give, or `nil` for
+    ///     `ListPaging.defaultSize`.
     ///   - cursor: The text of the cursor, or `nil` for the first page.
     ///   - visibleAgents: Gives the agents that the caller can see. The call
     ///     waits for each reload in progress before it reads them.
@@ -118,9 +120,25 @@ extension AgentsToolContext {
         guard AgentDefinitionRules.holdsText(query) else {
             return .corrective(AgentsToolText.blankQuery)
         }
-        guard limit.map({ $0 >= 1 }) ?? true else {
-            return .corrective(AgentsToolText.limitBelowOne)
+        return try await AgentsToolPage.answer(limit: limit, cursor: nil) { request in
+            try await searchPage(query: query, size: request.size, cursor: cursor, among: visibleAgents)
         }
+    }
+
+    /// Gives one page of a search of `agents`.
+    ///
+    /// - Parameters:
+    ///   - query: The text of the query. It holds text.
+    ///   - size: The most agents of the page.
+    ///   - cursor: The text of the cursor, or `nil` for the first page.
+    ///   - visibleAgents: Gives the agents that the caller can see.
+    /// - Returns: The lines, or the text that no agent matches. A corrective
+    ///   for a query or a cursor that is not valid.
+    /// - Throws: A cancellation, or the error of the embedder or of the token
+    ///   counter.
+    private func searchPage(
+        query: String, size: Int, cursor: String?, among visibleAgents: () -> [AgentDefinition]
+    ) async throws -> AgentsToolAnswer {
         try await runner.registry.currentBuild.progress.wait()
         let agents = visibleAgents()
         guard !agents.isEmpty else {
@@ -139,12 +157,12 @@ extension AgentsToolContext {
             }
             let budget = ToolContext.current?.modelTextBudget
             let found: Page
-            if limit == nil, let budget, let room = await budget.tokensForOneResult() {
-                found = try await Self.fittingPage(after: input.cursor, reading: page) { page in
+            if let budget, let room = await budget.tokensForOneResult() {
+                found = try await Self.fittingPage(of: size, after: input.cursor, reading: page) { page in
                     try await budget.countTokens(AgentsToolText.searchPage(page.agents, next: page.next)) <= room
                 }
             } else {
-                found = try await page(limit ?? .max, after: input.cursor)
+                found = try await page(size, after: input.cursor)
             }
             guard !found.agents.isEmpty else {
                 return .success(AgentsToolText.noMatchingAgents(unknownKeys: unknownKeys))
@@ -157,29 +175,30 @@ extension AgentsToolContext {
         }
     }
 
-    /// Gives the longest page that fits.
+    /// Gives the longest page of at most `size` agents that fits.
     ///
     /// The first search reads one agent. Each later search continues from the
     /// cursor of that agent. Thus a selection model answers one time, and each
     /// page has the order of that answer.
     ///
     /// - Parameters:
+    ///   - size: The most agents of the page.
     ///   - cursor: The cursor of the page, or `nil` for the first page.
     ///   - read: Reads a page with a limit, after a cursor.
     ///   - fits: Tells if the text of a page fits.
     /// - Returns: The page. It has one agent when no page fits.
     /// - Throws: The error of `read` or of `fits`.
     private static func fittingPage(
-        after cursor: SearchCursor?, reading read: (Int, SearchCursor?) async throws -> Page,
+        of size: Int, after cursor: SearchCursor?, reading read: (Int, SearchCursor?) async throws -> Page,
         fits: (Page) async throws -> Bool
     ) async throws -> Page {
         let first = try await read(1, cursor)
-        guard let rest = first.next else { return first }
+        guard size > 1, let rest = first.next else { return first }
         func extended(by count: Int) async throws -> Page {
             let more = try await read(count, rest)
             return Page(agents: first.agents + more.agents, next: more.next)
         }
-        let whole = try await extended(by: .max)
+        let whole = try await extended(by: size - 1)
         if try await fits(whole) { return whole }
         // A binary search for the longest page: each step keeps one of the two halves.
         let halves = 2

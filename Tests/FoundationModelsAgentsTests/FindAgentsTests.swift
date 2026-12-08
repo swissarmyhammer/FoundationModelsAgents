@@ -109,7 +109,7 @@ struct FindAgentsTests {
 
         let answer = try await Self.find(Self.testQuery, limit: 0, with: harness.tool)
 
-        #expect(answer == AgentsToolText.limitBelowOne)
+        #expect(answer.hasPrefix("INVALID_PAGE_SIZE: "), "\(answer)")
     }
 
     @Test("a blank query gives a corrective")

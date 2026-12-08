@@ -134,9 +134,6 @@ enum AgentsToolText {
         of: .invalidQuery(
             message: "The query is blank. Put the task, or the kind of work, that you want an agent for in the query."))
 
-    /// The corrective of a search with a limit below one.
-    static let limitBelowOne = "\(AgentsAliases.agent.errorCodes.invalid): The limit must be one or more. Leave it out to get as many agents as fit."
-
     /// The answer of `list diagnostics` for a catalog with no diagnostic.
     static let noDiagnostics = "The catalog has no diagnostics."
 

@@ -36,8 +36,8 @@ struct AgentsGraphSearchArguments: Codable, Sendable {
     /// The text of the query.
     let query: String
 
-    /// The most agents of the page.
-    let first: Int
+    /// The most agents of the page, or `nil` for `ListPaging.defaultSize`.
+    let first: Int?
 
     /// The cursor of the page before, or `nil` for the first page.
     let after: String?
@@ -61,14 +61,13 @@ extension AgentsGraphResolver {
     /// - Returns: The page.
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load of
     ///   the registry. `INVALID_QUERY` for a query that does not parse,
-    ///   `INVALID_CURSOR` for a wrong cursor, and `INVALID_AGENT` for a `first`
-    ///   below one. The error of the search.
+    ///   `INVALID_CURSOR` for a wrong cursor, and `INVALID_PAGE_SIZE` for a
+    ///   `first` below one. The error of the search.
     func searchAgents(
         context: AgentsGraphContext, arguments: AgentsGraphSearchArguments
     ) async throws -> AgentsGraphSearchPage {
-        guard arguments.first >= 1 else {
-            throw AgentsGraphWriteError.invalidAgent(message: "first must be one or more.")
-        }
+        // The metadata registry reads the cursor of a search, thus the request reads only the size.
+        let size = try PageRequest(size: arguments.first, cursor: nil).size
         try await context.build.progress.wait()
         guard let catalog = context.build.loadedCatalog() else {
             throw AgentsGraphError.catalogNotLoaded
@@ -77,7 +76,7 @@ extension AgentsGraphResolver {
             let input = try AgentSearchInput(query: arguments.query, cursor: arguments.after)
             let search = directory.runners.first?.agentSearch ?? AgentSearch(build: context.build)
             let page = try await search.search(
-                query: input.query, limit: arguments.first, cursor: input.cursor, snippet: .sentence,
+                query: input.query, limit: size, cursor: input.cursor, snippet: .sentence,
                 visible: { catalog.definition(named: $0) != nil })
             let items = page.hits.compactMap { hit in
                 catalog.definition(named: hit.id).map { definition in
@@ -129,12 +128,13 @@ extension AgentsGraphAPI {
     static func searchAgentsField() -> QueryField {
         Field("searchAgents", at: AgentsGraphResolver.searchAgents) {
             Argument("query", at: \.query).description(SearchQuery.syntaxSummary)
-            Argument("first", at: \.first).description("The most agents of the page, one or more.")
+            Argument(GraphQLPage.firstArgument, at: \.first).defaultValue(ListPaging.defaultSize)
+                .description(ListPaging.firstText)
             Argument("after", at: \.after)
                 .description("The nextCursor of the page before, with the same query. Omit it for the first page.")
         }
         .description(
             "Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or "
-                + "INVALID_AGENT for a wrong argument.")
+                + "INVALID_PAGE_SIZE for a wrong argument.")
     }
 }
