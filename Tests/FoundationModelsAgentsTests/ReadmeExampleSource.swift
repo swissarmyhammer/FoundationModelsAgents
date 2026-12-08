@@ -81,7 +81,8 @@ enum ReadmeExampleSource {
         let market = MarketplaceStore(
             sources: [MarketplaceSource(marketplaceURL)],
             layout: SkillMarketplaceLayout.skills,
-            cacheDirectory: cacheDirectory)
+            cacheDirectory: cacheDirectory,
+            stream: .cancellableStream)
 
         // The registry init reads no file. Start the store, then load the catalog.
         let registry = AgentRegistry(

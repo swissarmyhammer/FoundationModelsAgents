@@ -15,10 +15,11 @@ import Testing
 struct CatalogConformanceTests {
     // MARK: - The check of Extras
 
-    /// The open problems of the noun `agent` that are work of other cards.
+    /// The open problems of the noun `agent` that are work of other cards:
+    /// the tool side of the tags column (``KnownProblem/Card/toolSurface``).
     private static let knownAgentProblems: [KnownProblem] = [
-        KnownProblem(
-            text: "The argument input of Mutation.emptyTrash is not optional.", card: KnownProblem.Card.pinMove)
+        KnownProblem(text: "The operation edit agent has no parameter addTags.", card: KnownProblem.Card.toolSurface),
+        KnownProblem(text: "The operation edit agent has no parameter removeTags.", card: KnownProblem.Card.toolSurface)
     ]
 
     /// The open problems of the noun `schedule` that are work of other
@@ -42,8 +43,8 @@ struct CatalogConformanceTests {
         KnownProblem(
             text: "The item type Schedule has the field layer, which does not apply to the noun schedule.",
             card: KnownProblem.Card.scheduleLayerColumn),
-        KnownProblem(
-            text: "The argument input of Mutation.emptyTrash is not optional.", card: KnownProblem.Card.pinMove)
+        KnownProblem(text: "The operation edit schedule has no parameter addTags.", card: KnownProblem.Card.toolSurface),
+        KnownProblem(text: "The operation edit schedule has no parameter removeTags.", card: KnownProblem.Card.toolSurface)
     ]
 
     /// The names that the article on the tool does not name yet, because

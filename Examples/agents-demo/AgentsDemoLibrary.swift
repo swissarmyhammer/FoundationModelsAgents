@@ -79,6 +79,7 @@ enum AgentsDemoLibrary {
         return MarketplaceStore(
             sources: sources,
             layout: MarketplaceLayout(documentName: skillDocumentName),
-            cacheDirectory: cacheDirectory)
+            cacheDirectory: cacheDirectory,
+            stream: .cancellableStream)
     }
 }

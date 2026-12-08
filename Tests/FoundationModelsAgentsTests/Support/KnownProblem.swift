@@ -14,11 +14,13 @@ struct KnownProblem: Sendable, Hashable {
         /// the endpoint, `limit` and `cursor` on the tool.
         static let pages = "01M988D6A98RY7VW99D93NSJSM"
 
-        /// The one pin move to Extras 25d493e or later. At Extras 418e1fd the
-        /// column `trash` of the catalog check asks for an optional `input` of
-        /// `emptyTrash`. The coordinator decided `emptyTrash(input:
-        /// EmptyTrashInput!)`, which is the form of Extras c178ffa and later.
-        static let pinMove = "01M9AWM0J7MP10ED79FMSMMHVP"
+        /// Step 5 of the tool surface of 2026-12-08. The column `tags` of the
+        /// catalog check asks the tool operation `edit <noun>` for `addTags`
+        /// and `removeTags`. The endpoint has them. During the hold on the
+        /// tool surface, the tool side is not built (decision of the
+        /// coordinator, 2026-12-08): `edit agent` and `edit schedule` become
+        /// GraphQL only at step 5, and the check then reads the field view.
+        static let toolSurface = "01M9ASB9A6RRE8QBBW4HBD7YHF"
 
         /// The accepted design of the noun `schedule`: a schedule is in the
         /// user or the project layer, thus `add schedule` and `addSchedule`

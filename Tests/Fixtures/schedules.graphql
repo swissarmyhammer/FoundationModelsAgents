@@ -212,6 +212,11 @@ type SchedulePage {
   The cursor of the next page, for the argument after. Null on the last page.
   """
   nextCursor: String
+
+  """
+  The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.
+  """
+  unknownKeys: [String!]!
 }
 
 """One page of a search of the schedules."""
