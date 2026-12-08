@@ -63,6 +63,7 @@ enum AgentDefinitionRules {
         backgroundFindings,
         wrongTypeFindings,
         noteFindings,
+        tagsFindings,
         unknownKeyFindings,
         enabledFindings
     ]
@@ -288,6 +289,15 @@ enum AgentDefinitionRules {
             AgentFinding(
                 code: .wrongType, severity: .advisory,
                 message: AgentFrontmatter.wrongTypeNote(key: key, expected: field.kind))
+        }
+    }
+
+    /// The tags rule: a key `tags` that is not a list of texts, and tags under
+    /// `metadata.tags`, are each an advisory `INVALID_TAGS` of the one reader
+    /// of Extras. The agent loads with the tags that it has.
+    private static func tagsFindings(id: String, frontmatter: AgentFrontmatter) -> [AgentFinding] {
+        frontmatter.tagRead.diagnostics.map { message in
+            AgentFinding(code: .invalidTags, severity: .advisory, message: message)
         }
     }
 

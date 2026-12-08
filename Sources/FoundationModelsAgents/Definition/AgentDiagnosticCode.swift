@@ -93,6 +93,27 @@ extension AgentDiagnostic {
         /// the colon retry read.
         case decodeNote = "DECODE_NOTE"
 
+        // MARK: The tags and the facts file
+
+        /// The key `tags` is not a list of texts, or the frontmatter has tags
+        /// under `metadata.tags`. The agent loads with the tags that it has.
+        /// The raw value is `CatalogTags.Code.invalidTags` of
+        /// FoundationModelsExtras; a raw value must be a literal.
+        case invalidTags = "INVALID_TAGS"
+
+        /// The facts entry of an agent of a writable layer has `enabled`. Its
+        /// file holds `enabled`, thus the entry value is ignored. The raw
+        /// value is `CatalogTags.Code.ignoredFactsEnabled`.
+        case ignoredFactsEnabled = "IGNORED_FACTS_ENABLED"
+
+        /// The facts file has an entry for an id that is no agent. The entry
+        /// stays. The raw value is `CatalogTags.Code.factsOrphan`.
+        case factsOrphan = "FACTS_ORPHAN"
+
+        /// The facts file does not parse, thus no agent has its facts. The
+        /// raw value is `CatalogTags.Code.factsInvalid`.
+        case factsInvalid = "FACTS_INVALID"
+
         // MARK: The environment of a runner
 
         /// The `model` value matches no slot of the profile.

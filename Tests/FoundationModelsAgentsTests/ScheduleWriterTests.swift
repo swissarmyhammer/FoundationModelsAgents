@@ -36,6 +36,9 @@ struct ScheduleWriterTests {
     /// The text of a schedule file in a layer before a write.
     private static let oldText = ScheduleFixture.text()
 
+    /// The path of the facts file of the schedules in a layer.
+    private static let factsPath = "schedules.facts.yaml"
+
     /// The text of a schedule file with comments.
     private static let commentedText = ScheduleFixture.text([
         "# The daily report.",
@@ -567,14 +570,77 @@ struct ScheduleWriterTests {
         #expect(try stack.user.text(at: ScheduleFixture.documentPath()) == Self.oldText)
     }
 
-    @Test("a blank tag gives blankTag and changes no file")
-    func blankTagFails() throws {
+    @Test("an empty tag gives invalidTags of the shared edit and changes no file")
+    func emptyTagFails() throws {
         let stack = try ScheduleWriterStack.make(user: [ScheduleFixture.documentPath(): Self.oldText])
         defer { stack.delete() }
 
-        try stack.expectNoChange(.blankTag) {
+        try stack.expectNoChange(.invalidTags(.empty(tag: " "))) {
             try stack.writer.tag(id: Self.id, with: [" "])
         }
+    }
+
+    @Test("tag of a tag that the file has by its key writes no file")
+    func tagOfSameKeyWritesNothing() throws {
+        let stack = try ScheduleWriterStack.make(
+            user: [ScheduleFixture.documentPath(): ScheduleFixture.text([ScheduleFixture.scheduleLine, "tags: [code-review]"])])
+        defer { stack.delete() }
+
+        let changed = try stack.writer.tag(id: Self.id, with: ["Code Review"])
+
+        #expect(changed.isEmpty)
+    }
+
+    @Test("tag of a tag that the facts entry has moves the tag into the file")
+    func tagLeavesTheFactsEntry() throws {
+        let stack = try ScheduleWriterStack.make(
+            user: [ScheduleFixture.documentPath(): Self.oldText, Self.factsPath: "\(Self.id):\n  tags: [a, b]\n"])
+        defer { stack.delete() }
+
+        _ = try stack.writer.tag(id: Self.id, with: ["a"])
+
+        #expect(stack.catalog().definition(named: Self.id)?.tags == ["a"])
+        #expect(stack.facts.facts(of: Self.id)?.tags == ["b"])
+    }
+
+    @Test("untag removes the tag from the file and from the facts entry")
+    func untagRemovesFromTheFacts() throws {
+        let stack = try ScheduleWriterStack.make(
+            user: [
+                ScheduleFixture.documentPath(): ScheduleFixture.text([ScheduleFixture.scheduleLine, "tags: [a]"]),
+                Self.factsPath: "\(Self.id):\n  tags: [a, b]\n"
+            ])
+        defer { stack.delete() }
+
+        _ = try stack.writer.untag(id: Self.id, removing: ["a"])
+
+        #expect(try stack.user.text(at: ScheduleFixture.documentPath()) == Self.oldText)
+        #expect(stack.facts.facts(of: Self.id)?.tags == ["b"])
+    }
+
+    @Test("edit with a tag change writes the fields and the tags in one write")
+    func editWithTags() throws {
+        let stack = try ScheduleWriterStack.make(user: [ScheduleFixture.documentPath(): Self.oldText])
+        defer { stack.delete() }
+
+        _ = try stack.writer.edit(
+            id: Self.id, fields: ScheduleFileFields(prompt: "New prompt."),
+            tags: CatalogTags.edit(add: ["daily"], remove: []), now: Self.now)
+
+        let definition = stack.catalog().definition(named: Self.id)
+        #expect(definition?.tags == ["daily"])
+        #expect(definition?.prompt == "New prompt.")
+    }
+
+    @Test("a frontmatter that the line edit refuses gives uneditableFrontmatter for a tag")
+    func flowMappingRefusesATag() throws {
+        let stack = try ScheduleWriterStack.make(
+            user: [ScheduleFixture.documentPath(): "---\n{schedule: \"0 9 * * *\"}\n---\nPrompt.\n"])
+        defer { stack.delete() }
+
+        let error = try stack.expectNoChange { try stack.writer.tag(id: Self.id, with: ["a"]) }
+
+        #expect(error?.sharedCode == CatalogTags.Code.uneditableFile)
     }
 
     // MARK: - fixture values
@@ -637,6 +703,11 @@ private struct ScheduleWriterStack {
         return ScheduleWriterStack(
             user: userLayer, project: projectLayer,
             writer: ScheduleWriter(localLayers: [userLayer.userLayer, projectLayer.layer]))
+    }
+
+    /// The facts file of the schedules of the user layer.
+    var facts: CatalogItemFacts {
+        CatalogItemFacts(layerRoot: user.root, nouns: "schedules")
     }
 
     /// Reads the schedules of the two layers with the schedule reader.

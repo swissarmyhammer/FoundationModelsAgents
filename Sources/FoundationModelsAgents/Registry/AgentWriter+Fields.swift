@@ -47,29 +47,36 @@ extension AgentWriter {
     }
 
     /// Changes an agent with the full text of one file, or with separate
-    /// fields of its `AGENT.md`. An `AGENT.md` with a new finding of the
-    /// findings rule (``checkFindings(of:id:replacing:in:)``) is refused.
+    /// fields of its `AGENT.md` and a tag change. An `AGENT.md` with a new
+    /// finding of the findings rule (``checkFindings(of:id:replacing:in:)``)
+    /// is refused.
     ///
     /// - Parameters:
     ///   - id: The id of the agent.
     ///   - content: The full text of the file, or `nil` for the fields.
     ///   - path: The path of the file that `content` replaces, relative to
     ///     the agent folder, or `nil` for `AGENT.md`.
-    ///   - fields: The separate fields, for ``change(id:with:in:)``.
+    ///   - fields: The separate fields, for ``change(id:with:tags:in:)``.
+    ///   - tags: The tag change, or `nil` for none.
     ///   - layer: The target layer.
-    /// - Returns: The URL of the file, or an empty list when there is nothing
-    ///   to change. The call then writes no file.
-    /// - Throws: `contentWithFields`, `pathWithoutContent`, `invalidFile`, or
-    ///   an error of ``edit(id:document:content:layer:)`` or of
-    ///   ``change(id:with:in:)``.
+    /// - Returns: Each file that changed, or an empty list when there is
+    ///   nothing to change. The call then writes no file.
+    /// - Throws: `contentWithTags`, `contentWithFields`,
+    ///   `pathWithoutContent`, `invalidFile`, or an error of
+    ///   ``edit(id:document:content:layer:)`` or of
+    ///   ``change(id:with:tags:in:)``.
     func edit(
-        id: String, content: String?, path: String?, fields: AgentFileFields, layer: AgentWriteLayer
+        id: String, content: String?, path: String?, fields: AgentFileFields, tags: TagEdit? = nil,
+        layer: AgentWriteLayer
     ) throws(AgentWriterError) -> [URL] {
         guard let content else {
             guard path == nil else {
                 throw .pathWithoutContent
             }
-            return try change(id: id, with: fields, in: layer)
+            return try change(id: id, with: fields, tags: tags, in: layer)
+        }
+        guard tags?.isEmpty ?? true else {
+            throw .contentWithTags
         }
         guard fields.isEmpty else {
             throw .contentWithFields
@@ -97,10 +104,18 @@ extension AgentWriter {
         return path.split(separator: "/").filter { $0 != "." }.map { $0.lowercased() } == [agentDocument.lowercased()]
     }
 
-    /// Writes the given fields into the `AGENT.md` of an agent. Only the lines
-    /// of each changed key change (`AgentFileText`): each other byte of the
-    /// file stays, with each comment, and the body stays when the fields have
-    /// none.
+    /// Writes the given fields and a tag change into the `AGENT.md` of an
+    /// agent, with the ONE shared write of Extras
+    /// (`CatalogTags.write(id:itemFile:changes:body:tags:facts:check:)`,
+    /// rules h and w of the tags design). A call with no tag change goes
+    /// through it too, with an empty `TagEdit`. Only the lines of each changed
+    /// key change: each other byte of the file stays, with each comment, and
+    /// the body stays when the fields have none. An added tag goes to the
+    /// top-level key `tags`, and leaves the facts entry; a removed tag goes
+    /// from the file and from the facts entry. Extras orders the two writes
+    /// and puts the facts entry back when the write of the file fails. The
+    /// check of the shared write is the findings rule
+    /// (``checkFindings(of:id:replacing:in:)``).
     ///
     /// When the file already has the state that ``AgentFileFields/enabled``
     /// asks for, the key does not change. An absent key is on. A value that is
@@ -111,44 +126,102 @@ extension AgentWriter {
     /// - Parameters:
     ///   - id: The id of the agent.
     ///   - fields: The new fields.
+    ///   - tags: The tag change, or `nil` for none.
     ///   - layer: The target layer.
-    /// - Returns: The URL of the document, or an empty list when there is
-    ///   nothing to change. The call then writes no file.
+    /// - Returns: The `AGENT.md` when it changed, then the facts file when it
+    ///   changed. An empty list when there is nothing to change: the call
+    ///   then writes no file.
     /// - Throws: `unreadableFrontmatter` when `enabled` changes and the
-    ///   frontmatter is not a YAML mapping, `uneditableFrontmatter` when the line
+    ///   frontmatter is not a YAML mapping, `nestedTag` for a removal of a tag
+    ///   that only `metadata.tags` has, `uneditableFrontmatter` when the line
     ///   edit refuses the change, `invalidFile` when the change breaks the
-    ///   file, or an error of
-    ///   ``documentText(of:in:)`` or of ``edit(id:document:content:layer:)``.
+    ///   file, `fileFailed` when a write fails, or an error of
+    ///   ``documentText(of:in:)``.
     func change(
-        id: String, with fields: AgentFileFields, in layer: AgentWriteLayer
+        id: String, with fields: AgentFileFields, tags: TagEdit? = nil, in layer: AgentWriteLayer
     ) throws(AgentWriterError) -> [URL] {
-        guard !fields.isEmpty else {
+        // A write with no tag change gives an empty `TagEdit`: each change of
+        // a writable agent is the one shared call (rule w).
+        let tagEdit = if let tags { tags } else { try Self.tagEdit(add: [], remove: []) }
+        guard !fields.isEmpty || !tagEdit.isEmpty else {
             return []
         }
         let current = try documentText(of: id, in: layer)
         let document = FrontmatterDocument.split(text: current)
-        var changes = fields
-        if let enabled = fields.enabled, let block = document.frontmatter {
-            guard let frontmatter = AgentFrontmatter.decode(block) else {
-                throw .unreadableFrontmatter(id)
-            }
-            let state: FrontmatterEnablement = enabled ? .enabled : .disabled
-            if frontmatter.enablement == state {
-                changes.enabled = nil
-            }
+        let changes = try Self.changedFields(fields, besides: document.frontmatter, id: id)
+        let url = try documentURL(of: id, in: layer)
+        if let block = document.frontmatter, Self.hasNestedOnlyTag(in: tagEdit.remove, of: block) {
+            throw .nestedTag(file: url.path)
         }
-        guard !changes.isEmpty else {
+        guard !changes.isEmpty || !tagEdit.isEmpty else {
             return []
         }
-        let text: String
+        let target = try targetLayer(layer)
+        let facts = CatalogFactsLocation.agentFacts(in: localLayers)
+        let factsBefore = facts?.facts(of: id)
         do {
-            text = try AgentFileText.changed(current, with: changes)
+            try CatalogTags.write(
+                id: id, itemFile: url, changes: AgentFileText.changes(of: changes),
+                body: AgentFileText.newBody(of: changes), tags: tagEdit, facts: facts
+            ) { text in
+                try Self.checkFindings(of: text, id: id, replacing: current, in: target)
+            }
         } catch {
-            let reason = AgentFileText.refusal(of: error, frontmatter: document.frontmatter)
-            throw .uneditableFrontmatter(id: id, reason: reason)
+            throw Self.writeError(error, id: id, frontmatter: document.frontmatter)
         }
-        try Self.checkFindings(of: text, id: id, replacing: current, in: targetLayer(layer))
-        return try edit(id: id, content: text, layer: layer)
+        let changedFile = try documentText(of: id, in: layer) != current ? [url] : []
+        let changedFacts = facts.flatMap { $0.facts(of: id) != factsBefore ? [$0.fileURL] : nil } ?? []
+        return changedFile + changedFacts
+    }
+
+    /// The fields of a change with no `enabled` when the file already has
+    /// the state that `enabled` asks for.
+    ///
+    /// - Parameters:
+    ///   - fields: The fields of the call.
+    ///   - frontmatter: The frontmatter text of the current file, or `nil`
+    ///     when it has none.
+    ///   - id: The id of the agent.
+    /// - Returns: The fields to write.
+    /// - Throws: `unreadableFrontmatter` when `enabled` changes and the
+    ///   frontmatter is not a YAML mapping.
+    private static func changedFields(
+        _ fields: AgentFileFields, besides frontmatter: String?, id: String
+    ) throws(AgentWriterError) -> AgentFileFields {
+        guard let enabled = fields.enabled, let block = frontmatter else {
+            return fields
+        }
+        guard let decoded = AgentFrontmatter.decode(block) else {
+            throw .unreadableFrontmatter(id)
+        }
+        var changes = fields
+        if decoded.enablement == (enabled ? .enabled : .disabled) {
+            changes.enabled = nil
+        }
+        return changes
+    }
+
+    /// Gives the error of the writer for an error of the shared write.
+    ///
+    /// - Parameters:
+    ///   - error: The error of `CatalogTags.write`.
+    ///   - id: The id of the agent.
+    ///   - frontmatter: The frontmatter text of the current file, for the
+    ///     reason of a refused line edit.
+    /// - Returns: The error of the check as it is, `uneditableFrontmatter`
+    ///   for a refused line edit (`UNEDITABLE_FILE`), `fileFailed` for a
+    ///   failed write (`FILE_FAILED`), or `writeFailed` for a failed read.
+    private static func writeError(_ error: any Error, id: String, frontmatter: String?) -> AgentWriterError {
+        switch error {
+        case let error as AgentWriterError:
+            error
+        case let error as FrontmatterEditError:
+            .uneditableFrontmatter(id: id, reason: AgentFileText.refusal(of: error, frontmatter: frontmatter))
+        case let error as TagWriteError:
+            .fileFailed(error.message)
+        default:
+            .writeFailed(error.localizedDescription)
+        }
     }
 
     /// Refuses a new file that the rule table gives a finding of the

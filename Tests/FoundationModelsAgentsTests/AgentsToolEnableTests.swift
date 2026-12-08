@@ -154,7 +154,8 @@ struct AgentsToolEnableTests {
 
         #expect(
             answer
-                == "The frontmatter of the AGENT.md of '\(Self.id)' cannot change line by line, thus no file changed: "
+                == "UNEDITABLE_FILE: The frontmatter of the AGENT.md of '\(Self.id)' cannot change line by line, "
+                + "thus no file changed: "
                 + "the line 'description: Deploy: run the tests' reads as YAML only with its value in double quotes. "
                 + "Write it as 'description: \"Deploy: run the tests\"'. "
                 + "Use 'edit agent' with 'content' to correct the file.")

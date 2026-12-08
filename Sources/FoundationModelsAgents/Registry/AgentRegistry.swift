@@ -371,7 +371,8 @@ public final class AgentRegistry: Sendable {
         fileprivate let schedules: ScheduleCatalog
 
         /// Builds the catalog of the marketplace layers and the local layers,
-        /// and the schedule catalog of the local layers.
+        /// with the facts file of the agents of the user layer, and the
+        /// schedule catalog of the local layers.
         ///
         /// - Parameters:
         ///   - number: The number of the build.
@@ -389,6 +390,7 @@ public final class AgentRegistry: Sendable {
                 number: number,
                 marketplaceLayers: marketplaceLayers,
                 catalog: AgentCatalogBuilder.build(marketplaceLayers: marketplaceLayers, localLayers: localLayers)
+                    .readingFacts(of: localLayers, marketplaceLayerCount: marketplaceLayers.count)
                     .readingConflicts(from: conflictVersions).readingFileDates(),
                 schedules: ScheduleCatalogBuilder.build(localLayers: localLayers))
         }

@@ -266,6 +266,11 @@ struct AgentsToolWrite {
     ///   - nothingToWrite: The answer when the write changed no file. The
     ///     registry then does not reload. The default is `nil`, for a write
     ///     that always changes a file.
+    ///   - readOnlyWrite: The write of an agent that only read-only layers
+    ///     hold, with the writer and the catalog before the write, or `nil`
+    ///     to refuse such an agent with `readOnly`. A tag change writes the
+    ///     facts file of the user layer, thus its answer names the user
+    ///     layer. The default is `nil`.
     ///   - write: The write, with the writer of the registry and the layer.
     ///     It gives each file or folder that it changed.
     /// - Returns: The answer, or a corrective for a bad layer or a refused
@@ -273,11 +278,13 @@ struct AgentsToolWrite {
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func run(
         in context: AgentsToolContext, nothingToWrite: String? = nil,
+        readOnlyWrite: ((AgentWriter, AgentCatalog) throws(AgentWriterError) -> [URL])? = nil,
         _ write: (AgentWriter, AgentWriteLayer) throws(AgentWriterError) -> [URL]
     ) async throws -> AgentsToolAnswer {
         let registry = context.runner.registry
         let writer = AgentWriter(registry: registry)
         let before = registry.catalog()
+        let readOnlyChange = layerName == nil && !addsAgent && writer.isReadOnly(id, in: before) ? readOnlyWrite : nil
         let layer: AgentWriteLayer
         let changed: [URL]
         do throws(AgentWriterError) {
@@ -286,15 +293,38 @@ struct AgentsToolWrite {
                     return .corrective(AgentsToolWriteText.invalidLayer(layerName))
                 }
                 layer = named
-            } else if addsAgent {
+            } else if addsAgent || readOnlyChange != nil {
                 layer = .user
             } else {
                 layer = try writer.layer(ofChange: id, in: before)
             }
-            changed = try write(writer, layer)
+            if let readOnlyChange {
+                changed = try readOnlyChange(writer, before)
+            } else {
+                changed = try write(writer, layer)
+            }
         } catch {
             return .corrective(AgentsToolWriteText.refusal(of: error))
         }
+        return try await answer(changed: changed, layer: layer, before: before, in: context, nothingToWrite)
+    }
+
+    /// Reloads the registry after a write, and gives the answer.
+    ///
+    /// - Parameters:
+    ///   - changed: Each file or folder that the write changed.
+    ///   - layer: The layer of the write.
+    ///   - before: The catalog before the write.
+    ///   - context: The shared context of the tool.
+    ///   - nothingToWrite: The answer when the write changed no file, or
+    ///     `nil` for a write that always changes a file.
+    /// - Returns: The answer.
+    /// - Throws: The error of ``AgentRegistry/reload()``.
+    private func answer(
+        changed: [URL], layer: AgentWriteLayer, before: AgentCatalog, in context: AgentsToolContext,
+        _ nothingToWrite: String?
+    ) async throws -> AgentsToolAnswer {
+        let registry = context.runner.registry
         if changed.isEmpty, let nothingToWrite {
             return .success(nothingToWrite)
         }

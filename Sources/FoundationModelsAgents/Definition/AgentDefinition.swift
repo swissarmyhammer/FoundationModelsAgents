@@ -75,6 +75,11 @@ public struct AgentDefinition: Sendable {
     /// The keys that this package does not know, with their values.
     public let unknownFields: [String: YAMLValue]
 
+    /// The tags of the file: the top-level key `tags`, then an old nested
+    /// `metadata.tags`, once by `TagKey`. ``AgentCatalog/tags(of:)`` adds the
+    /// tags of the facts file.
+    public let fileTags: [String]
+
     /// `true` when the agent is on. `false` when the `enabled` key is `false`,
     /// or is not `true` or `false`.
     ///
@@ -272,6 +277,7 @@ public struct AgentDefinition: Sendable {
         self.color = frontmatter.color
         self.background = frontmatter.background
         self.unknownFields = frontmatter.unknownFields
+        self.fileTags = frontmatter.fileTags
         let isDefaultAgent = id == AgentCatalog.defaultAgentID
         let isEnabled = frontmatter.enablement.isEnabled
         let permitsModel = frontmatter.disableModelInvocation != true && !isDefaultAgent

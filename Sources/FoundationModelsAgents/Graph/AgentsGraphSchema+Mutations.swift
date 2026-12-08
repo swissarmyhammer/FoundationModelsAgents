@@ -71,6 +71,14 @@ extension AgentsGraphAPI {
             InputField("path", at: \.path)
                 .description("The file that content replaces, relative to the agent folder. Omit it for AGENT.md.")
             InputField("layer", at: \.layer).description(heldLayerDescription)
+            InputField("addTags", at: \.addTags)
+                .description(
+                    "The tags to add to the tags key of the AGENT.md, or to the facts file of the user layer for a "
+                        + "read-only agent. Omit it for no change. Not with content.")
+            InputField("removeTags", at: \.removeTags)
+                .description(
+                    "The tags to remove from the AGENT.md and from the facts entry of the agent. Omit it for no change. "
+                        + "Not with content.")
         }
         .description(
             "The fields of updateAgent. A field that you omit does not change, and each other key of the "
@@ -110,8 +118,9 @@ extension AgentsGraphAPI {
             Argument("input", at: \.input).description("The agent and its changes.")
         }
         .description(
-            "Writes the given fields into the AGENT.md of an agent, or content into one file of its folder. Gives the "
-                + "agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
+            "Writes the given fields and tags into the AGENT.md of an agent, or content into one file of its folder. "
+                + "Gives the agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT, UNEDITABLE_FILE, "
+                + "INVALID_TAGS, FILE_FAILED or EXTERNAL_CLIENT_READ_ONLY.")
     }
 
     /// The `Mutation.removeAgent` field.

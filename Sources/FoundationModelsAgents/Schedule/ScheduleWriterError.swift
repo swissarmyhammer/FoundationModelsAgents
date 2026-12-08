@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 
 /// The reason why `ScheduleWriter` refused or could not do a write.
 ///
@@ -49,8 +50,14 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     /// why.
     case cannotRemove(key: String, reason: String)
 
-    /// A tag of a tag or an untag call holds no text.
-    case blankTag
+    /// The tag change is refused by `CatalogTags.edit(add:remove:)`: an
+    /// empty tag, or a tag in both lists. Its code is `INVALID_TAGS`.
+    case invalidTags(TagEditError)
+
+    /// The shared write of Extras (`CatalogTags.write`) could not write the
+    /// `SCHEDULE.md` or the facts file. The value is its message
+    /// (`TagWriteError`). Its code is `FILE_FAILED`.
+    case fileFailed(String)
 
     /// The file coordinator could not coordinate the access. The value is the
     /// description of its error.
@@ -102,12 +109,29 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
                 + "'enabled' true when the schedule is off."
         case .cannotRemove(let key, let reason):
             "The key '\(key)' cannot be removed: \(reason)."
-        case .blankTag:
-            "A tag holds no text. Give each tag as text."
+        case .invalidTags(let error):
+            error.message
+        case .fileFailed(let message):
+            message
         case .coordinationFailed(let reason):
             "The coordinated access to the file failed: \(reason). Try again."
         case .writeFailed(let reason):
             "The change to the file failed: \(reason). Make sure that the folder is writable, then try again."
+        }
+    }
+
+    /// The shared code of the tags design (`CatalogTags.Code`) that the
+    /// tool and the endpoint of the schedules give for this error:
+    /// `UNEDITABLE_FILE` for a file that the line edit refuses, never mapped
+    /// to `INVALID_SCHEDULE`; `INVALID_TAGS` for a refused tag change; and
+    /// `FILE_FAILED` for a failed write of the shared write. `nil` for each
+    /// other error.
+    var sharedCode: String? {
+        switch self {
+        case .uneditableFrontmatter: CatalogTags.Code.uneditableFile
+        case .invalidTags: CatalogTags.Code.invalidTags
+        case .fileFailed: CatalogTags.Code.fileFailed
+        default: nil
         }
     }
 

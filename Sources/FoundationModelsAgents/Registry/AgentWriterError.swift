@@ -53,6 +53,37 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
     /// or `skip`. `findings` holds the text of each one.
     case invalidFile(id: String, findings: [String])
 
+    /// The tag change is refused by `CatalogTags.edit(add:remove:)`: an
+    /// empty tag, or a tag in both lists. Its code is `INVALID_TAGS`.
+    case invalidTags(TagEditError)
+
+    /// The call gives the full text of `AGENT.md` in `content` and also a tag
+    /// change (rule y of the tags design).
+    case contentWithTags
+
+    /// An untag of a tag that the read-only file of the agent has (rule c of
+    /// the tags design). Nothing changes, also when the facts entry has the
+    /// tag.
+    case readOnlyFileTag(id: String, tag: String)
+
+    /// An untag of a tag that only the nested `metadata.tags` of the file
+    /// has. The line edit cannot change a nested key (rule d2). The value is
+    /// the path of the file.
+    case nestedTag(file: String)
+
+    /// A tag change of an agent that only read-only layers hold, in a
+    /// registry with no user layer: there is no facts file.
+    case noFactsFile(String)
+
+    /// The facts file cannot take the edit by lines. Its code is
+    /// `UNEDITABLE_FILE`.
+    case uneditableFactsFile(file: String, reason: String)
+
+    /// The write of the `AGENT.md` or of the facts file failed. The value is
+    /// the message of the shared write (`TagWriteError`). Its code is
+    /// `FILE_FAILED`.
+    case fileFailed(String)
+
     /// The agent `default` has the layer root as its folder, thus a remove
     /// cannot delete it.
     case cannotRemoveDefault
@@ -125,6 +156,21 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
                 + "Use 'edit agent' with 'content' to correct the file."
         case .invalidFile(let id, let findings):
             "The agent '\(id)' is not valid: \(findings.joined(separator: "; "))."
+        case .invalidTags(let error):
+            error.message
+        case .contentWithTags:
+            "The new content holds the key tags; give the tags there, or change them in a call of their own."
+        case .readOnlyFileTag(let id, let tag):
+            "The tag \(tag) is in the read-only file of \(id); it cannot be removed. "
+                + "Copy the item to a writable layer to change its file."
+        case .nestedTag(let file):
+            "Move the tags of \(file) to the top-level key tags."
+        case .noFactsFile:
+            "This host gives no facts file, so a read-only agent cannot take tags."
+        case .uneditableFactsFile(let file, let reason):
+            "The facts file \(file) cannot change line by line, thus no file changed: \(reason)"
+        case .fileFailed(let message):
+            message
         case .cannotRemoveDefault:
             "You cannot remove the agent '\(AgentCatalog.defaultAgentID)', because its folder is the layer root. "
                 + "Use 'edit agent' to change its \(MarketplaceLayer.agentDocumentName)."
@@ -134,6 +180,26 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
             "The coordinated access to the file failed: \(reason). Try again."
         case .writeFailed(let reason):
             "The change to the file failed: \(reason). Make sure that the folder is writable, then try again."
+        }
+    }
+
+    /// The code that the tool puts before the message, the same code as the
+    /// endpoint gives: `INVALID_AGENT` for a call or a file that is not
+    /// valid, and the shared codes of the tags design (`CatalogTags.Code`).
+    /// `nil` for each other error: the tool then gives the message alone.
+    var endpointCode: String? {
+        switch self {
+        case .contentWithFields, .pathWithoutContent, .missingDescription, .invalidFile, .contentWithTags,
+            .readOnlyFileTag, .nestedTag:
+            AgentsAliases.agent.errorCodes.invalid
+        case .uneditableFrontmatter, .uneditableFactsFile:
+            CatalogTags.Code.uneditableFile
+        case .invalidTags:
+            CatalogTags.Code.invalidTags
+        case .fileFailed:
+            CatalogTags.Code.fileFailed
+        default:
+            nil
         }
     }
 

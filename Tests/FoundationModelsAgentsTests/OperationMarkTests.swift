@@ -31,6 +31,8 @@ struct OperationMarkTests {
         "remove agent: Delete an agent folder, with all its files, from one layer.",
         "enable agent: Enable an agent in its AGENT.md, so that it can start.",
         "disable agent: Disable an agent in its AGENT.md, so that it cannot start until you enable it.",
+        "tag agent: Add tags to an agent, thus #tag in a search or a filter finds it.",
+        "untag agent: Remove tags from an agent: from its AGENT.md and from its entry in the facts file of the user layer.",
         "send agent: Send a message to a run that you started.",
         "send caller: Send a message to the session that started you, while you go on working.",
         "schedule agent: Schedule an agent: each firing starts a new run, with no new call from you.",

@@ -65,6 +65,11 @@ public struct AgentFrontmatter: Sendable, Equatable {
     /// The decode notes: a colon retry.
     public var notes: [String]
 
+    /// The value of the top-level key `tags`, as the file writes it, or
+    /// `nil` when the file has no such key. ``fileTags`` reads it with the
+    /// one reader of Extras (`CatalogTags.fileTags(inFrontmatter:file:)`).
+    public var tagsValue: YAMLValue? = nil
+
     /// Creates a frontmatter from its field values.
     ///
     /// - Parameters:

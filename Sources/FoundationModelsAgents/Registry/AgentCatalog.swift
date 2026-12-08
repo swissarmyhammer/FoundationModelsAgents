@@ -29,10 +29,14 @@ public struct AgentCatalog: Sendable {
 
     /// The unresolved conflict versions of the file of each agent, by id.
     /// An agent with no conflict version has no entry.
-    private let conflictsByID: [String: [AgentConflictVersion]]
+    let conflictsByID: [String: [AgentConflictVersion]]
 
     /// The dates of the file of each agent, by id.
-    private let fileDatesByID: [String: FileDates]
+    let fileDatesByID: [String: FileDates]
+
+    /// The entry of each id in the facts file of the agents, by id
+    /// (`CatalogItemFacts.allFacts()`). An entry need not name an agent.
+    let factsByID: [String: ItemFacts]
 
     /// The listing of each agent that loaded, sorted by id.
     public var listing: [AgentListing] {
@@ -69,15 +73,19 @@ public struct AgentCatalog: Sendable {
     ///     agent, by id. The default is no conflict versions.
     ///   - fileDates: The dates of the file of each agent, by id. The default
     ///     is no dates.
+    ///   - facts: The entry of each id in the facts file, by id. The default
+    ///     is no entries.
     init(
         definitions: [AgentDefinition], diagnostics: [AgentDiagnostic],
-        conflicts: [String: [AgentConflictVersion]] = [:], fileDates: [String: FileDates] = [:]
+        conflicts: [String: [AgentConflictVersion]] = [:], fileDates: [String: FileDates] = [:],
+        facts: [String: ItemFacts] = [:]
     ) {
         self.definitions = definitions.sorted { $0.id < $1.id }
         self.diagnostics = diagnostics
         self.definitionsByID = Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, $0) })
         self.conflictsByID = conflicts.filter { !$0.value.isEmpty }
         self.fileDatesByID = fileDates
+        self.factsByID = facts
     }
 
     /// Gives the dates of the file of one agent.
@@ -95,7 +103,8 @@ public struct AgentCatalog: Sendable {
     func readingFileDates() -> AgentCatalog {
         AgentCatalog(
             definitions: definitions, diagnostics: diagnostics, conflicts: conflictsByID,
-            fileDates: Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, FileDates(of: $0.url)) }))
+            fileDates: Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, FileDates(of: $0.url)) }),
+            facts: factsByID)
     }
 
     /// Gives the unresolved conflict versions of the file of one agent.
@@ -114,7 +123,8 @@ public struct AgentCatalog: Sendable {
     /// - Returns: The catalog.
     func replacingDiagnostics(with diagnostics: [AgentDiagnostic]) -> AgentCatalog {
         AgentCatalog(
-            definitions: definitions, diagnostics: diagnostics, conflicts: conflictsByID, fileDates: fileDatesByID)
+            definitions: definitions, diagnostics: diagnostics, conflicts: conflictsByID, fileDates: fileDatesByID,
+            facts: factsByID)
     }
 
     /// Gives this catalog with the conflict versions of the file of each
@@ -129,7 +139,7 @@ public struct AgentCatalog: Sendable {
         }
         return AgentCatalog(
             definitions: definitions, diagnostics: diagnostics,
-            conflicts: Dictionary(uniqueKeysWithValues: conflicts), fileDates: fileDatesByID)
+            conflicts: Dictionary(uniqueKeysWithValues: conflicts), fileDates: fileDatesByID, facts: factsByID)
     }
 
     /// Finds the agent with the id `id`.

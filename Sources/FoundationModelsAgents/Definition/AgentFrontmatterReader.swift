@@ -3,8 +3,9 @@ import FoundationModelsExtras
 /// Reads the top-level mapping of one agent frontmatter into
 /// `AgentFrontmatter`.
 ///
-/// The reader puts each tier 1 and tier 2 key into its field, each tier 3
-/// key into `unsupportedFields`, and each other key into `unknownFields`.
+/// The reader puts each tier 1 and tier 2 key into its field, the key `tags`
+/// into `tagsValue`, each tier 3 key into `unsupportedFields`, and each other
+/// key into `unknownFields`.
 /// `FrontmatterEnablement` of FoundationModelsExtras reads `enabled`. A
 /// value of the wrong type is left out, and the reader records its key in
 /// `wrongTypeKeys`. The reader reads the keys in sorted order, thus the
@@ -42,6 +43,8 @@ struct AgentFrontmatterReader {
             read(value, into: field, key: key)
         } else if AgentFrontmatter.unsupportedKeys.contains(key) {
             frontmatter.unsupportedFields[key] = value
+        } else if key == CatalogTags.key {
+            frontmatter.tagsValue = value
         } else if key == FrontmatterEnablement.key {
             // `read(_:)` reads `enabled` with the rule of Extras.
         } else {

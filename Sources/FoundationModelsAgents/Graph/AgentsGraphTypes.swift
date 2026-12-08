@@ -205,12 +205,16 @@ struct AgentsGraphAgent: Equatable, Sendable {
     /// order of the source.
     let conflicts: [AgentsGraphConflict]
 
+    /// The effective tags of the agent, ``AgentCatalog/tags(of:)``: the tags
+    /// of its file, then the tags of its facts entry.
+    let tags: [String]
+
     /// Makes the object of one agent of a catalog.
     ///
     /// - Parameters:
     ///   - definition: The agent.
     ///   - catalog: The catalog that holds the agent. It gives the
-    ///     diagnostics and the conflict versions of the agent.
+    ///     diagnostics, the conflict versions and the tags of the agent.
     init(_ definition: AgentDefinition, in catalog: AgentCatalog) {
         id = ToolkitID(definition.id)
         name = definition.displayName
@@ -229,6 +233,7 @@ struct AgentsGraphAgent: Equatable, Sendable {
         marketplaceId = marketplace?.id
         diagnostics = CatalogDiagnostic.naming(definition.id, in: catalog)
         conflicts = catalog.conflicts(of: definition.id).map(AgentsGraphConflict.init)
+        tags = catalog.tags(of: definition.id)
     }
 }
 

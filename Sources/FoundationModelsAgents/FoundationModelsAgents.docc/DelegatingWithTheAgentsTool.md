@@ -183,8 +183,9 @@ FoundationModelsMetadataRegistry owns the search and the query syntax: see
 - Each key of the frontmatter with its value. `tools`, `disallowedTools` and
   `skills` are lists.
 - `name`, the name to show, `layer`, and `enabled`.
-- `tags`: the key `tags`, and the key `tags` in the map `metadata`. Each one is a
-  list, or a text that is one tag.
+- `tags`: the tags of the agent (see "The tags of an agent" below): the key
+  `tags` of the file, the key `tags` in the map `metadata`, and the tags of the
+  entry of the agent in the facts file. Thus `#tag` finds a tag of each of them.
 - `created` and `updated`: the dates of the file when the frontmatter has none.
 - The cross reference to the marketplace of the agent.
 
@@ -439,6 +440,9 @@ The codes of the diagnostics (``AgentDiagnostic/Code``):
 - The frontmatter: `MISSING_NAME`, `MISMATCHED_NAME`, `MISSING_DESCRIPTION`,
   `LONG_DESCRIPTION`, `EMPTY_MODEL`, `INVALID_ACCESS_KEY`, `UNSUPPORTED_KEY`,
   `UNKNOWN_KEY`, `IGNORED_BACKGROUND`, `WRONG_TYPE` and `DECODE_NOTE`.
+- The tags and the facts file: `INVALID_TAGS`, `IGNORED_FACTS_ENABLED`,
+  `FACTS_ORPHAN` and `FACTS_INVALID`. Each is the shared code of Extras
+  (`CatalogTags.Code`); see "The tags of an agent" below.
 - The environment of a runner: `UNMATCHED_MODEL`, `UNKNOWN_TOOL`,
   `AGENT_ENTRY_AT_MAX_DEPTH`, `UNKNOWN_SKILL` and `HIDDEN_SKILL`.
 
@@ -679,6 +683,8 @@ runner. After each write that the writer does, the registry reloads. Thus a
 | `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
 | `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
 | `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
+| `tag agent` | `id`, `tags` | Adds tags to the agent (see "Tag and untag an agent" below). |
+| `untag agent` | `id`, `tags` | Removes tags from the agent. |
 
 ```json
 {"op": "add agent", "id": "reviewer", "description": "Reviews code.", "body": "You review code."}
@@ -791,8 +797,10 @@ The rules of a write:
 - A refused write changes no file. Each refusal is a corrective answer that
   tells the model what to do next.
 
-Each write and each delete is a coordinated access (`NSFileCoordinator`),
-thus a sync service sees the change.
+Each write of a full text and each delete is a coordinated access
+(`NSFileCoordinator`), thus a sync service sees the change. A change of the
+separate fields or of the tags goes through the shared write of Extras (see
+"Tag and untag an agent" below).
 
 ### Enable and disable an agent
 
@@ -817,6 +825,60 @@ gives `INVALID_AGENT`: the full text holds the key.
 
 In the endpoint, `enabled` of `Agent` gives the state, and `enabled` in the
 input of `updateAgent` changes it with the same rules.
+
+### Tag and untag an agent
+
+`tag agent` adds tags to an agent, and `untag agent` removes tags from it. The
+verb `label` is an alias of `tag`, `unlabel` is an alias of `untag`, and `tag`
+is an alias of the field `tags`. The aliases come from the table of the
+catalog contract of Extras. The `addTags` and `removeTags` fields of the input
+of `updateAgent` do the same work in the endpoint, and `tags` of `Agent` gives
+the tags (see "The tags of an agent" above).
+
+```json
+{"op": "tag agent", "id": "reviewer", "tags": ["security"]}
+{"op": "unlabel agent", "id": "reviewer", "tag": ["security"]}
+```
+
+Each write of an agent of the user layer or the project layer is ONE call of
+the shared write of Extras, `CatalogTags.write`: `tag agent`, `untag agent`,
+`edit agent` with separate fields, `enable agent`, `disable agent`, and
+`updateAgent` with no `content`. An added tag goes to the top-level key `tags`
+of the `AGENT.md`, and the same tag leaves the facts entry of the agent. A
+removed tag goes from the `AGENT.md` and from the facts entry. The write
+changes the frontmatter in one line edit, and the findings rule of the
+writes checks the new text before any write.
+
+An agent that only a read-only layer holds, a `.defaults` layer or a
+marketplace, takes no write to its `AGENT.md`. Its tags go to the facts file
+`agents.facts.yaml` of the user layer.
+
+These calls are refused, and no file changes:
+
+- An empty tag, or a tag in both `addTags` and `removeTags`: `INVALID_TAGS`.
+- `untag agent` of a tag that the read-only file of the agent has, also when
+  the facts entry has the same tag: `INVALID_AGENT`, "The tag <t> is in the
+  read-only file of <id>; it cannot be removed. Copy the item to a writable
+  layer to change its file."
+- `untag agent` of a tag that only `metadata.tags` has: `INVALID_AGENT`, "Move
+  the tags of <file> to the top-level key tags." The line edit cannot change a
+  nested key.
+- `updateAgent` with `content` and a tag change: `INVALID_AGENT`, "The new
+  content holds the key tags; give the tags there, or change them in a call of
+  their own."
+- A frontmatter that the line edit cannot change, for example a flow mapping:
+  `UNEDITABLE_FILE`, in the tool and in the endpoint, for a tag change and for
+  each other change of the fields.
+
+A write that fails gives `FILE_FAILED`. When the write of the `AGENT.md`
+fails after the write of the facts file, the shared write puts the facts entry
+back. The answer of the tool starts with the code of each refusal, as the
+endpoint gives it. A tag change that changes no tag writes no file, and the
+answer says so.
+
+The shared write writes a file in one atomic write of its own. It is not a
+coordinated access (`NSFileCoordinator`), as the other writes of the writer
+are.
 
 ### The default agent
 
@@ -853,6 +915,36 @@ catalog did not change." exactly when the reload gives no change event for
 the id. When a copy in a different layer wins the id, the answer also names
 that layer, for example "The catalog did not change: the copy in the project
 layer wins."
+
+### The tags of an agent
+
+An agent has tags, in the one form of each catalog noun
+(`docs/SHARED-SURFACES.md` of FoundationModelsExtras, section "Tags").
+`CatalogTags` and `CatalogItemFacts` of Extras read, merge and write them;
+this package has no tag rule of its own.
+
+- The top-level key `tags` of the `AGENT.md` holds the tags of the file, as a
+  list: `tags: [review, security]`. One text, `tags: review`, is one tag, and
+  it gives the advisory `INVALID_TAGS` that names the file. Each other value
+  keeps only its text items, with the same advisory. An old `metadata.tags`
+  counts too, with the advisory `INVALID_TAGS` that says to move the tags to
+  the top-level key.
+- The facts file `agents.facts.yaml` in the root of the highest user layer
+  holds a `tags` list for an agent id. It keeps the tags of an agent that only
+  a read-only layer holds, a `.defaults` layer or a marketplace, because that
+  file takes no write. The facts follow the id, not the file.
+- The tags of an agent are the tags of its file, then the tags of its facts
+  entry, each tag once. Two tags are the same tag when their `TagKey` is the
+  same, for example `Code-Review` and `code review`; the first spelling stays.
+  `tags` of `Agent` in the endpoint gives them, and the search reads them.
+- An entry of the facts file whose id is no agent gives the advisory
+  `FACTS_ORPHAN`, and the entry stays. A facts file that does not parse gives
+  the warning `FACTS_INVALID`, and no agent has its facts. An `enabled` in the
+  entry of an agent of the user or the project layer gives the advisory
+  `IGNORED_FACTS_ENABLED`: the `AGENT.md` holds `enabled`.
+- A change of the facts file is a change of the catalog: the watch of the user
+  layer sees it, and the reload gives `changed` for each id whose entry
+  changed.
 
 ## Scheduled agents
 
