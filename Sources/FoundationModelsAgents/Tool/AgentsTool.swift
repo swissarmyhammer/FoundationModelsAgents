@@ -59,8 +59,13 @@ import Operations
 /// synchronous calls: their real answer
 /// comes back in band.
 ///
-/// This tool is not a code-mode surface. A host registers it directly on
-/// its session.
+/// The tool is also `OperationDescribing`: the shared `OperationLookup` of
+/// Extras finds it, and gives the declared operation of a call, for example
+/// `start agent` for the short model form `start` and the synonym
+/// `run agent`.
+///
+/// This tool is not a code-mode surface: it is not `ForkableTool`. A host
+/// registers it directly on its session.
 public struct AgentsTool: Tool {
     /// The raw payload: an `op` and the fields of one operation.
     public typealias Arguments = GeneratedContent
@@ -269,25 +274,35 @@ public struct AgentsTool: Tool {
     ///   message.
     /// - Throws: The error of `OperationTool.call(arguments:)`.
     public func call(arguments: GeneratedContent) async throws -> String {
-        // The body of a background call ends here, also when it added no run:
-        // a corrective, a setup failure, or a payload that names no operation.
-        defer {
-            if let call = ToolContext.current {
-                context.startedRuns.close(call: call.completionToken)
-            }
-        }
-        if let corrective = Self.scheduleCorrective(in: arguments) {
+        defer { closeCurrentCall() }
+        if let corrective = Self.payloadCorrective(in: arguments) {
             return corrective
         }
         let arguments = Self.resolvingOp(in: arguments)
-        if let conflict = Self.agentNameConflict(in: arguments) {
-            return conflict
-        }
         if let mismatch = await runAgentMismatch(in: arguments) {
             return mismatch
         }
-        let answer = try await operationTool.call(arguments: arguments)
-        return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
+        return OperationAnswer.plainText(of: try await operationTool.call(arguments: arguments))
+    }
+
+    /// Closes the current call in the record of the started runs. The body
+    /// of a background call ends with this, also when it added no run: a
+    /// corrective, a setup failure, or a payload that names no operation.
+    func closeCurrentCall() {
+        if let call = ToolContext.current {
+            context.startedRuns.close(call: call.completionToken)
+        }
+    }
+
+    /// Gives the corrective that the payload alone causes, before the
+    /// resolver of the operations reads it: the corrective of
+    /// ``scheduleCorrective(in:)`` for an op on a schedule, or of
+    /// ``agentNameConflict(in:)`` for a call that names two agents.
+    ///
+    /// - Parameter arguments: The payload of the model.
+    /// - Returns: The corrective, or `nil` when the payload causes none.
+    static func payloadCorrective(in arguments: GeneratedContent) -> String? {
+        scheduleCorrective(in: arguments) ?? agentNameConflict(in: resolvingOp(in: arguments))
     }
 
     /// The ops of `list agents` and `search agents` with the singular and the
@@ -422,7 +437,7 @@ public struct AgentsTool: Tool {
     ///   ``resolvingOp(in:)``.
     /// - Returns: The corrective, or `nil` when the call is not a call on a run
     ///   of the caller, or it names no agent, or it names the agent of the run.
-    private func runAgentMismatch(in arguments: GeneratedContent) async -> String? {
+    func runAgentMismatch(in arguments: GeneratedContent) async -> String? {
         guard case .structure(let properties, _) = arguments.kind,
             let op = Self.explicitOp(of: properties), Self.runIDOps.contains(Self.compactOp(op)),
             let id = Self.runIDKeys.lazy.compactMap({ Self.text(of: $0, in: properties) }).first,

@@ -151,7 +151,43 @@ public struct SchedulesTool: Tool {
     ///   message.
     /// - Throws: The error of `OperationTool.call(arguments:)`.
     public func call(arguments: GeneratedContent) async throws -> String {
-        let answer = try await operationTool.call(arguments: arguments)
-        return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
+        OperationAnswer.plainText(of: try await operationTool.call(arguments: arguments))
+    }
+}
+
+/// A host that holds only `any Tool` gets the operations of this tool as
+/// descriptors, the operation of a model call, and a direct dispatch with
+/// `perform(_:)`, through `operationTool`.
+///
+/// The shared `OperationLookup` of Extras finds the tool through this
+/// conformance. A rule gate then gets the declared operation of a call, for
+/// example `start schedule` for the short model form `start` and the synonym
+/// `run schedule`.
+extension SchedulesTool: OperationDescribing {
+    /// One descriptor for each operation, in tool order.
+    public var operationDescriptors: [OperationDescriptor] {
+        operationTool.operationDescriptors
+    }
+
+    /// Dispatches one operation through `operationTool` and throws each
+    /// refusal.
+    ///
+    /// - Parameter arguments: The payload with the `op` key and the fields
+    ///   of one operation.
+    /// - Returns: The plain-text answer of the operation.
+    /// - Throws: Whatever `OperationTool.perform(_:)` throws.
+    public func perform(_ arguments: GeneratedContent) async throws -> String {
+        OperationAnswer.plainText(of: try await operationTool.perform(arguments))
+    }
+
+    /// The descriptor of the operation that `call(arguments:)` runs for
+    /// `arguments`: the descriptor that the resolver of `operationTool`
+    /// gives, with the aliases of ``SchedulesAliases`` and the verb families
+    /// of Extras.
+    ///
+    /// - Parameter arguments: The payload of the model call.
+    /// - Returns: The descriptor, or `nil` when the tool refuses the call.
+    public func operationDescriptor(for arguments: GeneratedContent) -> OperationDescriptor? {
+        operationTool.operationDescriptor(for: arguments)
     }
 }

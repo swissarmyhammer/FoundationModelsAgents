@@ -670,9 +670,21 @@ and tell it in the prompt to use the named skill.
 
 ### Not a code-mode surface
 
-``AgentsTool`` does not conform to `OperationDescribing` or `ForkableTool`. A
-run is a session with its own answers, and the final message needs a Router
-session as the caller. Register the tool directly on a session.
+``AgentsTool`` does not conform to `ForkableTool`. A run is a session with
+its own answers, and the final message needs a Router session as the caller.
+Register the tool directly on a session.
+
+### The operation of a call
+
+``AgentsTool`` and ``SchedulesTool`` conform to `OperationDescribing`. Thus
+the shared `OperationLookup` of FoundationModelsExtras finds each of them, and
+gives the operation of a call as the tool resolves it: the short model form,
+each verb synonym, and the verb families (`start` = `run` = `use`; `read` =
+`fetch` = `open`) give the declared name. `start`, `run agent`, `use agent`
+and `run` each give `start agent`. A rule gate and the delegation hint of the
+Router read this operation, not the raw `op` text. A call that the tool
+refuses gives no operation: an unknown op, an op on a schedule in the
+`agents` tool, and a call that names two agents.
 
 ### Slash commands
 

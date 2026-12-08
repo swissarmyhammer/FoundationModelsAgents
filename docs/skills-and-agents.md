@@ -87,7 +87,8 @@ surface transfer. Decisions about text in the current context do not.
 | Resources and `run script` under the skill folder | The agent folder holds resources: each file of the folder other than `AGENT.md`. `AgentDefinition.folderURL` gives the folder of the winning layer. No operation reads the resources yet, and there is no `run script`. `edit agent` with a `path` and `content` writes a resource. |
 | `add skill`, `edit skill`, `remove skill` with the `layer` option `user` or `project` | Same: `add agent`, `edit agent`, and `remove agent` of the `agents` tool, with the same `layer` values. With no `layer`, `add agent` writes `user`, and `edit agent` and `remove agent` write the highest layer that holds the agent. The registry reloads after each write. |
 | `search skill` | Replaced by D61: `search agents` of the `agents` tool. See "Find an agent" below. `list agents` still gives the full catalog. |
-| `OperationDescribing`, `ForkableTool` | Not copied. |
+| `OperationDescribing` | Same: the `agents` tool and the `schedules` tool give the operation of a call to the shared `OperationLookup` of Extras. |
+| `ForkableTool` | Not copied. |
 | A slash command delivers the raw body as a prompt | Different: a slash command starts a run. |
 | Skills and agents | Separate things. An agent uses skills: the `skills:` preload and the `skills` tool. To run a skill in its own context, prompt an agent that has the `skills` tool to use the named skill. |
 
