@@ -7,10 +7,11 @@ import ULID
 
 /// Pins `ScheduleSessionStarter`: the shared steps of a firing that opens a
 /// new root session through the host. The starter reads the agent from the
-/// current catalog, refuses an unknown agent and an agent that is off with
-/// the correctives of the `agents` tool, gives the host the folder of the
-/// folder rule, and mails the result to the `notify` session when that
-/// session is open.
+/// current catalog with the one rule of the agent of a session
+/// (`AgentCatalog.sessionAgent(named:)`), refuses an unknown agent, an agent
+/// that is off and an agent that is not user-invocable with their
+/// correctives, gives the host the title and the folder of the firing, and
+/// mails the result to the `notify` session when that session is open.
 ///
 /// The host is a `RecordingSessionHost`: each run has its result at once,
 /// thus no test waits.
@@ -21,6 +22,9 @@ struct ScheduleSessionStarterTests {
 
     /// The agent that is off.
     static let offAgent = "off-agent"
+
+    /// The agent that is on, with `user-invocable: false`.
+    static let hiddenAgent = "hidden-agent"
 
     /// The agent that no layer gives.
     static let unknownAgent = "nobody"
@@ -62,26 +66,43 @@ struct ScheduleSessionStarterTests {
         }
     }
 
-    /// Makes a starter over one user layer with the agent that is on, the
-    /// agent that is off, and one schedule.
+    /// Gives the text of an agent file with one frontmatter line added
+    /// after `name`.
     ///
     /// - Parameters:
-    ///   - agent: The `agent` of the schedule. The default is ``agent``.
+    ///   - name: The id of the agent.
+    ///   - line: The frontmatter line to add.
+    /// - Returns: The file text.
+    static func agentText(_ name: String, adding line: String) -> String {
+        AgentFolderFixture.agentText(name: name)
+            .replacingOccurrences(of: "name: \(name)\n", with: "name: \(name)\n\(line)\n")
+    }
+
+    /// Makes a starter over one user layer with the agent that is on, the
+    /// agent that is off, the agent that is not user-invocable, and one
+    /// schedule. The layer has no root `AGENT.md`.
+    ///
+    /// - Parameters:
+    ///   - agent: The `agent` of the schedule, or `nil` for no `agent` key,
+    ///     thus the default agent. The default is ``agent``.
+    ///   - title: The `title` of the schedule, or `nil` for no `title` key.
+    ///     The default is ``title``.
     ///   - notify: The `notify` session of the schedule, or `nil` for none.
     ///   - host: The host.
     /// - Returns: The setup. The test deletes its layer.
     /// - Throws: The error of the file system or of the load.
     static func makeSetup(
-        agent: String = agent, notify: ULID? = nil, host: RecordingSessionHost = RecordingSessionHost(result: result)
+        agent: String? = agent, title: String? = title, notify: ULID? = nil,
+        host: RecordingSessionHost = RecordingSessionHost(result: result)
     ) async throws -> Setup {
         let lines =
-            [ScheduleFixture.scheduleLine, "title: \(title)", "agent: \(agent)"]
-            + (notify.map { ["notify: \($0)"] } ?? [])
-        let offText = AgentFolderFixture.agentText(name: offAgent)
-            .replacingOccurrences(of: "name: \(offAgent)\n", with: "name: \(offAgent)\nenabled: false\n")
+            [ScheduleFixture.scheduleLine]
+            + [title.map { "title: \($0)" }, agent.map { "agent: \($0)" }, notify.map { "notify: \($0)" }]
+            .compactMap(\.self)
         let layer = try TemporaryLayer.make(holding: [
             AgentDocumentPath.of(Self.agent): AgentFolderFixture.agentText(name: Self.agent),
-            AgentDocumentPath.of(offAgent): offText,
+            AgentDocumentPath.of(offAgent): agentText(offAgent, adding: "enabled: false"),
+            AgentDocumentPath.of(hiddenAgent): agentText(hiddenAgent, adding: "user-invocable: false"),
             ScheduleFixture.documentPath(): ScheduleFixture.text(lines),
         ])
         let registry = AgentRegistry(layers: [layer.userLayer])
@@ -127,8 +148,38 @@ struct ScheduleSessionStarterTests {
 
         let request = try #require(setup.host.requests.first)
         #expect(
-            [request.schedule, request.agent.id, request.prompt]
+            [request.schedule, request.agent?.id, request.prompt]
                 == [ScheduleFixture.id, Self.agent, setup.definition.prompt] && request.folder == .newFolder)
+    }
+
+    @Test("the host gets the title of the schedule")
+    func hostGetsTheTitle() async throws {
+        let setup = try await Self.makeSetup()
+        defer { try? setup.layer.delete() }
+
+        _ = await setup.startFirst()
+
+        #expect(setup.host.requests.map(\.title) == [Self.title])
+    }
+
+    @Test("the host gets the schedule id as the title of a schedule with no title")
+    func hostGetsTheIDAsTitle() async throws {
+        let setup = try await Self.makeSetup(title: nil)
+        defer { try? setup.layer.delete() }
+
+        _ = await setup.startFirst()
+
+        #expect(setup.host.requests.map(\.title) == [ScheduleFixture.id])
+    }
+
+    @Test("a schedule of the default agent with no root AGENT.md fires with no agent, the built-in agent of the host")
+    func builtInDefaultAgentFires() async throws {
+        let setup = try await Self.makeSetup(agent: nil)
+        defer { try? setup.layer.delete() }
+
+        _ = try #require(Self.run(of: await setup.startFirst()))
+
+        #expect(setup.host.requests.map { $0.agent?.id } == [nil])
     }
 
     @Test("the run of the firing is the run of the host, with its id and its result")
@@ -146,7 +197,7 @@ struct ScheduleSessionStarterTests {
     func unknownAgentFails() async throws {
         let setup = try await Self.makeSetup(agent: Self.unknownAgent)
         defer { try? setup.layer.delete() }
-        let available = setup.registry.catalog().modelVisible.map(\.id)
+        let available = setup.registry.catalog().userInvocable.map(\.id)
 
         let reason = Self.reason(of: await setup.startFirst())
 
@@ -157,11 +208,22 @@ struct ScheduleSessionStarterTests {
     func disabledAgentFails() async throws {
         let setup = try await Self.makeSetup(agent: Self.offAgent)
         defer { try? setup.layer.delete() }
-        let available = setup.registry.catalog().modelVisible.map(\.id)
+        let available = setup.registry.catalog().userInvocable.map(\.id)
 
         let reason = Self.reason(of: await setup.startFirst())
 
         #expect(reason == AgentsToolText.disabledAgent(Self.offAgent, available: available))
+    }
+
+    @Test("an agent that is not user-invocable starts no run, with the not-user-invocable corrective")
+    func hiddenAgentFails() async throws {
+        let setup = try await Self.makeSetup(agent: Self.hiddenAgent)
+        defer { try? setup.layer.delete() }
+        let available = setup.registry.catalog().userInvocable.map(\.id)
+
+        let reason = Self.reason(of: await setup.startFirst())
+
+        #expect(reason == AgentsToolText.notUserInvocableAgent(Self.hiddenAgent, available: available))
     }
 
     @Test("an agent that cannot start opens no session")

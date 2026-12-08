@@ -4,10 +4,14 @@ import Logging
 /// session through a ``ScheduleSessionHost``.
 ///
 /// The starter does each step that all hosts share. It reads the agent of the
-/// schedule from the current catalog of the registry: an unknown agent or an
-/// agent that is off starts no run, with the corrective of the `agents` tool.
-/// It applies the folder rule (``ScheduleDefinition/firingFolder``). Then the
-/// host opens the session. When the schedule has a `notify` session, the
+/// schedule from the current catalog of the registry with the one rule for
+/// the agent of a session (``AgentCatalog/sessionAgent(named:)``): an
+/// unknown agent, an agent that is off and an agent that is not
+/// user-invocable start no run, with the corrective of the refusal. The
+/// default agent always fires: with no such agent in the catalog, the host
+/// uses its built-in default agent. The starter gives the session the title
+/// of the schedule, or its id, and applies the folder rule
+/// (``ScheduleDefinition/firingFolder``). Then the host opens the session. When the schedule has a `notify` session, the
 /// starter mails it the result of the run, or the reason that no run started,
 /// under one header line with the title, the id, the firing number and the
 /// agent. The host sends the mail only when that session is open.
@@ -62,17 +66,21 @@ public struct ScheduleSessionStarter: ScheduleFiringStarter {
     /// Reads the agent of the schedule from the current catalog, and asks
     /// the host to open the root session of the firing.
     ///
+    /// The starter reads the current catalog at each firing, thus a reload
+    /// changes the next firing.
+    ///
     /// - Parameter definition: The schedule.
     /// - Returns: The run of the host, or why no run started.
     private func openSession(of definition: ScheduleDefinition) async -> ScheduleFiringStart {
-        let agent: AgentDefinition
+        let agent: AgentDefinition?
         do {
-            agent = try registry.catalog().firingDefinition(named: definition.agent)
+            agent = try registry.catalog().sessionAgent(named: definition.agent)
         } catch {
             return .failed(error.reason)
         }
         let request = ScheduleSessionRequest(
-            schedule: definition.id, agent: agent, prompt: definition.prompt, folder: definition.firingFolder)
+            schedule: definition.id, title: definition.title ?? definition.id, agent: agent, prompt: definition.prompt,
+            folder: definition.firingFolder)
         return await host.openRootSession(for: request)
     }
 

@@ -8,6 +8,11 @@ public enum ScheduleFiringFolder: Sendable, Equatable {
 
     /// The schedule names no folder. The host makes a new empty folder for
     /// the schedule in its app container, and starts the session there.
+    ///
+    /// This package does not make the folder and does not set its path: the
+    /// host does. The host of FoundationModelsACPAgent uses
+    /// `<local>/schedules/folders/<schedule id>/`: one folder for each
+    /// schedule, which each firing of that schedule uses again.
     case newFolder
 }
 

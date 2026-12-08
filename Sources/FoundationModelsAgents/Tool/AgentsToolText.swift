@@ -509,27 +509,41 @@ enum AgentsToolText {
         return noScheduleOperations + ", with the op \"\(op)\"."
     }
 
-    /// Gives the corrective of `start agent` with a name that the catalog
+    /// Gives the corrective of `start agent`, and of the agent of a session
+    /// (``AgentCatalog/sessionAgent(named:)``), with a name that the catalog
     /// does not have, or that a reload removed.
     ///
     /// - Parameters:
-    ///   - name: The name that the model gave.
-    ///   - available: The names of the agents that the tool can start now.
+    ///   - name: The name that the caller gave.
+    ///   - available: The names of the agents that the caller can start now.
     /// - Returns: The corrective, with the available names.
     static func unknownAgent(_ name: String, available: [String]) -> String {
         "No agent has the name \(name). \(availability(available))"
     }
 
-    /// Gives the corrective of `start agent`, and of a firing of a scheduled
-    /// agent, with the name of an agent that is off. The text tells how to turn it on.
+    /// Gives the corrective of `start agent`, and of the agent of a session
+    /// (``AgentCatalog/sessionAgent(named:)``), with the name of an agent
+    /// that is off. The text tells how to turn it on.
     ///
     /// - Parameters:
-    ///   - name: The name that the model gave.
-    ///   - available: The names of the agents that the tool can start now.
+    ///   - name: The name that the caller gave.
+    ///   - available: The names of the agents that the caller can start now.
     /// - Returns: The corrective, with the available names.
     static func disabledAgent(_ name: String, available: [String]) -> String {
         "The agent \(name) is off, and it cannot start. To enable it, use the op \"enable agent\". "
             + availability(available)
+    }
+
+    /// Gives the corrective of the agent of a session
+    /// (``AgentCatalog/sessionAgent(named:)``) with the name of an agent
+    /// that has `user-invocable: false`.
+    ///
+    /// - Parameters:
+    ///   - name: The name that the caller gave.
+    ///   - available: The names of the agents that a session can start now.
+    /// - Returns: The corrective, with the available names.
+    static func notUserInvocableAgent(_ name: String, available: [String]) -> String {
+        "The agent \(name) has user-invocable: false, and a session cannot start it. " + availability(available)
     }
 
     /// Gives the corrective of `start agent` with the name of an agent that

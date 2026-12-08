@@ -248,6 +248,12 @@ in <doc:DelegatingWithTheAgentsTool>.
   `disable-model-invocation` is not `true`.
 - ``AgentCatalog/userInvocable``: the agents that are slash commands. An agent
   is user-invocable when `user-invocable` is not `false`.
+- ``AgentCatalog/sessionAgent(named:)``: the one rule for the agent of a root
+  session, for a host session and for a firing of a schedule. The id `default`
+  is never refused: it gives ``AgentCatalog/defaultAgent``, or `nil` for the
+  built-in default agent of the host. Another id must name an agent that is
+  on and user-invocable. Otherwise the call throws a ``SessionAgentRefusal``
+  with the cause (unknown, off, or not user-invocable) and the corrective.
 
 An agent whose winning copy has `enabled: false` is off. It is in
 ``AgentCatalog/definitions`` with ``AgentDefinition/isEnabled`` `false`, and
@@ -475,14 +481,21 @@ let runner = ScheduleRunner(
     registry: agents, machine: machineID, store: stateStore, starter: starter)
 ```
 
-- It reads the agent of the schedule from the current catalog. An unknown
-  agent or an agent that is off starts no run, with the corrective of the
-  `agents` tool, and the host opens no session.
+- It reads the agent of the schedule from the current catalog with
+  ``AgentCatalog/sessionAgent(named:)``. An unknown agent, an agent that is
+  off and an agent that is not user-invocable start no run, with the
+  corrective of the refusal, and the host opens no session. A schedule of the
+  default agent always fires: when no layer gives an agent `default` that is
+  on, ``ScheduleSessionRequest/agent`` is `nil`, and the host uses its
+  built-in default agent, as for a new session.
+- It gives the session the `title` of the schedule, or its id when the
+  schedule has no title (``ScheduleSessionRequest/title``).
 - It applies the folder rule (``ScheduleDefinition/firingFolder``). A schedule
   of a project layer starts in its project folder: the folder that holds the
   layer root `.agents/`. A schedule of the user layer starts in its `folder`.
   With no `folder`, the rule gives ``ScheduleFiringFolder/newFolder``, and the
-  host makes a new empty folder for the schedule in its app container.
+  host makes a new empty folder for the schedule in its app container. This
+  package does not make that folder and does not set its path.
 - When the schedule has a `notify` session, the starter mails it the result
   of the run, or the reason that no run started, under the line
   `Schedule "<title>" (<id>), firing <n>, agent <agent>:`. The host sends the

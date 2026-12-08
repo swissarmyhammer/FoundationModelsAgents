@@ -78,6 +78,7 @@ skill.
 - ``AgentDiagnostic``
 - ``AgentReloadReport``
 - ``RootAgentLoad``
+- ``SessionAgentRefusal``
 - ``AgentWriteLayer``
 
 ### Schedules
