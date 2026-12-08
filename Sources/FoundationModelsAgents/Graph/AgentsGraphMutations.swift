@@ -1,10 +1,12 @@
+import Foundation
 import FoundationModelsExtras
 
 // The agent mutations of the `agents` endpoint (D190): `addAgent`,
 // `updateAgent` and `removeAgent`. Each write goes to `AgentWriter`, the same
 // writer as the write operations of the `agents` tool, and then the registry
 // reloads. `enabled` in the input of `updateAgent` turns an agent on or off, as
-// `enable agent` and `disable agent` of the tool do. Thus the `changes`
+// `enable agent` and `disable agent` of the tool do, and `addTags` and
+// `removeTags` change its tags, as `tag agent` and `untag agent` do. Thus the `changes`
 // subscription gives one `AgentChange` for each mutation that changes the
 // catalog.
 
@@ -100,11 +102,24 @@ struct UpdateAgentInput: Codable, Sendable {
     /// precedence that holds the agent.
     let layer: CatalogLayer.Name?
 
+    /// The tags to add, or `nil` for none.
+    let addTags: [String]?
+
+    /// The tags to remove, or `nil` for none.
+    let removeTags: [String]?
+
     /// The separate fields of the input.
     var fields: AgentFileFields {
         AgentFileFields(
             name: name, description: description, model: model, color: color, background: background,
             enabled: enabled, body: body)
+    }
+
+    /// Whether the input changes only tags: no field, no `content`, no
+    /// `path`, and no `layer`. Such an input of an agent that only read-only
+    /// layers hold writes the facts file.
+    var changesOnlyTags: Bool {
+        fields.isEmpty && content == nil && path == nil && layer == nil
     }
 }
 
@@ -152,15 +167,29 @@ enum AgentsGraphWriteError: CodedError, Equatable {
     /// tells why.
     case invalidAgent(message: String)
 
+    /// `AGENT_READ_ONLY`: a tag change of an agent that only read-only layers
+    /// hold, in a registry with no user layer for the facts file.
+    case noFactsFile(message: String)
+
+    /// A shared code of the tags design (`CatalogTags.Code`):
+    /// `UNEDITABLE_FILE` for a file that the line edit refuses, never mapped
+    /// to `INVALID_AGENT`; `INVALID_TAGS` for a refused tag change; and
+    /// `FILE_FAILED` for a failed write.
+    case shared(code: String, message: String)
+
     /// Each code of this type, for rule 8 of EXTRAS-9.
-    static let codes = AgentsAliases.agent.errorCodes.all
+    static let codes = AgentsAliases.agent.errorCodes.all + sharedCodes
+
+    /// The shared codes of the tags design that the agent mutations give.
+    static let sharedCodes = [CatalogTags.Code.uneditableFile, CatalogTags.Code.invalidTags, CatalogTags.Code.fileFailed]
 
     /// The code of the error.
     var code: String {
         switch self {
         case .agentExists: AgentsAliases.agent.errorCodes.exists
-        case .agentReadOnly, .layerReadOnly: AgentsAliases.agent.errorCodes.readOnly
+        case .agentReadOnly, .layerReadOnly, .noFactsFile: AgentsAliases.agent.errorCodes.readOnly
         case .invalidAgent: AgentsAliases.agent.errorCodes.invalid
+        case .shared(let code, _): code
         }
     }
 
@@ -175,7 +204,7 @@ enum AgentsGraphWriteError: CodedError, Equatable {
                 + "and the layer USER or PROJECT: that copy overrides it."
         case .layerReadOnly(let layer):
             "The \(layer.rawValue) layer is read-only. Give the layer USER or PROJECT, or omit it."
-        case .invalidAgent(let message):
+        case .invalidAgent(let message), .noFactsFile(let message), .shared(_, let message):
             message
         }
     }
@@ -251,7 +280,10 @@ extension AgentsGraphResolver {
 
     /// Resolves `Mutation.updateAgent`: writes the given fields into the
     /// `AGENT.md` of an agent, or `content` into one file of its folder. With
-    /// the fields, each other frontmatter key stays. An input that
+    /// the fields, each other frontmatter key stays. `addTags` and
+    /// `removeTags` go with the fields in the one shared write of Extras. An
+    /// input with only a tag change of an agent that only read-only layers
+    /// hold writes the facts file of the user layer. An input that
     /// changes nothing, for example the `enabled` state that the agent has,
     /// writes no file and gives no change.
     ///
@@ -270,10 +302,21 @@ extension AgentsGraphResolver {
         let input = arguments.input
         let id = input.id.text
         let writer = AgentWriter(registry: registry)
-        let layer = try writableLayer(of: writer, holding: id, requested: input.layer, in: registry)
-        let changed = try Self.performing { () throws(AgentWriterError) in
-            try writer.edit(
-                id: id, content: input.content, path: input.path, fields: input.fields, layer: layer)
+        let tags = try Self.performing { () throws(AgentWriterError) in
+            try AgentWriter.tagEdit(add: input.addTags ?? [], remove: input.removeTags ?? [])
+        }
+        let catalog = registry.catalog()
+        let changed: [URL]
+        if !tags.isEmpty, input.changesOnlyTags, writer.isReadOnly(id, in: catalog) {
+            changed = try Self.performing { () throws(AgentWriterError) in
+                try writer.writeFacts(id: id, tags: tags, in: catalog)
+            }
+        } else {
+            let layer = try writableLayer(of: writer, holding: id, requested: input.layer, in: registry)
+            changed = try Self.performing { () throws(AgentWriterError) in
+                try writer.edit(
+                    id: id, content: input.content, path: input.path, fields: input.fields, tags: tags, layer: layer)
+            }
         }
         guard !changed.isEmpty else {
             return Self.agent(id, in: registry.catalog())
@@ -403,8 +446,10 @@ extension AgentsGraphResolver {
     /// - Parameter access: The read or the write.
     /// - Returns: The value of the access.
     /// - Throws: `AGENT_EXISTS`, `AGENT_READ_ONLY`, `NOT_FOUND`, `INTERNAL`
-    ///   for a failed file access, or `INVALID_AGENT` with the message of the
-    ///   writer.
+    ///   for a failed file access, `UNEDITABLE_FILE` for a file that the line
+    ///   edit refuses, `INVALID_TAGS` for a refused tag change, `FILE_FAILED`
+    ///   for a failed write of the shared write, or `INVALID_AGENT` with the
+    ///   message of the writer.
     private static func performing<Value>(_ access: () throws(AgentWriterError) -> Value) throws -> Value {
         do {
             return try access()
@@ -423,11 +468,21 @@ extension AgentsGraphResolver {
                     message: "The frontmatter of the AGENT.md of \"\(id)\" is not a YAML mapping, thus a key cannot "
                         + "change. Use updateAgent with content to correct the file.")
             case .uneditableFrontmatter(let id, let reason):
-                throw AgentsGraphWriteError.invalidAgent(
+                throw AgentsGraphWriteError.shared(
+                    code: CatalogTags.Code.uneditableFile,
                     message: "The frontmatter of the AGENT.md of \"\(id)\" cannot change line by line, thus no file "
                         + "changed: \(reason) Use updateAgent with content to correct the file.")
+            case .noFactsFile:
+                throw AgentsGraphWriteError.noFactsFile(message: error.message)
+            case .uneditableFactsFile:
+                throw AgentsGraphWriteError.shared(code: CatalogTags.Code.uneditableFile, message: error.message)
+            case .invalidTags:
+                throw AgentsGraphWriteError.shared(code: CatalogTags.Code.invalidTags, message: error.message)
+            case .fileFailed:
+                throw AgentsGraphWriteError.shared(code: CatalogTags.Code.fileFailed, message: error.message)
             case .invalidID, .reservedID, .unsafeDocument, .contentWithFields, .pathWithoutContent,
-                .missingDescription, .invalidFile, .cannotRemoveDefault, .layerUnavailable:
+                .missingDescription, .invalidFile, .cannotRemoveDefault, .layerUnavailable, .contentWithTags,
+                .readOnlyFileTag, .nestedTag:
                 throw AgentsGraphWriteError.invalidAgent(message: error.message)
             }
         }

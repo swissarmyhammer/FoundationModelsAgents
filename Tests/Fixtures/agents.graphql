@@ -293,6 +293,16 @@ input UpdateAgentInput {
   The layer, USER or PROJECT, which must hold the agent. Omit it for the writable layer of the highest precedence that holds the agent.
   """
   layer: AgentLayerName
+
+  """
+  The tags to add to the tags key of the AGENT.md, or to the facts file of the user layer for a read-only agent. Omit it for no change. Not with content.
+  """
+  addTags: [String!]
+
+  """
+  The tags to remove from the AGENT.md and from the facts entry of the agent. Omit it for no change. Not with content.
+  """
+  removeTags: [String!]
 }
 
 """The fields of removeAgent."""
@@ -640,7 +650,7 @@ type Mutation {
   ): Agent
 
   """
-  Writes the given fields into the AGENT.md of an agent, or content into one file of its folder. Gives the agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
+  Writes the given fields and tags into the AGENT.md of an agent, or content into one file of its folder. Gives the agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT, UNEDITABLE_FILE, INVALID_TAGS, FILE_FAILED or EXTERNAL_CLIENT_READ_ONLY.
   """
   updateAgent(
     """The agent and its changes."""

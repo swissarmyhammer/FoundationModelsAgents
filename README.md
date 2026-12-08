@@ -14,16 +14,17 @@ An agent run is a new Router session in the same process. The run gets a task,
 works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
 messages to each other. The caller keeps its own context. A model starts
-agents through one tool, `agents`, with fourteen operations on agents and runs:
+agents through one tool, `agents`, with sixteen operations on agents and runs:
 `list agents`, `show agent`, `search agents`, `start agent`, `check agent`, `cancel agent`,
 `add agent`, `edit agent`, `remove agent`, `enable agent`, `disable agent`,
-`list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
+`tag agent`, `untag agent`, `list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
 call). The tool also has the schedule operations.
 `add agent`, `edit agent`, and `remove agent` write an agent folder in the
 user layer or the project layer, and the registry reloads after each write.
 With no `layer`, an add writes the user layer, and an edit or a remove writes
 the project copy first. `enable agent` and `disable agent` turn an agent on
-and off, and `edit agent` with `enabled` does the same. `show agent` gives the fields and the body of one
+and off, and `edit agent` with `enabled` does the same. `tag agent` and
+`untag agent` change the tags of an agent. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `show agents` and `show agent`
 with no `id` give the first page of `list agents`. `list agents` and `list schedules` give pages of
 10 with a cursor, and take a `filter` in the query syntax of the search.
@@ -99,7 +100,8 @@ You are a code reviewer. Read the code and give specific feedback.
   `enabled: false` in its frontmatter turns off the agent of a farther layer.
 - `tags` is a list of tags: `tags: [review, security]`. The entry of the agent
   in `agents.facts.yaml` of the user layer adds tags, also to an agent that
-  only a read-only layer holds.
+  only a read-only layer holds. `tag agent` and `untag agent` of the `agents`
+  tool, and `addTags` and `removeTags` of `updateAgent`, change the tags.
 - `$ARGUMENTS` in the body is the prompt of the run. The body can include
   partials with `{% include "house-rules.md" %}`. The search starts in
   `agents/<name>/_partials/`, then `agents/_partials/`, then `_partials/` of

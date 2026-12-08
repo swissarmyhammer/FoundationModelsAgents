@@ -46,8 +46,11 @@ public enum AgentWriteLayer: String, Sendable, CaseIterable {
 /// the placeholder of that document). The agent `default` exists when the
 /// root `AGENT.md` of the layer exists, and its folder is the layer root.
 ///
-/// Each write and each delete is coordinated (`NSFileCoordinator`), thus a
-/// sync engine sees the change. The writer does not reload: the caller calls
+/// Each write of a full text and each delete is coordinated
+/// (`NSFileCoordinator`), thus a sync engine sees the change. A change of the
+/// separate fields or of the tags of an `AGENT.md` is the one shared write of
+/// Extras (`CatalogTags.write`), which writes the facts file and the file of
+/// the agent itself. The writer does not reload: the caller calls
 /// `AgentRegistry.reload()` after a write.
 struct AgentWriter: Sendable {
     /// The ids that are folder names of the layer layout or of the root
@@ -228,16 +231,42 @@ struct AgentWriter: Sendable {
     /// - Throws: `invalidID`, `reservedID`, `layerUnavailable`, `notFound`,
     ///   or `writeFailed` when the stack cannot read the document.
     func documentText(of id: String, in layer: AgentWriteLayer) throws(AgentWriterError) -> String {
+        let path = try documentPath(of: id, in: layer)
+        let target = try targetLayer(layer)
+        guard let text = DotfolderStack(layers: [target]).content(path) else {
+            throw .writeFailed("The file \(path) of the \(layer.rawValue) layer cannot be read as text.")
+        }
+        return text
+    }
+
+    /// Gives the URL of the `AGENT.md` of an agent in the target layer: the
+    /// copy that the catalog reads, and that ``documentText(of:in:)`` reads.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The target layer.
+    /// - Returns: The URL of the document.
+    /// - Throws: `invalidID`, `reservedID`, `layerUnavailable` or `notFound`.
+    func documentURL(of id: String, in layer: AgentWriteLayer) throws(AgentWriterError) -> URL {
+        let path = try documentPath(of: id, in: layer)
+        return try targetLayer(layer).root.appending(path: path, directoryHint: .notDirectory)
+    }
+
+    /// Gives the path of the `AGENT.md` of an agent in the target layer,
+    /// relative to the layer root.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The target layer.
+    /// - Returns: The path of the copy that the catalog reads.
+    /// - Throws: `invalidID`, `reservedID`, `layerUnavailable` or `notFound`.
+    private func documentPath(of id: String, in layer: AgentWriteLayer) throws(AgentWriterError) -> String {
         try Self.checkWritable(id)
         let target = try targetLayer(layer)
         guard let copy = copies(of: id, in: scan(of: target)).last else {
             throw notFound(id, in: layer)
         }
-        let path = copy.kind.documentPath(of: copy.id)
-        guard let text = DotfolderStack(layers: [target]).content(path) else {
-            throw .writeFailed("The file \(path) of the \(layer.rawValue) layer cannot be read as text.")
-        }
-        return text
+        return copy.kind.documentPath(of: copy.id)
     }
 
     /// Refuses an id that the id rule refuses, and a reserved id.

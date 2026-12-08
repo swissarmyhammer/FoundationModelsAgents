@@ -40,8 +40,9 @@ struct AgentFileFields: Sendable {
 ///
 /// A call of the `agents` endpoint or of the `agents` tool can give the
 /// separate fields of an agent in place of the full text of the file. This
-/// type turns the fields into the full text, and `AgentWriter` then writes
-/// that text.
+/// type turns the fields of a new agent into the full text, and gives the
+/// key changes and the body of a change of an agent to the one shared write
+/// of Extras (`CatalogTags.write`), which `AgentWriter` calls.
 ///
 /// The text comes from the one line edit of Extras (`FrontmatterLineEdit`),
 /// which `ScheduleFileText` also uses. The edit replaces only the lines of
@@ -76,20 +77,6 @@ enum AgentFileText {
         try FrontmatterFile.make(changes: changes(of: fields), body: newBody(of: fields) ?? "")
     }
 
-    /// The text of an existing `AGENT.md` with the fields that are not `nil`.
-    ///
-    /// A change of a frontmatter field changes only the lines of its key.
-    /// With no new body, the body text stays as it is.
-    ///
-    /// - Parameters:
-    ///   - text: The full text of the current file.
-    ///   - fields: The new fields.
-    /// - Returns: The full new text.
-    /// - Throws: The ``FrontmatterEditError`` of the line edit.
-    static func changed(_ text: String, with fields: AgentFileFields) throws(FrontmatterEditError) -> String {
-        try FrontmatterLineEdit.edited(text, changes: changes(of: fields), body: newBody(of: fields))
-    }
-
     /// Gives the reason of a refused edit of an `AGENT.md`, for the
     /// corrective of the writer.
     ///
@@ -109,7 +96,7 @@ enum AgentFileText {
     ///
     /// - Parameter fields: The new fields.
     /// - Returns: The changes.
-    private static func changes(of fields: AgentFileFields) -> [FrontmatterChange] {
+    static func changes(of fields: AgentFileFields) -> [FrontmatterChange] {
         let texts = textKeys.compactMap { key, value in
             fields[keyPath: value].map { FrontmatterChange.set(key, .scalar($0)) }
         }
@@ -124,7 +111,7 @@ enum AgentFileText {
     /// - Parameter fields: The new fields.
     /// - Returns: The body, or `nil` when the fields have none. An empty
     ///   body stays empty.
-    private static func newBody(of fields: AgentFileFields) -> String? {
+    static func newBody(of fields: AgentFileFields) -> String? {
         fields.body.map { body in body.isEmpty || body.hasSuffix("\n") ? body : body + "\n" }
     }
 }

@@ -245,6 +245,8 @@ public struct AgentsTool: Tool {
                 AnyOperation(RemoveAgent.self),
                 AnyOperation(EnableAgent.self),
                 AnyOperation(DisableAgent.self),
+                AnyOperation(TagAgent.self),
+                AnyOperation(UntagAgent.self),
                 AnyOperation(ListDiagnostics.self)
             ] + messageOperations + scheduleOperations
         case .messagingOnly:
@@ -298,7 +300,7 @@ public struct AgentsTool: Tool {
 
     /// The ops whose `id` is the id of an agent of the catalog:
     /// `show agent`, `add agent`, `edit agent`, `remove agent`,
-    /// `enable agent` and `disable agent`, as
+    /// `enable agent`, `disable agent`, `tag agent` and `untag agent`, as
     /// ``compactOps(ofVerbs:nouns:)`` gives them. A verb alone is also such
     /// an op when the resolver accepts it: when only one operation has the
     /// verb (``agentOnlyVerbs``). `show` and `edit` alone, and their aliases,
@@ -309,7 +311,9 @@ public struct AgentsTool: Tool {
     ).union(compactOps(ofVerbs: agentOnlyVerbs, nouns: [""]))
 
     /// The verbs of ``agentIDOps`` that no operation of a different noun has.
-    private static let agentOnlyVerbs = [AddAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb]
+    private static let agentOnlyVerbs = [
+        AddAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb, TagAgent.verb, UntagAgent.verb
+    ]
 
     /// The ops of `schedule agent`, as ``compactOps(ofVerbs:nouns:)`` gives
     /// them, with the verb alone.

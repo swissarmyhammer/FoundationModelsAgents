@@ -26,6 +26,12 @@ enum AgentsToolWriteText {
         /// The sentence of `disable agent`.
         static let disabled = Sentence(action: "Disabled", preposition: "in")
 
+        /// The sentence of `tag agent`.
+        static let tagged = Sentence(action: "Tagged", preposition: "in")
+
+        /// The sentence of `untag agent`.
+        static let untagged = Sentence(action: "Untagged", preposition: "in")
+
         /// The first word of the sentence: what the write did.
         let action: String
 
@@ -76,19 +82,31 @@ enum AgentsToolWriteText {
             + "Give `content`, or a field to change: `name`, `description`, `model`, `color`, `background` or `body`."
     }
 
+    /// Gives the answer of `tag agent` or `untag agent` that changes no
+    /// tag. The call wrote no file.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - adds: `true` for `tag agent`.
+    /// - Returns: The text.
+    static func tagsUnchanged(_ id: String, adds: Bool) -> String {
+        "The agent `\(id)` \(adds ? "already has each tag" : "has none of the tags"). No file changed."
+    }
+
     /// Gives the corrective for a write that the writer refused.
     ///
     /// - Parameter error: The error of the writer.
-    /// - Returns: The message of the error. When the fields of the call do not
-    ///   go together, or the new file has a finding, the code of the endpoint,
-    ///   `INVALID_AGENT`, comes first.
+    /// - Returns: The message of the error, after the code of the endpoint
+    ///   when the endpoint gives the error a code of its own:
+    ///   `INVALID_AGENT` when the fields of the call do not go together, the
+    ///   new file has a finding, or a tag cannot be removed; and the shared
+    ///   codes of the tags design, `UNEDITABLE_FILE`, `INVALID_TAGS` and
+    ///   `FILE_FAILED`.
     static func refusal(of error: AgentWriterError) -> String {
-        switch error {
-        case .contentWithFields, .pathWithoutContent, .missingDescription, .invalidFile:
-            "\(AgentsAliases.agent.errorCodes.invalid): \(error.message)"
-        default:
-            error.message
+        guard let code = error.endpointCode else {
+            return error.message
         }
+        return "\(code): \(error.message)"
     }
 
     /// Gives the corrective for a `layer` value that is not a write layer.

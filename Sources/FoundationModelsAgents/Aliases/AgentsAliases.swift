@@ -21,8 +21,8 @@ enum AgentsAliases {
     static let nameParameter = "name"
 
     /// The aliases of the `id` of an agent where no display name is: `name`.
-    /// `show agent`, `remove agent`, `enable agent` and `disable agent` of the
-    /// tool declare them on their `id`. In the endpoint, the `id` of
+    /// `show agent`, `remove agent`, `enable agent`, `disable agent`,
+    /// `tag agent` and `untag agent` of the tool declare them on their `id`. In the endpoint, the `id` of
     /// `Query.agent` and of `Mutation.removeAgent` takes them.
     static let idNamesWithNoDisplayName = [nameParameter]
 
@@ -168,7 +168,7 @@ enum AgentsAliases {
 
     /// The canonical verbs of the operations on an agent whose `id` is the id
     /// of the agent.
-    static let agentIDVerbs = ["show", "add", "edit", "remove", "enable", "disable"]
+    static let agentIDVerbs = ["show", "add", "edit", "remove", "enable", "disable", "tag", "untag"]
 
     /// The tables that the endpoint reads.
     static let endpointNouns = [agent, schedule]

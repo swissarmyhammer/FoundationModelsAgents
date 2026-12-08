@@ -16,10 +16,6 @@ struct KnownProblem: Sendable, Hashable {
 
         /// `find` as the search verb and alias.
         static let find = "01M989X53CH8XX87Z0M4J2VTAG"
-
-        /// `tag <noun>` and `untag <noun>` with their verb aliases `label`
-        /// and `unlabel`, for the agents and the schedules.
-        static let tags = "01M99B9K9PGW0GR3Z4TS12H677"
     }
 
     /// The text of the problem, exactly as the check gives it.

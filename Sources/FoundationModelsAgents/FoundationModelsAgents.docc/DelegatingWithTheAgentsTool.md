@@ -683,6 +683,8 @@ runner. After each write that the writer does, the registry reloads. Thus a
 | `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
 | `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
 | `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
+| `tag agent` | `id`, `tags` | Adds tags to the agent (see "Tag and untag an agent" below). |
+| `untag agent` | `id`, `tags` | Removes tags from the agent. |
 
 ```json
 {"op": "add agent", "id": "reviewer", "description": "Reviews code.", "body": "You review code."}
@@ -795,8 +797,10 @@ The rules of a write:
 - A refused write changes no file. Each refusal is a corrective answer that
   tells the model what to do next.
 
-Each write and each delete is a coordinated access (`NSFileCoordinator`),
-thus a sync service sees the change.
+Each write of a full text and each delete is a coordinated access
+(`NSFileCoordinator`), thus a sync service sees the change. A change of the
+separate fields or of the tags goes through the shared write of Extras (see
+"Tag and untag an agent" below).
 
 ### Enable and disable an agent
 
@@ -821,6 +825,60 @@ gives `INVALID_AGENT`: the full text holds the key.
 
 In the endpoint, `enabled` of `Agent` gives the state, and `enabled` in the
 input of `updateAgent` changes it with the same rules.
+
+### Tag and untag an agent
+
+`tag agent` adds tags to an agent, and `untag agent` removes tags from it. The
+verb `label` is an alias of `tag`, `unlabel` is an alias of `untag`, and `tag`
+is an alias of the field `tags`. The aliases come from the table of the
+catalog contract of Extras. The `addTags` and `removeTags` fields of the input
+of `updateAgent` do the same work in the endpoint, and `tags` of `Agent` gives
+the tags (see "The tags of an agent" above).
+
+```json
+{"op": "tag agent", "id": "reviewer", "tags": ["security"]}
+{"op": "unlabel agent", "id": "reviewer", "tag": ["security"]}
+```
+
+Each write of an agent of the user layer or the project layer is ONE call of
+the shared write of Extras, `CatalogTags.write`: `tag agent`, `untag agent`,
+`edit agent` with separate fields, `enable agent`, `disable agent`, and
+`updateAgent` with no `content`. An added tag goes to the top-level key `tags`
+of the `AGENT.md`, and the same tag leaves the facts entry of the agent. A
+removed tag goes from the `AGENT.md` and from the facts entry. The write
+changes the frontmatter in one line edit, and the findings rule of the
+writes checks the new text before any write.
+
+An agent that only a read-only layer holds, a `.defaults` layer or a
+marketplace, takes no write to its `AGENT.md`. Its tags go to the facts file
+`agents.facts.yaml` of the user layer.
+
+These calls are refused, and no file changes:
+
+- An empty tag, or a tag in both `addTags` and `removeTags`: `INVALID_TAGS`.
+- `untag agent` of a tag that the read-only file of the agent has, also when
+  the facts entry has the same tag: `INVALID_AGENT`, "The tag <t> is in the
+  read-only file of <id>; it cannot be removed. Copy the item to a writable
+  layer to change its file."
+- `untag agent` of a tag that only `metadata.tags` has: `INVALID_AGENT`, "Move
+  the tags of <file> to the top-level key tags." The line edit cannot change a
+  nested key.
+- `updateAgent` with `content` and a tag change: `INVALID_AGENT`, "The new
+  content holds the key tags; give the tags there, or change them in a call of
+  their own."
+- A frontmatter that the line edit cannot change, for example a flow mapping:
+  `UNEDITABLE_FILE`, in the tool and in the endpoint, for a tag change and for
+  each other change of the fields.
+
+A write that fails gives `FILE_FAILED`. When the write of the `AGENT.md`
+fails after the write of the facts file, the shared write puts the facts entry
+back. The answer of the tool starts with the code of each refusal, as the
+endpoint gives it. A tag change that changes no tag writes no file, and the
+answer says so.
+
+The shared write writes a file in one atomic write of its own. It is not a
+coordinated access (`NSFileCoordinator`), as the other writes of the writer
+are.
 
 ### The default agent
 

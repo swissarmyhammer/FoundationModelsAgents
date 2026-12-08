@@ -34,9 +34,7 @@ struct CatalogConformanceTests {
     /// they are work of other cards: `findSchedules`, the alias of the
     /// search of the schedules that the endpoint does not have yet.
     private static let knownMissingArticleNames = [
-        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find),
-        KnownProblem(text: "tag", card: KnownProblem.Card.tags),
-        KnownProblem(text: "unlabel", card: KnownProblem.Card.tags)
+        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find)
     ]
 
     /// Gives the problems of one noun.
@@ -62,7 +60,7 @@ struct CatalogConformanceTests {
     @Test("the noun agent conforms")
     func theAgentConforms() async throws {
         let problems = try await Self.problems(
-            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search])
+            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search, .tags])
 
         KnownProblem.expect(problems, known: Self.knownAgentProblems)
     }

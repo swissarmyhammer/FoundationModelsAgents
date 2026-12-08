@@ -49,6 +49,13 @@ enum AgentsToolGuides {
         "Optional. An IANA time zone, for example America/New_York. The default of schedule agent is "
         + "the local time zone."
 
+    /// The guide of `tags`: the tags of `tag agent` and `untag agent`. The
+    /// text is the same in the two operations, because the fused schema has
+    /// one `tags` field.
+    static let tags =
+        "The tags to add (tag agent) or to remove (untag agent). Two tags are the same tag when they differ only "
+        + "in case, spaces, hyphens or underscores."
+
     /// The guide of `enabled`: true for `add agent`, `edit agent` and
     /// `edit schedule`.
     static let enabled =
