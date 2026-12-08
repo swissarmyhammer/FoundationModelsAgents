@@ -156,18 +156,21 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// - Parameter descriptors: The operations of the `schedules` tool.
     /// - Returns: The marks.
     private static func fieldMarks(descriptors: [OperationDescriptor]) -> GraphQLFieldMarks {
-        var marks: [String: GraphQLFieldMark] = [:]
-        for field in operationFields {
-            guard let descriptor = descriptors.first(where: { $0.opString == field.op }) else { continue }
-            marks[field.coordinate] = GraphQLFieldMark(
-                externalViewer: field.coordinate.hasPrefix("Query."),
-                operation: GraphQLFieldOperation(
-                    tool: SchedulesTool.toolName, descriptor: descriptor, renamedParameters: field.renamed))
+        let operationMarks = operationFields.compactMap { field -> (String, GraphQLFieldMark)? in
+            descriptors.first { $0.opString == field.op }.map { descriptor in
+                (
+                    field.coordinate,
+                    GraphQLFieldMark(
+                        externalViewer: field.coordinate.hasPrefix("Query."),
+                        operation: GraphQLFieldOperation(
+                            tool: SchedulesTool.toolName, descriptor: descriptor, renamedParameters: field.renamed))
+                )
+            }
         }
-        for coordinate in readFieldsWithNoOperation {
-            marks[coordinate] = GraphQLFieldMark(externalViewer: true)
+        let readMarks = readFieldsWithNoOperation.map { coordinate in
+            (coordinate, GraphQLFieldMark(externalViewer: true))
         }
-        return GraphQLFieldMarks(marks)
+        return GraphQLFieldMarks(Dictionary(uniqueKeysWithValues: operationMarks + readMarks))
     }
 
     /// Stops the follow of the changes.

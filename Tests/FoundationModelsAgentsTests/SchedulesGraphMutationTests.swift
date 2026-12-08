@@ -54,7 +54,8 @@ struct SchedulesGraphMutationTests {
             "addSchedule", Self.newInput.merging(["machine": .string("Studio")]) { $1 })
 
         #expect(reply.codes == ["INVALID_SCHEDULE"], "\(reply.text)")
-        #expect((try? fixture.harness.userText()) == nil)
+        let file = fixture.harness.user.root.appending(path: ScheduleFixture.documentPath())
+        #expect(!FileManager.default.fileExists(atPath: file.path))
         await fixture.tearDown()
     }
 

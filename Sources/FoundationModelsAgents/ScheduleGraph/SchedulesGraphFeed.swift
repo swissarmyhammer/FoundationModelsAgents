@@ -25,8 +25,18 @@ actor SchedulesGraphFeed {
     /// Mac.
     nonisolated let context: SchedulesToolContext
 
-    /// What the last step read for each id, or `nil` before the first step.
-    private var published: [String: Content]?
+    /// What the feed read: nothing before the first step, then the content
+    /// of each id at the last step.
+    private enum Reading {
+        /// No step read the schedules yet.
+        case notYetRead
+
+        /// The content of each id at the last step.
+        case read([String: Content])
+    }
+
+    /// What the last step read.
+    private var reading = Reading.notYetRead
 
     /// Makes the feed. It reads nothing until the first step.
     ///
@@ -39,11 +49,23 @@ actor SchedulesGraphFeed {
     /// the last step. The first step reads and appends nothing.
     func sync() async {
         let current = await contents()
-        guard let published else {
-            published = current
+        let last = reading
+        reading = .read(current)
+        switch last {
+        case .notYetRead:
             return
+        case .read(let published):
+            await append(from: published, to: current)
         }
-        self.published = current
+    }
+
+    /// Appends one change with each id that differs between two reads, or
+    /// nothing when no id differs.
+    ///
+    /// - Parameters:
+    ///   - published: The content of each id at the step before.
+    ///   - current: The content of each id now.
+    private func append(from published: [String: Content], to current: [String: Content]) async {
         let added = current.keys.filter { published[$0] == nil }
         let removed = published.keys.filter { current[$0] == nil }
         let changed = current.filter { id, content in published[id].map { $0 != content } ?? false }.keys
@@ -76,5 +98,17 @@ actor SchedulesGraphFeed {
 
         /// Each diagnostic that names the id.
         let diagnostics: [CatalogDiagnostic]
+
+        /// Tells if two reads of one id are the same: the same `Schedule`
+        /// object and the same diagnostics. A difference puts the id in
+        /// `changed`.
+        ///
+        /// - Parameters:
+        ///   - lhs: The content at one step.
+        ///   - rhs: The content at another step.
+        /// - Returns: `true` when no part differs.
+        static func == (lhs: Content, rhs: Content) -> Bool {
+            lhs.schedule == rhs.schedule && lhs.diagnostics == rhs.diagnostics
+        }
     }
 }
