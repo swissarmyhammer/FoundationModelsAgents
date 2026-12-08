@@ -192,21 +192,56 @@ extension SchedulesToolContext {
     /// - Throws: ``AgentSearchError`` for a query or a cursor that is not
     ///   valid, and for a query that names the Trash; a cancellation.
     func search(query: String, filter: String? = nil, size: Int, cursor: String?) async throws -> ScheduleSearchResult {
-        try await registry.currentBuild.progress.wait()
-        let entries = await liveEntries(of: catalog)
-        let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        let (searcher, input) = try await searcher(query: query, filter: filter, cursor: cursor)
         do {
-            let input = try AgentSearchInput(
-                query: query, filter: filter, cursor: cursor, nouns: SchedulesAliases.schedule.plural)
-            let searcher = MetadataSearcher(items: entries, mode: .retrieval)
             let page = try await searcher.search(
                 query: input.query, filter: input.filter, limit: size, snippet: nil, cursor: input.cursor)
             return ScheduleSearchResult(
-                found: page.hits.compactMap { byID[$0.id] }, next: page.next, unknownKeys: page.unknownKeys,
-                total: page.total)
+                found: page.hits.map(\.item), next: page.next, unknownKeys: page.unknownKeys, total: page.total)
         } catch is SearchCursorMismatch {
             throw AgentSearchError.invalidCursor
         }
+    }
+
+    /// Gives one page of the standard search of the schedules: the query
+    /// `searchSchedules` of the endpoint. The order and the schedules are
+    /// those of ``search(query:filter:size:cursor:)``.
+    ///
+    /// - Parameters:
+    ///   - query: The text of the query. It holds text.
+    ///   - filter: The text of the filter, or `nil` for no filter. Each match
+    ///     passes each of its terms.
+    ///   - first: The most schedules of the page, or `nil` for
+    ///     `ListPaging.defaultSize`.
+    ///   - after: The cursor of the page before, or `nil` for the first page.
+    /// - Returns: The page of the hits, best first, with the total.
+    /// - Throws: ``AgentSearchError`` for a query or a cursor that is not
+    ///   valid, and for a query that names the Trash. `PageError` for a
+    ///   `first` below one. A cancellation.
+    func searchPage(
+        query: String, filter: String?, first: Int?, after: String?
+    ) async throws -> Page<SearchHit<ScheduleListEntry>> {
+        let (searcher, input) = try await searcher(query: query, filter: filter, cursor: nil)
+        return try await input.page(of: searcher, first: first, after: after, list: AgentsPaging.schedulesSearchList)
+    }
+
+    /// Makes the searcher over the schedules that loaded, after each reload
+    /// in progress, and reads the text of the search.
+    ///
+    /// - Parameters:
+    ///   - query: The text of the query.
+    ///   - filter: The text of the filter, or `nil` for no filter.
+    ///   - cursor: The text of the cursor, or `nil` for the first page.
+    /// - Returns: The searcher, in the keyword rank, and the search.
+    /// - Throws: ``AgentSearchError`` for a query or a cursor that is not
+    ///   valid, and for a query that names the Trash; a cancellation.
+    private func searcher(
+        query: String, filter: String?, cursor: String?
+    ) async throws -> (MetadataSearcher<ScheduleListEntry>, AgentSearchInput) {
+        try await registry.currentBuild.progress.wait()
+        let input = try AgentSearchInput(
+            query: query, filter: filter, cursor: cursor, nouns: SchedulesAliases.schedule.plural)
+        return (MetadataSearcher(items: await liveEntries(of: catalog), mode: .retrieval), input)
     }
 }
 

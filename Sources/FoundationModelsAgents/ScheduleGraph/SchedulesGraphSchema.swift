@@ -138,7 +138,8 @@ struct SchedulesGraphResolver: Sendable {
     }
 
     /// Resolves `Query.searchSchedules`: the search of `search schedules`
-    /// (``SchedulesToolContext/search(query:size:cursor:)``).
+    /// in the standard page form
+    /// (``SchedulesToolContext/searchPage(query:filter:first:after:)``).
     ///
     /// - Parameters:
     ///   - context: The context of the call.
@@ -150,20 +151,18 @@ struct SchedulesGraphResolver: Sendable {
     ///   and `INVALID_PAGE_SIZE` for a `first` below one.
     func searchSchedules(
         context: SchedulesGraphContext, arguments: AgentsGraphSearchArguments
-    ) async throws -> SchedulesGraphSearchPage {
+    ) async throws -> AgentsGraphSearchPage<SchedulesGraphSchedule> {
         let catalog = try context.loadedCatalog()
         guard AgentDefinitionRules.holdsText(arguments.query) else {
             throw SchedulesToolText.blankQueryError
         }
-        // The metadata registry reads the cursor of a search, thus the request reads only the size.
-        let size = try PageRequest(size: arguments.first, cursor: nil).size
         let tool = context.tool
-        let result = try await tool.search(
-            query: arguments.query, filter: arguments.filter, size: size, cursor: arguments.after)
+        let page = try await tool.searchPage(
+            query: arguments.query, filter: arguments.filter, first: arguments.first, after: arguments.after)
         let views = await tool.views(of: catalog)
-        return SchedulesGraphSearchPage(
-            items: result.found.compactMap { entry in views[entry.id].map { SchedulesGraphSchedule($0, in: catalog) } },
-            nextCursor: result.next?.description, unknownKeys: result.unknownKeys, total: result.total)
+        return AgentsGraphSearchPage(page, noun: SchedulesAliases.schedule.plural) { hit in
+            views[hit.id].map { SchedulesGraphSchedule($0, in: catalog) }
+        }
     }
 
     /// Resolves `Query.diagnostics`: the findings of `list diagnostics`.
@@ -249,13 +248,15 @@ struct SchedulesGraphAPI: API {
         schema = try SchemaBuilder(SchedulesGraphResolver.self, SchedulesGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
+            .addUnifiedSearchTypes()
             .addLayer(of: SchedulesAliases.schedule, names: [.user, .project])
             .addDiagnostics(at: SchedulesGraphResolver.diagnostics)
             .add {
                 Self.stateEnum()
                 Self.scheduleType()
                 AgentsGraphPage<SchedulesGraphSchedule>.type(itemType: Self.itemType)
-                Self.searchPageType()
+                AgentsGraphSearchPage<SchedulesGraphSchedule>.type(
+                    as: "ScheduleSearchPage", noun: SchedulesAliases.schedule)
                 Self.changeType()
                 Self.emptyTrashPayloadType()
                 Self.addInput()
@@ -373,22 +374,6 @@ struct SchedulesGraphAPI: API {
         .description(
             "One schedule: an agent, a prompt and a schedule in a SCHEDULE.md of the user or the project layer, "
                 + "with its state on this Mac. Only one Mac fires it.")
-    }
-
-    /// The `ScheduleSearchPage` type.
-    ///
-    /// - Returns: The type.
-    private static func searchPageType() -> SchemaType {
-        Type(SchedulesGraphSearchPage.self, as: "ScheduleSearchPage") {
-            Field("items", at: \.items).description("The schedules, the best match first.")
-            Field("nextCursor", at: \.nextCursor)
-                .description("The cursor of the next page, for after. Null on the last page.")
-            Field("unknownKeys", at: \.unknownKeys)
-                .description("The keys of the query that no schedule has. Such a key matches no schedule.")
-            Field(GraphQLPage.totalField, at: \.total)
-                .description(AgentsGraphPage<SchedulesGraphSchedule>.totalText)
-        }
-        .description("One page of a search of the schedules.")
     }
 
     /// The `ScheduleChange` type: the shared change shape of the toolkit,

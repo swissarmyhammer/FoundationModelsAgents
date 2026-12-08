@@ -23,6 +23,14 @@ enum AgentsPaging {
     /// `schedules`.
     static let schedulesList = "schedules"
 
+    /// The list of the search of the agents of the endpoint: the query
+    /// `searchAgents`. A cursor of this search opens no other list.
+    static let agentsSearchList = PageList("searchAgents")
+
+    /// The list of the search of the schedules of the endpoint: the query
+    /// `searchSchedules`. A cursor of this search opens no other list.
+    static let schedulesSearchList = PageList("searchSchedules")
+
     /// Cuts one page of a list that is sorted by id, with a filter.
     ///
     /// The cursor is a keyset (`ListPaging` of FoundationModelsExtras): the id

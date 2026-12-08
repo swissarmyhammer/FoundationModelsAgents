@@ -226,6 +226,26 @@ struct SearchAgentsTests {
         #expect(ids == ["alpha"], "\(text)")
     }
 
+    @Test("a search page gives one row of the noun agents for each item, in the same order, with the total")
+    func aSearchPageGivesTheRows() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let text = try await setup.harness.runHarness.registry.agentsGraph().execute(
+            query: ##"{ searchAgents(query: "#security || #testing") { items { item { id } } rows { id noun title matchedKeys } total } }"##,
+            variables: [:], operationName: nil, viewer: nil)
+        let reply = try GraphQLReply(text)
+        let page = try reply.object("searchAgents")
+        let rows = try #require(page["rows"] as? [[String: Any]], "\(text)")
+        let ids = try reply.pageItems("searchAgents").compactMap { ($0["item"] as? [String: Any])?["id"] as? String }
+
+        #expect(Set(ids) == ["alpha", "beta"], "\(text)")
+        #expect(rows.map { [$0["id"] as? String, $0["noun"] as? String, $0["title"] as? String] }
+            == ids.map { [$0, AgentsAliases.agent.plural, $0] }, "\(text)")
+        #expect(rows.map { $0["matchedKeys"] as? [String] } == ids.map { _ in [SearchMetadata.Key.tags] }, "\(text)")
+        #expect(page["total"] as? Int == ids.count, "\(text)")
+    }
+
     @Test("a blank filter of list agents is the same as no filter", arguments: ["", " \n"])
     func aBlankFilterIsNoFilter(filter: String) async throws {
         let setup = try await Self.makeSetup()

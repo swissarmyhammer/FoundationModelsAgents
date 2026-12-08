@@ -208,6 +208,7 @@ struct AgentsGraphAPI: API {
         schema = try SchemaBuilder(AgentsGraphResolver.self, AgentsGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
+            .addUnifiedSearchTypes()
             .addLayer(of: AgentsAliases.agent, names: CatalogLayer.Name.ofAgents)
             .add {
                 Self.marketplaceType()
@@ -215,7 +216,7 @@ struct AgentsGraphAPI: API {
                 AgentsGraphPage<AgentsGraphAgent>.type(itemType: "Agent")
                 Self.conflictType()
                 Self.searchItemType()
-                Self.searchPageType()
+                AgentsGraphSearchPage<AgentsGraphSearchItem>.type(as: "AgentSearchPage", noun: AgentsAliases.agent)
                 Self.changeType()
                 Self.addInput()
                 Self.updateInput()

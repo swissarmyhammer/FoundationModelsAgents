@@ -1,6 +1,7 @@
 import Foundation
 @testable import FoundationModelsAgents
 import FoundationModelsExtras
+import FoundationModelsSkills
 import GraphQL
 import Testing
 
@@ -158,6 +159,23 @@ struct SchedulesGraphTests {
         let reply = try await fixture.run(#"{ findSchedules(query: "morning") { items { id } nextCursor } }"#)
 
         #expect(try reply.pageItems("findSchedules").map { $0["id"] as? String } == [ScheduleFixture.id], "\(reply.text)")
+        await fixture.tearDown()
+    }
+
+    @Test("a search page gives one row of the noun schedules for each item, with the title and the total")
+    func aSearchPageGivesTheRows() async throws {
+        let fixture = try await SchedulesGraphFixture.make(holding: Self.titledLines)
+
+        let reply = try await fixture.run(
+            #"{ searchSchedules(query: "morning") { items { id } rows { id noun title matchedKeys } total } }"#)
+        let page = try reply.object("searchSchedules")
+        let rows = try #require(page["rows"] as? [[String: Any]], "\(reply.text)")
+
+        #expect(try reply.pageItems("searchSchedules").map { $0["id"] as? String } == [ScheduleFixture.id])
+        #expect(rows.map { [$0["id"] as? String, $0["noun"] as? String, $0["title"] as? String] }
+            == [[ScheduleFixture.id, SchedulesAliases.schedule.plural, "Morning report"]], "\(reply.text)")
+        #expect(rows.allSatisfy { ($0["matchedKeys"] as? [String])?.contains(SearchMetadata.Key.name) == true })
+        #expect(page["total"] as? Int == 1, "\(reply.text)")
         await fixture.tearDown()
     }
 

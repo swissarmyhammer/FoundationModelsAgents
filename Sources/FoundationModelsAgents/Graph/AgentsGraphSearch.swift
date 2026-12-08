@@ -19,20 +19,71 @@ struct AgentsGraphSearchItem: Sendable {
     let snippets: [String]
 }
 
-/// The `AgentSearchPage` object: one page of a search.
-struct AgentsGraphSearchPage: Sendable {
-    /// The agents, best first.
-    let items: [AgentsGraphSearchItem]
+/// One page of a search of the endpoint: the `AgentSearchPage` object and
+/// the `ScheduleSearchPage` object, made from the page of `searchPage` of the
+/// metadata registry.
+///
+/// Each item has one row (`SearchRow` of FoundationModelsExtras) at the same
+/// place in `rows`: the row of the unified search, which the composer merges.
+struct AgentsGraphSearchPage<Item: Sendable>: Sendable {
+    /// The items, best first.
+    let items: [Item]
+
+    /// The row of each item, in the order of `items`.
+    let rows: [SearchRow]
 
     /// The cursor of the next page, or `nil` on the last page.
     let nextCursor: String?
 
-    /// The keys of the query that no agent has.
+    /// The keys of the query that no item has.
     let unknownKeys: [String]
 
     /// The count of the matches of this page and of each page after it
-    /// (`SearchPage.total` of the metadata registry).
+    /// (`Page.total`), or `nil` when the search cannot count them.
     let total: Int?
+
+    /// Makes the page of the endpoint from a page of hits.
+    ///
+    /// - Parameters:
+    ///   - page: The page of `searchPage` of the metadata registry.
+    ///   - noun: The noun of each row, in the plural, for example `agents`.
+    ///   - item: Gives the item of the endpoint of one hit, or `nil` for a hit
+    ///     that is no item of the endpoint. The page leaves out such a hit and
+    ///     its row.
+    init<Entry>(_ page: Page<SearchHit<Entry>>, noun: String, item: (SearchHit<Entry>) -> Item?) {
+        let kept = page.items.compactMap { hit in item(hit).map { ($0, hit.row(noun: noun)) } }
+        items = kept.map(\.0)
+        rows = kept.map(\.1)
+        nextCursor = page.nextCursor
+        unknownKeys = page.unknownKeys
+        total = page.total
+    }
+}
+
+extension AgentsGraphSearchPage {
+    /// The `<Item>SearchPage` type of the search of a noun: `items`, `rows`,
+    /// `nextCursor`, `unknownKeys` and `total`. The endpoint adds the shared
+    /// type `SearchRow` (`addUnifiedSearchTypes()`).
+    ///
+    /// - Parameters:
+    ///   - name: The GraphQL name of the type, for example `AgentSearchPage`.
+    ///   - noun: The noun of the items.
+    /// - Returns: The type.
+    static func type<Resolver: Sendable, Context: Sendable>(
+        as name: String, noun: NounAliasTable
+    ) -> TypeComponent<Resolver, Context> {
+        Type(AgentsGraphSearchPage<Item>.self, as: name) {
+            Field(GraphQLPage.itemsField, at: \.items).description("The \(noun.plural), the best match first.")
+            Field("rows", at: \.rows)
+                .description("The row of the unified search of each item, in the order of items.")
+            Field(GraphQLPage.nextCursorField, at: \.nextCursor)
+                .description("The cursor of the next page, for after. Null on the last page.")
+            Field(GraphQLPage.unknownKeysField, at: \.unknownKeys)
+                .description("The keys of the query that no \(noun.singular) has. Such a key matches no \(noun.singular).")
+            Field(GraphQLPage.totalField, at: \.total).description(AgentsGraphPage<Item>.totalText)
+        }
+        .description("One page of a search of the \(noun.plural).")
+    }
 }
 
 /// The arguments of `Query.searchAgents`.
@@ -78,30 +129,22 @@ extension AgentsGraphResolver {
     ///   `first` below one. The error of the search.
     func searchAgents(
         context: AgentsGraphContext, arguments: AgentsGraphSearchArguments
-    ) async throws -> AgentsGraphSearchPage {
-        // The metadata registry reads the cursor of a search, thus the request reads only the size.
-        let size = try PageRequest(size: arguments.first, cursor: nil).size
+    ) async throws -> AgentsGraphSearchPage<AgentsGraphSearchItem> {
         try await context.build.progress.wait()
         guard let catalog = context.build.loadedCatalog() else {
             throw AgentsGraphError.catalogNotLoaded
         }
-        do {
-            let input = try AgentSearchInput(query: arguments.query, filter: arguments.filter, cursor: arguments.after)
-            let search = directory.runners.first?.agentSearch ?? AgentSearch(build: context.build)
-            let page = try await search.search(
-                query: input.query, filter: input.filter, limit: size, cursor: input.cursor, snippet: .sentence,
-                visible: { catalog.definition(named: $0) != nil })
-            let items = page.hits.compactMap { hit in
-                catalog.definition(named: hit.id).map { definition in
-                    AgentsGraphSearchItem(
-                        item: AgentsGraphAgent(definition, in: catalog),
-                        snippets: hit.snippet.flatMap { $0.ranges.isEmpty ? nil : [$0.text] } ?? [])
-                }
+        let input = try AgentSearchInput(query: arguments.query, filter: arguments.filter, cursor: nil)
+        let search = directory.runners.first?.agentSearch ?? AgentSearch(build: context.build)
+        let page = try await search.searchPage(
+            input, first: arguments.first, after: arguments.after,
+            visible: { catalog.definition(named: $0) != nil })
+        return AgentsGraphSearchPage(page, noun: AgentsAliases.agent.plural) { hit in
+            catalog.definition(named: hit.id).map { definition in
+                AgentsGraphSearchItem(
+                    item: AgentsGraphAgent(definition, in: catalog),
+                    snippets: hit.snippet.flatMap { $0.ranges.isEmpty ? nil : [$0.text] } ?? [])
             }
-            return AgentsGraphSearchPage(
-                items: items, nextCursor: page.next?.description, unknownKeys: page.unknownKeys, total: page.total)
-        } catch is SearchCursorMismatch {
-            throw AgentSearchError.invalidCursor
         }
     }
 }
@@ -119,21 +162,6 @@ extension AgentsGraphAPI {
                 .description("The sentence of the description or the body with the most words of the query. Empty when no word of the query is in them.")
         }
         .description("One agent of a search.")
-    }
-
-    /// The `AgentSearchPage` type.
-    ///
-    /// - Returns: The type.
-    static func searchPageType() -> SchemaType {
-        Type(AgentsGraphSearchPage.self, as: "AgentSearchPage") {
-            Field("items", at: \.items).description("The agents, the best match first.")
-            Field("nextCursor", at: \.nextCursor)
-                .description("The cursor of the next page, for after. Null on the last page.")
-            Field("unknownKeys", at: \.unknownKeys)
-                .description("The keys of the query that no agent has. Such a key matches no agent.")
-            Field(GraphQLPage.totalField, at: \.total).description(AgentsGraphPage<AgentsGraphSearchItem>.totalText)
-        }
-        .description("One page of a search of the agents.")
     }
 
     /// The `Query.searchAgents` field.

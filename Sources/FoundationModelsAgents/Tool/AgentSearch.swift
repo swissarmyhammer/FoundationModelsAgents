@@ -214,6 +214,25 @@ final class AgentSearch: Sendable {
         return try await index.searcher.search(
             query: query, filter: filter, limit: limit, snippet: snippet, cursor: cursor, visible: visible)
     }
+
+    /// Gives one page of the standard search of the agents: the query
+    /// `searchAgents` of the endpoint.
+    ///
+    /// - Parameters:
+    ///   - input: The query and the filter.
+    ///   - first: The most agents of the page, or `nil` for
+    ///     `ListPaging.defaultSize`.
+    ///   - after: The cursor of the page before, or `nil` for the first page.
+    ///   - visible: Tells if the caller can see the agent with an id.
+    /// - Returns: The page of the hits, best first.
+    /// - Throws: The errors of ``AgentSearchInput/page(of:first:after:list:visible:)``.
+    func searchPage(
+        _ input: AgentSearchInput, first: Int?, after: String?, visible: @escaping @Sendable (String) -> Bool
+    ) async throws -> Page<SearchHit<AgentSearchEntry>> {
+        await index.update()
+        return try await input.page(
+            of: index.searcher, first: first, after: after, list: AgentsPaging.agentsSearchList, visible: visible)
+    }
 }
 
 /// The searcher of the metadata registry, and the number of the build that its
@@ -357,6 +376,35 @@ struct AgentSearchInput: Sendable {
             throw .invalidCursor
         }
         self.cursor = place
+    }
+
+    /// Gives one page of the standard search of a noun with this query and
+    /// this filter: `searchPage` of the metadata registry, the one form of
+    /// the `search` field of each noun. The cursor of this input is not
+    /// read: `after` is the cursor.
+    ///
+    /// - Parameters:
+    ///   - searcher: The searcher of the noun.
+    ///   - first: The most hits of the page, or `nil` for
+    ///     `ListPaging.defaultSize`.
+    ///   - after: The cursor of the page before, or `nil` for the first page.
+    ///   - list: The identity of the list of the search.
+    ///   - visible: Tells if the caller can see the item with an id, or `nil`
+    ///     when the caller can see each item. The default is `nil`.
+    /// - Returns: The page of the hits, best first, with the total.
+    /// - Throws: ``AgentSearchError/invalidCursor`` for a cursor that is not a
+    ///   cursor of this search, as the tool gives it. `PageError.pageSizeBelowOne`
+    ///   for a `first` below one. A cancellation, or the error of the embedder.
+    func page<Entry>(
+        of searcher: MetadataSearcher<Entry>, first: Int?, after: String?, list: PageList,
+        visible: (@Sendable (String) -> Bool)? = nil
+    ) async throws -> Page<SearchHit<Entry>> {
+        do {
+            return try await searcher.searchPage(
+                query: query, filter: filter, first: first, after: after, list: list, visible: visible)
+        } catch PageError.invalidCursor {
+            throw AgentSearchError.invalidCursor
+        }
     }
 
     /// Parses the text of a query or of a filter of a search.
