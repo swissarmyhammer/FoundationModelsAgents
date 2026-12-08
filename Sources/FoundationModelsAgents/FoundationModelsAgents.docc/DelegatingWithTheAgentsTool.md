@@ -183,8 +183,9 @@ FoundationModelsMetadataRegistry owns the search and the query syntax: see
 - Each key of the frontmatter with its value. `tools`, `disallowedTools` and
   `skills` are lists.
 - `name`, the name to show, `layer`, and `enabled`.
-- `tags`: the key `tags`, and the key `tags` in the map `metadata`. Each one is a
-  list, or a text that is one tag.
+- `tags`: the tags of the agent (see "The tags of an agent" below): the key
+  `tags` of the file, the key `tags` in the map `metadata`, and the tags of the
+  entry of the agent in the facts file. Thus `#tag` finds a tag of each of them.
 - `created` and `updated`: the dates of the file when the frontmatter has none.
 - The cross reference to the marketplace of the agent.
 
@@ -439,6 +440,9 @@ The codes of the diagnostics (``AgentDiagnostic/Code``):
 - The frontmatter: `MISSING_NAME`, `MISMATCHED_NAME`, `MISSING_DESCRIPTION`,
   `LONG_DESCRIPTION`, `EMPTY_MODEL`, `INVALID_ACCESS_KEY`, `UNSUPPORTED_KEY`,
   `UNKNOWN_KEY`, `IGNORED_BACKGROUND`, `WRONG_TYPE` and `DECODE_NOTE`.
+- The tags and the facts file: `INVALID_TAGS`, `IGNORED_FACTS_ENABLED`,
+  `FACTS_ORPHAN` and `FACTS_INVALID`. Each is the shared code of Extras
+  (`CatalogTags.Code`); see "The tags of an agent" below.
 - The environment of a runner: `UNMATCHED_MODEL`, `UNKNOWN_TOOL`,
   `AGENT_ENTRY_AT_MAX_DEPTH`, `UNKNOWN_SKILL` and `HIDDEN_SKILL`.
 
@@ -853,6 +857,36 @@ catalog did not change." exactly when the reload gives no change event for
 the id. When a copy in a different layer wins the id, the answer also names
 that layer, for example "The catalog did not change: the copy in the project
 layer wins."
+
+### The tags of an agent
+
+An agent has tags, in the one form of each catalog noun
+(`docs/SHARED-SURFACES.md` of FoundationModelsExtras, section "Tags").
+`CatalogTags` and `CatalogItemFacts` of Extras read, merge and write them;
+this package has no tag rule of its own.
+
+- The top-level key `tags` of the `AGENT.md` holds the tags of the file, as a
+  list: `tags: [review, security]`. One text, `tags: review`, is one tag, and
+  it gives the advisory `INVALID_TAGS` that names the file. Each other value
+  keeps only its text items, with the same advisory. An old `metadata.tags`
+  counts too, with the advisory `INVALID_TAGS` that says to move the tags to
+  the top-level key.
+- The facts file `agents.facts.yaml` in the root of the highest user layer
+  holds a `tags` list for an agent id. It keeps the tags of an agent that only
+  a read-only layer holds, a `.defaults` layer or a marketplace, because that
+  file takes no write. The facts follow the id, not the file.
+- The tags of an agent are the tags of its file, then the tags of its facts
+  entry, each tag once. Two tags are the same tag when their `TagKey` is the
+  same, for example `Code-Review` and `code review`; the first spelling stays.
+  `tags` of `Agent` in the endpoint gives them, and the search reads them.
+- An entry of the facts file whose id is no agent gives the advisory
+  `FACTS_ORPHAN`, and the entry stays. A facts file that does not parse gives
+  the warning `FACTS_INVALID`, and no agent has its facts. An `enabled` in the
+  entry of an agent of the user or the project layer gives the advisory
+  `IGNORED_FACTS_ENABLED`: the `AGENT.md` holds `enabled`.
+- A change of the facts file is a change of the catalog: the watch of the user
+  layer sees it, and the reload gives `changed` for each id whose entry
+  changed.
 
 ## Scheduled agents
 

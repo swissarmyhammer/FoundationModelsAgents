@@ -113,6 +113,11 @@ type Agent {
   Each unresolved conflict version of the file of the agent, for example a synced version from a different device. Empty when the file has no conflict.
   """
   conflicts: [AgentConflict!]!
+
+  """
+  The tags of the agent: the tags key of its AGENT.md, then the tags of its entry in the facts file of the user layer, each tag once.
+  """
+  tags: [String!]!
 }
 
 """One page of a list of Agent items."""

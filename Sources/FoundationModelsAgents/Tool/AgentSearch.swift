@@ -32,13 +32,15 @@ struct AgentSearchEntry: SearchableMetadata {
     ///
     /// - Parameters:
     ///   - definition: An agent of the catalog.
-    ///   - catalog: The catalog, which has the dates of the file.
+    ///   - catalog: The catalog, which has the effective tags and the dates
+    ///     of the file.
     init(_ definition: AgentDefinition, in catalog: AgentCatalog) {
         self.definition = definition
         id = definition.id
         description = definition.description
         body = definition.body
-        searchMetadata = SearchMetadata(definition, dates: catalog.fileDates(of: definition.id))
+        searchMetadata = SearchMetadata(
+            definition, tags: catalog.tags(of: definition.id), dates: catalog.fileDates(of: definition.id))
     }
 
     /// Gives the text that the search shows to the selection model: the id,

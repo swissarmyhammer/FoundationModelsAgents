@@ -97,6 +97,9 @@ You are a code reviewer. Read the code and give specific feedback.
   search with `enabled:true` does not give it. A value that is not `true` or `false`
   turns it off too. The nearest layer wins, thus a nearer `AGENT.md` with only
   `enabled: false` in its frontmatter turns off the agent of a farther layer.
+- `tags` is a list of tags: `tags: [review, security]`. The entry of the agent
+  in `agents.facts.yaml` of the user layer adds tags, also to an agent that
+  only a read-only layer holds.
 - `$ARGUMENTS` in the body is the prompt of the run. The body can include
   partials with `{% include "house-rules.md" %}`. The search starts in
   `agents/<name>/_partials/`, then `agents/_partials/`, then `_partials/` of

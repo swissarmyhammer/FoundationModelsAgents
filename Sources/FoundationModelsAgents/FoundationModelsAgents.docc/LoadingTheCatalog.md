@@ -238,6 +238,9 @@ in <doc:DelegatingWithTheAgentsTool>.
   `ADVISORY`, `WARNING`, and `ERROR`. A `skip` is an agent that does not load, or
   an agent whose body has a template that does not parse
   (``AgentDiagnostic/Code/failedRender``).
+- ``AgentCatalog/tags(of:)``: the tags of an agent: those of its file, then
+  those of its entry in the facts file `agents.facts.yaml` of the user layer
+  (``AgentDefinition/fileTags`` is the part of the file).
 - ``AgentCatalog/listing``: one ``AgentListing`` for each definition.
 - ``AgentCatalog/defaultAgent``: the agent `default`, or `nil`.
 - ``AgentCatalog/modelVisible``: the agents that a model can start. An agent is

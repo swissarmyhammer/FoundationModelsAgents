@@ -65,6 +65,11 @@ private struct AgentContent: Equatable {
     /// Each diagnostic of the catalog that names the id.
     private let diagnostics: [CatalogDiagnostic]
 
+    /// The entry of the id in the facts file, or `nil` when it has none. A
+    /// change of the entry alone changes the id (rule f of the tags design,
+    /// `CatalogItemFacts.changedIDs(_:_:)`).
+    private let facts: ItemFacts?
+
     /// Reads the content of one id.
     ///
     /// - Parameters:
@@ -75,17 +80,18 @@ private struct AgentContent: Equatable {
         agent = definition.map { definition in AgentsGraphAgent(definition, in: catalog) }
         file = definition.map(AgentFile.init)
         diagnostics = CatalogDiagnostic.naming(id, in: catalog)
+        facts = catalog.facts(of: id)
     }
 
     /// Whether two contents of one id are the same: the same `Agent` object,
-    /// the same file, and the same diagnostics.
+    /// the same file, the same diagnostics, and the same facts entry.
     ///
     /// - Parameters:
     ///   - lhs: The content in one catalog.
     ///   - rhs: The content in the other catalog.
     /// - Returns: `true` when no part differs.
     private static func == (lhs: AgentContent, rhs: AgentContent) -> Bool {
-        lhs.agent == rhs.agent && lhs.file == rhs.file && lhs.diagnostics == rhs.diagnostics
+        lhs.agent == rhs.agent && lhs.file == rhs.file && lhs.diagnostics == rhs.diagnostics && lhs.facts == rhs.facts
     }
 }
 

@@ -329,6 +329,10 @@ struct AgentsGraphAPI: API {
                 .description(
                     "Each unresolved conflict version of the file of the agent, for example a synced version "
                         + "from a different device. Empty when the file has no conflict.")
+            Field("tags", at: \.tags)
+                .description(
+                    "The tags of the agent: the tags key of its AGENT.md, then the tags of its entry in the facts "
+                        + "file of the user layer, each tag once.")
         }
         .description("One agent of the catalog of the session folder.")
     }
