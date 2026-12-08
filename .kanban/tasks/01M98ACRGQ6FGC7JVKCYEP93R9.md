@@ -1,8 +1,8 @@
 ---
 assignees:
 - claude-code
-position_column: todo
-position_ordinal: '8480'
+position_column: done
+position_ordinal: ffbf80
 title: 'Core operations of the agents tool: enabled in edit, find agents into search, remove schedule, send agent without the caller branch'
 ---
 ## What

@@ -1,6 +1,11 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m99a13bm66k399yc5abthxha
+  text: '2026-12-07, ACPAgent: on Router da6a96f0 the fork tests pass; its close no longer waits for a prompt (ConnectionCloseTests.aDroppedWireDuringAHeldPromptEndsTheTeardownBeforeThePromptEnds). Its tests that restore or re-drive runs: RedriveInterruptedRunsTests, ResumeNestedSessionsTests, ResumeChildSyncTests, RestoredRunStateTests, TaskPromptRecordRestoreTests, RunToolSelectionTests, SubagentInstructionsTests, ResumeWireTests, ChildSessionUsageTelemetryHooksTests, RestoreChatTemplateTests. Many ended with the harness close that hung, so the 76 drivers may be a result of that hang. ACPAgent runs them under its hang watcher with a count of open drivers at the end and sends the names of the tests that leave a driver. Wait for that list before work here.'
+  timestamp: 2026-12-07T22:29:43.412255+00:00
 position_column: todo
 position_ordinal: '9480'
 title: Drivers of re-driven restored runs stay in the resultMail closure of restoreChild (76 in ACPAgent's dump)
