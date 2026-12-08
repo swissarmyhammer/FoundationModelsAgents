@@ -45,6 +45,34 @@ comments:
   id: 01m9bahc16g921rsc6aaa4vrwv
   text: '2026-12-08, Extras'' final naming rule inside a group (part 4, main 9f6710a). A non-standard field whose noun is the group''s noun drops the noun in the one schema when the rest is a verb of the noun table: schedules { startSchedule } becomes schedules { start }, and agents { startAgent, sendAgent, cancelAgent, agentRun/check } becomes agents { start, send, cancel, check }. send caller is tool only. The ENDPOINT names do not change, because the group delegates by a map, and the old name stays an alias with a warning. At the pin after Extras card ^z9vrm1n lands, the group DECLARES each extra field as (packageField, verb, noun), for example ("startSchedule", "start", "schedule"). Extras sends the id.'
   timestamp: 2026-12-08T17:17:05.446461+00:00
+- actor: claude-code
+  id: 01m9be6dpb3cbyz0xc5s5ex3zy
+  text: '2026-12-08, Extras main 99f06b8, the golden window. Take it at the next Extras pin, in the same commit as the goldens: (1) the op choices show the short form for the tool''s own noun (send, start), and send caller keeps its noun; the op field text is new; adjust AgentsToolSchemaTests.theSchemaHoldsEachOperation and theMessagingSchemaHoldsOnlyTheMessageOps. (2) `total: Int` (nullable) on each page type, including the hand-built ones (AgentsGraphPage, AgentsGraphSearch, SchedulesGraphSchema ~381). (3) ExtraField(root:packageField:verb:noun:) declarations for startSchedule and the agent work verbs. Sent to the step-3 lane.'
+  timestamp: 2026-12-08T18:21:01.003807+00:00
+- actor: claude-code
+  id: 01m9bfv1xd87g80jgcsemdk95n
+  text: '2026-12-08, Extras main 376065e: waitForSleepers ends at a cancel (82770b4), which closes the review finding of 01M9B1SM3G at this pin, and GraphQLCatalogGroup.owner = "FoundationModelsAgents" for both groups. Sent to the step-3 lane.'
+  timestamp: 2026-12-08T18:49:45.645798+00:00
+- actor: claude-code
+  id: 01m9bhd07fyee409ryg67rexw6
+  text: '2026-12-08, FIRST HALF PUSHED: a79ba27 (the rename and the golden window), 8140949 (the groups, with ExtraField), 018d30b (the group check, filter on both searches, run dropped from the noun tables). origin/main is 018d30b, on Extras 376065e and registry 7dcd617. The full run passed 1536 tests, IntegrationTests builds, and the review has 0 findings. The ids went to testudoapp-a4, agentviewkit-0b, ACPAgent (SchedulesTool.make graph:) and the coordinator. Misfits went to Extras (totalText is internal; no one-field or one-argument exception; the old and group checks conflict on filter). OPEN: point 5 (rows and total) waits for the registry''s SearchHit.row(noun:); point 6 is skipped (no marks today). NEXT: the exposure half on a branch.'
+  timestamp: 2026-12-08T19:17:02.319734+00:00
+- actor: claude-code
+  id: 01m9bja7qsz7a30ptmajtmzsda
+  text: '2026-12-08, Extras: the page texts are public (GraphQLPage.itemsText, nextCursorText, unknownKeysText, totalText, totalType; the commit after 5be1a06). At the next Extras pin, the four hand-built pages (AgentsGraphPage, AgentsGraphSearch, AgentRunPage, SchedulesGraphSchema) read them and copy nothing. Extras recommends `filter` on the TOOL''s search agents and search schedules too. That waits: by the coordinator''s hold rule a tool-side requirement is not built (known problems of the step-5 card) unless the coordinator changes the rule for parameters.'
+  timestamp: 2026-12-08T19:33:00.281402+00:00
+- actor: claude-code
+  id: 01m9bm2cmpjwjm27x1ncxsnhgg
+  text: '2026-12-08, registry main 1acf5ae (which includes the revert 0dc87ee) has `SearchHit.row(noun:) -> SearchRow`. Point 5 is now buildable: the standard search uses `searchPage`, then `rows: page.items.map { $0.row(noun: "agents") }` (and "schedules") and `total: page.total`. Title = the `name` key (the agent''s display name; for a schedule, its title or id), else the first non-blank line of the block, else the id. Snippet = the snippet text; matched keys = the hit''s. It needs Extras >= 376065e (our pin). Do it with the registry pin move to 1acf5ae, after the ACPAgent schedule card commits; that pin also closes 01M9BHCXHK.'
+  timestamp: 2026-12-08T20:03:40.310547+00:00
+- actor: claude-code
+  id: 01m9bn51wbg6qc2h8x41jqqv1y
+  text: '2026-12-08, registry search audit (read only, at b028b59), with four misfits: (1) searchAgents and searchSchedules build their pages by hand from searcher.search; use searchPage. (2) AgentSearchError wraps SearchQueryError and hard-codes INVALID_QUERY/INVALID_CURSOR (AgentSearch.swift:290, 293, 377); let SearchQueryError pass through and use PageError.invalidCursor. (3) Our own Trash check (AgentsPaging.namesTrash, AgentSearch.swift:380); the registry refuses it with one corrective when the searcher has nouns:. (4) The blankQueryError of searchSchedules (SchedulesGraphSchema.swift:156); the registry gives INVALID_QUERY .empty. FITS: a stable order and total; rows come with registry 1acf5ae. All four were sent to the pin/point-5 lane.'
+  timestamp: 2026-12-08T20:22:36.171618+00:00
+- actor: claude-code
+  id: 01m9bq6e9qpj0dxa17b615eqr7
+  text: '2026-12-08, POINT 5 PUSHED: 8735b5e (searchAgents and searchSchedules use the registry''s searchPage; AgentSearchPage and ScheduleSearchPage give rows: [SearchRow!]! from SearchHit.row(noun:); total stays Int nullable, as the Extras contract requires), c3f6110 (the audit points 2-4: the refusals are the registry''s and Extras'' errors, with the same codes), ece59df (review: one refusal helper). Pins: registry af52c8f, FolderWatch 564c0b9. Visible changes: a blank `after` gives INVALID_CURSOR; the search error texts are now the registry''s and Extras''; a plain not:trashed in a search is not refused. Extras'' addUnifiedSearchTypes adds SearchRow, SearchSection, SectionError and SearchResult to each schema. The page texts of Extras are still internal at 376065e, so the copy stays until an Extras pin moves. Point 6 is skipped.'
+  timestamp: 2026-12-08T20:58:18.807585+00:00
 position_column: doing
 position_ordinal: '8580'
 title: 'Step 3: the `agents` and `schedules` groups (GraphQLCatalogGroup) with the standard names'
