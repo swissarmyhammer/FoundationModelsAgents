@@ -748,6 +748,32 @@ struct RestoreEndToEndTests {
         #expect(middleStatuses.values.contains(.completed(.lost)))
     }
 
+    // MARK: - Two lives in one Router
+
+    /// The restored leaf and the leaf of the first life have the same session id in the directory
+    /// of one Router. The first-life leaf waits on its gate of the first life. The test cancels it
+    /// after the restore: the cancel ends the wait on that gate, and the run closes its session
+    /// before it gives its final state. That close must not remove the entry of the restored leaf
+    /// (Router 780951e4).
+    @Test("the close of a first-life session after the restore keeps the restored session in the directory")
+    func firstLifeCloseKeepsTheRestoredEntry() async throws {
+        let cut = try await Self.cutChain()
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let restored = try await Self.restoreChain(cut, with: Self.secondRunner(cut))
+        let firstLeaf = try #require(await cut.harness.runner.run(id: cut.leafID))
+        let directory = cut.harness.runHarness.router.sessionDirectory
+        let restoredSession = try #require(restored.leaf.heldSession) as AnyObject
+        try #require(directory.session(id: cut.leafID).map { $0 as AnyObject } === restoredSession)
+
+        firstLeaf.cancel()
+        _ = await firstLeaf.finalState()
+
+        #expect(directory.session(id: cut.leafID).map { $0 as AnyObject } === restoredSession)
+    }
+
     // MARK: - A Router fork
 
     /// The case of ACPAgent `aLauncherRestoreOfAForkRestoresTheChildOfTheFork`: the chain starts
