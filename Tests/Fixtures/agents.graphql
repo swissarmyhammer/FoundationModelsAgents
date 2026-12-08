@@ -253,16 +253,20 @@ type AgentSearchItem {
 
 """One page of a search of the agents."""
 type AgentSearchPage {
-  """The agents, the best match first."""
+  """The items of the page, in the order of the list."""
   items: [AgentSearchItem!]!
 
   """The row of the unified search of each item, in the order of items."""
   rows: [SearchRow!]!
 
-  """The cursor of the next page, for after. Null on the last page."""
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
   nextCursor: String
 
-  """The keys of the query that no agent has. Such a key matches no agent."""
+  """
+  The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.
+  """
   unknownKeys: [String!]!
 
   """

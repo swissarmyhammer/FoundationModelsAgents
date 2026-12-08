@@ -260,9 +260,8 @@ public struct AgentsTool: Tool {
     ]
 
     /// Resolves `arguments` to one operation and dispatches it through
-    /// `operationTool`. ``resolvingOp(in:)`` reads the op first. An op on a
-    /// schedule gets the corrective of ``scheduleCorrective(in:)``, and runs
-    /// no operation.
+    /// `operationTool`. ``callStep(of:)`` reads the payload first, and
+    /// ``answer(to:through:)`` gives the corrective or the answer.
     ///
     /// Each operation gives plain text, and `OperationTool` encodes it as a
     /// JSON string. This call decodes that string, thus the model reads the
@@ -274,35 +273,63 @@ public struct AgentsTool: Tool {
     ///   message.
     /// - Throws: The error of `OperationTool.call(arguments:)`.
     public func call(arguments: GeneratedContent) async throws -> String {
-        defer { closeCurrentCall() }
-        if let corrective = Self.payloadCorrective(in: arguments) {
-            return corrective
-        }
-        let arguments = Self.resolvingOp(in: arguments)
-        if let mismatch = await runAgentMismatch(in: arguments) {
-            return mismatch
-        }
-        return OperationAnswer.plainText(of: try await operationTool.call(arguments: arguments))
-    }
-
-    /// Closes the current call in the record of the started runs. The body
-    /// of a background call ends with this, also when it added no run: a
-    /// corrective, a setup failure, or a payload that names no operation.
-    func closeCurrentCall() {
-        if let call = ToolContext.current {
-            context.startedRuns.close(call: call.completionToken)
+        switch try await answer(to: arguments, through: operationTool.call(arguments:)) {
+        case .corrective(let text), .answer(let text):
+            text
         }
     }
 
-    /// Gives the corrective that the payload alone causes, before the
-    /// resolver of the operations reads it: the corrective of
-    /// ``scheduleCorrective(in:)`` for an op on a schedule, or of
-    /// ``agentNameConflict(in:)`` for a call that names two agents.
+    /// Gives the result of a call of `arguments`, which `call(arguments:)`
+    /// and `perform(_:)` share: the corrective of ``callStep(of:)``, the
+    /// corrective of ``runAgentMismatch(in:)``, or the plain-text answer of
+    /// `dispatch` for the resolved payload.
+    ///
+    /// - Parameters:
+    ///   - arguments: The payload of the model.
+    ///   - dispatch: Runs the resolved payload through `operationTool`.
+    /// - Returns: The corrective or the answer.
+    /// - Throws: The error of `dispatch`.
+    func answer(
+        to arguments: GeneratedContent, through dispatch: (GeneratedContent) async throws -> String
+    ) async throws -> AgentsCallAnswer {
+        // The body of a background call ends here, also when it added no run:
+        // a corrective, a setup failure, or a payload that names no operation.
+        defer {
+            if let call = ToolContext.current {
+                context.startedRuns.close(call: call.completionToken)
+            }
+        }
+        switch Self.callStep(of: arguments) {
+        case .corrective(let text):
+            return .corrective(text)
+        case .resolved(let resolved):
+            if let mismatch = await runAgentMismatch(in: resolved) {
+                return .corrective(mismatch)
+            }
+            return .answer(OperationAnswer.plainText(of: try await dispatch(resolved)))
+        }
+    }
+
+    /// Gives the first step of a call of `arguments`: the corrective that
+    /// the payload alone causes, or the payload with the op of
+    /// ``resolvingOp(in:)``.
+    ///
+    /// An op on a schedule gets the corrective of ``scheduleCorrective(in:)``,
+    /// and a call that names two agents the corrective of
+    /// ``agentNameConflict(in:)``. Neither reads the runs, thus
+    /// `operationDescriptor(for:)` also uses this step.
     ///
     /// - Parameter arguments: The payload of the model.
-    /// - Returns: The corrective, or `nil` when the payload causes none.
-    static func payloadCorrective(in arguments: GeneratedContent) -> String? {
-        scheduleCorrective(in: arguments) ?? agentNameConflict(in: resolvingOp(in: arguments))
+    /// - Returns: The corrective, or the resolved payload.
+    static func callStep(of arguments: GeneratedContent) -> AgentsCallStep {
+        if let corrective = scheduleCorrective(in: arguments) {
+            return .corrective(corrective)
+        }
+        let resolved = resolvingOp(in: arguments)
+        if let conflict = agentNameConflict(in: resolved) {
+            return .corrective(conflict)
+        }
+        return .resolved(resolved)
     }
 
     /// The ops of `list agents` and `search agents` with the singular and the
@@ -437,7 +464,7 @@ public struct AgentsTool: Tool {
     ///   ``resolvingOp(in:)``.
     /// - Returns: The corrective, or `nil` when the call is not a call on a run
     ///   of the caller, or it names no agent, or it names the agent of the run.
-    func runAgentMismatch(in arguments: GeneratedContent) async -> String? {
+    private func runAgentMismatch(in arguments: GeneratedContent) async -> String? {
         guard case .structure(let properties, _) = arguments.kind,
             let op = Self.explicitOp(of: properties), Self.runIDOps.contains(Self.compactOp(op)),
             let id = Self.runIDKeys.lazy.compactMap({ Self.text(of: $0, in: properties) }).first,
@@ -678,4 +705,24 @@ extension AgentsTool: GraphQLEndpointTool {
     public var graphQLEndpoints: [any GraphQLEndpoint] {
         [endpoint]
     }
+}
+
+/// The first step of a call of the `agents` tool (``AgentsTool/callStep(of:)``).
+enum AgentsCallStep {
+    /// The payload alone causes this corrective. The call runs no operation.
+    case corrective(String)
+
+    /// The payload with the op of ``AgentsTool/resolvingOp(in:)``, for the
+    /// resolver of the operations.
+    case resolved(GeneratedContent)
+}
+
+/// The result of a call of the `agents` tool
+/// (``AgentsTool/answer(to:through:)``).
+enum AgentsCallAnswer {
+    /// The corrective of the tool. The call ran no operation.
+    case corrective(String)
+
+    /// The plain-text answer of the operation.
+    case answer(String)
 }

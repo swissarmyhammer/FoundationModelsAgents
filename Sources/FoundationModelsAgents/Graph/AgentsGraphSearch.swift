@@ -62,8 +62,9 @@ struct AgentsGraphSearchPage<Item: Sendable>: Sendable {
 
 extension AgentsGraphSearchPage {
     /// The `<Item>SearchPage` type of the search of a noun: `items`, `rows`,
-    /// `nextCursor`, `unknownKeys` and `total`. The endpoint adds the shared
-    /// type `SearchRow` (`addUnifiedSearchTypes()`).
+    /// `nextCursor`, `unknownKeys` and `total`, with the texts of
+    /// `GraphQLPage` of FoundationModelsExtras for the four page fields. The
+    /// endpoint adds the shared type `SearchRow` (`addUnifiedSearchTypes()`).
     ///
     /// - Parameters:
     ///   - name: The GraphQL name of the type, for example `AgentSearchPage`.
@@ -73,13 +74,11 @@ extension AgentsGraphSearchPage {
         as name: String, noun: NounAliasTable
     ) -> TypeComponent<Resolver, Context> {
         Type(AgentsGraphSearchPage<Item>.self, as: name) {
-            Field(GraphQLPage.itemsField, at: \.items).description("The \(noun.plural), the best match first.")
+            Field(GraphQLPage.itemsField, at: \.items).description(GraphQLPage.itemsText)
             Field("rows", at: \.rows)
                 .description("The row of the unified search of each item, in the order of items.")
-            Field(GraphQLPage.nextCursorField, at: \.nextCursor)
-                .description("The cursor of the next page, for after. Null on the last page.")
-            Field(GraphQLPage.unknownKeysField, at: \.unknownKeys)
-                .description("The keys of the query that no \(noun.singular) has. Such a key matches no \(noun.singular).")
+            Field(GraphQLPage.nextCursorField, at: \.nextCursor).description(GraphQLPage.nextCursorText)
+            Field(GraphQLPage.unknownKeysField, at: \.unknownKeys).description(GraphQLPage.unknownKeysText)
             Field(GraphQLPage.totalField, at: \.total).description(GraphQLPage.totalText)
         }
         .description("One page of a search of the \(noun.plural).")

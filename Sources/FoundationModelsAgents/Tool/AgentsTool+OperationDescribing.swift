@@ -20,9 +20,9 @@ extension AgentsTool: OperationDescribing {
     /// Dispatches one operation through `operationTool` and throws each
     /// refusal.
     ///
-    /// The payload goes the path of `call(arguments:)`: the corrective of the
-    /// payload, ``resolvingOp(in:)``, and the check of the agent of a run.
-    /// Each corrective of that path is an ``AgentsToolRefusal``.
+    /// The payload goes the path of `call(arguments:)`
+    /// (``answer(to:through:)``). Each corrective of that path is an
+    /// ``AgentsToolRefusal``.
     ///
     /// - Parameter arguments: The payload with the `op` key and the fields
     ///   of one operation.
@@ -30,25 +30,23 @@ extension AgentsTool: OperationDescribing {
     /// - Throws: ``AgentsToolRefusal`` for a corrective of the tool, or
     ///   whatever `OperationTool.perform(_:)` throws.
     public func perform(_ arguments: GeneratedContent) async throws -> String {
-        defer { closeCurrentCall() }
-        if let corrective = Self.payloadCorrective(in: arguments) {
-            throw AgentsToolRefusal(message: corrective)
+        switch try await answer(to: arguments, through: operationTool.perform) {
+        case .corrective(let text):
+            throw AgentsToolRefusal(message: text)
+        case .answer(let text):
+            return text
         }
-        let arguments = Self.resolvingOp(in: arguments)
-        if let mismatch = await runAgentMismatch(in: arguments) {
-            throw AgentsToolRefusal(message: mismatch)
-        }
-        return OperationAnswer.plainText(of: try await operationTool.perform(arguments))
     }
 
     /// The descriptor of the operation that `call(arguments:)` runs for
     /// `arguments`, or `nil` when the payload alone gives a corrective.
     ///
-    /// The payload goes the path of a call: an op on a schedule and a call
-    /// that names two agents give `nil`, then ``resolvingOp(in:)`` and the
-    /// resolver of `operationTool` give the operation, with the noun aliases
-    /// of the tool and the verb families of Extras. Thus `start`,
-    /// `run agent`, `use agent` and `run` each give `start agent`.
+    /// The payload goes the first step of a call (``callStep(of:)``): an op
+    /// on a schedule and a call that names two agents give `nil`. The
+    /// resolver of `operationTool` then gives the operation of the resolved
+    /// payload, with the noun aliases of the tool and the verb families of
+    /// Extras. Thus `start`, `run agent`, `use agent` and `run` each give
+    /// `start agent`.
     ///
     /// The check of the agent of a run reads the runs, thus it is not here: a
     /// call on a run that names another agent gives the operation of the
@@ -57,10 +55,10 @@ extension AgentsTool: OperationDescribing {
     /// - Parameter arguments: The payload of the model call.
     /// - Returns: The descriptor, or `nil`.
     public func operationDescriptor(for arguments: GeneratedContent) -> OperationDescriptor? {
-        guard Self.payloadCorrective(in: arguments) == nil else {
+        guard case .resolved(let resolved) = Self.callStep(of: arguments) else {
             return nil
         }
-        return operationTool.operationDescriptor(for: Self.resolvingOp(in: arguments))
+        return operationTool.operationDescriptor(for: resolved)
     }
 }
 
