@@ -30,8 +30,12 @@ comments:
   id: 01m99jnhb0msdbbz06m28gjdxe
   text: '2026-12-07, Extras main 59ceb67 (add only): `LayerTrash(root:noun:)` with `trash(_:at:)` (one rename to `.trash/<noun>/<ULID>/<encoded path>`, any depth, so both forms of an agent work), `entries()`, `restore(_:)`, `empty(_:) -> TrashEmptied`; `TrashEntry`, `TrashError`; `Trash.isInTrash`, `isNewer`, `unavailableCode(nouns:)`. Each DotfolderStack walk skips `.trash`. DotfolderStack now refuses a relative path with a `.` or empty part (check the agent and schedule scans and writers on the move). The column (K1) and tags follow.'
   timestamp: 2026-12-08T01:00:41.696171+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m9a1s38g09zjfbq8t0qb36cm
+  text: '2026-12-07, merged and pushed: 2ad452c, 8691012, 3b38cda, b8bb7d2, merge 419bc0e (onto the tags), 9a7d413 (a trashed agent''s tags are the tags of its file in the Trash; the facts entry belongs to the live agent), cc02fae (review: one layer helper, one trash-operation helper, TrashLayerScope enum). Full run 1475 pass, 2 known issues. Known problems: 17 of the schedule noun (S5 7, S6 10); 1 on this card: rule 7 of the endpoint check wants `emptyTrash(input: EmptyTrashInput!)` while the Trash column wants an optional input (Extras conflict, asked the coordinator). Host change: ScheduleStateStore.delete(_:) (ACPAgent must add it). S5 calls ScheduleWriter.trash/restore/emptyTrash/trashedCopies, then ScheduleRunner.renewRecord(of:) after a restore and forgetRecords(of:) after an empty; S5 needs a list entry for a trashed schedule with Trash.metadataKey.'
+  timestamp: 2026-12-08T05:24:46.992792+00:00
+position_column: done
+position_ordinal: ffc580
 title: Trash of an agent and of a schedule (Extras LayerTrash, SHARED-SURFACES.md)
 ---
 From the coordinator (2026-12-07). Extras main 4a10b6c `docs/SHARED-SURFACES.md` holds the accepted shared surfaces (read it there). The Trash of a file noun: `<layer root>/.trash/<noun>/<ULID>/<the original relative path>`, by one rename; no sidecar, no .gitignore; `LayerTrash(root:noun:)` with `trash(_:at:)`, `entries()`, `restore(_:)`, `empty(_:)`; `restore` refuses an existing target with `<NOUN>_EXISTS`; the answer of `trash` names a lower-layer copy that becomes visible; no size or age limit. A restore of a schedule restores its file only; its record starts new.
