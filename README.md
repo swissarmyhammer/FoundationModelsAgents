@@ -14,15 +14,20 @@ An agent run is a new Router session in the same process. The run gets a task,
 works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
 messages to each other. The caller keeps its own context. A model starts
-agents through one tool, `agents`, with sixteen operations on agents and runs:
+agents through one tool, `agents`, with eighteen operations on agents and runs:
 `list agents`, `show agent`, `search agents`, `start agent`, `check agent`, `cancel agent`,
-`add agent`, `edit agent`, `remove agent`, `enable agent`, `disable agent`,
-`tag agent`, `untag agent`, `list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
+`add agent`, `edit agent`, `trash agent`, `restore agent`, `empty trash`,
+`enable agent`, `disable agent`, `tag agent`, `untag agent`,
+`list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
 call). The tool also has the schedule operations.
-`add agent`, `edit agent`, and `remove agent` write an agent folder in the
-user layer or the project layer, and the registry reloads after each write.
-With no `layer`, an add writes the user layer, and an edit or a remove writes
-the project copy first. `enable agent` and `disable agent` turn an agent on
+`add agent` and `edit agent` write an agent folder in the user layer or the
+project layer, and the registry reloads after each write. With no `layer`, an
+add writes the user layer, and an edit or a trash writes the project copy
+first. `trash agent` (also `remove agent`) deletes nothing: it moves the agent
+folder to the Trash of its layer, `<layer root>/.trash/agents/`, by one
+rename. `restore agent` puts it back, `list agents` with the filter
+`is:trashed` lists the Trash, and only `empty trash` deletes an agent for
+good. `enable agent` and `disable agent` turn an agent on
 and off, and `edit agent` with `enabled` does the same. `tag agent` and
 `untag agent` change the tags of an agent. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `show agents` and `show agent`

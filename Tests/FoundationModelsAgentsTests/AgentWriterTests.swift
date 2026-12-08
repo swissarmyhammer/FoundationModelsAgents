@@ -3,7 +3,7 @@ import Foundation
 import FoundationModelsExtras
 import Testing
 
-/// Pins `AgentWriter`: the add, the edit and the remove of agent folders in
+/// Pins `AgentWriter`: the add and the edit of agent folders in
 /// the user layer or the project layer of a `defaults < user < project`
 /// stack.
 ///
@@ -295,74 +295,6 @@ struct AgentWriterTests {
         #expect(error.message.contains("'user'"))
     }
 
-    // MARK: - remove
-
-    @Test("remove deletes both forms of the agent in the target layer")
-    func removeDeletesBothForms() throws {
-        let stack = try WriterStack.make(user: Self.bothForms)
-        defer { stack.delete() }
-
-        let changed = try stack.writer.remove(id: Self.id, layer: .user)
-
-        #expect(Set(changed.map(\.path)) == Set([
-            stack.user.root.appendingPathComponent(Self.id).path,
-            stack.user.root.appendingPathComponent("\(AgentDocumentPath.agentsFolderName)/\(Self.id)").path
-        ]))
-    }
-
-    @Test("after remove, the catalog has no definition of the agent")
-    func removeLeavesNoDefinition() async throws {
-        let stack = try WriterStack.make(user: Self.bothForms)
-        defer { stack.delete() }
-
-        _ = try stack.writer.remove(id: Self.id, layer: .user)
-
-        #expect(try await stack.reloadedCatalog().definition(named: Self.id) == nil)
-    }
-
-    @Test("remove keeps the copy of the agent in a different layer")
-    func removeKeepsOtherLayer() async throws {
-        let path = AgentFolderFixture.documentPath(of: Self.id)
-        let stack = try WriterStack.make(user: [path: Self.oldText], project: [path: Self.newText])
-        defer { stack.delete() }
-
-        _ = try stack.writer.remove(id: Self.id, layer: .project)
-
-        #expect(try await stack.reloadedSource(of: Self.id) == .user)
-    }
-
-    @Test("remove of default gives cannotRemoveDefault and changes no file")
-    func removeOfDefaultFails() throws {
-        let stack = try WriterStack.make(user: [
-            AgentDocumentPath.documentName: AgentFolderFixture.agentText(name: AgentFolderFixture.displayName)
-        ])
-        defer { stack.delete() }
-
-        try stack.expectNoChange(.cannotRemoveDefault) {
-            try stack.writer.remove(id: AgentFolderFixture.defaultAgentID, layer: .user)
-        }
-    }
-
-    @Test("remove of an agent that is not in the target layer gives notFound")
-    func removeOfMissingAgentFails() throws {
-        let stack = try WriterStack.make(defaults: [AgentFolderFixture.documentPath(of: Self.id): Self.oldText])
-        defer { stack.delete() }
-
-        try stack.expectNoChange(.notFound(id: Self.id, layer: .user, existsIn: [.defaults])) {
-            try stack.writer.remove(id: Self.id, layer: .user)
-        }
-    }
-
-    @Test("remove of a reserved id gives reservedID and changes no file", arguments: reservedIDs)
-    func removeOfReservedIDFails(id: String) throws {
-        let stack = try WriterStack.make(user: [AgentFolderFixture.documentPath(of: id): Self.oldText])
-        defer { stack.delete() }
-
-        try stack.expectNoChange(.reservedID(id)) {
-            try stack.writer.remove(id: id, layer: .user)
-        }
-    }
-
     // MARK: - layers
 
     @Test("a stack with no project layer gives layerUnavailable")
@@ -455,7 +387,7 @@ struct AgentWriterTests {
 
 /// A `defaults < user < project` stack in temporary folders, its registry,
 /// and a writer over the local layers of the registry.
-private struct WriterStack {
+struct WriterStack {
     /// The defaults layer.
     let defaults: TemporaryLayer
 

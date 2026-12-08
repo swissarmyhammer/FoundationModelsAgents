@@ -91,6 +91,16 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
     /// The stack has no local layer of this source.
     case layerUnavailable(AgentWriteLayer)
 
+    /// No agent copy in the Trash has these ids or trash ids.
+    case notInTrash(ids: [String])
+
+    /// A live agent with the id is in the layer that a restore writes to, thus
+    /// the restore changed nothing.
+    case restoreBlocked(id: String, layer: AgentWriteLayer)
+
+    /// An `empty trash` gave an empty list of ids.
+    case noTrashIDs
+
     /// The file coordinator could not coordinate the access. The value is the
     /// description of its error.
     case coordinationFailed(String)
@@ -105,6 +115,9 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
             "'\(ScheduleLayerScan.directoryName)/' is the folder of the schedules of the layer, "
             + "with one '\(ScheduleLayerScan.documentPath(of: "<id>"))' for each schedule"
     ]
+
+    /// The advice that tells how to see the Trash.
+    static let listTrashAdvice = "Use 'list agents' with the filter 'is:\(Trash.metadataKey)' to see the Trash."
 
     /// Why each other reserved id is reserved.
     private static let layoutReason = "it is the name of a folder of the layer layout or of a settings folder"
@@ -176,6 +189,15 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
                 + "Use 'edit agent' to change its \(MarketplaceLayer.agentDocumentName)."
         case .layerUnavailable(let layer):
             "The '\(layer.rawValue)' layer is not available here. Use a different layer."
+        case .notInTrash(let ids):
+            "No agent with the id or the trash id \(ids.map { "'\($0)'" }.joined(separator: ", ")) is in the Trash. "
+                + Self.listTrashAdvice
+        case .restoreBlocked(let id, let layer):
+            "The agent '\(id)' is already in the '\(layer.rawValue)' layer, thus the restore changed nothing. Move "
+                + "that agent to the Trash first, or give it another id, and then restore again."
+        case .noTrashIDs:
+            "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids out to "
+                + "delete each agent in the Trash."
         case .coordinationFailed(let reason):
             "The coordinated access to the file failed: \(reason). Try again."
         case .writeFailed(let reason):
@@ -190,7 +212,7 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
     var endpointCode: String? {
         switch self {
         case .contentWithFields, .pathWithoutContent, .missingDescription, .invalidFile, .contentWithTags,
-            .readOnlyFileTag, .nestedTag:
+            .readOnlyFileTag, .nestedTag, .noTrashIDs:
             AgentsAliases.agent.errorCodes.invalid
         case .uneditableFrontmatter, .uneditableFactsFile:
             CatalogTags.Code.uneditableFile
@@ -199,7 +221,8 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
         case .fileFailed:
             CatalogTags.Code.fileFailed
         case .invalidID, .reservedID, .alreadyExists, .notFound, .readOnly, .unsafeDocument, .unreadableFrontmatter,
-            .noFactsFile, .cannotRemoveDefault, .layerUnavailable, .coordinationFailed, .writeFailed:
+            .noFactsFile, .cannotRemoveDefault, .layerUnavailable, .notInTrash, .restoreBlocked, .coordinationFailed,
+            .writeFailed:
             nil
         }
     }

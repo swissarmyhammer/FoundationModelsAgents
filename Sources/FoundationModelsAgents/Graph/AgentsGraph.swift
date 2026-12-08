@@ -44,10 +44,12 @@ import GraphQL
 ///   change: the change then comes again after the cursor, and no change is
 ///   lost.
 ///
-/// - `Mutation.addAgent`, `Mutation.updateAgent` and `Mutation.removeAgent`
-///   add, edit and delete an agent in the user layer or the project layer
-///   (D190). Each write goes to `AgentWriter`, the writer of the `add agent`,
-///   `edit agent` and `remove agent` operations of the `agents` tool, and then
+/// - `Mutation.addAgent`, `Mutation.updateAgent`, `Mutation.trashAgent`,
+///   `Mutation.restoreAgent` and `Mutation.emptyTrash` add, edit, move to the
+///   Trash, put back and delete for good an agent in the user layer or the
+///   project layer (D190). Each write goes to `AgentWriter`, the writer of the
+///   `add agent`, `edit agent`, `trash agent`, `restore agent` and
+///   `empty trash` operations of the `agents` tool, and then
 ///   the registry reloads, thus `changes` gives one `AgentChange` for it.
 ///   `updateAgent` writes only the fields that the input gives, and each
 ///   other key of the frontmatter stays. Its `enabled` turns an agent on or

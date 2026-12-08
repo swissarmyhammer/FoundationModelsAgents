@@ -239,6 +239,49 @@ public actor ScheduleRunner {
         registry.scheduleCatalog().definitions.filter { $0.machine == machine }
     }
 
+    // MARK: - The Trash
+
+    /// Deletes the record of each schedule whose file an empty of the Trash
+    /// deleted for good (decided, 2026-12-07: the record goes only at the
+    /// empty of the Trash). A schedule with a live file of the id, for example
+    /// a copy in another layer, keeps its record.
+    ///
+    /// - Parameter ids: The ids of the deleted schedules.
+    public func forgetRecords(of ids: [String]) async {
+        await step { runner in await runner.deleteRecords(of: ids) }
+    }
+
+    /// Starts a new record for a schedule whose file a restore put back: the
+    /// firings of the time in the Trash do not run, and the counts start at
+    /// zero.
+    ///
+    /// - Parameter id: The id of the restored schedule.
+    public func renewRecord(of id: String) async {
+        await step { runner in await runner.save(ScheduleRecord(id: id, created: runner.clock.now)) }
+    }
+
+    /// Deletes the records of the ids that no schedule of the catalog has.
+    ///
+    /// - Parameter ids: The ids.
+    private func deleteRecords(of ids: [String]) async {
+        let live = Set(registry.scheduleCatalog().definitions.map(\.id))
+        let gone = ids.filter { !live.contains($0) && records[$0] != nil }
+        guard !gone.isEmpty else { return }
+        for id in gone {
+            records[id] = nil
+        }
+        do {
+            try await store.delete(gone)
+        } catch {
+            logger.error(
+                "\(AgentsTelemetry.LogMessage.scheduleRecordNotDeleted)",
+                metadata: [
+                    AgentsTelemetry.LogMetadataKey.scheduleID: .string(gone.joined(separator: ",")),
+                    AgentsTelemetry.LogMetadataKey.errorType: .string(String(describing: type(of: error)))
+                ])
+        }
+    }
+
     // MARK: - Steps
 
     /// Makes one pass: reads the catalog, and fires each schedule of this

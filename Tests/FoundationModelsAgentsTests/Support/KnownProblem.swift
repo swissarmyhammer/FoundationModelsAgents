@@ -16,6 +16,21 @@ struct KnownProblem: Sendable, Hashable {
 
         /// `find` as the search verb and alias.
         static let find = "01M989X53CH8XX87Z0M4J2VTAG"
+
+        /// The Trash of an agent and of a schedule. At Extras 418e1fd, rule 7
+        /// of the endpoint check asks for `emptyTrash(input: EmptyTrashInput!)`,
+        /// and the column `trash` of the catalog check (and
+        /// docs/SHARED-SURFACES.md) asks for an optional `input`. The endpoint
+        /// follows the column; the coordinator decides the one form.
+        static let trash = "01M99B9K0DART3KGVM97EXBGSF"
+
+        /// The `schedules` tool (S5), with its own alias table: the
+        /// operations of the Trash of a schedule file, on `ScheduleWriter`.
+        static let schedulesTool = "01M98MEJ0V7JCW47JXE88D0530"
+
+        /// The `schedules` endpoint (S6): the mutations and the item fields
+        /// of the Trash of a schedule file.
+        static let schedulesEndpoint = "01M98MEN9NGQGN7AV5ZZ7MWCSV"
     }
 
     /// The text of the problem, exactly as the check gives it.

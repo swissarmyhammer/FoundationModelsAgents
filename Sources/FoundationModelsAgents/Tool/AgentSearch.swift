@@ -16,7 +16,13 @@ struct AgentSearchEntry: SearchableMetadata {
     /// The agent, for a list that shows the agents of its page.
     let definition: AgentDefinition
 
-    /// The id of the agent.
+    /// The copy in the Trash, or `nil` for a live agent. Only a list has a
+    /// copy in the Trash: the search index has the live agents only.
+    let trashed: TrashedCopy?
+
+    /// The id of the entry in a list and in its cursor: the id of a live
+    /// agent, or the id and the trash id of a copy in the Trash. Thus the
+    /// page keys each copy apart from the live agent and from each other copy.
     let id: String
 
     /// The description of the agent, or `nil` when the file has none.
@@ -36,11 +42,39 @@ struct AgentSearchEntry: SearchableMetadata {
     ///     of the file.
     init(_ definition: AgentDefinition, in catalog: AgentCatalog) {
         self.definition = definition
+        trashed = nil
         id = definition.id
         description = definition.description
         body = definition.body
         searchMetadata = SearchMetadata(
-            definition, tags: catalog.tags(of: definition.id), dates: catalog.fileDates(of: definition.id))
+            definition, tags: catalog.tags(of: definition.id), dates: catalog.fileDates(of: definition.id),
+            trashedAt: nil)
+    }
+
+    /// Makes the entry of an agent copy in the Trash. Its metadata has the
+    /// key `trashed` (`Trash.metadataKey`) true and the time of the trash as
+    /// `updated`. Its tags are the tags of its file in the Trash: the facts
+    /// entry of the id belongs to the live agent of the id.
+    ///
+    /// - Parameter copy: The copy in the Trash.
+    init(trashed copy: TrashedCopy) {
+        definition = AgentDefinition(trashed: copy)
+        trashed = copy
+        id = "\(copy.id) \(copy.trashID)"
+        description = definition.description
+        body = definition.body
+        searchMetadata = SearchMetadata(
+            definition, tags: definition.fileTags, dates: FileDates(of: definition.url), trashedAt: copy.trashedAt)
+    }
+
+    /// The line of the entry in `list agents`: the line of the agent, and for
+    /// a copy in the Trash, its layer and its trash id after the id.
+    var listEntry: AgentsToolDescription.Entry {
+        guard let trashed else {
+            return AgentsToolDescription.Entry(definition)
+        }
+        let place = "in the Trash of the \(trashed.layer.rawValue) layer, trash id `\(trashed.trashID)`"
+        return AgentsToolDescription.Entry(name: "\(trashed.id) (\(place))", description: description)
     }
 
     /// Gives the text that the search shows to the selection model: the id,
@@ -292,12 +326,18 @@ struct AgentSearchInput: Sendable {
     ///   - query: The text of the query. The metadata registry parses it.
     ///   - cursor: The text of the cursor. `nil` or a blank text is the first
     ///     page.
-    /// - Throws: ``AgentSearchError``.
+    /// - Throws: ``AgentSearchError``: `invalidQuery` with the corrective of
+    ///   the Trash (`Trash.searchCorrective(nouns:)`) for a query that names
+    ///   `trashed`, because the Trash is a list.
     init(query: String, cursor: String?) throws(AgentSearchError) {
         do {
             self.query = try SearchQuery(parsing: query, timeZone: .current)
         } catch {
             throw AgentSearchError(error)
+        }
+        // The Trash is not in the search index (Extras docs/SHARED-SURFACES.md, answer 11).
+        guard !AgentsPaging.namesTrash(query) else {
+            throw .invalidQuery(message: Trash.searchCorrective(nouns: AgentsAliases.agent.plural))
         }
         guard let cursor, AgentDefinitionRules.holdsText(cursor) else {
             self.cursor = nil

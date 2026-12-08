@@ -217,8 +217,8 @@ for await catalog in agents.onReload {
 
 ### Writes of the agents tool
 
-The `add agent`, `edit agent`, `remove agent`, `enable agent`, and
-`disable agent` operations of the `agents` tool write into the local layers of the registry: the user layer or the
+The `add agent`, `edit agent`, `trash agent`, `restore agent`, `empty trash`,
+`enable agent`, and `disable agent` operations of the `agents` tool write into the local layers of the registry: the user layer or the
 project layer (``AgentWriteLayer``). With no `layer`, an add writes the user
 layer, and each other write goes to the highest of the two layers that holds
 the agent. A
@@ -355,9 +355,10 @@ time gets a correct example of the same day, for example
 
 #### The writes of a schedule
 
-`ScheduleWriter` adds, edits, removes, turns on, turns off, tags and untags
-one schedule file. An add and a remove are coordinated writes, as in
-`AgentWriter` (`NSFileCoordinator`). Each other write is ONE call of the
+`ScheduleWriter` adds, edits, turns on, turns off, tags, untags, and moves to
+the Trash one schedule file. An add is a coordinated write, as in
+`AgentWriter` (`NSFileCoordinator`), and a move to the Trash is one rename of
+the shared Trash of Extras (`LayerTrash`). Each other write is ONE call of the
 shared write of Extras, `CatalogTags.write` (`docs/SHARED-SURFACES.md` of
 FoundationModelsExtras, section "Tags"), also with no tag change: the key
 changes, the prompt and the tags in one line edit of the `SCHEDULE.md`. An
@@ -477,6 +478,16 @@ missed count, and the times of the last pause and resume on this machine.
 the state, the end reason and the next firing, which are never stored. The
 next firing is the first firing after the last firing, the resume and the
 first sight. Thus a resumed schedule does not run the firings of its pause.
+
+The Trash of a schedule: `ScheduleWriter.trash(id:layer:at:)` moves
+`<layer root>/schedules/<id>/` to `<layer root>/.trash/schedules/<trash id>/`
+by one rename, `restore(id:trashID:layer:)` puts it back, and
+`emptyTrash(ids:layer:)` deletes it for good. The record stays while the file
+is in the Trash. After an empty of the Trash, the caller calls
+``ScheduleRunner/forgetRecords(of:)``, which deletes the record of each id that
+no live schedule has, with ``ScheduleStateStore/delete(_:)``. After a restore,
+the caller calls ``ScheduleRunner/renewRecord(of:)``: the restored file starts
+a new record, thus the firings of the time in the Trash do not run.
 
 At ``ScheduleRunner/start()``, the runner reads the records of the last
 process. A firing that was due while the process was down fires one time at

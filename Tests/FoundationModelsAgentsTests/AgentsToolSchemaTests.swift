@@ -19,9 +19,10 @@ struct AgentsToolSchemaTests {
     /// The op strings of the operations, in tool order.
     private static let opStrings = [
         "list agents", "show agent", "search agents", "start agent", "check agent", "cancel agent",
-        "add agent", "edit agent", "remove agent", "enable agent", "disable agent", "tag agent", "untag agent",
-        "list diagnostics", "send agent", "send caller", "schedule agent", "list schedules", "show schedule",
-        "edit schedule", "pause schedule", "resume schedule", "start schedule", "cancel schedule"
+        "add agent", "edit agent", "trash agent", "restore agent", "empty trash", "enable agent", "disable agent",
+        "tag agent", "untag agent", "list diagnostics", "send agent", "send caller",
+        "schedule agent", "list schedules", "show schedule", "edit schedule", "pause schedule", "resume schedule",
+        "start schedule", "cancel schedule"
     ]
 
     /// The op strings of a tool with the messaging grant, in tool order.
@@ -36,9 +37,9 @@ struct AgentsToolSchemaTests {
     /// The guide text of the `layer` field of the write operations, word for
     /// word. It tells the layer that each operation writes with no `layer`.
     private static let layerGuide =
-        "Optional. Where to write: user (the user folder, for all projects) or project "
-        + "(the .agents folder of this project). Leave it out and add agent writes user, and edit agent and "
-        + "remove agent write the highest layer that holds the agent: project before user."
+        "Optional. The layer: user (the user folder, for all projects) or project (the .agents folder of this "
+        + "project). Leave it out and add agent writes user, edit agent and trash agent write the highest layer "
+        + "that holds the agent, project before user, and restore agent and empty trash read the Trash of each layer."
 
     /// The last sentence of the guide of `query`, word for word: the key that
     /// keeps only the agents that can start.
@@ -102,7 +103,9 @@ struct AgentsToolSchemaTests {
                     "id", "name?", "description?", "model?", "color?", "background?", "enabled?", "body?",
                     "content?", "path?", "layer?"
                 ],
-                "remove agent": ["id", "layer?"],
+                "trash agent": ["id", "layer?"],
+                "restore agent": ["id", "trashID?", "layer?"],
+                "empty trash": ["ids?", "layer?"],
                 "enable agent": ["id"],
                 "disable agent": ["id"],
                 "tag agent": ["id", "tags"],
@@ -134,7 +137,8 @@ struct AgentsToolSchemaTests {
                 == [
                     OperationKeys.opFieldName, "filter", "query", "limit", "cursor", "name", "prompt", "workingDirectory", "id",
                     "message", "schedule", "agent", "until", "count", "title", "timeZone", "sessionId", "enabled",
-                    "description", "model", "color", "background", "body", "content", "path", "layer", "tags"
+                    "description", "model", "color", "background", "body", "content", "path", "layer", "trashID", "ids",
+                    "tags"
                 ])
     }
 

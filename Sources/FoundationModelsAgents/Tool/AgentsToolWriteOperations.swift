@@ -60,7 +60,7 @@ struct AddAgent {
 
     /// The layer to write, `user` or `project`, or `nil` for `user`. The
     /// guide text is the same in each write operation, because the fused schema has one `layer` field.
-    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
+    @Guide(description: AgentsToolGuides.layer)
     var layer: String?
 }
 
@@ -151,7 +151,7 @@ struct EditAgent {
     /// The layer to write, `user` or `project`, or `nil` for the writable
     /// layer of the highest precedence that holds the agent. The guide text is
     /// the same in each write operation, because the fused schema has one `layer` field.
-    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
+    @Guide(description: AgentsToolGuides.layer)
     var layer: String?
 }
 
@@ -186,50 +186,6 @@ extension EditAgent {
     }
 }
 
-/// Deletes an agent from one layer (`remove agent`, AG-9).
-///
-/// The write goes to ``AgentWriter/remove(id:layer:)``, then the registry
-/// reloads. A copy of the agent in a different layer stays. No gate stands
-/// in front of the write (D78, D87).
-@Generable
-@Operation(
-    verb: "remove", noun: "agent",
-    description: "Delete an agent folder, with all its files, from one layer.",
-    mount: ToolMount(mode: .runToCompletion))
-struct RemoveAgent {
-    /// The id of the agent. The other names are `name`, and the aliases of
-    /// the `id` of ``AgentsAliases/agent``.
-    @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: AgentsAliases.idNamesWithNoDisplayName)
-    var id: String
-
-    /// The layer to write, `user` or `project`, or `nil` for the writable
-    /// layer of the highest precedence that holds the agent. The guide text is
-    /// the same in each write operation, because the fused schema has one `layer` field.
-    @Guide(description: "Optional. Where to write: user (the user folder, for all projects) or project (the .agents folder of this project). Leave it out and add agent writes user, and edit agent and remove agent write the highest layer that holds the agent: project before user.")
-    var layer: String?
-}
-
-extension RemoveAgent {
-    /// Deletes the agent folders of the layer, reloads the registry, and
-    /// reports the result.
-    ///
-    /// - Parameter context: The shared context of the tool.
-    /// - Returns: Each folder that the remove deleted and its layer. A
-    ///   corrective for a bad layer, or with the message of
-    ///   ``AgentWriterError``.
-    /// - Throws: The error of ``AgentRegistry/reload()``.
-    func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await AgentsToolWrite(
-            id: id, layerName: layer, addsAgent: false, sentence: .removed, reportsDiagnostics: false
-        ).run(
-            in: context
-        ) { writer, layer throws(AgentWriterError) in
-            try writer.remove(id: id, layer: layer)
-        }
-    }
-}
-
 /// The steps that the write operations share: read the layer, write, reload,
 /// and give the answer.
 struct AgentsToolWrite {
@@ -251,6 +207,10 @@ struct AgentsToolWrite {
     /// Whether the answer gives the diagnostics of the new catalog for the
     /// id: `true` after a write of `AGENT.md`.
     let reportsDiagnostics: Bool
+
+    /// Gives the corrective of a refused write. `trash agent` gives the
+    /// corrective of the Trash for a read-only agent.
+    var refusal: (AgentWriterError) -> String = AgentsToolWriteText.refusal(of:)
 
     /// Reads the layer, runs `write`, reloads the registry, and gives the
     /// answer.
@@ -304,7 +264,7 @@ struct AgentsToolWrite {
                 changed = try write(writer, layer)
             }
         } catch {
-            return .corrective(AgentsToolWriteText.refusal(of: error))
+            return .corrective(refusal(error))
         }
         return try await answer(changed: changed, layer: layer, before: before, in: context, nothingToWrite)
     }
@@ -340,13 +300,26 @@ struct AgentsToolWrite {
         return .success(AgentsToolWriteText.joined(parts))
     }
 
+    /// Reads the `layer` value of an operation of the Trash that reads each
+    /// layer when it has no `layer`.
+    ///
+    /// - Parameter name: The value, or `nil`.
+    /// - Returns: `.some(nil)` with no value: each layer. `.some(layer)` for a
+    ///   write layer. `nil` when the value is not a write layer.
+    static func trashLayer(named name: String?) -> AgentWriteLayer?? {
+        guard let name else {
+            return .some(nil)
+        }
+        return layer(named: name).map { .some($0) }
+    }
+
     /// Reads a `layer` value in any case and style, as each tool of the
     /// catalog contract does.
     ///
     /// - Parameter name: The value, for example `user` or `PROJECT`.
     ///   `everywhere` is the user layer.
     /// - Returns: The layer, or `nil` when the value is not a write layer.
-    private static func layer(named name: String) -> AgentWriteLayer? {
+    static func layer(named name: String) -> AgentWriteLayer? {
         CatalogLayer.Name(toolValue: name, among: AgentWriteLayer.allCases.map(\.catalogName))
             .flatMap(AgentWriteLayer.init)
     }

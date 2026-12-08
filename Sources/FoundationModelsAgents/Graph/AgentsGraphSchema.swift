@@ -129,7 +129,8 @@ struct AgentsGraphResolver: Sendable {
     ///   - context: The context of the call.
     ///   - arguments: The size and the cursor of the page, and the filter.
     /// - Returns: The page, sorted by id. With a filter, only the agents that
-    ///   pass it, as in `list agents`.
+    ///   pass it, as in `list agents`. A filter with `is:trashed` gives the
+    ///   agent copies in the Trash, newest first.
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load
     ///   of the registry. `SearchQueryError` (`INVALID_QUERY`) for a filter
     ///   that does not parse. `PageError` for a `first` below one or an
@@ -139,10 +140,10 @@ struct AgentsGraphResolver: Sendable {
     ) throws -> AgentsGraphPage<AgentsGraphAgent> {
         let catalog = try context.loadedCatalog()
         let request = try PageRequest(size: arguments.first, cursor: arguments.after)
-        let page = try AgentsPaging.page(
-            of: catalog.definitions.map { AgentSearchEntry($0, in: catalog) }, filter: arguments.filter,
-            request: request, list: AgentsPaging.agentsList)
-        return AgentsGraphPage(page) { entry in AgentsGraphAgent(entry.definition, in: catalog) }
+        let live = catalog.definitions.map { AgentSearchEntry($0, in: catalog) }
+        let page = try AgentsPaging.agentsPage(of: live + trashEntries(), filter: arguments.filter, request: request)
+        let writer = registryReference.registry.map(AgentWriter.init(registry:))
+        return AgentsGraphPage(page) { entry in Self.agent(of: entry, in: catalog, writer: writer) }
     }
 
     /// Resolves `Query.agent`.
@@ -234,10 +235,12 @@ struct AgentsGraphAPI: API {
                 Self.searchItemType()
                 Self.searchPageType()
                 Self.changeType()
-                Self.removePayloadType()
                 Self.addInput()
                 Self.updateInput()
-                Self.removeInput()
+                Self.emptyTrashPayloadType()
+                Self.trashInput()
+                Self.restoreInput()
+                Self.emptyTrashInput()
             }
             .addQuery {
                 Self.cursorField()
@@ -264,7 +267,9 @@ struct AgentsGraphAPI: API {
             .addMutation {
                 Self.addAgentField()
                 Self.updateAgentField()
-                Self.removeAgentField()
+                Self.trashAgentField()
+                Self.restoreAgentField()
+                Self.emptyTrashField()
                 Self.addScheduleField()
                 Self.updateScheduleField()
                 Self.removeScheduleField()
@@ -332,7 +337,16 @@ struct AgentsGraphAPI: API {
             Field("tags", at: \.tags)
                 .description(
                     "The tags of the agent: the tags key of its AGENT.md, then the tags of its entry in the facts "
-                        + "file of the user layer, each tag once.")
+                        + "file of the user layer, each tag once. For a copy in the Trash, the tags of its file "
+                        + "in the Trash.")
+            Field("trashID", at: \.trashID)
+                .description("The trash id of a copy in the Trash, for restoreAgent. Null for a live agent.")
+            Field("trashedAt", at: \.trashedAt)
+                .description("The time of the trash of a copy in the Trash, in ISO 8601 and UTC. Null for a live agent.")
+            Field("uncovered", at: \.uncovered)
+                .description(
+                    "For a copy in the Trash: the live agent of the same id that the trash uncovered in a lower "
+                        + "layer. Null when no such agent applies, and for a live agent.")
         }
         .description("One agent of the catalog of the session folder.")
     }

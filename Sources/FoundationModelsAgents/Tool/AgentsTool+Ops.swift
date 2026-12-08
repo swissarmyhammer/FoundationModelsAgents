@@ -20,11 +20,11 @@ extension AgentsTool {
         let showOp: String
 
         /// The ops of the verb `show` with the singular, as
-        /// ``AgentsTool/compactOps(ofVerbs:nouns:)`` gives them.
+        /// ``AgentsTool/compactOps(ofVerbs:nouns:in:)`` gives them.
         let singularOps: Set<String>
 
         /// The ops of the verb `show` with the plural, as
-        /// ``AgentsTool/compactOps(ofVerbs:nouns:)`` gives them.
+        /// ``AgentsTool/compactOps(ofVerbs:nouns:in:)`` gives them.
         let pluralOps: Set<String>
 
         /// The keys that name one item, normalized
@@ -58,9 +58,13 @@ extension AgentsTool {
             idNames: AgentsAliases.scheduleNames)
     ]
 
+    /// The verb `remove` of the table of the noun `schedule`, which has no
+    /// Trash yet: `remove schedule` is `cancel schedule`.
+    private static let removeVerb = "remove"
+
     /// The operation of each verb that writes an item of the catalog, for a
     /// schedule: the op, by the op that a model writes, as
-    /// ``compactOps(ofVerbs:nouns:)`` gives it.
+    /// ``compactOps(ofVerbs:nouns:in:)`` gives it.
     ///
     /// `add schedule` is `schedule agent`, `remove schedule` is
     /// `cancel schedule`, `enable schedule` is `resume schedule`, and
@@ -70,12 +74,14 @@ extension AgentsTool {
         let operations = [
             (AddAgent.verb, ScheduleAgent.opString),
             (EditAgent.verb, EditSchedule.opString),
-            (RemoveAgent.verb, CancelSchedule.opString),
+            (Self.removeVerb, CancelSchedule.opString),
             (EnableAgent.verb, ResumeSchedule.opString),
             (DisableAgent.verb, PauseSchedule.opString)
         ]
         let pairs = operations.flatMap { verb, operation in
-            compactOps(ofVerbs: [verb], nouns: AgentsAliases.schedule.allNouns).map { op in (op, operation) }
+            compactOps(ofVerbs: [verb], nouns: AgentsAliases.schedule.allNouns, in: AgentsAliases.schedule).map { op in
+                (op, operation)
+            }
         }
         return Dictionary(uniqueKeysWithValues: pairs)
     }()

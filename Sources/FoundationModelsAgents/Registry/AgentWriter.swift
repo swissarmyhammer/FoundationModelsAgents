@@ -163,19 +163,37 @@ struct AgentWriter: Sendable {
     ///   `layerUnavailable`, `notFound`, `coordinationFailed` or
     ///   `writeFailed`.
     func remove(id: String, layer: AgentWriteLayer = .user) throws(AgentWriterError) -> [URL] {
+        let target = try removableFolders(of: id, in: layer)
+        let folders = target.paths.map { target.root.appending(path: $0, directoryHint: .isDirectory) }
+        for folder in folders {
+            try FileCoordination.delete(folder, failingWith: AgentWriterError.self)
+        }
+        return folders
+    }
+
+    /// Gives the folders of each form of an agent in the target layer, for a
+    /// trash: `<id>` and `agents/<id>`.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The target layer.
+    /// - Returns: The root of the target layer, and the path of each folder
+    ///   relative to it.
+    /// - Throws: `invalidID`, `reservedID`, `cannotRemoveDefault`,
+    ///   `layerUnavailable` or `notFound`.
+    func removableFolders(
+        of id: String, in layer: AgentWriteLayer
+    ) throws(AgentWriterError) -> (root: URL, paths: [String]) {
         try Self.checkWritable(id)
         guard id != AgentCatalog.defaultAgentID else {
             throw .cannotRemoveDefault
         }
         let target = try targetLayer(layer)
-        let folders = copies(of: id, in: scan(of: target)).map { Self.folder(of: $0, in: target) }
-        guard !folders.isEmpty else {
+        let paths = copies(of: id, in: scan(of: target)).map(Self.folderPath(of:))
+        guard !paths.isEmpty else {
             throw notFound(id, in: layer)
         }
-        for folder in folders {
-            try FileCoordination.delete(folder, failingWith: AgentWriterError.self)
-        }
-        return folders
+        return (target.root, paths)
     }
 
     /// Gives each write layer that holds a copy of an agent, lowest
@@ -336,11 +354,20 @@ struct AgentWriter: Sendable {
     ///   - layer: The layer of the copy.
     /// - Returns: The URL of the folder.
     private static func folder(of copy: AgentCopy, in layer: DotfolderStack.Layer) -> URL {
-        let components = copy.kind.documentPath(of: copy.id).split(separator: separator).dropLast()
-        guard !components.isEmpty else {
+        let path = folderPath(of: copy)
+        guard !path.isEmpty else {
             return layer.root
         }
-        return layer.root.appending(path: components.joined(separator: String(separator)), directoryHint: .isDirectory)
+        return layer.root.appending(path: path, directoryHint: .isDirectory)
+    }
+
+    /// Gives the path of the folder of a copy relative to its layer root:
+    /// `<id>`, `agents/<id>`, or an empty path for the root `AGENT.md`.
+    ///
+    /// - Parameter copy: The copy.
+    /// - Returns: The path.
+    private static func folderPath(of copy: AgentCopy) -> String {
+        copy.kind.documentPath(of: copy.id).split(separator: separator).dropLast().joined(separator: String(separator))
     }
 
     /// Refuses a document path that is not a safe path in the agent folder.
