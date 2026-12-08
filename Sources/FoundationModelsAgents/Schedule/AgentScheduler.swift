@@ -507,7 +507,8 @@ actor AgentScheduler {
     private func startRun(of task: AgentScheduledTask, number: Int) async -> AgentScheduleFiring {
         guard let runner = runnerReference.runner else { return .failed("The agent runner was stopped.") }
         let taskID = task.id
-        let header = Self.mailHeader(of: task, firing: number)
+        let header = ScheduleMailHeader.scheduledTask.line(
+            name: task.name, id: task.id.description, firing: number, agent: task.agent)
         let start = await runner.startFiring(of: task) { [weak self] _, report in
             await self?.record(result: report, of: taskID)
             guard let owner = task.owner else { return }
@@ -564,17 +565,6 @@ actor AgentScheduler {
         task.liveRunID = nil
         tasks[taskID] = task
         await persist(owner: task.owner)
-    }
-
-    /// The first line of the mail of each firing: the task, its id and the
-    /// number of the firing.
-    ///
-    /// - Parameters:
-    ///   - task: The task.
-    ///   - number: The number of the firing.
-    /// - Returns: The line.
-    static func mailHeader(of task: AgentScheduledTask, firing number: Int) -> String {
-        "Scheduled task \"\(task.name)\" (\(task.id)), firing \(number), agent \(task.agent):"
     }
 
     // MARK: - Timer

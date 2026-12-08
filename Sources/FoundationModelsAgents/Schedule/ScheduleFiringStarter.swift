@@ -3,11 +3,12 @@ import ULID
 /// Starts the run of one firing of a schedule: the seam of the host.
 ///
 /// ``ScheduleRunner`` calls it for each firing that is due on this machine.
-/// The host starts a new root session in the folder of the schedule, with
-/// its agent and its prompt, and gives the run back. The host also sends the
-/// result as mail to the `notify` session of the schedule when that session
-/// is open. The scheduler records the result in the ``ScheduleRecord`` of the
-/// schedule.
+/// A new root session starts in the folder of the schedule, with its agent
+/// and its prompt, and the run comes back. The result also goes as mail to
+/// the `notify` session of the schedule when that session is open. A host
+/// gives ``ScheduleSessionStarter``, which does these steps through a
+/// ``ScheduleSessionHost``. The scheduler records the result in the
+/// ``ScheduleRecord`` of the schedule.
 public protocol ScheduleFiringStarter: Sendable {
     /// Starts the run of one firing.
     ///

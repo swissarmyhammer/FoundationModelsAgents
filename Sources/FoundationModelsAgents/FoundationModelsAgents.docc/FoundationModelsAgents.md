@@ -86,6 +86,10 @@ skill.
 - ``ScheduleFiringStarter``
 - ``ScheduleFiringStart``
 - ``ScheduleFiringRun``
+- ``ScheduleSessionStarter``
+- ``ScheduleSessionHost``
+- ``ScheduleSessionRequest``
+- ``ScheduleFiringFolder``
 
 ### Runs
 
