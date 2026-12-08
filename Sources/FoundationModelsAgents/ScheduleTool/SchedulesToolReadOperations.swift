@@ -165,8 +165,9 @@ extension SchedulesToolContext {
         let result: ScheduleSearchResult
         do {
             result = try await search(query: query, size: size, cursor: cursor)
-        } catch let error as AgentSearchError {
-            return .corrective(AgentsToolText.refusal(of: error))
+        } catch {
+            guard let corrective = AgentSearchRefusal.corrective(of: error) else { throw error }
+            return .corrective(corrective)
         }
         guard !result.found.isEmpty else {
             return .success(
@@ -189,18 +190,16 @@ extension SchedulesToolContext {
     ///   - cursor: The text of the cursor, or `nil` for the first page.
     /// - Returns: The schedules of the page, best first, the cursor of the
     ///   next page, and the keys of the query that no schedule has.
-    /// - Throws: ``AgentSearchError`` for a query or a cursor that is not
-    ///   valid, and for a query that names the Trash; a cancellation.
+    /// - Throws: `SearchQueryError` for a query that does not parse or that
+    ///   asks for the Trash, `PageError.invalidCursor` for a text that is not
+    ///   a cursor, `SearchCursorMismatch` for a cursor of another search; a
+    ///   cancellation.
     func search(query: String, filter: String? = nil, size: Int, cursor: String?) async throws -> ScheduleSearchResult {
         let (searcher, input) = try await searcher(query: query, filter: filter, cursor: cursor)
-        do {
-            let page = try await searcher.search(
-                query: input.query, filter: input.filter, limit: size, snippet: nil, cursor: input.cursor)
-            return ScheduleSearchResult(
-                found: page.hits.map(\.item), next: page.next, unknownKeys: page.unknownKeys, total: page.total)
-        } catch is SearchCursorMismatch {
-            throw AgentSearchError.invalidCursor
-        }
+        let page = try await searcher.search(
+            query: input.query, filter: input.filter, limit: size, snippet: nil, cursor: input.cursor)
+        return ScheduleSearchResult(
+            found: page.hits.map(\.item), next: page.next, unknownKeys: page.unknownKeys, total: page.total)
     }
 
     /// Gives one page of the standard search of the schedules: the query
@@ -215,9 +214,10 @@ extension SchedulesToolContext {
     ///     `ListPaging.defaultSize`.
     ///   - after: The cursor of the page before, or `nil` for the first page.
     /// - Returns: The page of the hits, best first, with the total.
-    /// - Throws: ``AgentSearchError`` for a query or a cursor that is not
-    ///   valid, and for a query that names the Trash. `PageError` for a
-    ///   `first` below one. A cancellation.
+    /// - Throws: `SearchQueryError` for a query that does not parse, that is
+    ///   blank or that asks for the Trash (`INVALID_QUERY`). `PageError` for
+    ///   a `first` below one and for a cursor that is not a cursor of this
+    ///   search. A cancellation.
     func searchPage(
         query: String, filter: String?, first: Int?, after: String?
     ) async throws -> Page<SearchHit<ScheduleListEntry>> {
@@ -233,15 +233,16 @@ extension SchedulesToolContext {
     ///   - filter: The text of the filter, or `nil` for no filter.
     ///   - cursor: The text of the cursor, or `nil` for the first page.
     /// - Returns: The searcher, in the keyword rank, and the search.
-    /// - Throws: ``AgentSearchError`` for a query or a cursor that is not
-    ///   valid, and for a query that names the Trash; a cancellation.
+    /// - Throws: `SearchQueryError` for a query that does not parse,
+    ///   `PageError.invalidCursor` for a text that is not a cursor; a
+    ///   cancellation.
     private func searcher(
         query: String, filter: String?, cursor: String?
     ) async throws -> (MetadataSearcher<ScheduleListEntry>, AgentSearchInput) {
         try await registry.currentBuild.progress.wait()
-        let input = try AgentSearchInput(
-            query: query, filter: filter, cursor: cursor, nouns: SchedulesAliases.schedule.plural)
-        return (MetadataSearcher(items: await liveEntries(of: catalog), mode: .retrieval), input)
+        let input = try AgentSearchInput(query: query, filter: filter, cursor: cursor)
+        let entries = await liveEntries(of: catalog)
+        return (MetadataSearcher(items: entries, mode: .retrieval, nouns: SchedulesAliases.schedule.plural), input)
     }
 }
 

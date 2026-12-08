@@ -153,9 +153,6 @@ struct SchedulesGraphResolver: Sendable {
         context: SchedulesGraphContext, arguments: AgentsGraphSearchArguments
     ) async throws -> AgentsGraphSearchPage<SchedulesGraphSchedule> {
         let catalog = try context.loadedCatalog()
-        guard AgentDefinitionRules.holdsText(arguments.query) else {
-            throw SchedulesToolText.blankQueryError
-        }
         let tool = context.tool
         let page = try await tool.searchPage(
             query: arguments.query, filter: arguments.filter, first: arguments.first, after: arguments.after)

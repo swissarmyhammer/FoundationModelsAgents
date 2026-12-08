@@ -59,11 +59,21 @@ enum AgentsToolText {
     /// Gives the corrective for a query, a filter or a cursor that is not
     /// valid.
     ///
-    /// - Parameter error: The error, for example `AgentSearchError` or the
-    ///   `SearchQueryError` of a filter.
+    /// - Parameter error: The error, for example the `SearchQueryError` of a
+    ///   query or the `PageError` of a cursor.
     /// - Returns: The code of the endpoint, then the message.
     static func refusal(of error: some CodedError) -> String {
-        "\(error.code): \(error.message)"
+        refusal(code: error.code, message: error.message)
+    }
+
+    /// Gives the corrective of a code and a message.
+    ///
+    /// - Parameters:
+    ///   - code: The code of the endpoint, for example `INVALID_QUERY`.
+    ///   - message: What is wrong, and how to correct the call.
+    /// - Returns: The code, then the message.
+    static func refusal(code: String, message: String) -> String {
+        "\(code): \(message)"
     }
 
     /// Gives the text of one page of a search, with no cut.
@@ -172,8 +182,8 @@ enum AgentsToolText {
 
     /// The corrective of a search with a query that holds no text.
     static let blankQuery = refusal(
-        of: AgentSearchError.invalidQuery(
-            message: "The query is blank. Put the task, or the kind of work, that you want an agent for in the query."))
+        code: SearchQueryError.code,
+        message: "The query is blank. Put the task, or the kind of work, that you want an agent for in the query.")
 
     /// The answer of `list diagnostics` for a catalog with no diagnostic.
     static let noDiagnostics = "The catalog has no diagnostics."

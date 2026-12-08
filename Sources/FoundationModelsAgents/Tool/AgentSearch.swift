@@ -204,7 +204,8 @@ final class AgentSearch: Sendable {
     ///   - snippet: The form of the snippets, or `nil` for no snippets.
     ///   - visible: Tells if the caller can see the agent with an id.
     /// - Returns: The page.
-    /// - Throws: `SearchCursorMismatch` for a cursor of a different query, a
+    /// - Throws: `SearchCursorMismatch` for a cursor of a different query,
+    ///   `SearchQueryError` for a query or a filter that asks for the Trash, a
     ///   cancellation, or the error of the embedder.
     func search(
         query: SearchQuery, filter: SearchQuery? = nil, limit: Int, cursor: SearchCursor? = nil,
@@ -263,7 +264,7 @@ final class AgentSearchIndex: Sendable {
         searcher = MetadataSearcher(
             index: MetadataIndex(items: AgentSearchEntry.entries(of: catalog)),
             mode: selectionModel == nil ? .retrieval : .auto, embedder: embedder,
-            selection: selectionModel.map { SelectionConfig(model: $0) })
+            selection: selectionModel.map { SelectionConfig(model: $0) }, nouns: AgentsAliases.agent.plural)
     }
 
     /// Brings the keyword index to the current catalog. Each search that starts
@@ -285,55 +286,37 @@ final class AgentSearchIndex: Sendable {
     }
 }
 
-/// A search that the tool and the endpoint refuse, with the code that is the
-/// same for each noun of the catalog contract.
-enum AgentSearchError: CodedError, Equatable {
-    /// `INVALID_QUERY`: the text of the query does not parse. The message has
-    /// the place of the error.
-    case invalidQuery(message: String)
+/// The refusals of a search of the tool and of the endpoint. They are the
+/// errors of the metadata registry and of Extras, with the code that is the
+/// same for each noun of the catalog contract: `SearchQueryError`
+/// (`INVALID_QUERY`) for a query or a filter that does not parse or that asks
+/// for the Trash, and `PageError.invalidCursor` (`INVALID_CURSOR`) for a
+/// cursor that is not a cursor of the search.
+enum AgentSearchRefusal {
+    /// Each code of a refusal of a search, for rule 8 of EXTRAS-9.
+    static let codes = [SearchQueryError.code, PageError.invalidCursor.code]
 
-    /// `INVALID_CURSOR`: the cursor is not a cursor, or it belongs to another
-    /// query.
-    case invalidCursor
-
-    /// Makes the error of a query that does not parse.
+    /// Gives the corrective of the tool for an error of a search.
     ///
-    /// - Parameter error: The error of the parser.
-    init(_ error: SearchQueryError) {
-        let place = error.term.isEmpty
-            ? "" : " The error is at character \(error.position.lowerBound) of the query."
-        self = .invalidQuery(message: error.localizedDescription + place)
-    }
-
-    /// The code for a query that does not parse.
-    static let invalidQueryCode = "INVALID_QUERY"
-
-    /// The code for a wrong cursor.
-    static let invalidCursorCode = "INVALID_CURSOR"
-
-    /// Each code of this type, for rule 8 of EXTRAS-9.
-    static let codes = [invalidQueryCode, invalidCursorCode]
-
-    /// The code of the error.
-    var code: String {
-        switch self {
-        case .invalidQuery: Self.invalidQueryCode
-        case .invalidCursor: Self.invalidCursorCode
-        }
-    }
-
-    /// The message of the error: what is wrong, and how to correct the call.
-    var message: String {
-        switch self {
-        case .invalidQuery(let message): message
-        case .invalidCursor: "The cursor is not a cursor of this query. Leave it out to get the first page."
+    /// - Parameter error: The error of the search.
+    /// - Returns: The code and the message of a refusal of the search, or
+    ///   `nil` for an error that is not a refusal. `SearchCursorMismatch` of
+    ///   a search with no page form gives the text of
+    ///   `PageError.invalidCursor`.
+    static func corrective(of error: any Error) -> String? {
+        switch error {
+        case let error as SearchQueryError: AgentsToolText.refusal(of: error)
+        case let error as PageError: AgentsToolText.refusal(of: error)
+        case is SearchCursorMismatch: AgentsToolText.refusal(of: PageError.invalidCursor)
+        default: nil
         }
     }
 }
 
 /// The text of one search, after the check of its query, its filter and its
 /// cursor. The tool and the endpoint read their text here, thus they accept
-/// the same queries.
+/// the same queries. The searcher refuses a query or a filter that asks for
+/// the Trash, because it has the plural of its noun.
 struct AgentSearchInput: Sendable {
     /// The query.
     let query: SearchQuery
@@ -353,18 +336,12 @@ struct AgentSearchInput: Sendable {
     ///     or a blank text is no filter. The default is `nil`.
     ///   - cursor: The text of the cursor. `nil` or a blank text is the first
     ///     page.
-    ///   - nouns: The noun of the search in the plural, for the corrective of
-    ///     the Trash. The default is `agents`.
-    /// - Throws: ``AgentSearchError``: `invalidQuery` for a query or a filter
-    ///   that does not parse, and with the corrective of the Trash
-    ///   (`Trash.searchCorrective(nouns:)`) for a query or a filter that
-    ///   names `trashed`, because the Trash is a list.
-    init(
-        query: String, filter: String? = nil, cursor: String?, nouns: String = AgentsAliases.agent.plural
-    ) throws(AgentSearchError) {
-        self.query = try Self.parse(query, nouns: nouns)
+    /// - Throws: `SearchQueryError` for a query or a filter that does not
+    ///   parse, and `PageError.invalidCursor` for a text that is not a cursor.
+    init(query: String, filter: String? = nil, cursor: String?) throws {
+        self.query = try SearchQuery(parsing: query, timeZone: .current)
         if let filter, AgentDefinitionRules.holdsText(filter) {
-            self.filter = try Self.parse(filter, nouns: nouns)
+            self.filter = try SearchQuery(parsing: filter, timeZone: .current)
         } else {
             self.filter = nil
         }
@@ -373,7 +350,7 @@ struct AgentSearchInput: Sendable {
             return
         }
         guard let place = SearchCursor(cursor) else {
-            throw .invalidCursor
+            throw PageError.invalidCursor
         }
         self.cursor = place
     }
@@ -392,42 +369,15 @@ struct AgentSearchInput: Sendable {
     ///   - visible: Tells if the caller can see the item with an id, or `nil`
     ///     when the caller can see each item. The default is `nil`.
     /// - Returns: The page of the hits, best first, with the total.
-    /// - Throws: ``AgentSearchError/invalidCursor`` for a cursor that is not a
-    ///   cursor of this search, as the tool gives it. `PageError.pageSizeBelowOne`
-    ///   for a `first` below one. A cancellation, or the error of the embedder.
+    /// - Throws: The errors of `searchPage`: `PageError` for a `first` below
+    ///   one and for a cursor that is not a cursor of this search,
+    ///   `SearchQueryError` for a query that asks for the Trash, a
+    ///   cancellation, or the error of the embedder.
     func page<Entry>(
         of searcher: MetadataSearcher<Entry>, first: Int?, after: String?, list: PageList,
         visible: (@Sendable (String) -> Bool)? = nil
     ) async throws -> Page<SearchHit<Entry>> {
-        do {
-            return try await searcher.searchPage(
-                query: query, filter: filter, first: first, after: after, list: list, visible: visible)
-        } catch PageError.invalidCursor {
-            throw AgentSearchError.invalidCursor
-        }
-    }
-
-    /// Parses the text of a query or of a filter of a search.
-    ///
-    /// - Parameters:
-    ///   - text: The text. The metadata registry parses it.
-    ///   - nouns: The noun of the search in the plural, for the corrective of
-    ///     the Trash.
-    /// - Returns: The query.
-    /// - Throws: ``AgentSearchError/invalidQuery(message:)`` for a text that
-    ///   does not parse, and with the corrective of the Trash for a text that
-    ///   names `trashed`.
-    private static func parse(_ text: String, nouns: String) throws(AgentSearchError) -> SearchQuery {
-        let query: SearchQuery
-        do {
-            query = try SearchQuery(parsing: text, timeZone: .current)
-        } catch {
-            throw AgentSearchError(error)
-        }
-        // The Trash is not in the search index (Extras docs/SHARED-SURFACES.md, answer 11).
-        guard !AgentsPaging.namesTrash(text) else {
-            throw .invalidQuery(message: Trash.searchCorrective(nouns: nouns))
-        }
-        return query
+        try await searcher.searchPage(
+            query: query, filter: filter, first: first, after: after, list: list, visible: visible)
     }
 }

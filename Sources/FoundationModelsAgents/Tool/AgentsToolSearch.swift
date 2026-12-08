@@ -169,10 +169,9 @@ extension AgentsToolContext {
                 return .success(AgentsToolText.noMatchingAgents(unknownKeys: unknownKeys))
             }
             return .success(try await AgentsToolText.searchPage(found.agents, next: found.next, in: budget))
-        } catch let error as AgentSearchError {
-            return .corrective(AgentsToolText.refusal(of: error))
-        } catch is SearchCursorMismatch {
-            return .corrective(AgentsToolText.refusal(of: AgentSearchError.invalidCursor))
+        } catch {
+            guard let corrective = AgentSearchRefusal.corrective(of: error) else { throw error }
+            return .corrective(corrective)
         }
     }
 

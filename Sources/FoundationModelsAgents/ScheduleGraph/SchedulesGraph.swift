@@ -280,7 +280,7 @@ enum SchedulesGraphError: CodedError, Equatable {
     static var codes: [String] {
         [catalogNotLoadedCode] + SchedulesAliases.schedule.errorCodes.all
             + [CatalogTags.Code.uneditableFile, CatalogTags.Code.invalidTags, CatalogTags.Code.fileFailed]
-            + AgentSearchError.codes
+            + AgentSearchRefusal.codes
     }
 
     /// The code of the error.

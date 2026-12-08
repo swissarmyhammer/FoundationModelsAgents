@@ -464,10 +464,10 @@ struct SearchAgentsTests {
         defer { setup.delete() }
         let otherCursor = try #require(try await setup.page("layer:project", first: 1).next)
 
-        let wrongCursor = AgentSearchError.invalidCursor.message
+        let wrongCursor = PageError.invalidCursor.message
         for (query, cursor, code, message) in [
-            ("login updated:yesterday", nil, "INVALID_QUERY", "character 6"),
-            ("(login", nil, "INVALID_QUERY", "character 0"),
+            ("login updated:yesterday", nil, "INVALID_QUERY", "The place in the query is 6.."),
+            ("(login", nil, "INVALID_QUERY", "The place in the query is 0.."),
             ("login", "no cursor", "INVALID_CURSOR", wrongCursor),
             ("login", otherCursor, "INVALID_CURSOR", wrongCursor)
         ] as [(String, String?, String, String)] {

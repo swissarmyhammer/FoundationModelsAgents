@@ -118,16 +118,6 @@ enum AgentsPaging {
         entry.trashed.map { Trash.trashIDKey($0.trashID) } ?? ""
     }
 
-    /// Tells if a query names the key of the Trash, `trashed`
-    /// (`Trash.metadataKey`): `is:trashed`, `not:trashed` or `trashed:<value>`.
-    ///
-    /// - Parameter text: The text of the query, or `nil`.
-    /// - Returns: `true` when a term of the query reads the key. `false` for no
-    ///   text and for a text that does not parse.
-    static func namesTrash(_ text: String?) -> Bool {
-        !trashTests(of: text).isEmpty
-    }
-
     /// Tells if a filter can keep a copy in the Trash: a term `is:trashed` or
     /// `trashed:true`. Such a list has the one order of the Trash.
     ///

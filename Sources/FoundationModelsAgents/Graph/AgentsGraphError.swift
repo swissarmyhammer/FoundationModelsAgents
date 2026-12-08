@@ -25,7 +25,7 @@ public enum AgentsGraphError: CodedError, Equatable, CaseIterable {
     /// is the one list of the codes of the endpoint, for the code check of
     /// the conventions (EXTRAS-9 rule 8, EXTRAS-11).
     public static var codes: [String] {
-        allCases.map(\.code) + AgentsGraphWriteError.codes + AgentSearchError.codes
+        allCases.map(\.code) + AgentsGraphWriteError.codes + AgentSearchRefusal.codes
     }
 
     /// The code of the error, for example `CATALOG_NOT_LOADED`.
