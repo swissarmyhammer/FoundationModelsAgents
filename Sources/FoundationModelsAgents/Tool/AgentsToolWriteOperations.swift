@@ -193,7 +193,7 @@ struct RemoveAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["name"])
+    @OperationParam(aliases: AgentsAliases.idNamesWithNoDisplayName)
     var id: String
 
     /// The layer to write, `user` or `project`, or `nil` for the writable

@@ -62,7 +62,7 @@ struct ShowAgent {
     /// operation that declares it. Thus this guide names each use of the
     /// field.
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["name"])
+    @OperationParam(aliases: AgentsAliases.idNamesWithNoDisplayName)
     var id: String
 }
 
@@ -192,7 +192,7 @@ struct StartAgent {
     /// first. Thus the guide also tells the use in `add agent` and
     /// `edit agent`.
     @Guide(description: AgentsToolGuides.name)
-    @OperationParam(aliases: ["agent", "agentName", "agentId", "agentID", "agentType", "subagent", "subagentType"])
+    @OperationParam(aliases: AgentsAliases.agentIDAliases)
     var name: String
 
     /// The full task for the agent.

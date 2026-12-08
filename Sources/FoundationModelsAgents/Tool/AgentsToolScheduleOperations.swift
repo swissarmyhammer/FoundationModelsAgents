@@ -20,7 +20,7 @@ struct ScheduleAgent {
 
     /// The task of each firing.
     @Guide(description: AgentsToolGuides.prompt)
-    @OperationParam(aliases: ["task", "message", "instructions", "instruction", "text", "query", "job"])
+    @OperationParam(aliases: AgentsAliases.promptNames)
     var prompt: String
 
     /// The agent of each firing, or `nil` for the default agent. The other
@@ -139,7 +139,7 @@ struct ShowSchedule {
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["schedule", "task"])
+    @OperationParam(aliases: AgentsAliases.loneScheduleIDNames)
     var id: String
 }
 
@@ -242,7 +242,7 @@ struct CancelSchedule {
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["schedule", "task"])
+    @OperationParam(aliases: AgentsAliases.loneScheduleIDNames)
     var id: String
 }
 
@@ -269,7 +269,7 @@ struct PauseSchedule {
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["schedule", "task"])
+    @OperationParam(aliases: AgentsAliases.loneScheduleIDNames)
     var id: String
 }
 
@@ -296,7 +296,7 @@ struct ResumeSchedule {
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["schedule", "task"])
+    @OperationParam(aliases: AgentsAliases.loneScheduleIDNames)
     var id: String
 }
 
@@ -324,7 +324,7 @@ struct StartSchedule {
     /// with `schedule` and `task` of this field
     /// (``AgentsAliases/scheduleNames``).
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["schedule", "task"])
+    @OperationParam(aliases: AgentsAliases.loneScheduleIDNames)
     var id: String
 }
 
