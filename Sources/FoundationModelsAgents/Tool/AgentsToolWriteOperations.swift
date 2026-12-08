@@ -99,7 +99,7 @@ extension AddAgent {
 @Generable
 @Operation(
     verb: "edit", noun: "agent",
-    description: "Change the given fields of an agent, or replace the full text of one file of its folder with content.",
+    description: "Change the given fields of an agent, or replace the full text of one file of its folder with content. An AGENT.md with no frontmatter gets the fences and the keys, and its text stays as the body.",
     mount: ToolMount(mode: .runToCompletion))
 struct EditAgent {
     /// The id of the agent. The other names are the aliases of the `id` of

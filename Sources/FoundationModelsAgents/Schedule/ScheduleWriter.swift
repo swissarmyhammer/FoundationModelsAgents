@@ -14,7 +14,9 @@ import FoundationModelsExtras
 /// schedule.
 ///
 /// Each write keeps the other keys of the file, their order, and its
-/// comments (`ScheduleFileText`). The schedule reader then reads each new
+/// comments (`ScheduleFileText`). A write to a file with no frontmatter adds
+/// it: the fences and the keys go before the text, and the text stays as the
+/// prompt, as in a write of an agent. The schedule reader then reads each new
 /// file: a write that gives the file a new finding of the schedule rules is
 /// refused. The one exception is the off advisory that a disable asks for.
 ///
@@ -83,6 +85,7 @@ struct ScheduleWriter: Sendable {
     }
 
     /// Changes the given fields of a schedule, and removes the given keys.
+    /// An edit of a file with no frontmatter adds the fences and the keys.
     ///
     /// An edit with `enabled` true is refused when the new file shows an end
     /// (``ScheduleEnd``). An edit of `until`, `count` or `schedule` in the

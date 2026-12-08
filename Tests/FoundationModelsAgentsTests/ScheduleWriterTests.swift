@@ -203,6 +203,17 @@ struct ScheduleWriterTests {
                 == Self.commentedText.replacingOccurrences(of: "title: Old title", with: "title: New title"))
     }
 
+    @Test("an edit of a file with no frontmatter adds the fences and the keys, and the text stays as the prompt")
+    func editOfAFileWithNoFrontmatterAddsTheFences() throws {
+        let stack = try ScheduleWriterStack.make(user: [ScheduleFixture.documentPath(): ScheduleFixture.prompt])
+        defer { stack.delete() }
+
+        _ = try stack.writer.edit(id: Self.id, fields: ScheduleFileFields(schedule: ScheduleFixture.cron), now: Self.now)
+        let text = try stack.user.text(at: ScheduleFixture.documentPath())
+
+        #expect(text == ScheduleFixture.text(["schedule: \(ScheduleFixture.cron)"]))
+    }
+
     @Test("an edit of a frontmatter in the flow form is refused with a corrective, and changes no file")
     func editOfFlowMappingIsRefused() throws {
         let text = "---\n{schedule: \"\(ScheduleFixture.cron)\", title: Old}\n---\n\(ScheduleFixture.prompt)"
