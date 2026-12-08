@@ -17,6 +17,11 @@ public protocol ScheduleSessionHost: Sendable {
     /// For a request with no agent, the host opens the session with its
     /// built-in default agent, as for a new session.
     ///
+    /// A firing has no person to watch it (decision of the user,
+    /// 2026-12-08). Thus the host opens a headless session: the run has no
+    /// tool that asks a person a question, and a request for input of a tool
+    /// gets the cancel answer at once.
+    ///
     /// - Parameter request: The schedule id, the title, the agent, the
     ///   prompt and the folder of the firing.
     /// - Returns: The run, with its id and its result, or why the host could

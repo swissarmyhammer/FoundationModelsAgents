@@ -114,6 +114,14 @@ The firing counts in `runCount`, and the schedule does not move. A schedule of
 another Mac, an ended schedule, and a schedule whose run works now start
 nothing.
 
+### A firing cannot ask a person
+
+A firing runs with no person to watch it (decision of the user,
+2026-12-08). The host opens the root session of each firing as a headless
+session: the run has no tool that asks a person a question, and a tool that
+asks for input gets the cancel answer at once. Write the prompt of a schedule
+so that the agent can finish with no answer from a person.
+
 ### A file that did not load
 
 A schedule file that did not load does not vanish. `list schedules` keeps a
