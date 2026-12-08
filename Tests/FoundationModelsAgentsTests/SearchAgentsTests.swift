@@ -343,7 +343,7 @@ struct SearchAgentsTests {
 
     @Test("search agents and searchAgents with no size give a page of 10 agents with a cursor")
     func noSizeGivesAPageOfTen() async throws {
-        let ids = (0...ListPaging.defaultSize).map { String(format: "agent-%02d", $0) }
+        let ids = (0...ListPaging.defaultSize).map(AgentFolderFixture.numberedID)
         let layer = try TemporaryLayer.make(
             holding: Dictionary(uniqueKeysWithValues: ids.map { id in
                 (AgentDocumentPath.of(id), AgentFolderFixture.agentText(name: id))

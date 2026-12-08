@@ -21,17 +21,8 @@ struct AgentsToolPageTests {
     /// The agent of each schedule, which the fixture library has.
     private static let scheduledAgent = "code-reviewer"
 
-    /// Gives the id of the agent with a number, so that the ids sort in the
-    /// order of their numbers.
-    ///
-    /// - Parameter number: The number.
-    /// - Returns: The id, for example `agent-07`.
-    private static func agentID(_ number: Int) -> String {
-        String(format: "agent-%02d", number)
-    }
-
     /// The ids of the agents of ``agentsSetup()``, in the order of the list.
-    private static let agentIDs = (1...itemCount).map(agentID)
+    private static let agentIDs = (1...itemCount).map(AgentFolderFixture.numberedID)
 
     /// Makes the tool over a layer with ``itemCount`` agents.
     ///

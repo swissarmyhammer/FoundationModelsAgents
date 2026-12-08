@@ -10,6 +10,16 @@ enum AgentFolderFixture {
     /// The fixed id of the agent that the root `AGENT.md` gives.
     static let defaultAgentID = "default"
 
+    /// Gives the id of the agent with a number, so that the ids sort in the
+    /// order of their numbers. The page and search tests write many agents
+    /// with these ids.
+    ///
+    /// - Parameter number: The number.
+    /// - Returns: The id, for example `agent-07`.
+    static func numberedID(_ number: Int) -> String {
+        String(format: "agent-%02d", number)
+    }
+
     /// The id of the agent that most rows write.
     static let helperID = "helper"
 
