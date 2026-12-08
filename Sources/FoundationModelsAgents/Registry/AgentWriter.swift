@@ -178,7 +178,9 @@ struct AgentWriter: Sendable {
     ///   relative to it.
     /// - Throws: `invalidID`, `reservedID`, `cannotRemoveDefault`,
     ///   `layerUnavailable` or `notFound`.
-    func removableFolders(of id: String, in layer: AgentWriteLayer) throws(AgentWriterError) -> (root: URL, paths: [String]) {
+    func removableFolders(
+        of id: String, in layer: AgentWriteLayer
+    ) throws(AgentWriterError) -> (root: URL, paths: [String]) {
         try Self.checkWritable(id)
         guard id != AgentCatalog.defaultAgentID else {
             throw .cannotRemoveDefault

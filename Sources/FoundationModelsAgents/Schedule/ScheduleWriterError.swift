@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 
 /// The reason why `ScheduleWriter` refused or could not do a write.
 ///
@@ -52,6 +53,16 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     /// A tag of a tag or an untag call holds no text.
     case blankTag
 
+    /// No schedule copy in the Trash has these ids or trash ids.
+    case notInTrash(ids: [String])
+
+    /// A live schedule with the id is in the layer that a restore writes to,
+    /// thus the restore changed nothing.
+    case restoreBlocked(id: String, layer: AgentWriteLayer)
+
+    /// An `empty trash` gave an empty list of ids.
+    case noTrashIDs
+
     /// The file coordinator could not coordinate the access. The value is the
     /// description of its error.
     case coordinationFailed(String)
@@ -104,6 +115,15 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
             "The key '\(key)' cannot be removed: \(reason)."
         case .blankTag:
             "A tag holds no text. Give each tag as text."
+        case .notInTrash(let ids):
+            "No schedule with the id or the trash id \(ids.map { "'\($0)'" }.joined(separator: ", ")) is in the "
+                + "Trash. Use 'list schedules' with the filter 'is:\(Trash.metadataKey)' to see the Trash."
+        case .restoreBlocked(let id, let layer):
+            "The schedule '\(id)' is already in the '\(layer.rawValue)' layer, thus the restore changed nothing. "
+                + "Move that schedule to the Trash first, and then restore again."
+        case .noTrashIDs:
+            "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids out to "
+                + "delete each schedule in the Trash."
         case .coordinationFailed(let reason):
             "The coordinated access to the file failed: \(reason). Try again."
         case .writeFailed(let reason):

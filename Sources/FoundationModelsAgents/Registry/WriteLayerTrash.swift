@@ -77,6 +77,79 @@ struct TrashEmptyResult: Sendable, Equatable {
     }
 }
 
+/// A copy that a restore put back, and where it is now.
+struct RestoredCopy: Sendable, Equatable {
+    /// The copy that came back from the Trash.
+    let copy: TrashedCopy
+
+    /// The URL of the item folder in its layer again.
+    let url: URL
+}
+
+/// Why a restore or an empty of a write layer Trash refused or failed. Each
+/// writer gives it as its own error.
+enum TrashRefusal: Error, Equatable {
+    /// No copy in the Trash has these ids or trash ids.
+    case notInTrash([String])
+
+    /// A live item with the id is in the layer that the restore writes to.
+    case restoreBlocked(id: String, layer: AgentWriteLayer)
+
+    /// An empty gave an empty list of ids.
+    case noIDs
+
+    /// The shared store failed; the text is the reason.
+    case failed(String)
+
+    /// Runs an access of the shared store, and gives its error as a refusal.
+    ///
+    /// - Parameter access: The access.
+    /// - Returns: The value of the access.
+    /// - Throws: `notInTrash` for an entry that the store does not hold, or
+    ///   `failed` with the reason.
+    static func wrapping<Value>(_ access: () throws(TrashError) -> Value) throws(TrashRefusal) -> Value {
+        do {
+            return try access()
+        } catch {
+            switch error {
+            case .notFound(let trashID): throw .notInTrash([trashID])
+            case .exists(let path): throw .failed("Something is at '\(path)' already.")
+            case .readOnlyLayer: throw .failed("The layer cannot be written.")
+            case .io(let reason): throw .failed(reason)
+            }
+        }
+    }
+}
+
+/// The error of a writer that gives each ``TrashRefusal`` as one of its own
+/// cases.
+protocol TrashRefusing: Error {
+    /// Makes the error of a refusal.
+    ///
+    /// - Parameter refusal: The refusal of the Trash.
+    init(_ refusal: TrashRefusal)
+}
+
+extension TrashRefusal {
+    /// Runs an access of the Trash, and gives its refusal as the error of a
+    /// writer.
+    ///
+    /// - Parameters:
+    ///   - failure: The error type of the writer.
+    ///   - access: The access.
+    /// - Returns: The value of the access.
+    /// - Throws: The error of the writer for the refusal.
+    static func refusing<Value, Failure: TrashRefusing>(
+        as failure: Failure.Type, _ access: () throws(TrashRefusal) -> Value
+    ) throws(Failure) -> Value {
+        do {
+            return try access()
+        } catch {
+            throw Failure(error)
+        }
+    }
+}
+
 /// The Trash of one noun in each write layer of a stack.
 struct WriteLayerTrash: Sendable {
     /// The noun of the Trash: the name of its folder under `.trash`.
@@ -109,7 +182,9 @@ struct WriteLayerTrash: Sendable {
     /// - Returns: The copies in the Trash, in the order of the paths.
     /// - Throws: The `TrashError` of the store. An item that moved before the
     ///   error stays in the Trash.
-    func trash(_ relativePaths: [String], in layer: AgentWriteLayer, at date: Date) throws(TrashError) -> [TrashedCopy] {
+    func trash(
+        _ relativePaths: [String], in layer: AgentWriteLayer, at date: Date
+    ) throws(TrashError) -> [TrashedCopy] {
         guard let root = root(of: layer) else {
             throw .readOnlyLayer
         }
@@ -143,23 +218,77 @@ struct WriteLayerTrash: Sendable {
     ///   - layer: The one write layer to read, or `nil` for each.
     /// - Returns: The copy, or `nil` when no copy fits.
     /// - Throws: The `TrashError` of a read.
-    func copy(of id: String, trashID: String?, in layer: AgentWriteLayer?) throws(TrashError) -> TrashedCopy? {
+    private func copy(of id: String, trashID: String?, in layer: AgentWriteLayer?) throws(TrashError) -> TrashedCopy? {
         try copies(in: layer).first { copy in
             copy.id == id && (trashID.map { Trash.isSameTrashID($0, copy.trashID) } ?? true)
         }
     }
 
-    /// Puts a copy back at its path in its layer by one rename.
+    /// Puts a copy back at its path in its layer by one rename, with no check.
     ///
     /// - Parameter copy: The copy.
     /// - Returns: The URL of the item in its layer.
     /// - Throws: `.exists` when something is at the path, and nothing
     ///   changes; another `TrashError` of the store.
-    func restore(_ copy: TrashedCopy) throws(TrashError) -> URL {
+    private func restore(_ copy: TrashedCopy) throws(TrashError) -> URL {
         guard let root = root(of: copy.layer) else {
             throw .readOnlyLayer
         }
         return try store(at: root).restore(copy.entry)
+    }
+
+    /// Puts a copy of an item back in its layer.
+    ///
+    /// Only a live item with the id in the layer of the copy refuses the
+    /// restore, and nothing changes: a restore never merges two folders. An
+    /// item with the id in another layer does not refuse it.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the item.
+    ///   - trashID: The trash id of the copy, in any case, or `nil` for the
+    ///     newest copy.
+    ///   - layer: The one write layer whose Trash to read, or `nil` for each.
+    ///   - liveLayers: The write layers that hold a live item with the id.
+    /// - Returns: The copy and the folder in its layer.
+    /// - Throws: `notInTrash` when no copy fits, `restoreBlocked` when the
+    ///   layer of the copy holds the id, or `failed`.
+    func restore(
+        id: String, trashID: String?, in layer: AgentWriteLayer?, liveLayers: [AgentWriteLayer]
+    ) throws(TrashRefusal) -> RestoredCopy {
+        let found = try TrashRefusal.wrapping { () throws(TrashError) in try copy(of: id, trashID: trashID, in: layer) }
+        guard let copy = found else {
+            throw .notInTrash([trashID ?? id])
+        }
+        guard !liveLayers.contains(copy.layer) else {
+            throw .restoreBlocked(id: id, layer: copy.layer)
+        }
+        do {
+            return RestoredCopy(copy: copy, url: try restore(copy))
+        } catch .exists {
+            throw .restoreBlocked(id: id, layer: copy.layer)
+        } catch {
+            return try TrashRefusal.wrapping { () throws(TrashError) in throw error }
+        }
+    }
+
+    /// Deletes copies for good, after the checks of the ids of a call.
+    ///
+    /// - Parameters:
+    ///   - ids: The ids and the trash ids of the copies to delete, or `nil`
+    ///     for each folder of the Trash.
+    ///   - layer: The one write layer to empty, or `nil` for each.
+    /// - Returns: The deleted copies and the ids that select no copy.
+    /// - Throws: `noIDs` for an empty list, `notInTrash` when the ids select
+    ///   no copy, or `failed`.
+    func emptyChecked(ids: [String]?, in layer: AgentWriteLayer?) throws(TrashRefusal) -> TrashEmptyResult {
+        guard ids.map({ !$0.isEmpty }) ?? true else {
+            throw .noIDs
+        }
+        let result = try TrashRefusal.wrapping { () throws(TrashError) in try empty(ids: ids, in: layer) }
+        if let ids, result.deleted.isEmpty {
+            throw .notInTrash(ids)
+        }
+        return result
     }
 
     /// Deletes copies for good.
@@ -171,7 +300,7 @@ struct WriteLayerTrash: Sendable {
     ///   - layer: The one write layer to empty, or `nil` for each.
     /// - Returns: The deleted copies, and the ids that select no copy.
     /// - Throws: The `TrashError` of a read or a delete.
-    func empty(ids: [String]?, in layer: AgentWriteLayer?) throws(TrashError) -> TrashEmptyResult {
+    private func empty(ids: [String]?, in layer: AgentWriteLayer?) throws(TrashError) -> TrashEmptyResult {
         var deleted: [TrashedCopy] = []
         var unreadable: [URL] = []
         let chosen = try ids.map { ids throws(TrashError) in

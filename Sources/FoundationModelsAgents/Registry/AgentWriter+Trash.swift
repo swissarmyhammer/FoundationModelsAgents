@@ -8,15 +8,6 @@ import Marketplace
 // for good. The shared store of Extras (`LayerTrash`, through
 // `WriteLayerTrash`) does each move.
 
-/// A copy that a restore put back, and where it is now.
-struct RestoredCopy: Sendable, Equatable {
-    /// The copy that came back from the Trash.
-    let copy: TrashedCopy
-
-    /// The URL of the agent folder in its layer again.
-    let url: URL
-}
-
 extension AgentWriter {
     /// The noun of the Trash of an agent: the folder `.trash/agents/` of a
     /// layer.
@@ -42,7 +33,9 @@ extension AgentWriter {
     ///   refuses the move.
     func trash(id: String, layer: AgentWriteLayer, at date: Date) throws(AgentWriterError) -> [TrashedCopy] {
         let paths = try removableFolders(of: id, in: layer).paths
-        return try Self.trashAccess { () throws(TrashError) in try agentTrash.trash(paths, in: layer, at: date) }
+        return try TrashRefusal.refusing(as: AgentWriterError.self) { () throws(TrashRefusal) in
+            try TrashRefusal.wrapping { () throws(TrashError) in try agentTrash.trash(paths, in: layer, at: date) }
+        }
     }
 
     /// Each agent copy in the Trash of the write layers, newest first.
@@ -51,14 +44,13 @@ extension AgentWriter {
     /// - Returns: The copies.
     /// - Throws: `writeFailed` when a Trash folder cannot be read.
     func trashedCopies(in layer: AgentWriteLayer?) throws(AgentWriterError) -> [TrashedCopy] {
-        try Self.trashAccess { () throws(TrashError) in try agentTrash.copies(in: layer) }
+        try TrashRefusal.refusing(as: AgentWriterError.self) { () throws(TrashRefusal) in
+            try TrashRefusal.wrapping { () throws(TrashError) in try agentTrash.copies(in: layer) }
+        }
     }
 
-    /// Puts a copy of an agent back in its layer.
-    ///
-    /// Only a live agent with the id in the layer of the copy refuses the
-    /// restore, and nothing changes: a restore never merges two folders. An
-    /// agent with the id in another layer does not refuse it.
+    /// Puts a copy of an agent back in its layer
+    /// (``WriteLayerTrash/restore(id:trashID:in:liveLayers:)``).
     ///
     /// - Parameters:
     ///   - id: The id of the agent.
@@ -69,20 +61,8 @@ extension AgentWriter {
     /// - Throws: `notInTrash` when no copy fits, `restoreBlocked` when the
     ///   layer of the copy holds the id, or `writeFailed`.
     func restore(id: String, trashID: String?, layer: AgentWriteLayer?) throws(AgentWriterError) -> RestoredCopy {
-        let trash = agentTrash
-        guard let copy = try Self.trashAccess({ () throws(TrashError) in try trash.copy(of: id, trashID: trashID, in: layer) })
-        else {
-            throw .notInTrash(ids: [trashID ?? id])
-        }
-        guard !layers(holding: id).contains(copy.layer) else {
-            throw .restoreBlocked(id: id, layer: copy.layer)
-        }
-        do {
-            return RestoredCopy(copy: copy, url: try trash.restore(copy))
-        } catch .exists {
-            throw .restoreBlocked(id: id, layer: copy.layer)
-        } catch {
-            throw Self.trashFailure(error)
+        try TrashRefusal.refusing(as: AgentWriterError.self) { () throws(TrashRefusal) in
+            try agentTrash.restore(id: id, trashID: trashID, in: layer, liveLayers: layers(holding: id))
         }
     }
 
@@ -99,41 +79,23 @@ extension AgentWriter {
     /// - Throws: `noTrashIDs` for an empty list, `notInTrash` when the ids
     ///   select no copy, or `writeFailed`.
     func emptyTrash(ids: [String]?, layer: AgentWriteLayer?) throws(AgentWriterError) -> TrashEmptyResult {
-        guard ids.map({ !$0.isEmpty }) ?? true else {
-            throw .noTrashIDs
-        }
-        let result = try Self.trashAccess { () throws(TrashError) in try agentTrash.empty(ids: ids, in: layer) }
-        if let ids, result.deleted.isEmpty {
-            throw .notInTrash(ids: ids)
-        }
-        return result
-    }
-
-    /// Runs an access of the shared store, and gives its error as the error of
-    /// the writer.
-    ///
-    /// - Parameter access: The access.
-    /// - Returns: The value of the access.
-    /// - Throws: The error of ``trashFailure(_:)``.
-    static func trashAccess<Value>(_ access: () throws(TrashError) -> Value) throws(AgentWriterError) -> Value {
-        do {
-            return try access()
-        } catch {
-            throw trashFailure(error)
+        try TrashRefusal.refusing(as: AgentWriterError.self) { () throws(TrashRefusal) in
+            try agentTrash.emptyChecked(ids: ids, in: layer)
         }
     }
+}
 
-    /// The error of the writer for an error of the shared store.
+extension AgentWriterError: TrashRefusing {
+    /// Makes the error of a refusal of the Trash.
     ///
-    /// - Parameter error: The error of the store.
-    /// - Returns: `notInTrash` for an entry that the store does not hold, or
-    ///   `writeFailed` with the reason.
-    static func trashFailure(_ error: TrashError) -> AgentWriterError {
-        switch error {
-        case .notFound(let trashID): .notInTrash(ids: [trashID])
-        case .exists(let path): .writeFailed("Something is at '\(path)' already.")
-        case .readOnlyLayer: .writeFailed("The layer cannot be written.")
-        case .io(let reason): .writeFailed(reason)
+    /// - Parameter refusal: The refusal: `notInTrash`, `restoreBlocked`,
+    ///   `noTrashIDs`, or `writeFailed` with the reason of the file system.
+    init(_ refusal: TrashRefusal) {
+        switch refusal {
+        case .notInTrash(let ids): self = .notInTrash(ids: ids)
+        case .restoreBlocked(let id, let layer): self = .restoreBlocked(id: id, layer: layer)
+        case .noIDs: self = .noTrashIDs
+        case .failed(let reason): self = .writeFailed(reason)
         }
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 import FoundationModelsExtras
 import Testing
 
-/// Pins `ScheduleWriter`: the add, the edit, the remove, the turn on and
+/// Pins `ScheduleWriter`: the add, the edit, the Trash, the turn on and
 /// off, and the tags of `schedules/<id>/SCHEDULE.md` in the user layer or the
 /// project layer of a `user < project` stack.
 ///
@@ -368,27 +368,109 @@ struct ScheduleWriterTests {
         #expect(changed.isEmpty)
     }
 
-    // MARK: - remove
+    // MARK: - trash, restore and empty
 
-    @Test("remove deletes the schedule folder of the highest layer, and the lower copy stays")
-    func removeDeletesHighestCopy() throws {
-        let stack = try ScheduleWriterStack.make(
-            user: [ScheduleFixture.documentPath(): Self.oldText], project: [ScheduleFixture.documentPath(): Self.oldText])
+    /// The time of the first trash of a row.
+    private static let firstTrash = Date(timeIntervalSince1970: 1_000_000)
+
+    /// The time of the second trash of a row, after the first one.
+    private static let secondTrash = Date(timeIntervalSince1970: 2_000_000)
+
+    /// The files of a layer that holds the schedule.
+    private static let scheduleFiles = [ScheduleFixture.documentPath(): oldText]
+
+    @Test("trash moves the schedule folder of the highest layer to its Trash, and the lower copy stays")
+    func trashMovesHighestCopy() throws {
+        let stack = try ScheduleWriterStack.make(user: Self.scheduleFiles, project: Self.scheduleFiles)
         defer { stack.delete() }
 
-        let removed = try stack.writer.remove(id: Self.id)
+        _ = try stack.writer.trash(id: Self.id, layer: nil, at: Self.firstTrash)
 
-        #expect(removed == [stack.project.root.appendingPathComponent("schedules/\(Self.id)", isDirectory: true)])
         #expect(stack.catalog().definition(named: Self.id)?.layer == .user)
     }
 
-    @Test("remove of a schedule that no layer holds gives notFound and changes no file")
-    func removeOfMissingScheduleFails() throws {
+    @Test("trash keeps the file of the schedule byte for byte in the Trash")
+    func trashKeepsTheFile() throws {
+        let stack = try ScheduleWriterStack.make(user: Self.scheduleFiles)
+        defer { stack.delete() }
+
+        let copies = try stack.writer.trash(id: Self.id, layer: nil, at: Self.firstTrash)
+
+        #expect(copies.map { try? String(contentsOf: $0.url.appending(path: "SCHEDULE.md"), encoding: .utf8) } == [Self.oldText])
+    }
+
+    @Test("trash of a schedule that no layer holds gives notFound and changes no file")
+    func trashOfMissingScheduleFails() throws {
         let stack = try ScheduleWriterStack.make()
         defer { stack.delete() }
 
         try stack.expectNoChange(.notFound(id: Self.id, layer: nil, existsIn: [])) {
-            try stack.writer.remove(id: Self.id)
+            try stack.writer.trash(id: Self.id, layer: nil, at: Self.firstTrash).map(\.url)
+        }
+    }
+
+    @Test("the copies of the schedules in the Trash are newest first")
+    func scheduleCopiesAreNewestFirst() throws {
+        let stack = try ScheduleWriterStack.make(user: Self.scheduleFiles, project: Self.scheduleFiles)
+        defer { stack.delete() }
+        let first = try stack.writer.trash(id: Self.id, layer: .user, at: Self.firstTrash)
+        let second = try stack.writer.trash(id: Self.id, layer: .project, at: Self.secondTrash)
+
+        #expect(try stack.writer.trashedCopies(in: nil).map(\.trashID) == (second + first).map(\.trashID))
+    }
+
+    @Test("restore puts the schedule back in its layer")
+    func restorePutsTheScheduleBack() throws {
+        let stack = try ScheduleWriterStack.make(project: Self.scheduleFiles)
+        defer { stack.delete() }
+        _ = try stack.writer.trash(id: Self.id, layer: nil, at: Self.firstTrash)
+
+        _ = try stack.writer.restore(id: Self.id, trashID: nil, layer: nil)
+
+        #expect(stack.catalog().definition(named: Self.id)?.layer == .project)
+    }
+
+    @Test("a live schedule in the layer of the copy refuses the restore, and no file changes")
+    func restoreOverALiveScheduleFails() throws {
+        let stack = try ScheduleWriterStack.make(user: Self.scheduleFiles)
+        defer { stack.delete() }
+        _ = try stack.writer.trash(id: Self.id, layer: nil, at: Self.firstTrash)
+        try stack.user.write(Self.oldText, at: ScheduleFixture.documentPath())
+
+        try stack.expectNoChange(.restoreBlocked(id: Self.id, layer: .user)) {
+            [try stack.writer.restore(id: Self.id, trashID: nil, layer: nil).url]
+        }
+    }
+
+    @Test("restore of an id that is not in the Trash gives notInTrash")
+    func restoreOfMissingScheduleFails() throws {
+        let stack = try ScheduleWriterStack.make()
+        defer { stack.delete() }
+
+        try stack.expectNoChange(.notInTrash(ids: [Self.id])) {
+            [try stack.writer.restore(id: Self.id, trashID: nil, layer: nil).url]
+        }
+    }
+
+    @Test("emptyTrash with an id deletes each copy of that schedule")
+    func emptyTrashDeletesTheSchedule() throws {
+        let stack = try ScheduleWriterStack.make(user: Self.scheduleFiles, project: Self.scheduleFiles)
+        defer { stack.delete() }
+        _ = try stack.writer.trash(id: Self.id, layer: .user, at: Self.firstTrash)
+        _ = try stack.writer.trash(id: Self.id, layer: .project, at: Self.secondTrash)
+
+        let emptied = try stack.writer.emptyTrash(ids: [Self.id], layer: nil)
+
+        #expect(emptied.deleted.map(\.id) == [Self.id, Self.id])
+    }
+
+    @Test("emptyTrash with an empty list of ids gives noTrashIDs")
+    func emptyTrashOfNoIDsFails() throws {
+        let stack = try ScheduleWriterStack.make()
+        defer { stack.delete() }
+
+        #expect(throws: ScheduleWriterError.noTrashIDs) {
+            try stack.writer.emptyTrash(ids: [], layer: nil)
         }
     }
 

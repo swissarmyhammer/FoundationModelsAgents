@@ -1,7 +1,7 @@
 import Foundation
 import FoundationModelsExtras
 
-/// Adds, edits, removes, turns on and off, and tags the schedules of the
+/// Adds, edits, turns on and off, tags, and moves to the Trash the schedules of the
 /// user layer or the project layer of an `AgentRegistry`:
 /// `<layer root>/schedules/<id>/SCHEDULE.md`.
 ///
@@ -117,25 +117,6 @@ struct ScheduleWriter: Sendable {
             try ScheduleFieldChanges.checkRemovable(keys, besides: Set(changes.map(\.key)))
             return (changes + keys.sorted().map { ScheduleKeyChange(key: $0, value: nil) }, fields.prompt)
         }
-    }
-
-    /// Deletes the folder of a schedule in the target layer:
-    /// `<root>/schedules/<id>/`. A copy in a different layer stays.
-    ///
-    /// - Parameters:
-    ///   - id: The id of the schedule.
-    ///   - layer: The target layer, or `nil` for the highest layer that holds
-    ///     the schedule.
-    /// - Returns: The URL of the folder that the remove deleted.
-    /// - Throws: `invalidID`, `layerUnavailable`, `notFound`,
-    ///   `coordinationFailed` or `writeFailed`.
-    func remove(id: String, layer: AgentWriteLayer? = nil) throws(ScheduleWriterError) -> [URL] {
-        let target = try located(id, in: layer)
-        let folder = target.root.appending(
-            path: ScheduleLayerScan.directoryName, directoryHint: .isDirectory
-        ).appending(path: id, directoryHint: .isDirectory)
-        try FileCoordination.delete(folder, failingWith: ScheduleWriterError.self)
-        return [folder]
     }
 
     /// Turns a schedule on: `enabled: true`.
@@ -284,7 +265,7 @@ struct ScheduleWriter: Sendable {
     ///   - layer: The named layer, or `nil`.
     /// - Returns: The local layer that holds the schedule.
     /// - Throws: `invalidID`, `layerUnavailable` or `notFound`.
-    private func located(_ id: String, in layer: AgentWriteLayer?) throws(ScheduleWriterError) -> DotfolderStack.Layer {
+    func located(_ id: String, in layer: AgentWriteLayer?) throws(ScheduleWriterError) -> DotfolderStack.Layer {
         try Self.checkID(id)
         let holders = layers(holding: id)
         guard let writeLayer = layer ?? holders.last else {
