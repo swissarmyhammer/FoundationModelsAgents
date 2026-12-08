@@ -409,8 +409,9 @@ struct AgentsAliasesTests {
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call(op, ["name": Self.unknownName, "agent": Self.otherName])
+        let plain = try await fixture.harness.call("list agents")
 
-        #expect(answer == (try await fixture.harness.call("list agents")))
+        #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["filter"]))
     }
 
     @Test("find agents takes no agent, thus two agent names do not stop it", arguments: ["find agents", "find agent"])
@@ -420,8 +421,9 @@ struct AgentsAliasesTests {
 
         let answer = try await fixture.harness.call(
             op, ["query": Self.id, "name": Self.unknownName, "agent": Self.otherName])
+        let plain = try await fixture.harness.call("find agents", ["query": Self.id])
 
-        #expect(answer == (try await fixture.harness.call("find agents", ["query": Self.id])))
+        #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["query", "limit"]))
     }
 
     // MARK: - The tool: the id of a run
@@ -451,7 +453,11 @@ struct AgentsAliasesTests {
         let cancelled = try await fixture.harness.call("cancel agent", [key: Self.unknownName])
         let sent = try await fixture.harness.call("send agent", [key: Self.unknownName, "message": Self.prompt])
 
-        #expect([checked, cancelled, sent] == [AgentsToolText.noRuns, missingID, missingID])
+        // A call that runs names the key that it ignored; a call that a missing id stops does not run.
+        #expect(
+            [checked, cancelled, sent] == [
+                IgnoredKeys.text(AgentsToolText.noRuns, ignoring: [key], has: ["id"]), missingID, missingID
+            ])
     }
 
     @Test(
@@ -463,13 +469,31 @@ struct AgentsAliasesTests {
         defer { fixture.delete() }
         let corrective = AgentsToolText.unknownRun(Self.unknownName, ids: [])
         let fields = ["id": Self.unknownName, key: value]
+        // An alias of the id of a run with the same value is the id; any other key is ignored.
+        let ignored = Self.runIDAliases.contains(key) ? [] : [key]
 
         let checked = try await fixture.harness.call("check agent", fields)
         let cancelled = try await fixture.harness.call("cancel agent", fields)
         let sent = try await fixture.harness.call(
             "send agent", fields.merging(["message": Self.prompt]) { given, _ in given })
 
-        #expect([checked, cancelled, sent] == [corrective, corrective, corrective])
+        #expect(
+            [checked, cancelled, sent] == [
+                Self.answer(corrective, ignoring: ignored, has: ["id"]),
+                Self.answer(corrective, ignoring: ignored, has: ["id"]),
+                Self.answer(corrective, ignoring: ignored, has: ["id", "message"]),
+            ])
+    }
+
+    /// The answer of a call that ignored `keys`: the text answer, with the note of the ignored keys when there is one.
+    ///
+    /// - Parameters:
+    ///   - answer: The text answer with no ignored key.
+    ///   - keys: The ignored keys, sorted, or none.
+    ///   - parameters: The parameters of the operation, in their declared order.
+    /// - Returns: The whole answer.
+    private static func answer(_ answer: String, ignoring keys: [String], has parameters: [String]) -> String {
+        keys.isEmpty ? answer : IgnoredKeys.text(answer, ignoring: keys, has: parameters)
     }
 
     @Test("check agent with only a name gives each run of the caller")
@@ -477,7 +501,9 @@ struct AgentsAliasesTests {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
 
-        #expect(try await fixture.harness.call("check agent", ["name": Self.unknownName]) == AgentsToolText.noRuns)
+        let answer = try await fixture.harness.call("check agent", ["name": Self.unknownName])
+
+        #expect(answer == IgnoredKeys.text(AgentsToolText.noRuns, ignoring: ["name"], has: ["id"]))
     }
 
     // MARK: - The tool: schedules

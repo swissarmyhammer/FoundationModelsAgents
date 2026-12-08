@@ -180,6 +180,8 @@ struct AgentsToolShowTests {
 
         let answer = try await harness.call("check agent", ["id": Self.unknownID, "name": Self.id])
 
-        #expect(answer == AgentsToolText.unknownRun(Self.unknownID, ids: []))
+        #expect(
+            answer == IgnoredKeys.text(
+                AgentsToolText.unknownRun(Self.unknownID, ids: []), ignoring: ["name"], has: ["id"]))
     }
 }

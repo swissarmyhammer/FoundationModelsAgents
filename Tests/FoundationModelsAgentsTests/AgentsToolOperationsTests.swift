@@ -263,7 +263,7 @@ struct AgentsToolOperationsTests {
 
         let answer = try await harness.call("check agent", ["id": run.id.description, "agentName": Self.reviewer.uppercased()])
 
-        #expect(answer == Self.gatedReport(of: run))
+        #expect(answer == IgnoredKeys.text(Self.gatedReport(of: run), ignoring: ["agentName"], has: ["id"]))
         gate.open()
     }
 

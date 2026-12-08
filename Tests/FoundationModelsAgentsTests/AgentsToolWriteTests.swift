@@ -618,11 +618,22 @@ struct AgentsToolWriteTests {
 
         let answer = try await harness.call(op, ["id": Self.id, "content": Self.editedText])
 
-        #expect(answer == AgentWriterError.readOnly(Self.id).message)
+        #expect(answer == Self.answer(of: op, AgentWriterError.readOnly(Self.id).message))
         #expect(try TemporaryLayer.snapshot(of: [defaults, user]) == before)
     }
 
     // MARK: - Correctives
+
+    /// The answer of a write call that sends `content`: `remove agent` has no parameter `content`, thus its answer
+    /// names the key that it ignored.
+    ///
+    /// - Parameters:
+    ///   - op: The op of the call.
+    ///   - message: The text of the answer with no ignored key.
+    /// - Returns: The whole answer.
+    private static func answer(of op: String, _ message: String) -> String {
+        op == "remove agent" ? IgnoredKeys.text(message, ignoring: ["content"], has: ["id", "layer"]) : message
+    }
 
     @Test("a layer that is not user or project gives a corrective that names the two layers, and changes no file")
     func aBadLayerGivesACorrective() async throws {
@@ -677,7 +688,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call(op, ["id": name, "content": Self.agentText])
 
-        #expect(answer == error.message)
+        #expect(answer == Self.answer(of: op, error.message))
         #expect(try fixture.snapshot() == before)
     }
 
@@ -693,7 +704,7 @@ struct AgentsToolWriteTests {
         let answer = try await fixture.call(
             op, ["id": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
 
-        #expect(answer == error.message)
+        #expect(answer == Self.answer(of: op, error.message))
         #expect(try fixture.snapshot() == before)
     }
 
