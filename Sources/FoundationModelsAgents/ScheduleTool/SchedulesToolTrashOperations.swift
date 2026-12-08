@@ -27,15 +27,12 @@ extension SchedulesTrash {
     ///   refused move.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        let writer = context.writer
         let trashed: [TrashedCopy]
         do {
-            trashed = try writer.trash(id: id, layer: nil, at: context.now)
-        } catch {
+            trashed = try await context.trash(id)
+        } catch let error as ScheduleWriterError {
             return .corrective(SchedulesToolText.refusal(of: error))
         }
-        try await context.registry.reload()
-        await context.runner.tick()
         let layer = trashed.first?.layer ?? .user
         let uncovered = context.catalog.definition(named: id).map { definition in
             AgentsToolWriteText.uncovered(id: id, layer: definition.layer.source)
@@ -82,13 +79,10 @@ extension SchedulesRestore {
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
         let restored: RestoredCopy
         do {
-            restored = try context.writer.restore(id: id, trashID: trashID, layer: nil)
-        } catch {
+            restored = try await context.restore(id, trashID: trashID)
+        } catch let error as ScheduleWriterError {
             return .corrective(SchedulesToolText.refusal(of: error))
         }
-        try await context.registry.reload()
-        await context.runner.renewRecord(of: id)
-        await context.runner.tick()
         return .success(
             SchedulesToolText.written(
                 .restored, id: id, layer: restored.copy.layer, changed: [restored.url],
@@ -122,13 +116,10 @@ extension SchedulesEmptyTrash {
     ///   no copy. A corrective for an empty list of ids or ids that select no
     ///   copy.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        let result: TrashEmptyResult
         do {
-            result = try context.writer.emptyTrash(ids: ids, layer: nil)
+            return .success(AgentsToolWriteText.emptied(try await context.emptyTrash(ids: ids)))
         } catch {
             return .corrective(SchedulesToolText.refusal(of: error))
         }
-        await context.runner.forgetRecords(of: result.deleted.map(\.id))
-        return .success(AgentsToolWriteText.emptied(result))
     }
 }

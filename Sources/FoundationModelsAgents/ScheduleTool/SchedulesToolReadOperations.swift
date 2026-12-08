@@ -160,6 +160,34 @@ extension SchedulesToolContext {
     /// - Returns: The answer, or the corrective of the query or the cursor.
     /// - Throws: A cancellation, or the error of the token counter.
     func searchAnswer(query: String, size: Int, cursor: String?) async throws -> AgentsToolAnswer {
+        let result: ScheduleSearchResult
+        do {
+            result = try await search(query: query, size: size, cursor: cursor)
+        } catch let error as AgentSearchError {
+            return .corrective(AgentsToolText.refusal(of: error))
+        }
+        guard !result.found.isEmpty else {
+            return .success(
+                AgentsToolText.naming(
+                    result.unknownKeys, noun: SchedulesToolText.noun, after: SchedulesToolText.noMatchingSchedules))
+        }
+        return .success(try await SchedulesToolText.searchPage(result.found, next: result.next))
+    }
+
+    /// Gives one page of a search of the schedules: the one search of the
+    /// metadata registry (`MetadataSearcher`, in the keyword rank) over the
+    /// schedules that loaded, made from the catalog of the call. The search
+    /// of the tool and of the endpoint.
+    ///
+    /// - Parameters:
+    ///   - query: The text of the query. It holds text.
+    ///   - size: The most schedules of the page.
+    ///   - cursor: The text of the cursor, or `nil` for the first page.
+    /// - Returns: The schedules of the page, best first, the cursor of the
+    ///   next page, and the keys of the query that no schedule has.
+    /// - Throws: ``AgentSearchError`` for a query or a cursor that is not
+    ///   valid, and for a query that names the Trash; a cancellation.
+    func search(query: String, size: Int, cursor: String?) async throws -> ScheduleSearchResult {
         try await registry.currentBuild.progress.wait()
         let entries = await liveEntries(of: catalog)
         let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
@@ -167,19 +195,24 @@ extension SchedulesToolContext {
             let input = try AgentSearchInput(query: query, cursor: cursor, nouns: SchedulesAliases.schedule.plural)
             let searcher = MetadataSearcher(items: entries, mode: .retrieval)
             let page = try await searcher.search(query: input.query, limit: size, snippet: nil, cursor: input.cursor)
-            let found = page.hits.compactMap { byID[$0.id] }
-            guard !found.isEmpty else {
-                return .success(
-                    AgentsToolText.naming(
-                        page.unknownKeys, noun: SchedulesToolText.noun, after: SchedulesToolText.noMatchingSchedules))
-            }
-            return .success(try await SchedulesToolText.searchPage(found, next: page.next))
-        } catch let error as AgentSearchError {
-            return .corrective(AgentsToolText.refusal(of: error))
+            return ScheduleSearchResult(
+                found: page.hits.compactMap { byID[$0.id] }, next: page.next, unknownKeys: page.unknownKeys)
         } catch is SearchCursorMismatch {
-            return .corrective(AgentsToolText.refusal(of: AgentSearchError.invalidCursor))
+            throw AgentSearchError.invalidCursor
         }
     }
+}
+
+/// One page of a search of the schedules.
+struct ScheduleSearchResult {
+    /// The schedules of the page, best first.
+    let found: [ScheduleListEntry]
+
+    /// The cursor of the next page, or `nil` on the last page.
+    let next: SearchCursor?
+
+    /// The keys of the query that no schedule has.
+    let unknownKeys: [String]
 }
 
 /// Lists the diagnostics of the schedule files (`list diagnostics`).

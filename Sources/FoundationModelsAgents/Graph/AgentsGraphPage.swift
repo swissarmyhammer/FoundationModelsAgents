@@ -1,6 +1,8 @@
 import FoundationModelsExtras
+import Graphiti
 
-/// One page of a list of the `agents` endpoint: the `<Item>Page` type, with
+/// One page of a list of the `agents` endpoint and of the `schedules`
+/// endpoint: the `<Item>Page` type, with
 /// `items` and `nextCursor` (`GraphQLPage` of FoundationModelsExtras).
 ///
 /// The list pages the search entries of its items (``AgentsPaging``), and the
@@ -22,5 +24,23 @@ struct AgentsGraphPage<Item: Sendable>: Sendable {
     init<Entry: Sendable>(_ page: Page<Entry>, item: (Entry) -> Item) {
         items = page.items.map(item)
         nextCursor = page.nextCursor
+    }
+}
+
+extension AgentsGraphPage {
+    /// The `<Item>Page` type of a list: `items` and `nextCursor`, the shape
+    /// of `GraphQLPage` of FoundationModelsExtras. The `agents` endpoint and
+    /// the `schedules` endpoint add it for their lists.
+    ///
+    /// - Parameter itemType: The GraphQL name of the type of an item, for
+    ///   example `Agent`. The Swift type of an item is the generic `Item`.
+    /// - Returns: The type, for example `AgentPage`.
+    static func type<Resolver: Sendable, Context: Sendable>(itemType: String) -> TypeComponent<Resolver, Context> {
+        Type(AgentsGraphPage<Item>.self, as: GraphQLPage.typeName(itemType: itemType)) {
+            Field(GraphQLPage.itemsField, at: \.items).description("The items of the page, in the order of the list.")
+            Field(GraphQLPage.nextCursorField, at: \.nextCursor)
+                .description("The cursor of the next page, for the argument after. Null on the last page.")
+        }
+        .description("One page of a list of \(itemType) items.")
     }
 }

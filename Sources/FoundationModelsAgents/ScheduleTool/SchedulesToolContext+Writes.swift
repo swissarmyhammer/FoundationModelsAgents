@@ -1,10 +1,11 @@
 import Foundation
 import FoundationModelsExtras
 
-// The steps that the operations of the `schedules` tool share: read the
-// catalog with the state of this Mac, read the `machine` value of a call, and
-// run one write of `ScheduleWriter` with the reload of the registry and a pass
-// of the scheduler.
+// The steps that the operations of the `schedules` tool and the mutations of
+// the `schedules` endpoint share: read the catalog with the state of this
+// Mac, read the `machine` value of a call, and run one write of
+// `ScheduleWriter` with the reload of the registry and a pass of the
+// scheduler. Thus a verb of the tool and its mutation write the same files.
 
 extension SchedulesToolContext {
     /// The catalog of the schedules of the registry now.
@@ -55,59 +56,99 @@ extension SchedulesToolContext {
     /// because a model cannot know the id of a Mac.
     ///
     /// - Parameter value: The value of the call, or `nil`.
-    /// - Returns: The id to write, or `nil` for no value; or the corrective.
-    func machine(given value: String?) -> Result<String?, MachineRefusal> {
+    /// - Returns: The id to write, or `nil` for no value.
+    /// - Throws: The corrective of a value that names no known Mac.
+    func machine(given value: String?) throws(ScheduleInputRefusal) -> String? {
         guard let value = ScheduleDefinitionRules.given(value) else {
-            return .success(nil)
+            return nil
         }
         if value.lowercased() == ScheduleDefinitionRules.thisMachineWord {
-            return .success(machine)
+            return machine
         }
         let known = Set(catalog.definitions.compactMap(\.machine)).union([machine])
         guard known.contains(value) else {
-            return .failure(MachineRefusal(text: SchedulesToolText.unknownMachine(value)))
+            throw ScheduleInputRefusal(text: SchedulesToolText.unknownMachine(value))
         }
-        return .success(value)
+        return value
     }
 
-    /// Runs one write of the writer, reloads the registry, makes a pass of
-    /// the scheduler of this Mac, and gives the answer with the line of the
-    /// schedule after the write.
+    /// Runs the write of a request, then reloads the registry and makes a
+    /// pass of the scheduler of this Mac when the write changed a file.
     ///
-    /// - Parameters:
-    ///   - id: The id of the schedule.
-    ///   - sentence: The first sentence of a write that changed a file.
-    ///   - layer: The layer of the write, or `nil` for the highest layer that
-    ///     holds the schedule.
-    ///   - unchanged: The answer when the write changed no file, or `nil` for
-    ///     a write that always changes a file.
-    ///   - write: The write. It gives each file that it changed.
+    /// - Parameter request: The write.
+    /// - Returns: The layer of the write and each file that it changed.
+    /// - Throws: The ``ScheduleWriterError`` of a refused write, or the error
+    ///   of ``AgentRegistry/reload()``.
+    func perform(_ request: ScheduleWriteRequest) async throws -> ScheduleWriteOutcome {
+        let writer = writer
+        let target = request.layer ?? writer.layers(holding: request.id).last ?? .user
+        let changed = try request.write(writer)
+        if !changed.isEmpty {
+            try await registry.reload()
+            await runner.tick()
+        }
+        return ScheduleWriteOutcome(layer: target, changed: changed)
+    }
+
+    /// Runs the write of a request (``perform(_:)``), and gives the answer of
+    /// the tool with the line of the schedule after the write.
+    ///
+    /// - Parameter request: The write.
     /// - Returns: The answer, or the corrective of a refused write.
     /// - Throws: The error of ``AgentRegistry/reload()``.
-    func write(
-        _ id: String, _ sentence: AgentsToolWriteText.Sentence, layer: AgentWriteLayer? = nil,
-        unchanged: String? = nil, _ write: (ScheduleWriter) throws(ScheduleWriterError) -> [URL]
-    ) async throws -> AgentsToolAnswer {
-        let writer = writer
-        let target = layer ?? writer.layers(holding: id).last ?? .user
-        let changed: [URL]
+    func write(_ request: ScheduleWriteRequest) async throws -> AgentsToolAnswer {
+        let outcome: ScheduleWriteOutcome
         do {
-            changed = try write(writer)
-        } catch {
+            outcome = try await perform(request)
+        } catch let error as ScheduleWriterError {
             return .corrective(SchedulesToolText.refusal(of: error))
         }
-        if changed.isEmpty, let unchanged {
+        let id = request.id
+        if outcome.changed.isEmpty, let unchanged = request.unchanged {
             return .success(AgentsToolWriteText.joined([unchanged] + [await line(of: id)].compactMap(\.self)))
         }
-        try await registry.reload()
-        await runner.tick()
         return .success(
-            SchedulesToolText.written(sentence, id: id, layer: target, changed: changed, line: await line(of: id)))
+            SchedulesToolText.written(
+                request.sentence, id: id, layer: outcome.layer, changed: outcome.changed, line: await line(of: id)))
     }
 }
 
-/// A `machine` value that the tool refuses, with its corrective.
-struct MachineRefusal: Error {
+/// One write of a schedule file: the work of a write verb of the `schedules`
+/// tool, and of the mutation that does the same work.
+struct ScheduleWriteRequest {
+    /// The id of the schedule.
+    let id: String
+
+    /// The first sentence of the answer of the tool for a write that changed
+    /// a file.
+    let sentence: AgentsToolWriteText.Sentence
+
+    /// The layer of the write, or `nil` for the highest layer that holds the
+    /// schedule.
+    var layer: AgentWriteLayer?
+
+    /// The answer of the tool when the write changed no file, or `nil` for a
+    /// write that always changes a file.
+    var unchanged: String?
+
+    /// The write. It gives each file that it changed.
+    let write: (ScheduleWriter) throws(ScheduleWriterError) -> [URL]
+}
+
+/// What one write of a ``ScheduleWriteRequest`` did.
+struct ScheduleWriteOutcome {
+    /// The layer of the write.
+    let layer: AgentWriteLayer
+
+    /// Each file that the write changed. Empty when the write changed no
+    /// file.
+    let changed: [URL]
+}
+
+/// A value of a call that the `schedules` tool and the `schedules` endpoint
+/// refuse before a write, with its corrective: a `machine` that names no known
+/// Mac, or a `layer` that names no write layer.
+struct ScheduleInputRefusal: Error {
     /// The corrective.
     let text: String
 }

@@ -15,30 +15,23 @@ struct SchedulesEnable {
 }
 
 extension SchedulesEnable {
-    /// Writes `enabled: true` (``ScheduleWriter/enable(id:layer:now:)``),
-    /// reloads the registry, makes a pass of the scheduler, and reports the
-    /// schedule with its state.
-    ///
-    /// A schedule that has ended is refused with the corrective of the
-    /// writer, which says why and which edit makes it active again. The
-    /// scheduler of this Mac decides the end from its record
-    /// (``ScheduleRunner/end(of:)``): only the record knows a reached
-    /// `count`. The writer refuses the ends that the file shows.
+    /// Writes `enabled: true` with the request of
+    /// ``SchedulesToolContext/enableRequest(id:)``, reloads the registry,
+    /// makes a pass of the scheduler, and reports the schedule with its
+    /// state.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The file and the line of the schedule, or the text that it
     ///   is on. A corrective for an ended schedule or a refused write.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        if let end = await context.runner.end(of: id), let definition = context.catalog.definition(named: id) {
-            return .corrective(
-                SchedulesToolText.refusal(of: .ended(id: id, end: end, timeZone: definition.timeZone)))
+        let request: ScheduleWriteRequest
+        do {
+            request = try await context.enableRequest(id: id)
+        } catch {
+            return .corrective(SchedulesToolText.refusal(of: error))
         }
-        let now = context.now
-        let unchanged = SchedulesToolText.unchanged(id, already: "is on")
-        return try await context.write(id, .enabled, unchanged: unchanged) { writer throws(ScheduleWriterError) in
-            try writer.enable(id: id, now: now)
-        }
+        return try await context.write(request)
     }
 }
 
@@ -55,19 +48,17 @@ struct SchedulesDisable {
 }
 
 extension SchedulesDisable {
-    /// Writes `enabled: false` (``ScheduleWriter/disable(id:layer:)``),
-    /// reloads the registry, makes a pass of the scheduler, and reports the
-    /// schedule with its state.
+    /// Writes `enabled: false` with the request of
+    /// ``SchedulesToolContext/disableRequest(id:)``, reloads the registry,
+    /// makes a pass of the scheduler, and reports the schedule with its
+    /// state.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The file and the line of the schedule, or the text that it
     ///   is off. A corrective for a refused write.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        try await context.write(id, .disabled, unchanged: SchedulesToolText.unchanged(id, already: "is off")) {
-            writer throws(ScheduleWriterError) in
-            try writer.disable(id: id)
-        }
+        try await context.write(context.disableRequest(id: id))
     }
 }
 
@@ -97,10 +88,13 @@ extension SchedulesTag {
     ///   has each tag. A corrective for a refused tag or write.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        try await context.write(id, .tagged, unchanged: SchedulesToolText.unchanged(id, already: "has each tag")) {
-            writer throws(ScheduleWriterError) in
+        let tags = tags
+        let request = ScheduleWriteRequest(
+            id: id, sentence: .tagged, unchanged: SchedulesToolText.unchanged(id, already: "has each tag")
+        ) { writer throws(ScheduleWriterError) in
             try writer.tag(id: id, with: tags)
         }
+        return try await context.write(request)
     }
 }
 
@@ -131,10 +125,13 @@ extension SchedulesUntag {
     ///   has none of the tags. A corrective for a refused tag or write.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        let unchanged = SchedulesToolText.unchanged(id, already: "has none of the tags")
-        return try await context.write(id, .untagged, unchanged: unchanged) { writer throws(ScheduleWriterError) in
+        let tags = tags
+        let request = ScheduleWriteRequest(
+            id: id, sentence: .untagged, unchanged: SchedulesToolText.unchanged(id, already: "has none of the tags")
+        ) { writer throws(ScheduleWriterError) in
             try writer.untag(id: id, removing: tags)
         }
+        return try await context.write(request)
     }
 }
 

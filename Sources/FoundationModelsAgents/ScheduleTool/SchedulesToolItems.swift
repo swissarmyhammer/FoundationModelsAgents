@@ -151,11 +151,22 @@ extension SchedulesToolContext {
     /// - Returns: The entries, in no order.
     /// - Throws: ``ScheduleWriterError`` when a Trash folder cannot be read.
     func listEntries(of catalog: ScheduleCatalog) async throws(ScheduleWriterError) -> [ScheduleListEntry] {
+        try await itemEntries(of: catalog) + ScheduleLoadFailure.all(in: catalog).map(ScheduleListEntry.init)
+    }
+
+    /// Gives the entries of the items of the list of the `schedules`
+    /// endpoint: each schedule that loaded, and each schedule copy in the
+    /// Trash. A schedule file that did not load is no item: `diagnostics`
+    /// names it with its reason.
+    ///
+    /// - Parameter catalog: The catalog.
+    /// - Returns: The entries, in no order.
+    /// - Throws: ``ScheduleWriterError`` when a Trash folder cannot be read.
+    func itemEntries(of catalog: ScheduleCatalog) async throws(ScheduleWriterError) -> [ScheduleListEntry] {
         let trashed = try writer.trashedCopies(in: nil).map { copy in
             ScheduleListEntry(trashed: copy, frontmatter: Self.frontmatter(of: copy))
         }
-        return await liveEntries(of: catalog) + ScheduleLoadFailure.all(in: catalog).map(ScheduleListEntry.init)
-            + trashed
+        return await liveEntries(of: catalog) + trashed
     }
 
     /// Reads the frontmatter of the `SCHEDULE.md` of a schedule copy in the
@@ -164,7 +175,7 @@ extension SchedulesToolContext {
     /// - Parameter copy: The copy in the Trash.
     /// - Returns: The frontmatter, or `nil` when the file has none or it does
     ///   not decode.
-    private static func frontmatter(of copy: TrashedCopy) -> ScheduleFrontmatter? {
+    static func frontmatter(of copy: TrashedCopy) -> ScheduleFrontmatter? {
         let layer = DotfolderStack.Layer(source: copy.layer.source, root: copy.url)
         return FrontmatterDocumentStack(base: DotfolderStack(layers: [layer]), decode: ScheduleFrontmatter.decode)
             .item(at: ScheduleLayerScan.documentName)?.value.metadata

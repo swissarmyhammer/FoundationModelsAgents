@@ -219,13 +219,13 @@ struct AgentsGraphAgent: Equatable, Sendable {
     var trashedAt: String?
 
     /// The box of ``uncovered``.
-    private var uncoveredBox: AgentsGraphAgentBox?
+    private var uncoveredBox: AgentsGraphBox<AgentsGraphAgent>?
 
     /// The live agent of the same id that the trash of this copy uncovered in
     /// a lower layer, or `nil` for a live agent and when no such copy
     /// applies.
     var uncovered: AgentsGraphAgent? {
-        uncoveredBox?.agent
+        uncoveredBox?.item
     }
 
     /// Makes the object of one agent of a catalog.
@@ -284,31 +284,32 @@ struct AgentsGraphAgent: Equatable, Sendable {
         tags = definition.fileTags
         trashID = ToolkitID(copy.trashID)
         trashedAt = copy.trashedAt.formatted(.iso8601)
-        uncoveredBox = uncovered.map(AgentsGraphAgentBox.init)
+        uncoveredBox = uncovered.map(AgentsGraphBox.init)
     }
 }
 
-/// The box of the `uncovered` agent of a copy in the Trash. A struct cannot
-/// hold a value of its own type, thus the field holds this box.
-final class AgentsGraphAgentBox: Equatable, Sendable {
-    /// The agent in the box.
-    let agent: AgentsGraphAgent
+/// The box of the `uncovered` item of a copy in the Trash: an agent of the
+/// `agents` endpoint, or a schedule of the `schedules` endpoint. A struct
+/// cannot hold a value of its own type, thus the field holds this box.
+final class AgentsGraphBox<Item: Equatable & Sendable>: Equatable, Sendable {
+    /// The item in the box.
+    let item: Item
 
-    /// Puts an agent in a box.
+    /// Puts an item in a box.
     ///
-    /// - Parameter agent: The agent.
-    init(_ agent: AgentsGraphAgent) {
-        self.agent = agent
+    /// - Parameter item: The item.
+    init(_ item: Item) {
+        self.item = item
     }
 
-    /// Tells if two boxes hold the same agent.
+    /// Tells if two boxes hold the same item.
     ///
     /// - Parameters:
     ///   - lhs: A box.
     ///   - rhs: Another box.
-    /// - Returns: `true` when the agents are equal.
-    static func == (lhs: AgentsGraphAgentBox, rhs: AgentsGraphAgentBox) -> Bool {
-        lhs.agent == rhs.agent
+    /// - Returns: `true` when the items are equal.
+    static func == (lhs: AgentsGraphBox, rhs: AgentsGraphBox) -> Bool {
+        lhs.item == rhs.item
     }
 }
 

@@ -230,7 +230,7 @@ struct AgentsGraphAPI: API {
             .add {
                 Self.marketplaceType()
                 Self.agentType()
-                Self.pageType(of: AgentsGraphAgent.self, itemType: "Agent")
+                AgentsGraphPage<AgentsGraphAgent>.type(itemType: "Agent")
                 Self.conflictType()
                 Self.searchItemType()
                 Self.searchPageType()
@@ -252,7 +252,7 @@ struct AgentsGraphAPI: API {
             .add {
                 Self.scheduleStateEnum()
                 Self.scheduleType()
-                Self.pageType(of: AgentsGraphSchedule.self, itemType: "Schedule")
+                AgentsGraphPage<AgentsGraphSchedule>.type(itemType: "Schedule")
                 Self.scheduleChangeType()
                 Self.removeSchedulePayloadType()
                 Self.addScheduleInput()
@@ -349,21 +349,6 @@ struct AgentsGraphAPI: API {
                         + "layer. Null when no such agent applies, and for a live agent.")
         }
         .description("One agent of the catalog of the session folder.")
-    }
-
-    /// The `<Item>Page` type of a list: `items` and `nextCursor`, the shape
-    /// of `GraphQLPage` of FoundationModelsExtras.
-    ///
-    /// - Parameter itemType: The GraphQL name of the type of an item, for
-    ///   example `Agent`. The Swift type of an item is the generic `Item`.
-    /// - Returns: The type, for example `AgentPage`.
-    static func pageType<Item: Sendable>(of _: Item.Type, itemType: String) -> SchemaType {
-        Type(AgentsGraphPage<Item>.self, as: GraphQLPage.typeName(itemType: itemType)) {
-            Field(GraphQLPage.itemsField, at: \.items).description("The items of the page, in the order of the list.")
-            Field(GraphQLPage.nextCursorField, at: \.nextCursor)
-                .description("The cursor of the next page, for the argument after. Null on the last page.")
-        }
-        .description("One page of a list of \(itemType) items.")
     }
 
     /// The `AgentConflict` type.

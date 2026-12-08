@@ -72,40 +72,24 @@ struct SchedulesAdd {
 }
 
 extension SchedulesAdd {
-    /// Writes `<layer root>/schedules/<id>/SCHEDULE.md` (``ScheduleWriter``),
+    /// Writes `<layer root>/schedules/<id>/SCHEDULE.md` (``ScheduleWriter``)
+    /// with the request of ``SchedulesToolContext/addRequest(id:fields:layer:)``,
     /// reloads the registry, makes a pass of the scheduler, and reports the
     /// schedule with its state on this Mac.
-    ///
-    /// A call from a session gives the defaults of a session: this Mac when
-    /// it gives no `machine`, the user layer when it gives no `layer`, and
-    /// the folder of the session as the `folder` of a schedule of the user
-    /// layer. A schedule of a project layer starts in its project folder,
-    /// thus it gets no folder.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The file and the line of the schedule. A corrective for a
     ///   bad layer, a `machine` that is not `this`, or a refused write.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        let target: AgentWriteLayer
-        switch AgentsToolWrite.trashLayerScope(named: layer) {
-        case .eachWritableLayer: target = .user
-        case .layer(let named): target = named
-        case .invalid(let name): return .corrective(AgentsToolWriteText.invalidLayer(name))
-        }
-        let machineID: String?
-        switch context.machine(given: machine) {
-        case .success(let given): machineID = given ?? context.machine
-        case .failure(let refusal): return .corrective(refusal.text)
-        }
-        let sessionFolder = target == .user ? context.sessionFolder?.path : nil
         let fields = ScheduleFileFields(
             title: title, schedule: schedule, scheduleText: scheduleText, timeZone: timeZone, agent: agent,
-            until: until, count: count, enabled: enabled, tags: tags, folder: folder ?? sessionFolder,
-            machine: machineID, notify: notify, prompt: prompt)
-        let now = context.now
-        return try await context.write(id, .added, layer: target) { writer throws(ScheduleWriterError) in
-            try writer.add(id: id, fields: fields, layer: target, now: now)
+            until: until, count: count, enabled: enabled, tags: tags, folder: folder, machine: machine,
+            notify: notify, prompt: prompt)
+        do {
+            return try await context.write(context.addRequest(id: id, fields: fields, layer: layer))
+        } catch let refusal as ScheduleInputRefusal {
+            return .corrective(refusal.text)
         }
     }
 }
@@ -175,15 +159,11 @@ struct SchedulesEdit {
 }
 
 extension SchedulesEdit {
-    /// Writes the given fields and removes the keys of `removing`
-    /// (``ScheduleWriter/edit(id:fields:removing:tags:layer:now:)``), in the
-    /// highest layer that holds the schedule, reloads the registry, makes a
-    /// pass of the scheduler, and reports the schedule with its state.
-    ///
-    /// An edit never turns a schedule on by itself: only `enabled: true`
-    /// does. `machine: "this"` writes the id of this Mac, thus one call moves
-    /// a schedule of another Mac, or of no Mac, here. An edit of `until`,
-    /// `count` or `schedule` can make an ended schedule active again.
+    /// Writes the given fields and removes the keys of `removing` with the
+    /// request of ``SchedulesToolContext/editRequest(id:fields:removing:tags:)``,
+    /// in the highest layer that holds the schedule, reloads the registry,
+    /// makes a pass of the scheduler, and reports the schedule with its
+    /// state.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The file and the line of the schedule, or the text that the
@@ -191,20 +171,14 @@ extension SchedulesEdit {
     ///   `this`, or a refused write.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        let machineID: String?
-        switch context.machine(given: machine) {
-        case .success(let given): machineID = given
-        case .failure(let refusal): return .corrective(refusal.text)
-        }
         let fields = ScheduleFileFields(
             title: title, schedule: schedule, scheduleText: scheduleText, timeZone: timeZone, agent: agent,
-            until: until, count: count, enabled: enabled, folder: folder, machine: machineID, notify: notify,
+            until: until, count: count, enabled: enabled, folder: folder, machine: machine, notify: notify,
             prompt: prompt)
-        let keys = Set(removing ?? [])
-        let now = context.now
-        let unchanged = SchedulesToolText.unchanged(id, already: "has each value")
-        return try await context.write(id, .edited, unchanged: unchanged) { writer throws(ScheduleWriterError) in
-            try writer.edit(id: id, fields: fields, removing: keys, now: now)
+        do {
+            return try await context.write(context.editRequest(id: id, fields: fields, removing: removing))
+        } catch let refusal as ScheduleInputRefusal {
+            return .corrective(refusal.text)
         }
     }
 }
