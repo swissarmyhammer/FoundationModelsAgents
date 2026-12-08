@@ -115,6 +115,38 @@ struct SchedulesToolReadTests {
         await harness.tearDown()
     }
 
+    /// The files of a schedule of the agent `reviewer`, whose display name is
+    /// `Code Reviewer`, and of a schedule of the default agent.
+    private static let agentReferenceFiles = [
+        "agents/reviewer/AGENT.md": "---\nname: Code Reviewer\ndescription: Reviews code.\n---\nReview the code.",
+        ScheduleFixture.documentPath(of: "review"): ScheduleFixture.text(SchedulesToolHarness.ownLines + ["agent: reviewer"]),
+        ScheduleFixture.documentPath(of: "plain"): ScheduleFixture.text(SchedulesToolHarness.ownLines)
+    ]
+
+    @Test(
+        "a filter finds a schedule by its agent: agent.id, agent.name, and agent with the name or the id",
+        arguments: ["agent.id:reviewer", "agent.name:\"Code Reviewer\"", "agent:reviewer", "agent:\"Code Reviewer\""])
+    func filterFindsTheAgentOfASchedule(filter: String) async throws {
+        let harness = try await SchedulesToolHarness.make(Self.agentReferenceFiles)
+
+        let answer = try await harness.call("list schedules", ["filter": filter])
+
+        #expect(answer.contains("- review"), "\(answer)")
+        #expect(!answer.contains("- plain"), "\(answer)")
+        await harness.tearDown()
+    }
+
+    @Test("a filter finds a schedule by its id and by its name", arguments: ["id:review", "name:review"])
+    func filterFindsAScheduleByIDAndName(filter: String) async throws {
+        let harness = try await SchedulesToolHarness.make(Self.agentReferenceFiles)
+
+        let answer = try await harness.call("list schedules", ["filter": filter])
+
+        #expect(answer.contains("- review"), "\(answer)")
+        #expect(!answer.contains("- plain"), "\(answer)")
+        await harness.tearDown()
+    }
+
     // MARK: - show schedule
 
     @Test("show schedule gives the state of the scheduler of this Mac")

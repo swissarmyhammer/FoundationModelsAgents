@@ -134,8 +134,13 @@ extension SchedulesToolContext {
     /// - Returns: The entries.
     func liveEntries(of catalog: ScheduleCatalog) async -> [ScheduleListEntry] {
         let views = await views(of: catalog)
+        let agents = registry.catalog()
         return catalog.definitions.compactMap { definition in
-            views[definition.id].map { view in ScheduleListEntry(view, tags: catalog.tags(of: definition.id)) }
+            views[definition.id].map { view in
+                ScheduleListEntry(
+                    view, tags: catalog.tags(of: definition.id),
+                    agentName: agents.definition(named: definition.agent)?.displayName)
+            }
         }
     }
 
@@ -220,12 +225,19 @@ extension ScheduleListEntry {
     /// The key of the state of a schedule on this Mac.
     private static let stateKey = "state"
 
+    /// The noun of the reference to the agent of a schedule.
+    private static let agentNoun = "agent"
+
     /// Makes the entry of a schedule that loaded.
     ///
     /// - Parameters:
     ///   - view: The schedule and its state on this Mac.
     ///   - tags: The effective tags of the schedule.
-    init(_ view: ScheduleItemView, tags: [String]) {
+    ///   - agentName: The display name of the agent of the schedule, or
+    ///     `nil` when the catalog has no such agent. The reference to the
+    ///     agent gives `agent.id`, `agent.name`, and `agent`, which matches
+    ///     the name or the id (`SearchMetadata.noun(_:id:name:)`).
+    init(_ view: ScheduleItemView, tags: [String], agentName: String?) {
         let definition = view.definition
         id = definition.id
         line = SchedulesToolText.line(of: view)
@@ -236,9 +248,9 @@ extension ScheduleListEntry {
             Self.layerKey: .text(CatalogLayer.Name(definition.layer.source).rawValue),
             FrontmatterEnablement.key: .bool(definition.isEnabled),
             Self.stateKey: .text(view.stateName),
-            "agent": .text(definition.agent),
             Trash.metadataKey: .bool(false)
         ]
+        values.merge(SearchMetadata.noun(Self.agentNoun, id: definition.agent, name: agentName)) { own, _ in own }
         if !tags.isEmpty {
             values[SearchMetadata.Key.tags] = .list(tags.map(MetadataValue.text))
         }
