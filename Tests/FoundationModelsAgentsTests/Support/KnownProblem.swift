@@ -24,12 +24,15 @@ struct KnownProblem: Sendable, Hashable {
         /// follows the column; the coordinator decides the one form.
         static let trash = "01M99B9K0DART3KGVM97EXBGSF"
 
-        /// The `schedules` tool (S5), with its own alias table: the
-        /// operations of the Trash of a schedule file, on `ScheduleWriter`.
-        static let schedulesTool = "01M98MEJ0V7JCW47JXE88D0530"
+        /// The accepted design of the noun `schedule`: a schedule is in the
+        /// user or the project layer, thus `add schedule` takes `layer`. At
+        /// Extras 418e1fd, the table of the catalog contract gives the noun
+        /// `schedule` no `layer` column; Extras must add it.
+        static let scheduleLayerColumn = "01M98GH6T7Y2SSYXH546E1SVBP"
 
-        /// The `schedules` endpoint (S6): the mutations and the item fields
-        /// of the Trash of a schedule file.
+        /// The `schedules` endpoint (S6): the mutations, the inputs, the
+        /// aliases and the item fields of the schedule files and of their
+        /// Trash, which the `schedules` tool has.
         static let schedulesEndpoint = "01M98MEN9NGQGN7AV5ZZ7MWCSV"
     }
 

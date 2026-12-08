@@ -15,46 +15,22 @@ import ULID
 struct CatalogConformanceTests {
     // MARK: - The check of Extras
 
-    /// The operations that the tool gives its own name, by the name of the
-    /// contract. ``scheduleWritesHaveTheSameResult()`` calls each one by the
-    /// name of the contract.
-    private static let scheduleOperations = [
-        "add schedule": "schedule agent", "remove schedule": "cancel schedule", "enable schedule": "resume schedule",
-        "disable schedule": "pause schedule"
-    ]
-
     /// The open problems of the noun `agent` that are work of other cards.
     private static let knownAgentProblems: [KnownProblem] = []
 
     /// The open problems of the noun `schedule` that are work of other
-    /// cards: the column `trash` of a schedule. `ScheduleWriter` has the Trash
-    /// of a schedule file; the `schedules` tool (S5), with its own alias
-    /// table, and the `schedules` endpoint (S6) give its operations and
-    /// fields. Until then the `schedule` noun of the `agents` tool and endpoint
-    /// is the scheduled task, and `emptyTrash` and `empty trash` are those of
-    /// the agents.
+    /// cards. The check reads the `schedules` tool (S5), with its own alias
+    /// table, against the `agents` endpoint, whose `schedule` noun is still
+    /// the scheduled task of a session: the `schedules` endpoint (S6) gives
+    /// the fields, the inputs and the aliases of the schedule files and of
+    /// their Trash. The one problem of the tool is the `layer` of
+    /// `add schedule`: the accepted design puts a schedule in the user or the
+    /// project layer, and the table of the contract of Extras gives the noun
+    /// no `layer` column.
     private static let knownScheduleProblems: [KnownProblem] = [
         KnownProblem(
-            text: "The tool has no operation trash schedule.",
-            card: KnownProblem.Card.schedulesTool),
-        KnownProblem(
-            text: "The tool has no operation restore schedule.",
-            card: KnownProblem.Card.schedulesTool),
-        KnownProblem(
-            text: "The operation empty trash has the parameter layer, which does not apply to the noun schedule.",
-            card: KnownProblem.Card.schedulesTool),
-        KnownProblem(
-            text: "The package states the operation cancel schedule for remove schedule, which is not an operation of the contract.",
-            card: KnownProblem.Card.schedulesTool),
-        KnownProblem(
-            text: "The table of the noun schedule has no alias untrash of the verb restore.",
-            card: KnownProblem.Card.schedulesTool),
-        KnownProblem(
-            text: "The table of the noun schedule has no alias putBack of the verb restore.",
-            card: KnownProblem.Card.schedulesTool),
-        KnownProblem(
-            text: "The table of the noun schedule has no alias remove of the verb trash.",
-            card: KnownProblem.Card.schedulesTool),
+            text: "The field Mutation.addSchedule has no input field id.",
+            card: KnownProblem.Card.schedulesEndpoint),
         KnownProblem(
             text: "The endpoint has no field Mutation.trashSchedule.",
             card: KnownProblem.Card.schedulesEndpoint),
@@ -74,6 +50,54 @@ struct CatalogConformanceTests {
             text: "The item type Schedule has no field uncovered.",
             card: KnownProblem.Card.schedulesEndpoint),
         KnownProblem(
+            text: "The argument sessionId of Query.schedules has no parameter of the same name in list schedules.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The operation add schedule has the parameter layer, which does not apply to the noun schedule.",
+            card: KnownProblem.Card.scheduleLayerColumn),
+        KnownProblem(
+            text: "The parameter scheduleText of add schedule has no input field of the same name in Mutation.addSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter enabled of add schedule has no input field of the same name in Mutation.addSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter tags of add schedule has no input field of the same name in Mutation.addSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter folder of add schedule has no input field of the same name in Mutation.addSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter machine of add schedule has no input field of the same name in Mutation.addSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter notify of add schedule has no input field of the same name in Mutation.addSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The input field sessionId of Mutation.addSchedule has no parameter of the same name in add schedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The alias scheduleName of the input field title of Mutation.addSchedule is not an alias of the parameter title of add schedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The alias name of the input field agent of Mutation.addSchedule is not an alias of the parameter agent of add schedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter scheduleText of edit schedule has no input field of the same name in Mutation.updateSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter folder of edit schedule has no input field of the same name in Mutation.updateSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter machine of edit schedule has no input field of the same name in Mutation.updateSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter notify of edit schedule has no input field of the same name in Mutation.updateSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The parameter removing of edit schedule has no input field of the same name in Mutation.updateSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
             text: "The field Mutation.restoreSchedule has no alias untrashSchedule.",
             card: KnownProblem.Card.schedulesEndpoint),
         KnownProblem(
@@ -84,6 +108,12 @@ struct CatalogConformanceTests {
             card: KnownProblem.Card.schedulesEndpoint),
         KnownProblem(
             text: "The field Mutation.trashSchedule has no alias deleteSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The field Subscription.changes has no alias scheduleChanges.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The field Subscription.changes has no alias schedulesChanges.",
             card: KnownProblem.Card.schedulesEndpoint)
     ]
 
@@ -123,11 +153,13 @@ struct CatalogConformanceTests {
         KnownProblem.expect(problems, known: Self.knownAgentProblems)
     }
 
-    @Test("the noun schedule conforms, with the operation names of the tool")
+    @Test("the noun schedule of the schedules tool conforms")
     func theScheduleConforms() async throws {
-        let problems = try await Self.problems(
-            of: AgentsAliases.schedule, columns: [.enabled, .trash], operations: Self.scheduleOperations,
-            hostMakesKey: true)
+        let harness = try await SchedulesToolHarness.make()
+        let problems = await GraphQLCatalogConformance.problems(
+            tool: harness.tool.operationTool, endpoint: try harness.registry.agentsGraph(), rules: AgentsGraph.rules,
+            noun: SchedulesAliases.schedule, columns: [.enabled, .trash])
+        await harness.tearDown()
 
         KnownProblem.expect(problems, known: Self.knownScheduleProblems)
     }
