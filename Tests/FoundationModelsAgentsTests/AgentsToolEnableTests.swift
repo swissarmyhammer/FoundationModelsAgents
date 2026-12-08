@@ -161,6 +161,18 @@ struct AgentsToolEnableTests {
         #expect(try fixture.snapshot() == before)
     }
 
+    @Test("a frontmatter that is not a YAML mapping gives the corrective, and does not change", arguments: ["enable agent", "disable agent"])
+    func aFrontmatterThatIsNotAMappingIsRefused(op: String) async throws {
+        let fixture = try await Fixture.make(user: [Self.path: "---\n- one\n---\n\(Self.body)"])
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+
+        let answer = try await fixture.harness.call(op, ["id": Self.id])
+
+        #expect(answer == AgentWriterError.unreadableFrontmatter(Self.id).message)
+        #expect(try fixture.snapshot() == before)
+    }
+
     // MARK: - A file with no frontmatter
 
     @Test(
