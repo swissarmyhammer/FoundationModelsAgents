@@ -165,6 +165,26 @@ enum ReadmeExampleSource {
         return schedules
     }
 
+    /// Runs the README example of the `schedules` tool with the endpoint of
+    /// the host: the tool gives the group `schedules`.
+    ///
+    /// - Parameters:
+    ///   - scheduleRunner: The one scheduler of the process.
+    ///   - computerName: The display name of this Mac.
+    ///   - sessionFolder: The folder of the session.
+    ///   - schedulesGraph: The one endpoint of the scheduler.
+    /// - Returns: The tool.
+    /// - Throws: The error of `SchedulesTool.make`.
+    static func makeSchedulesToolWithGroup(
+        scheduleRunner: ScheduleRunner, computerName: String, sessionFolder: URL, schedulesGraph: SchedulesGraph
+    ) throws -> SchedulesTool {
+        // README example: begin
+        let schedules = try SchedulesTool.make(
+            runner: scheduleRunner, machineName: computerName, sessionFolder: sessionFolder, graph: schedulesGraph)
+        // README example: end
+        return schedules
+    }
+
     /// Runs the README example of the `schedules` endpoint: the host makes
     /// the one endpoint of its scheduler.
     ///

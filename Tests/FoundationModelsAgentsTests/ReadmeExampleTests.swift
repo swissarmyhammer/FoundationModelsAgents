@@ -107,6 +107,18 @@ struct ReadmeExampleTests {
         await harness.tearDown()
     }
 
+    @Test("the schedules tool example of the README with the endpoint gives the group schedules")
+    func schedulesToolWithGraphExampleGivesTheGroup() async throws {
+        let fixture = try await SchedulesGraphFixture.make()
+
+        let tool = try ReadmeExampleSource.makeSchedulesToolWithGroup(
+            scheduleRunner: fixture.harness.runner, computerName: SchedulesToolHarness.machineName,
+            sessionFolder: SchedulesToolHarness.sessionFolder, schedulesGraph: fixture.graph)
+
+        #expect(tool.graphQLGroups.map(\.name) == ["schedules"])
+        await fixture.tearDown()
+    }
+
     @Test("each Swift block of the README has a compiled copy in the example source")
     func eachReadmeBlockHasACompiledCopy() throws {
         let blocks = try Self.readmeBlocks()

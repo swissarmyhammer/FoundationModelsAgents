@@ -469,6 +469,15 @@ endpoint too: the endpoint reads the catalog of the session folder, not the
 grant of the model, and a host lists the endpoint of the session folder, not
 of one run.
 
+The tool is also `GraphQLCatalogGroupProviding` (FoundationModelsExtras). Its
+`graphQLGroups` is one group, `agents` (``AgentsGraph/catalogGroup``), for the
+one schema of a host. Each field of the group delegates to a root field of the
+endpoint: the standard fields `list`, `show`, `search`, `diagnostics`,
+`cursor`, `add`, `update`, `trash`, `restore` and `emptyTrash`, and the fields
+of the runs, `check` (`agentRun`), `agentRuns`, `start`, `send` and `cancel`.
+The feed is `agentsChanged`. `send caller` has no field. The endpoint keeps
+its own names.
+
 The `agents` query gives one `AgentPage` with `items` and `nextCursor`:
 `agents(first: Int = 10, after: String, filter: String)`, sorted by id.
 `limit` is an alias of `first`, and `cursor` is an alias of `after`. The page

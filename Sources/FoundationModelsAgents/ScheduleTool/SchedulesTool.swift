@@ -49,6 +49,10 @@ public struct SchedulesTool: Tool {
     /// The fused schema of the operations.
     public let parameters: GenerationSchema
 
+    /// The `schedules` endpoint of the host, or `nil` when the host gave
+    /// none. The group `schedules` delegates to it.
+    let graph: SchedulesGraph?
+
     /// The model-facing name of the tool: `schedules`.
     public var name: String {
         operationTool.name
@@ -67,11 +71,13 @@ public struct SchedulesTool: Tool {
 
     /// Wraps `operationTool` and builds the schema of its operations.
     ///
-    /// - Parameter operationTool: The tool that resolves and dispatches each
-    ///   call.
+    /// - Parameters:
+    ///   - operationTool: The tool that resolves and dispatches each call.
+    ///   - graph: The `schedules` endpoint of the host, or `nil`.
     /// - Throws: The error of `SchemaFusion.fuse`.
-    private init(operationTool: OperationTool<SchedulesToolContext>) throws {
+    private init(operationTool: OperationTool<SchedulesToolContext>, graph: SchedulesGraph?) throws {
         self.operationTool = operationTool
+        self.graph = graph
         parameters = try SchemaFusion.fuse(operationTool.operations, name: operationTool.name)
     }
 
@@ -91,16 +97,21 @@ public struct SchedulesTool: Tool {
     ///   - sessionFolder: The folder of the session that holds the tool, or
     ///     `nil`. `add schedule` gives it as the `folder` of a new schedule of
     ///     the user layer.
+    ///   - graph: The one `schedules` endpoint of the host
+    ///     (``SchedulesGraph``), or `nil`. With the endpoint, the tool gives
+    ///     the group `schedules` in `graphQLGroups`. The default is `nil`: no
+    ///     group.
     /// - Returns: The tool, ready to register on a session.
     /// - Throws: The error of `OperationTool.init` or of the schema builder.
     public static func make(
-        runner: ScheduleRunner, machineName: String, sessionFolder: URL?
+        runner: ScheduleRunner, machineName: String, sessionFolder: URL?, graph: SchedulesGraph? = nil
     ) throws -> SchedulesTool {
         let context = SchedulesToolContext(runner: runner, machineName: machineName, sessionFolder: sessionFolder)
         return try SchedulesTool(
             operationTool: OperationTool(
                 name: toolName, description: toolDescription, context: context, operations: operations,
-                resolver: OperationResolver(nouns: [SchedulesAliases.schedule], inferOp: { _ in noProposedOp })))
+                resolver: OperationResolver(nouns: [SchedulesAliases.schedule], inferOp: { _ in noProposedOp })),
+            graph: graph)
     }
 
     /// The operations of the tool, in tool order.

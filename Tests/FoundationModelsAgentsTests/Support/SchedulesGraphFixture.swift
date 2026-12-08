@@ -43,6 +43,17 @@ struct SchedulesGraphFixture {
         }
     }
 
+    /// Makes a `schedules` tool over the scheduler of the harness that has
+    /// the endpoint of this fixture, thus it gives the group `schedules`.
+    ///
+    /// - Returns: The tool.
+    /// - Throws: The error of `SchedulesTool.make`.
+    func toolWithGroup() throws -> SchedulesTool {
+        try SchedulesTool.make(
+            runner: harness.runner, machineName: SchedulesToolHarness.machineName,
+            sessionFolder: SchedulesToolHarness.sessionFolder, graph: graph)
+    }
+
     /// Makes the endpoint over a user layer that holds one schedule file.
     ///
     /// - Parameters:

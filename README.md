@@ -274,6 +274,13 @@ only the message operations gives it too: the endpoint reads the catalog of
 the session folder, not the grant of one run. The model sends no GraphQL text
 to the tool.
 
+`AgentsTool` is also a `GraphQLCatalogGroupProviding` (FoundationModelsExtras).
+Its `graphQLGroups` is one group, `agents`, for the one schema of a host. The
+standard fields `list`, `show`, `search`, `diagnostics`, `cursor`, `add`,
+`update`, `trash`, `restore` and `emptyTrash` delegate to the root fields of
+the endpoint, and so do `check` (`agentRun`), `agentRuns`, `start`, `send`
+and `cancel`. The feed is `agentsChanged`. The endpoint keeps its own names.
+
 A client follows the catalog with the root `cursor` and the subscription
 `changes(after:)`: one `AgentChange` for each reload that adds, changes or
 removes an agent, with the ids in `added`, `changed` and `removed`. The client
@@ -347,6 +354,15 @@ parameters and aliases: the queries `schedules` (pages of 10, `filter`, and
 changes with `cursor` (also `scheduleCursor`) and `changes(after:)` (also
 `scheduleChanges`). `startSchedule` has the fact `delegate` in the field
 marks.
+
+A tool that the host makes with its endpoint gives the group `schedules`
+(`GraphQLCatalogGroupProviding`), with the same standard fields as the group
+`agents`, `start` (`startSchedule`), and the feed `schedulesChanged`:
+
+```swift
+let schedules = try SchedulesTool.make(
+    runner: scheduleRunner, machineName: computerName, sessionFolder: sessionFolder, graph: schedulesGraph)
+```
 
 ### Messages to a run
 
