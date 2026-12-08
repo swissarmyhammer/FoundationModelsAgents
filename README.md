@@ -323,6 +323,26 @@ id. `machine: "this"` is the one word for this Mac, and `add schedule` gives
 this Mac by default. A schedule file that did not load stays in
 `list schedules` with its reason.
 
+### The schedules endpoint
+
+The GraphQL endpoint `schedules` gives the same schedules to the clients of
+the host. A host makes one endpoint for its one `ScheduleRunner`, with the
+display name of this Mac, and keeps it:
+
+```swift
+let schedulesGraph = try SchedulesGraph(runner: scheduleRunner, machineName: computerName)
+```
+
+Its scope is the server. Each verb of the tool is a field with the same
+parameters and aliases: the queries `schedules` (pages of 10, `filter`, and
+`is:trashed` for the Trash), `schedule(id:)`, `searchSchedules` and
+`diagnostics`, and the mutations `addSchedule`, `updateSchedule` (also
+`enabled`, `addTags` and `removeTags`), `trashSchedule`, `restoreSchedule`,
+`emptyTrash` and `startSchedule`, each with one `input`. A client follows the
+changes with `cursor` (also `scheduleCursor`) and `changes(after:)` (also
+`scheduleChanges`). An external client cannot make a change, and
+`startSchedule` has the fact `delegate` in the field marks.
+
 ### Messages to a run
 
 A caller can send a message to a run that is still running. A model calls

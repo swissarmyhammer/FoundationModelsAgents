@@ -39,7 +39,8 @@ The package has four parts:
   an agent.
 - **``ScheduleRunner``** and **``SchedulesTool``** keep the schedule files of
   the layers: one scheduler for each process fires the schedules of this Mac,
-  and the `schedules` tool lists, adds, edits and starts them.
+  and the `schedules` tool and the ``SchedulesGraph`` endpoint list, add,
+  edit and start them.
 
 The host makes the dependencies: the `DotfolderStack`, the `MarketplaceStore`,
 the `Router` and its resolved `LanguageModelProfile`, and the `SkillsRegistry`.
@@ -96,6 +97,7 @@ skill.
 - ``ScheduleFiringFolder``
 - ``SchedulesTool``
 - ``SchedulesToolContext``
+- ``SchedulesGraph``
 
 ### Runs
 

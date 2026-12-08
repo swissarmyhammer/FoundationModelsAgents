@@ -163,4 +163,19 @@ enum ReadmeExampleSource {
         // README example: end
         return schedules
     }
+
+    /// Runs the README example of the `schedules` endpoint: the host makes
+    /// the one endpoint of its scheduler.
+    ///
+    /// - Parameters:
+    ///   - scheduleRunner: The one scheduler of the process.
+    ///   - computerName: The display name of this Mac.
+    /// - Returns: The endpoint.
+    /// - Throws: The error of `SchedulesGraph.init(runner:machineName:)`.
+    static func makeSchedulesGraph(scheduleRunner: ScheduleRunner, computerName: String) throws -> SchedulesGraph {
+        // README example: begin
+        let schedulesGraph = try SchedulesGraph(runner: scheduleRunner, machineName: computerName)
+        // README example: end
+        return schedulesGraph
+    }
 }

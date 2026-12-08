@@ -96,6 +96,17 @@ struct ReadmeExampleTests {
         await harness.tearDown()
     }
 
+    @Test("the schedules endpoint example of the README makes the schedules endpoint")
+    func schedulesGraphExampleMakesTheEndpoint() async throws {
+        let harness = try await SchedulesToolHarness.make()
+
+        let graph = try ReadmeExampleSource.makeSchedulesGraph(
+            scheduleRunner: harness.runner, computerName: SchedulesToolHarness.machineName)
+
+        #expect(graph.name == "schedules")
+        await harness.tearDown()
+    }
+
     @Test("each Swift block of the README has a compiled copy in the example source")
     func eachReadmeBlockHasACompiledCopy() throws {
         let blocks = try Self.readmeBlocks()
