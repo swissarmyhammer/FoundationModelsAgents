@@ -54,8 +54,9 @@ struct ScheduleItemView {
     let state: ScheduleState?
 
     /// The Mac that fires the schedule, as a person reads it: the display
-    /// name of this Mac, `on another Mac` with the one call that moves the
-    /// schedule here, or why no Mac fires it.
+    /// name of this Mac, `on another Mac`, or why no Mac fires it. The tool
+    /// adds the one call that moves a schedule of another Mac here
+    /// (``SchedulesToolText/machine(of:)``).
     let machine: String
 
     /// Whether another Mac fires the schedule.

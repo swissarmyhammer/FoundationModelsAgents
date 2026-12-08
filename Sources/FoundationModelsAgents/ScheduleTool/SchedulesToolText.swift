@@ -108,6 +108,23 @@ enum SchedulesToolText {
         "on \(name) (this Mac)"
     }
 
+    /// The sentence after the Mac of a schedule of another Mac: the one call
+    /// that moves the schedule to this Mac. It is for the model only, thus
+    /// the `machine` field of the endpoint does not hold it.
+    static let moveToThisMac =
+        "To fire it on this Mac, call edit schedule with this id and machine: "
+        + "\"\(ScheduleDefinitionRules.thisMachineWord)\"."
+
+    /// Gives the Mac of a schedule as the model reads it: the Mac of the
+    /// view, and for a schedule of another Mac, the one call that moves it
+    /// to this Mac.
+    ///
+    /// - Parameter view: The schedule and its state on this Mac.
+    /// - Returns: The text.
+    static func machine(of view: ScheduleItemView) -> String {
+        view.isOnAnotherMac ? "\(view.machine). \(moveToThisMac)" : view.machine
+    }
+
     /// Gives the corrective of a `machine` value that is not the word of the
     /// tool or a known Mac.
     ///
@@ -136,7 +153,7 @@ enum SchedulesToolText {
         let state = view.state
         let stateText = "state: \(view.stateName)" + (state?.endReason.map { ", because \($0)" } ?? "")
         let next = state?.nextFiring.map { "next firing \(time($0, of: definition))" }
-        let parts = [stateText, view.machine, next].compactMap(\.self).joined(separator: partSeparator)
+        let parts = [stateText, machine(of: view), next].compactMap(\.self).joined(separator: partSeparator)
         return "- \(definition.id): \(summary(of: definition)) (\(parts))"
     }
 
@@ -203,7 +220,7 @@ enum SchedulesToolText {
             .map(AgentsToolWriteText.line(of:))
         let header = [
             "id: \(definition.id)", "title: \(definition.title ?? none)", "state: \(view.stateName)",
-            "machine: \(view.machine)"
+            "machine: \(machine(of: view))"
         ]
         let stateLines = view.state.map { state in
             [state.endReason.map { "endReason: \($0)" }].compactMap(\.self) + [
@@ -280,7 +297,7 @@ enum SchedulesToolText {
             guard view.isOnAnotherMac || view.definition.machine == nil else {
                 return .corrective("The scheduler of this Mac has not read the schedule `\(id)` yet. Try again.")
             }
-            let place = view.isOnAnotherMac ? "It is \(view.machine)" : view.machine
+            let place = view.isOnAnotherMac ? "It is \(machine(of: view))" : view.machine
             return .corrective("The schedule `\(id)` does not start here. \(place)")
         }
     }

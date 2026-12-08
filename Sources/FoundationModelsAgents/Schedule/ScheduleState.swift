@@ -28,7 +28,8 @@ public struct ScheduleState: Sendable, Equatable {
         case unassigned
 
         /// The schedule names another machine, thus this Mac does not fire
-        /// it. ``ScheduleState/machineReason`` tells how to fire it here.
+        /// it. ``ScheduleState/machineReason`` tells that another Mac fires
+        /// it.
         case otherMachine
     }
 
@@ -108,8 +109,7 @@ public struct ScheduleState: Sendable, Equatable {
     /// Reads a schedule that names another machine. This Mac does not fire
     /// it, thus this Mac has no record of it.
     ///
-    /// The reason names the one call that moves the schedule to this Mac:
-    /// `edit schedule` with `machine: "this"`. The id of a machine is opaque,
+    /// The reason is ``otherMachineReason``. The id of a machine is opaque,
     /// thus the text never shows it.
     ///
     /// - Parameter definition: The schedule.
@@ -146,13 +146,11 @@ public struct ScheduleState: Sendable, Equatable {
         "No machine is set, thus no Mac fires it. To fire it on this Mac, call edit schedule with this id and "
         + "machine: \"\(ScheduleDefinitionRules.thisMachineWord)\"."
 
-    /// Why this Mac does not fire a schedule that names another machine. It
-    /// names the one call that moves the schedule to this Mac: `edit schedule`
-    /// with `machine: "this"`. The id of a machine is opaque, and this package
-    /// knows no display name of another Mac, thus the text shows neither.
-    static let otherMachineReason =
-        "on another Mac, thus this Mac does not fire it. To fire it on this Mac, call edit schedule with this id and "
-        + "machine: \"\(ScheduleDefinitionRules.thisMachineWord)\"."
+    /// Why this Mac does not fire a schedule that names another machine, as
+    /// a person reads it. A user interface shows it, thus it holds no hint
+    /// for a model. The id of a machine is opaque, and this package knows no
+    /// display name of another Mac, thus the text shows neither.
+    static let otherMachineReason = "on another Mac"
 
     /// Gives whether a schedule fires. An end wins over the `enabled` key.
     ///

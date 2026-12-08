@@ -65,7 +65,9 @@ extension SchedulesGraphAPI {
                     SchedulesToolGuides.enabled + " With enabled alone, the call is enable schedule or disable "
                         + "schedule.")
             InputField("folder", at: \.folder).description(SchedulesToolGuides.folder)
-            InputField("machine", at: \.machine).description(SchedulesToolGuides.machine)
+            InputField("machine", at: \.machine)
+                .description(
+                    SchedulesToolGuides.machine + " To move a schedule of another Mac to this Mac, give `this`.")
             InputField("notify", at: \.notify).description(SchedulesToolGuides.notify)
             InputField("removing", at: \.removing).description(SchedulesToolGuides.removing)
             InputField("addTags", at: \.addTags).description("The tags to add, as tag schedule adds them.")

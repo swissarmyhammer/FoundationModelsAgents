@@ -138,7 +138,7 @@ type Schedule {
   folder: String
 
   """
-  The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac with the one call that moves it here (updateSchedule with machine "this"), or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.
+  The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac, or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.
   """
   machine: String
 
@@ -391,7 +391,7 @@ input UpdateScheduleInput {
   folder: String
 
   """
-  Optional. The Mac that fires the schedule. "this" is the only word: it means this Mac, and the tool writes the id of this Mac. add schedule gives this Mac. Do not give the name of a Mac.
+  Optional. The Mac that fires the schedule. "this" is the only word: it means this Mac, and the tool writes the id of this Mac. add schedule gives this Mac. Do not give the name of a Mac. To move a schedule of another Mac to this Mac, give `this`.
   """
   machine: String
 

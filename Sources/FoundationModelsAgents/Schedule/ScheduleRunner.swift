@@ -18,9 +18,9 @@ import ULID
 /// Macs never fire the same schedule: its state is `unassigned`, and its
 /// ``ScheduleState/machineReason`` tells how to fire it on this Mac. A
 /// schedule whose `machine` key is another machine does not fire here, and
-/// the runner keeps no record of it: its state is `otherMachine`, with a
-/// ``ScheduleState/machineReason`` of the same form. A schedule that is
-/// paused or ended does not fire (``ScheduleState``).
+/// the runner keeps no record of it: its state is `otherMachine`, and its
+/// ``ScheduleState/machineReason`` tells that another Mac fires it. A
+/// schedule that is paused or ended does not fire (``ScheduleState``).
 ///
 /// The runner keeps one ``ScheduleRecord`` for each schedule of this machine,
 /// and saves each change of a record in the ``ScheduleStateStore`` of the

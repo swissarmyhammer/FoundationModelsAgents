@@ -96,8 +96,17 @@ struct SchedulesGraphTests {
         let schedule = try reply.object("schedule")
 
         #expect(schedule["state"] as? String == "OTHER_MACHINE", "\(reply.text)")
-        #expect((schedule["machine"] as? String)?.hasPrefix("on another Mac") == true)
         #expect(!reply.text.contains("other-mac-hash"))
+        await fixture.tearDown()
+    }
+
+    @Test("the machine of a schedule of another Mac is on another Mac, with no hint for a model")
+    func otherMacMachineIsPlain() async throws {
+        let fixture = try await SchedulesGraphFixture.make(holding: Self.otherLines)
+
+        let reply = try await fixture.schedule()
+
+        #expect(try reply.object("schedule")["machine"] as? String == "on another Mac", "\(reply.text)")
         await fixture.tearDown()
     }
 

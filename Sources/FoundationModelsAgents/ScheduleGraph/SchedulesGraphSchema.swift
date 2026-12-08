@@ -331,9 +331,8 @@ struct SchedulesGraphAPI: API {
                 .description("The folder that each firing of a schedule of the user layer starts in, or null.")
             Field("machine", at: \.machine)
                 .description(
-                    "The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac "
-                        + "with the one call that moves it here (updateSchedule with machine \"this\"), or why no Mac "
-                        + "fires it. Never the id of a Mac. Null for a copy in the Trash.")
+                    "The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac, "
+                        + "or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.")
             Field("notify", at: \.notify)
                 .description("The session that also gets the result of each firing as mail, or null.")
             Field("layer", at: \.layer).description("The layer of the SCHEDULE.md.")

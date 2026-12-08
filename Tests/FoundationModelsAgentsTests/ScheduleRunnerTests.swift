@@ -211,14 +211,11 @@ struct ScheduleRunnerTests {
         await setup.tearDown()
     }
 
-    @Test("a schedule of another machine gives that another Mac fires it, and how to fire it on this Mac")
+    @Test("a schedule of another machine gives that another Mac fires it, and no more")
     func otherMachineGivesTheReason() async throws {
         let setup = try await Self.fired(Self.otherMinutely)
 
-        #expect(
-            await setup.runner.state(of: ScheduleFixture.id)?.machineReason
-                == "on another Mac, thus this Mac does not fire it. To fire it on this Mac, call edit schedule with "
-                + "this id and machine: \"this\".")
+        #expect(await setup.runner.state(of: ScheduleFixture.id)?.machineReason == "on another Mac")
         await setup.tearDown()
     }
 
