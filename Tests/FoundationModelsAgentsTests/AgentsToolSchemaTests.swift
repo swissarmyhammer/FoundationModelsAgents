@@ -84,7 +84,7 @@ struct AgentsToolSchemaTests {
 
         #expect(
             parameters == [
-                "list agents": ["filter?"],
+                "list agents": ["filter?", "limit?", "cursor?"],
                 "show agent": ["id"],
                 "find agents": ["query", "limit?"],
                 "search agents": ["query", "limit?", "cursor?"],
@@ -106,7 +106,7 @@ struct AgentsToolSchemaTests {
                 "send agent": ["id", "message"],
                 "send caller": ["message"],
                 "schedule agent": ["schedule", "prompt", "agent?", "until?", "count?", "title?", "timeZone?", "sessionId?"],
-                "list schedules": ["sessionId?"],
+                "list schedules": ["sessionId?", "limit?", "cursor?"],
                 "show schedule": ["id"],
                 "edit schedule": [
                     "id", "schedule?", "prompt?", "agent?", "until?", "count?", "title?", "timeZone?", "enabled?"

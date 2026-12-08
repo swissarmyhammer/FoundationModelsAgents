@@ -32,18 +32,13 @@ struct CatalogConformanceTests {
     /// The open problems of the noun `agent` that are work of other cards.
     private static let knownAgentProblems = [
         KnownProblem(text: "The argument first of Query.searchAgents is not Int = 10.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list agents has no parameter limit.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list agents has no parameter cursor.", card: KnownProblem.Card.pages),
         KnownProblem(
             text: "The operation edit agent has no parameter enabled.", card: KnownProblem.Card.coreOperations)
     ]
 
     /// The open problems of the noun `schedule` that are work of other
     /// cards.
-    private static let knownScheduleProblems = [
-        KnownProblem(text: "The operation list schedules has no parameter limit.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list schedules has no parameter cursor.", card: KnownProblem.Card.pages)
-    ]
+    private static let knownScheduleProblems: [KnownProblem] = []
 
     /// The names that the article on the tool does not name yet, because
     /// they are work of other cards: `find` as the search verb and its

@@ -25,6 +25,17 @@ struct ListAgents {
     /// agent.
     @Guide(description: ListAgents.filterGuide)
     var filter: String?
+
+    /// The most agents of the page, or `nil` for `ListPaging.defaultSize`.
+    /// `first`, the name of the endpoint, is an alias in the table of the
+    /// noun.
+    @Guide(description: AgentsToolGuides.limit)
+    var limit: Int?
+
+    /// The cursor of the page before, or `nil` for the first page. `after`,
+    /// the name of the endpoint, is an alias in the table of the noun.
+    @Guide(description: AgentsToolGuides.cursor)
+    var cursor: String?
 }
 
 extension ListAgents {
@@ -33,17 +44,25 @@ extension ListAgents {
     static let filterGuide = SearchQuery.syntaxSummary
         + " The list has only the agents that have each word."
 
-    /// Gives one `- name: description` line for each agent that the tool
-    /// can start, then the delegation sentence. An agent that is off has a
-    /// `- name (enabled: false): description` line. With a `filter` that holds
-    /// text, the list has only the agents that pass it. A blank `filter` is the
-    /// same as no `filter`, because the parameter is optional.
+    /// Gives one page of the agents that the tool can start: one
+    /// `- name: description` line for each agent, the cursor of the next page
+    /// while more agents follow, then the delegation sentence. An agent that
+    /// is off has a `- name (enabled: false): description` line. With a
+    /// `filter` that holds text, the list has only the agents that pass it. A
+    /// blank `filter` is the same as no `filter`, because the parameter is
+    /// optional. The page is the page of the `agents` query of the endpoint,
+    /// with the same cursor.
     ///
     /// - Parameter context: The shared context of the tool.
-    /// - Returns: The answer of ``AgentsToolContext/listAnswer(filter:)``.
+    /// - Returns: The answer of
+    ///   ``AgentsToolContext/listAnswer(filter:request:)``, or the corrective
+    ///   of a `limit` below one or a text that is not a cursor.
     /// - Throws: A cancellation, or the error of the token counter.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await context.listAnswer(filter: filter.flatMap { AgentDefinitionRules.holdsText($0) ? $0 : nil })
+        try await AgentsToolPage.answer(limit: limit, cursor: cursor) { request in
+            try await context.listAnswer(
+                filter: filter.flatMap { AgentDefinitionRules.holdsText($0) ? $0 : nil }, request: request)
+        }
     }
 }
 
@@ -121,13 +140,10 @@ extension ListDiagnostics {
     /// - Throws: The error of the token counter of the host.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         let diagnostics = context.runner.registry.catalog().diagnostics.map(CatalogDiagnostic.init(_:))
-        let page: Page<CatalogDiagnostic>
-        do throws(PageError) {
-            page = try CatalogDiagnostic.page(of: diagnostics, request: PageRequest(size: limit, cursor: cursor))
-        } catch {
-            return .corrective(AgentsToolText.pageRefusal(error))
+        return try await AgentsToolPage.answer(limit: limit, cursor: cursor) { request in
+            let page = try CatalogDiagnostic.page(of: diagnostics, request: request)
+            return .success(try await AgentsToolText.diagnosticsPage(page, in: ToolContext.current?.modelTextBudget))
         }
-        return .success(try await AgentsToolText.diagnosticsPage(page, in: ToolContext.current?.modelTextBudget))
     }
 }
 

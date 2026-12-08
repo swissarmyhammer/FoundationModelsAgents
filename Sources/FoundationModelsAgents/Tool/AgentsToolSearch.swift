@@ -47,18 +47,23 @@ extension AgentsToolContext {
         var next: SearchCursor?
     }
 
-    /// Gives the answer of `list agents`: the listed agents, in catalog order.
+    /// Gives the answer of `list agents`: one page of the listed agents, in
+    /// catalog order (``AgentsPaging``).
     ///
     /// A filter is a test of each agent (`SearchQuery.matches`), not a search. A
     /// search ranks, and it can give an agent that does not have the words. A
     /// call with a filter waits for each reload in progress, as a search does.
     ///
-    /// - Parameter filter: The text of the query, or `nil` for each agent.
-    /// - Returns: The lines and the delegation sentence, or the text that there
-    ///   is no agent or no match, with each key of the query that no listed
-    ///   agent has. A corrective for a query that does not parse.
-    /// - Throws: A cancellation, or the error of the token counter.
-    func listAnswer(filter: String?) async throws -> AgentsToolAnswer {
+    /// - Parameters:
+    ///   - filter: The text of the query, or `nil` for each agent.
+    ///   - request: The size and the cursor of the page.
+    /// - Returns: The lines, the cursor of the next page and the delegation
+    ///   sentence, or the text that there is no agent or no match, with each
+    ///   key of the query that no listed agent has. A corrective for a query
+    ///   that does not parse.
+    /// - Throws: A cancellation, the error of the token counter, or
+    ///   `PageError.invalidCursor` for a cursor of another list.
+    func listAnswer(filter: String?, request: PageRequest) async throws -> AgentsToolAnswer {
         let query: SearchQuery?
         do throws(AgentSearchError) {
             query = try filter.map { text throws(AgentSearchError) in try AgentSearchInput(query: text, cursor: nil).query }
@@ -73,17 +78,21 @@ extension AgentsToolContext {
         guard !listed.isEmpty else {
             return .success(AgentsToolText.noAgents)
         }
-        guard let query else {
-            return .success(AgentsToolText.listing(of: listed))
+        let agents: [AgentDefinition]
+        if let query {
+            let entries = listed.map { AgentSearchEntry($0, in: catalog) }
+            let ids = Set(entries.filter(query.matches).map(\.id))
+            guard !ids.isEmpty else {
+                return .success(AgentsToolText.noMatchingAgents(unknownKeys: query.unknownKeys(in: entries)))
+            }
+            agents = listed.filter { ids.contains($0.id) }
+        } else {
+            agents = listed
         }
-        let entries = listed.map { AgentSearchEntry($0, in: catalog) }
-        let ids = Set(entries.filter(query.matches).map(\.id))
-        guard !ids.isEmpty else {
-            return .success(AgentsToolText.noMatchingAgents(unknownKeys: query.unknownKeys(in: entries)))
-        }
-        let agents = listed.filter { ids.contains($0.id) }
-        return .success(
-            try await AgentsToolText.searchPage(agents, next: nil, in: ToolContext.current?.modelTextBudget))
+        let page = try AgentsPaging.page(of: agents, id: { agent in agent.id }, request: request)
+        let pages = AgentsToolPage(
+            op: ListAgents.opString, moreSentence: AgentsToolText.moreAgents, sameParameters: filter.map { _ in ["filter"] } ?? [])
+        return .success(try await AgentsToolText.agentsPage(page, pages: pages, in: ToolContext.current?.modelTextBudget))
     }
 
     /// Searches `agents`, and gives the answer of `search agents` and
