@@ -6,6 +6,10 @@ comments:
   id: 01m9bmj1e0nvx8taw96bme41xc
   text: '2026-12-08, Extras ACCEPTED the two-part error (Extras main 177138f, docs/SHARED-SURFACES.md "The two-part error", Extras card ^km5bttc). For each error there are TWO texts. `CodedError.message` is for a PERSON: Apple style, contractions, no operation, tool, field or argument names (for example: "coder" is read-only, so it can''t be moved to the Trash.). The new `CodedError.correction: String?` (default nil) is for the MODEL and names the group field or tool op to use next. GraphQL gives `extensions.correction`; the tool answer is ONE shared render {"code","message","correction"} from the same value. So state each error ONE time as a CodedError (AgentWriterError, ScheduleWriterError, AgentsGraphError and the tool refusals). Work on a BRANCH; merge when the Extras part is on main (after Extras'' GraphQL field identity and Needs Input work). It is additive and is NOT a condition of step 5 or the exposure release, so the depends_on on the exposure card is removed. The person texts are user-facing: send them to the coordinator before the merge.'
   timestamp: 2026-12-08T20:12:13.120108+00:00
+- actor: claude-code
+  id: 01m9btx86gew9m0dax9y8sh05c
+  text: '2026-12-08, Extras main 9043a0e has CodedError.correction in code. message = the person text (Apple style, no operation or field names); correction = the model text (for example Trash.searchCorrective(group:)). The tool path renders error.toolAnswer {"code","message","correction"}; GraphQL gives message plus extensions.correction; OperationError is a CodedError too. START: on a branch, from main AFTER the OperationDescribing lane (01M9BN499B) lands, because that lane moves the Extras pin to the newest main (>= 9043a0e). Every person text goes to the coordinator for the user before the merge.'
+  timestamp: 2026-12-08T22:03:11.952178+00:00
 depends_on: []
 position_column: todo
 position_ordinal: a680
