@@ -11,7 +11,7 @@ operations on agents and on runs. The schedule operations are in
 
 | Operation | Parameters | Answer |
 |---|---|---|
-| `list agents` | `filter?` | One `- name: description` line for each agent, or for each match of the query `filter`: the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. |
+| `list agents` | `filter?`, `limit?`, `cursor?` | One page of the agents: one `- name: description` line for each agent, or for each match of the query `filter`, then the cursor of the next page. The list has the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. See "The pages of a list" below. |
 | `show agent` | `id` | The fields of one agent of the catalog. See "Show an agent" below. |
 | `search agents` | `query`, `limit?`, `cursor?` | One page of the agents that match the query, best first, and the `nextCursor` of the next page. |
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
@@ -98,6 +98,30 @@ run. An id that no agent has gives the corrective "NOT_FOUND: No agent has the
 id `id`." with the ids of the catalog. A call that names two different agents,
 for example in `id` and `name`, gives a corrective too.
 
+### The pages of a list
+
+`list agents`, `list schedules` and `list diagnostics` give pages. A page has
+10 items; `limit` gives another page size, 1 or more, with no largest size.
+While more items follow, the answer has `nextCursor: <cursor>`, and a call with
+that `cursor` gives the next page. Give the other parameters of the call
+before again, for example the same `filter`. A page that does not fit the room
+of one result gives fewer lines, and its cursor follows the last line that it
+gives. A `limit` below one gives `INVALID_PAGE_SIZE`, and a text that is not a
+cursor gives `INVALID_CURSOR`. The cursor of `list agents` is a cursor of the
+`agents` query of the endpoint, and the cursor of `list schedules` is a cursor
+of the `schedules` query.
+
+The cursor names the id of the last item of the page, because each list is
+sorted by id. Thus an agent or a schedule that is added or removed before the
+cursor moves no other item: the next page gives no item two times and loses
+none.
+
+The `filter` of `list agents` and `list schedules` is a query of the syntax of
+the search. It tests each item, and the list keeps its order. A filter of the
+schedules reads `name` (the title), `agent`, `schedule`, `timeZone`, `state`,
+`enabled` and `created`, and a plain word reads the title and the prompt. A
+filter that does not parse gives `INVALID_QUERY`.
+
 ### Search the agents
 
 `search agents` searches each agent that `list agents` shows, also an agent that
@@ -154,18 +178,19 @@ FoundationModelsMetadataRegistry owns the search and the query syntax: see
 The search also reads the body of each agent. A snippet of the endpoint is the
 sentence of the description or the body with the most words of the query.
 
-With no `limit`, the answer has the agents that fit the text budget of the call
-(`ToolContext.modelTextBudget`). A call with no budget gives each match. When
-more agents match, the answer has a `nextCursor`. Give it as the `cursor` of the
-next call, with the same query. A key of the query that no agent has matches
-nothing, and an answer with no match names the key.
+A page has 10 agents, or `limit` agents. When the page does not fit the text
+budget of the call (`ToolContext.modelTextBudget`), it has the agents that fit.
+When more agents match, the answer has a `nextCursor`. Give it as the `cursor`
+of the next call, with the same query. The metadata registry owns the cursor of
+a search. A key of the query that no agent has matches nothing, and an answer
+with no match names the key.
 
 `text` and `q` are aliases of `query`, `first` is an alias of `limit`, and
 `after` is an alias of `cursor`.
 
 The endpoint has the same search as `searchAgents(query:first:after:)`, over
-each agent that `agents` gives. `first` is required, `limit` is an alias of it,
-and `cursor` is an alias of `after`. The page has `items`, each with the `item`
+each agent that `agents` gives. `first` is optional, with the default 10,
+`limit` is an alias of it, and `cursor` is an alias of `after`. The page has `items`, each with the `item`
 and its `snippets`, the `nextCursor`, and the `unknownKeys` of the query. An
 item has no score. The endpoint uses the search of a runner of the registry, thus
 the tool and the endpoint rank in the same way. A registry with no runner has no
@@ -174,8 +199,8 @@ model, and its search ranks with keywords only.
 The tool and the endpoint give the same codes for a wrong search. In the tool,
 the answer starts with the code. `INVALID_QUERY` is a query that does not parse,
 and the message has the place of the error. `INVALID_CURSOR` is a cursor that is
-not valid or that belongs to another query. `INVALID_AGENT` is a `limit` or a
-`first` below one.
+not valid or that belongs to another query. `INVALID_PAGE_SIZE` is a `limit` or
+a `first` below one.
 
 ``AgentRunner`` holds one index for the tools of the host session and of each
 run. A search waits for each reload that is in progress, and for the keywords of
@@ -433,6 +458,13 @@ endpoint too: the endpoint reads the catalog of the session folder, not the
 grant of the model, and a host lists the endpoint of the session folder, not
 of one run.
 
+The `agents` query gives one `AgentPage` with `items` and `nextCursor`:
+`agents(first: Int = 10, after: String, filter: String)`, sorted by id. The
+`schedules` query gives one `SchedulePage` in the same form, with `sessionId`
+and `filter` too. `limit` is an alias of `first`, and `cursor` is an alias of
+`after`. The page and the filter are those of `list agents` and
+`list schedules` (see "The pages of a list").
+
 The `diagnostics` query gives one `DiagnosticPage` with `items` and
 `nextCursor`: `diagnostics(first: Int = 10, after: String)`. `limit` is an
 alias of `first`, and `cursor` is an alias of `after`. The `diagnostics` field
@@ -493,15 +525,16 @@ The errors of the agents:
 | `NOT_FOUND` | No layer holds the agent of `updateAgent` or `removeAgent`. |
 | `AGENT_EXISTS` | The layer already holds the agent of `addAgent`. |
 | `AGENT_READ_ONLY` | Only a read-only layer holds the agent, or the input names a read-only layer. |
-| `INVALID_AGENT` | The input or the new file is not valid, or the `first` of `searchAgents` is below one. |
+| `INVALID_AGENT` | The input or the new file is not valid. |
 | `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. |
 | `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. |
 | `EXTERNAL_CLIENT_READ_ONLY` | An `external` client sent a mutation. |
 
 The endpoint also gives the scheduled agents (see "Scheduled agents" below):
 
-- `schedules(sessionId:)` gives the schedules of each ``AgentRunner`` over the
-  registry, oldest first, or only those of one session. A runner registers
+- `schedules(first:after:sessionId:filter:)` gives one page of the schedules
+  of each ``AgentRunner`` over the registry, oldest first, or only those of one
+  session. A runner registers
   itself with its registry when it is made, and it leaves when the host stops
   it or releases it.
 - `schedule(id:)` gives one schedule, or `null`. A `Schedule` has the state and
@@ -816,10 +849,12 @@ fires until it is cancelled or its session closes.
 `list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
 `resume schedule`, `start schedule` (`run schedule` by the verb alias: fire
 now) and `cancel schedule` work with the tasks of the calling session.
-`list schedules` with a `sessionId` lists the tasks of that session. It gives
-one line for each task, then the last results. When the host gives the room of
-the context (`ToolContext.modelTextBudget`), the last results are cut to that
-room, and a mark tells the model to call `show schedule` for the full result.
+`list schedules` with a `sessionId` lists the tasks of that session, and with a
+`filter` only the tasks that pass it. It gives one page of 10 tasks, or `limit`
+tasks: one line for each task, then the last results, then the cursor of the
+next page (see "The pages of a list"). When the host gives the room of the
+context (`ToolContext.modelTextBudget`), the last results are cut to that room,
+and a mark tells the model to call `show schedule` for the full result.
 `schedule agent` refuses a `sessionId` of a different session, because each
 result goes to the session that owns the task.
 

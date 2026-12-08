@@ -6,6 +6,14 @@ enum AgentsToolScheduleText {
     /// The count of next firings that a new task shows.
     static let shownFiringCount = 3
 
+    /// Gives the answer of `list schedules` when no task passes the filter.
+    ///
+    /// - Parameter unknownKeys: The keys of the filter that no task has.
+    /// - Returns: The text, and a line with the keys when there are some.
+    static func noMatchingSchedules(unknownKeys: [String]) -> String {
+        AgentsToolText.naming(unknownKeys, noun: "scheduled agent", after: "No scheduled agent matches this filter.")
+    }
+
     /// The answer of `list schedules` with no task.
     static let noSchedules = "You have no scheduled agents."
 
@@ -103,31 +111,54 @@ enum AgentsToolScheduleText {
             + "missed \(task.missedCount), ends \(end(of: task))"
     }
 
-    /// The answer of `list schedules`: the line of each task, then the last
-    /// results.
+    /// The sentence for a task whose line alone does not fit the room of one
+    /// result: the text of the line is cut.
+    static let readingCutTask =
+        "The line of this scheduled agent is cut. Call show schedule with its id to read it in full."
+
+    /// The answer of `list schedules` for one page: the line of each task,
+    /// the last results, then the cursor of the next page while more tasks
+    /// follow.
     ///
-    /// The lines are always complete. The last results get the room that the
-    /// context of the model has left, and a cut has a mark that names
-    /// `show schedule`.
+    /// A page whose lines do not fit the room of one result gives fewer
+    /// lines, and its cursor names the last line that stays
+    /// (`Page.fitted(in:render:readingItem:)` of Extras). The last results
+    /// of the lines that stay get the room that is left, and a cut has a mark
+    /// that names `show schedule`.
     ///
     /// - Parameters:
-    ///   - tasks: The tasks of the session.
-    ///   - emptyText: The text for a session with no task.
+    ///   - page: The page of the tasks.
+    ///   - emptyText: The text for an empty page.
+    ///   - pages: The end of each page of the list.
     ///   - budget: The room for the result of the call, or `nil` for no limit.
     /// - Returns: The text.
     /// - Throws: The error of the token counter of the host.
     static func listing(
-        of tasks: [AgentScheduledTask], whenEmpty emptyText: String, in budget: ModelTextBudget?
+        _ page: Page<AgentScheduledTask>, whenEmpty emptyText: String, pages: AgentsToolPage,
+        in budget: ModelTextBudget?
     ) async throws -> String {
-        guard !tasks.isEmpty else { return emptyText }
-        let lines = tasks.map(line(of:)).joined(separator: "\n")
-        let results = tasks.compactMap { task in task.lastResult.map { "- \(task.id): \($0)" } }
-        guard !results.isEmpty else { return lines }
-        let head = lines + "\n\nLast results:\n"
-        let fitted = try await ModelText.fitted(results.joined(separator: "\n"), beside: head, in: budget) { _ in
+        guard !page.items.isEmpty else { return emptyText }
+        let fitted = try await page.fitted(in: budget, render: lines(of:)) { _ in readingCutTask }
+        let end = fitted.nextCursor.map { cursor in "\n\n" + pages.nextPage(after: cursor) } ?? ""
+        let results = page.items.prefix(fitted.itemCount).compactMap { task in
+            task.lastResult.map { "- \(task.id): \($0)" }
+        }
+        guard !results.isEmpty else { return fitted.text + end }
+        let head = fitted.text + "\n\nLast results:\n"
+        let fittedResults = try await ModelText.fitted(
+            results.joined(separator: "\n"), beside: head + end, in: budget
+        ) { _ in
             #"To read one last result, call the tool "agents" with {"op": "show schedule", "id": "<id>"}."#
         }
-        return head + fitted.text
+        return head + fittedResults.text + end
+    }
+
+    /// The lines of some tasks of `list schedules`.
+    ///
+    /// - Parameter tasks: The tasks.
+    /// - Returns: One line for each task.
+    private static func lines(of tasks: [AgentScheduledTask]) -> String {
+        tasks.map(line(of:)).joined(separator: "\n")
     }
 
     /// The answer of `show schedule`, `edit schedule`, `pause schedule`,

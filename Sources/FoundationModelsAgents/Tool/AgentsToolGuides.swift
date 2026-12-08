@@ -61,10 +61,9 @@ enum AgentsToolGuides {
         "Optional. The full text of the file, in place of name, description, model, color, background, enabled "
         + "and body. For AGENT.md, the whole file with its frontmatter."
 
-    /// The guide of `limit`: true for `search agents` and `list diagnostics`.
-    static let limit =
-        "Optional. The most items to give. search agents with no limit gives as many agents as fit. "
-        + "list diagnostics with no limit gives \(ListPaging.defaultSize)."
+    /// The guide of `limit`: true for `search agents`, `list agents`,
+    /// `list schedules` and `list diagnostics`.
+    static let limit = ListPaging.limitText
 
     /// The sentence of the guide of `query` that names the key of the agents
     /// that can start. A search covers the agents that are off too.
@@ -74,10 +73,14 @@ enum AgentsToolGuides {
     /// metadata registry, then ``startableQuery``.
     static let query = SearchQuery.syntaxSummary + " " + startableQuery
 
-    /// The guide of `cursor`: true for `search agents` and `list diagnostics`.
+    /// The guide of `cursor`: true for `search agents`, `list agents`,
+    /// `list schedules` and `list diagnostics`.
     static let cursor =
-        "Optional. The nextCursor of the page before. Leave it out to get the first page. search agents also "
-        + "needs the same query."
+        ListPaging.cursorText + " Give the other parameters of the call before again, for example the same query."
+
+    /// The guide of `filter`: true for `list agents` and `list schedules`.
+    /// The metadata registry gives the query syntax.
+    static let filter = SearchQuery.syntaxSummary + " The list has only the items that pass each term."
 
     /// The guide of `sessionId`.
     static let sessionId =

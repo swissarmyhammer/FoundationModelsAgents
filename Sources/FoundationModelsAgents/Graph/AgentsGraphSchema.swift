@@ -122,15 +122,26 @@ struct AgentsGraphResolver: Sendable {
         await changeLog.changes(after: arguments.after)
     }
 
-    /// Resolves `Query.agents`.
+    /// Resolves `Query.agents`: one page of the agents of the catalog
+    /// (``AgentsPaging``), the page of `list agents` of the tool.
     ///
-    /// - Parameter context: The context of the call.
-    /// - Returns: Each agent of the catalog, sorted by id.
+    /// - Parameters:
+    ///   - context: The context of the call.
+    ///   - arguments: The size and the cursor of the page, and the filter.
+    /// - Returns: The page, sorted by id. With a filter, only the agents that
+    ///   pass it (``AgentsListFilter``), as in `list agents`.
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load
-    ///   of the registry.
-    func agents(context: AgentsGraphContext, arguments _: NoArguments) throws -> [AgentsGraphAgent] {
+    ///   of the registry. `INVALID_QUERY` for a filter that does not parse.
+    ///   `PageError` for a `first` below one or an `after` that is not a
+    ///   cursor of the list.
+    func agents(context: AgentsGraphContext, arguments: AgentsGraphAgentsArguments) throws -> Page<AgentsGraphAgent> {
         let catalog = try context.loadedCatalog()
-        return catalog.definitions.map { definition in AgentsGraphAgent(definition, in: catalog) }
+        let request = try PageRequest(size: arguments.first, cursor: arguments.after)
+        let definitions = try AgentsListFilter(arguments.filter)?.matching(catalog.definitions) { definition in
+            AgentSearchEntry(definition, in: catalog)
+        }.items ?? catalog.definitions
+        let agents = definitions.map { definition in AgentsGraphAgent(definition, in: catalog) }
+        return try AgentsPaging.page(of: agents, id: { agent in agent.id.text }, request: request)
     }
 
     /// Resolves `Query.agent`.
@@ -217,6 +228,7 @@ struct AgentsGraphAPI: API {
             .add {
                 Self.marketplaceType()
                 Self.agentType()
+                Self.pageType(of: AgentsGraphAgent.self, itemType: "Agent")
                 Self.conflictType()
                 Self.searchItemType()
                 Self.searchPageType()
@@ -236,6 +248,7 @@ struct AgentsGraphAPI: API {
             .add {
                 Self.scheduleStateEnum()
                 Self.scheduleType()
+                Self.pageType(of: AgentsGraphSchedule.self, itemType: "Schedule")
                 Self.scheduleChangeType()
                 Self.removeSchedulePayloadType()
                 Self.addScheduleInput()
@@ -319,6 +332,21 @@ struct AgentsGraphAPI: API {
         .description("One agent of the catalog of the session folder.")
     }
 
+    /// The `<Item>Page` type of a list: `items` and `nextCursor`, the shape
+    /// of `GraphQLPage` of FoundationModelsExtras.
+    ///
+    /// - Parameter itemType: The GraphQL name of the type of an item, for
+    ///   example `Agent`. The Swift type of an item is the generic `Item`.
+    /// - Returns: The type, for example `AgentPage`.
+    static func pageType<Item: Sendable>(of _: Item.Type, itemType: String) -> SchemaType {
+        Type(Page<Item>.self, as: GraphQLPage.typeName(itemType: itemType)) {
+            Field(GraphQLPage.itemsField, at: \.items).description("The items of the page, in the order of the list.")
+            Field(GraphQLPage.nextCursorField, at: \.nextCursor)
+                .description("The cursor of the next page, for the argument after. Null on the last page.")
+        }
+        .description("One page of a list of \(itemType) items.")
+    }
+
     /// The `AgentConflict` type.
     ///
     /// - Returns: The type.
@@ -370,8 +398,15 @@ struct AgentsGraphAPI: API {
     ///
     /// - Returns: The field.
     private static func agentsField() -> QueryField {
-        Field("agents", at: AgentsGraphResolver.agents)
-            .description("Each agent of the catalog of the session folder, sorted by id.")
+        Field("agents", at: AgentsGraphResolver.agents) {
+            Argument(GraphQLPage.firstArgument, at: \.first).defaultValue(ListPaging.defaultSize)
+                .description(ListPaging.firstText)
+            Argument(GraphQLPage.afterArgument, at: \.after).description(ListPaging.afterText)
+            Argument("filter", at: \.filter).description(AgentsToolGuides.filter)
+        }
+        .description(
+            "One page of the agents of the catalog of the session folder, sorted by id. With a filter, only the "
+                + "agents that pass it. Gives INVALID_QUERY for a filter that does not parse.")
     }
 
     /// The `Query.agent(id:)` field.

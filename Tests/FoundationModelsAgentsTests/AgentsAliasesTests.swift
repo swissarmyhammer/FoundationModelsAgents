@@ -458,7 +458,7 @@ struct AgentsAliasesTests {
         let answer = try await fixture.harness.call(op, ["name": Self.unknownName, "agent": Self.otherName])
         let plain = try await fixture.harness.call("list agents")
 
-        #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["filter"]))
+        #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["filter", "limit", "cursor"]))
     }
 
     /// The answer names the two keys that the search ignored after the
@@ -474,7 +474,7 @@ struct AgentsAliasesTests {
             op, ["query": Self.id, "name": Self.unknownName, "agent": Self.otherName])
         let plain = try await fixture.harness.call("search agents", ["query": Self.id])
 
-        #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["query", "limit"]))
+        #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["query", "limit", "cursor"]))
     }
 
     // MARK: - The tool: the id of a run
@@ -624,10 +624,10 @@ struct AgentsAliasesTests {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let reply = try await fixture.run("{ \(alias) { id } }")
+        let reply = try await fixture.run("{ \(alias) { items { id } } }")
 
         #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.objects(alias).map { $0["id"] as? String } == [Self.id])
+        #expect(try reply.pageItems(alias).map { $0["id"] as? String } == [Self.id])
     }
 
     /// `findAgents` is a name of the search `searchAgents`, not of the list:

@@ -20,18 +20,18 @@ struct AgentsGraphScheduleTests {
     /// A cursor that no change log made.
     private static let foreignCursor = "no-such-epoch:1"
 
-    /// The query of the ids of each schedule.
-    private static let idsQuery = "{ schedules { id } }"
+    /// The query of the ids of the first page of the schedules.
+    private static let idsQuery = "{ schedules { items { id } } }"
 
-    /// Reads the ids of the schedules of a response.
+    /// Reads the ids of the schedules of the page of a response.
     ///
     /// - Parameters:
     ///   - reply: The response.
-    ///   - key: The response key of the list.
+    ///   - key: The response key of the page.
     /// - Returns: The ids, in order.
-    /// - Throws: A failed requirement when the response has no list.
+    /// - Throws: A failed requirement when the response has no page.
     private static func ids(in reply: GraphQLReply, at key: String = "schedules") throws -> [String] {
-        try reply.objects(key).compactMap { $0["id"] as? String }
+        try reply.pageItems(key).compactMap { $0["id"] as? String }
     }
 
     // MARK: - Queries
@@ -48,7 +48,7 @@ struct AgentsGraphScheduleTests {
             await fixture.schedule(on: second, owner: other),
             await fixture.schedule(owner: nil),
         ]
-        let sessionQuery = "query($session: ID) { schedules(sessionId: $session) { id sessionId } }"
+        let sessionQuery = "query($session: ID) { schedules(sessionId: $session) { items { id sessionId } } }"
 
         let all = try await fixture.run(Self.idsQuery)
         let one = try await fixture.run(sessionQuery, variables: ["session": .string(other.description)])
@@ -57,7 +57,7 @@ struct AgentsGraphScheduleTests {
 
         #expect(try Self.ids(in: all) == tasks.map(\.id.description).sorted())
         #expect(try Self.ids(in: one) == [tasks[1].id.description])
-        #expect(try one.objects("schedules").first?["sessionId"] as? String == other.description)
+        #expect(try one.pageItems("schedules").first?["sessionId"] as? String == other.description)
         #expect(try Self.ids(in: none).isEmpty)
         #expect(try Self.ids(in: invalid).isEmpty)
         await second.stop()
@@ -292,7 +292,7 @@ struct AgentsGraphScheduleTests {
         defer { fixture.delete() }
         let task = await fixture.schedule(owner: nil)
 
-        let reply = try await fixture.run("{ \(alias) { id } }")
+        let reply = try await fixture.run("{ \(alias) { items { id } } }")
 
         #expect(try Self.ids(in: reply, at: alias) == [task.id.description])
         #expect(reply.rewrites.contains { $0.from == alias && $0.to == "schedules" })

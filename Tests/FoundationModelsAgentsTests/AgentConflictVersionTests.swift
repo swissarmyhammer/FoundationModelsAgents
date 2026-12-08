@@ -24,7 +24,7 @@ struct AgentConflictVersionTests {
         id: "version-1", deviceName: "Work iPad", modificationDate: Date(timeIntervalSince1970: 1_800_000_000))
 
     /// The query of the conflicts of each agent.
-    private static let conflictsQuery = "{ agents { id conflicts { id deviceName modifiedAt } } }"
+    private static let conflictsQuery = "{ agents { items { id conflicts { id deviceName modifiedAt } } } }"
 
     /// Makes a layer with the two agents and a registry over it with the
     /// fake source, and loads the registry.
@@ -49,7 +49,7 @@ struct AgentConflictVersionTests {
     private static func conflicts(in registry: AgentRegistry) async throws -> [String: [[String: Any]]] {
         let text = try await registry.agentsGraph().execute(
             query: conflictsQuery, variables: [:], operationName: nil, viewer: nil)
-        let agents = try GraphQLReply(text).objects("agents")
+        let agents = try GraphQLReply(text).pageItems("agents")
         return try Dictionary(uniqueKeysWithValues: agents.map { agent in
             (try #require(agent["id"] as? String), try #require(agent["conflicts"] as? [[String: Any]]))
         })

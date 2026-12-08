@@ -22,9 +22,20 @@ enum AgentsToolText {
     /// - Returns: ``noMatchingAgents``, and a line with the keys when there
     ///   are some.
     static func noMatchingAgents(unknownKeys: [String]) -> String {
-        guard !unknownKeys.isEmpty else { return noMatchingAgents }
-        return noMatchingAgents + "\nNo agent has these keys of the query: "
-            + unknownKeys.joined(separator: listSeparator) + "."
+        naming(unknownKeys, noun: "agent", after: noMatchingAgents)
+    }
+
+    /// Gives the answer of a list or a search with no match, with the keys of
+    /// the query that no item has.
+    ///
+    /// - Parameters:
+    ///   - unknownKeys: The keys of the query that no item has.
+    ///   - noun: The noun of an item, for example `agent`.
+    ///   - text: The sentence that tells that no item matches.
+    /// - Returns: `text`, and a line with the keys when there are some.
+    static func naming(_ unknownKeys: [String], noun: String, after text: String) -> String {
+        guard !unknownKeys.isEmpty else { return text }
+        return text + "\nNo \(noun) has these keys of the query: " + unknownKeys.joined(separator: listSeparator) + "."
     }
 
     /// Gives the corrective for a query or a cursor that is not valid.
@@ -74,38 +85,65 @@ enum AgentsToolText {
         return fitted.text + end
     }
 
-    /// Gives the text after the lines of a page: the cursor of the next page,
-    /// and the delegation sentence.
+    /// The end of a page of `search agents`.
+    private static let searchPages = AgentsToolPage(
+        op: SearchAgents.opString, moreSentence: "More agents match.", sameParameters: ["query"])
+
+    /// Gives the text after the lines of a page of a search: the cursor of the
+    /// next page, and the delegation sentence.
     ///
     /// - Parameter next: The cursor of the next page, or `nil`.
     /// - Returns: The text.
     private static func searchPageEnd(next: SearchCursor?) -> String {
-        let cursor = next.map { cursor in
-            "nextCursor: \(cursor)\nMore agents match. To get them, call search agents with the same query and this cursor."
+        agentsPageEnd(nextPage: next.map { cursor in searchPages.nextPage(after: "\(cursor)") })
+    }
+
+    /// Gives the text after the lines of a page of agents: the cursor of the
+    /// next page, and the delegation sentence.
+    ///
+    /// - Parameter nextPage: The text of the next page
+    ///   (``AgentsToolPage/nextPage(after:)``), or `nil` on the last page.
+    /// - Returns: The text.
+    private static func agentsPageEnd(nextPage: String?) -> String {
+        blockSeparator
+            + [nextPage, AgentsToolDescription.delegationSentence].compactMap(\.self).joined(separator: blockSeparator)
+    }
+
+    /// The sentence after the cursor of a page of `list agents`.
+    static let moreAgents = "More agents follow."
+
+    /// The sentence for an agent whose line alone does not fit the room of
+    /// one result: the text of the line is cut.
+    static let readingCutAgent = "The line of this agent is cut. Call show agent with its id to read it in full."
+
+    /// Gives the answer of `list agents` for one page: one
+    /// `- name: description` line for each agent, the cursor of the next page
+    /// while more agents follow, then the delegation sentence. A page that
+    /// does not fit the room of one result gives fewer lines, and its cursor
+    /// names the last line that stays (`Page.fitted(in:render:readingItem:)`
+    /// of Extras).
+    ///
+    /// - Parameters:
+    ///   - page: The page of the agents.
+    ///   - pages: The end of each page of the list.
+    ///   - budget: The text budget of the call, or `nil` for no limit.
+    /// - Returns: The text, or ``AgentsToolPage/noMoreItems`` for an empty
+    ///   page.
+    /// - Throws: The error of the token counter of the host.
+    static func agentsPage(
+        _ page: Page<AgentDefinition>, pages: AgentsToolPage, in budget: ModelTextBudget?
+    ) async throws -> String {
+        guard !page.items.isEmpty else {
+            return AgentsToolPage.noMoreItems
         }
-        return blockSeparator
-            + [cursor, AgentsToolDescription.delegationSentence].compactMap(\.self).joined(separator: blockSeparator)
+        let fitted = try await page.fitted(in: budget, render: agentLines) { _ in readingCutAgent }
+        return fitted.text + agentsPageEnd(nextPage: fitted.nextCursor.map(pages.nextPage(after:)))
     }
 
     /// The corrective of a search with a query that holds no text.
     static let blankQuery = refusal(
         of: .invalidQuery(
             message: "The query is blank. Put the task, or the kind of work, that you want an agent for in the query."))
-
-    /// The corrective of a search with a limit below one.
-    static let limitBelowOne = "\(AgentsAliases.agent.errorCodes.invalid): The limit must be one or more. Leave it out to get as many agents as fit."
-
-    /// Gives the answer of `list agents`: one
-    /// `- name: description` line for each agent, then the delegation
-    /// sentence.
-    ///
-    /// - Parameter agents: The agents of the answer, in answer order. It is
-    ///   not empty.
-    /// - Returns: The lines, a blank line, and
-    ///   ``AgentsToolDescription/delegationSentence``.
-    static func listing(of agents: [AgentDefinition]) -> String {
-        searchPage(agents, next: nil)
-    }
 
     /// The answer of `list diagnostics` for a catalog with no diagnostic.
     static let noDiagnostics = "The catalog has no diagnostics."
@@ -139,8 +177,9 @@ enum AgentsToolText {
         }.joined(separator: "\n")
     }
 
-    /// The sentence after the cursor of a page of `list diagnostics`.
-    static let moreDiagnostics = "More diagnostics follow. To get them, call list diagnostics with this cursor."
+    /// The end of a page of `list diagnostics`.
+    private static let diagnosticsPages = AgentsToolPage(
+        op: ListDiagnostics.opString, moreSentence: "More diagnostics follow.")
 
     /// The sentence for a diagnostic that alone does not fit the room of one
     /// result: the text of the line is cut.
@@ -163,7 +202,7 @@ enum AgentsToolText {
             return noDiagnostics
         }
         let fitted = try await page.fitted(in: budget, render: diagnosticLines) { _ in readingCutDiagnostic }
-        let end = fitted.nextCursor.map { cursor in "\(blockSeparator)nextCursor: \(cursor)\n\(moreDiagnostics)" }
+        let end = fitted.nextCursor.map { cursor in blockSeparator + diagnosticsPages.nextPage(after: cursor) }
         return fitted.text + (end ?? "")
     }
 

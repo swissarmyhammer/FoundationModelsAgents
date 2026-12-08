@@ -115,6 +115,17 @@ type Agent {
   conflicts: [AgentConflict!]!
 }
 
+"""One page of a list of Agent items."""
+type AgentPage {
+  """The items of the page, in the order of the list."""
+  items: [Agent!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+}
+
 """
 One unresolved conflict version of the file of an agent. A change of the conflicts of an agent puts its id in changed of AgentChange.
 """
@@ -413,6 +424,17 @@ type Schedule {
   lastResult: String
 }
 
+"""One page of a list of Schedule items."""
+type SchedulePage {
+  """The items of the page, in the order of the list."""
+  items: [Schedule!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+}
+
 """
 One change of the schedules: an add, a pause, a resume, a firing, a result, an end or a restore.
 """
@@ -521,8 +543,21 @@ type Query {
   """
   cursor: String!
 
-  """Each agent of the catalog of the session folder, sorted by id."""
-  agents: [Agent!]!
+  """
+  One page of the agents of the catalog of the session folder, sorted by id. With a filter, only the agents that pass it. Gives INVALID_QUERY for a filter that does not parse.
+  """
+  agents(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+
+    """
+    The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD. The list has only the items that pass each term.
+    """
+    filter: String
+  ): AgentPage!
 
   """One agent of the catalog, or null when no agent has the id."""
   agent(
@@ -531,7 +566,7 @@ type Query {
   ): Agent
 
   """
-  Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or INVALID_AGENT for a wrong argument.
+  Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or INVALID_PAGE_SIZE for a wrong argument.
   """
   searchAgents(
     """
@@ -539,8 +574,8 @@ type Query {
     """
     query: String!
 
-    """The most agents of the page, one or more."""
-    first: Int!
+    """The most items of the page. The default is 10."""
+    first: Int = 10
 
     """
     The nextCursor of the page before, with the same query. Omit it for the first page.
@@ -564,11 +599,24 @@ type Query {
   """
   scheduleCursor: String!
 
-  """Each schedule of each session, oldest first."""
+  """
+  One page of the schedules of each session, oldest first. With a sessionId, only those of the session. With a filter, only the schedules that pass it. Gives INVALID_QUERY for a filter that does not parse.
+  """
   schedules(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+
     """The session whose schedules to give. Omit it for each session."""
     sessionId: ID
-  ): [Schedule!]!
+
+    """
+    The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD. The list has only the items that pass each term.
+    """
+    filter: String
+  ): SchedulePage!
 
   """One schedule, or null when no schedule has the id."""
   schedule(

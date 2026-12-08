@@ -55,8 +55,8 @@ struct AgentsToolEndpointTests {
     ///   response holds no list of agents.
     private static func agentIDs(through endpoint: any GraphQLEndpoint) async throws -> [String] {
         let reply = try GraphQLReply(
-            await endpoint.execute(query: "{ agents { id } }", variables: [:], operationName: nil, viewer: nil))
-        return try reply.objects("agents").compactMap { $0["id"] as? String }
+            await endpoint.execute(query: "{ agents { items { id } } }", variables: [:], operationName: nil, viewer: nil))
+        return try reply.pageItems("agents").compactMap { $0["id"] as? String }
     }
 
     @Test("the tool gives the agents endpoint with its name, version and scope, for each grant", arguments: grants)

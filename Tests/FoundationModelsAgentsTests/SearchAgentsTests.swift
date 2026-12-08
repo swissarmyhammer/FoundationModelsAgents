@@ -341,6 +341,29 @@ struct SearchAgentsTests {
         #expect(endpointIDs == all)
     }
 
+    @Test("search agents and searchAgents with no size give a page of 10 agents with a cursor")
+    func noSizeGivesAPageOfTen() async throws {
+        let ids = (0...ListPaging.defaultSize).map { String(format: "agent-%02d", $0) }
+        let layer = try TemporaryLayer.make(
+            holding: Dictionary(uniqueKeysWithValues: ids.map { id in
+                (AgentDocumentPath.of(id), AgentFolderFixture.agentText(name: id))
+            }))
+        let setup = Setup(
+            harness: try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer])), layer: layer)
+        defer { setup.delete() }
+
+        let answer = try await setup.search("layer:project")
+        let text = try await setup.harness.runHarness.registry.agentsGraph().execute(
+            query: "{ searchAgents(query: \"layer:project\") { items { item { id } } nextCursor } }", variables: [:],
+            operationName: nil, viewer: nil)
+        let reply = try GraphQLReply(text)
+
+        #expect(Self.ids(in: answer).count == ListPaging.defaultSize)
+        #expect(Self.cursor(in: answer) != nil)
+        #expect(try reply.pageItems("searchAgents").count == ListPaging.defaultSize, "\(text)")
+        #expect(try reply.object("searchAgents")["nextCursor"] is String)
+    }
+
     @Test("with no limit, a page has the agents that fit the budget, and the cursor gives the rest")
     func aPageFitsTheBudget() async throws {
         let setup = try await Self.makeSetup()
@@ -421,10 +444,10 @@ struct SearchAgentsTests {
             #expect(response.contains(code), "\(query): \(response)")
             #expect(response.contains(message), "\(query): \(response)")
         }
-        #expect(try await setup.search("login", limit: 0).hasPrefix("INVALID_AGENT: "))
+        #expect(try await setup.search("login", limit: 0).hasPrefix("INVALID_PAGE_SIZE: "))
         #expect(try await setup.search(" ").hasPrefix("INVALID_QUERY: "))
         #expect("\(try await setup.send(" "))".contains("INVALID_QUERY"))
-        #expect("\(try await setup.send("login", first: 0))".contains("INVALID_AGENT"))
+        #expect("\(try await setup.send("login", first: 0))".contains("INVALID_PAGE_SIZE"))
     }
 
     @Test("a key that no agent has matches nothing, and the two sides name it")

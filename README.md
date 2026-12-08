@@ -25,9 +25,11 @@ With no `layer`, an add writes the user layer, and an edit or a remove writes
 the project copy first. `enable agent` and `disable agent` turn an agent on
 and off, and `edit agent` with `enabled` does the same. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `show agents` with no `id` gives the
-list, as `list agents` does. `search agents` searches each agent that
+list, as `list agents` does. `list agents` and `list schedules` give pages of
+10 with a cursor, and take a `filter` in the query syntax of the search.
+`search agents` searches each agent that
 `list agents` shows, and a small model picks the best matches, as the
-`search skill` operation of the `skills` tool does. The answer comes in pages.
+`search skill` operation of the `skills` tool does. The answer comes in pages of 10.
 `find` is the search verb of the catalog contract, thus `find agents` is the
 same call as `search agents`, and `findAgents` of the endpoint names
 `searchAgents`. `enabled:true` in the query keeps only the agents that can
@@ -266,6 +268,10 @@ with that cursor. The registry has one change log, thus each endpoint over it gi
 cursor. A `reload()` returns after its change is in the log. A cursor of
 another run of the host, a cursor that is too old, or a cursor after the
 newest change gives `RESYNC_REQUIRED`, and the client reads the catalog again.
+
+The queries `agents` and `schedules` give pages of 10 with a cursor
+(`first`, `after`), the same pages as `list agents` and `list schedules`, and
+take the same `filter`.
 
 The endpoint also gives the scheduled agents. `schedules` gives those of each
 `AgentRunner` over the registry, and `schedules(sessionId:)` gives those of

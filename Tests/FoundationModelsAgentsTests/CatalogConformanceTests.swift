@@ -15,12 +15,6 @@ import ULID
 struct CatalogConformanceTests {
     // MARK: - The check of Extras
 
-    /// The name that only the tool has.
-    private static let toolOnlyNames: Set<GraphQLCatalogOneSidedName> = [
-        GraphQLCatalogOneSidedName(
-            "filter", onlyIn: .tool, reason: "A client of the endpoint gets the whole catalog and filters it.")
-    ]
-
     /// The operations that the tool gives its own name, by the name of the
     /// contract. ``scheduleWritesHaveTheSameResult()`` calls each one by the
     /// name of the contract.
@@ -30,27 +24,11 @@ struct CatalogConformanceTests {
     ]
 
     /// The open problems of the noun `agent` that are work of other cards.
-    private static let knownAgentProblems = [
-        KnownProblem(text: "The field Query.agents has no argument first.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The field Query.agents has no argument after.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The field Query.agents does not give a non-null AgentPage.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The argument first of Query.searchAgents is not Int = 10.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list agents has no parameter limit.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list agents has no parameter cursor.", card: KnownProblem.Card.pages)
-    ]
+    private static let knownAgentProblems: [KnownProblem] = []
 
     /// The open problems of the noun `schedule` that are work of other
     /// cards.
-    private static let knownScheduleProblems = [
-        KnownProblem(text: "The field Query.schedules has no argument first.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The field Query.schedules has no argument after.", card: KnownProblem.Card.pages),
-        KnownProblem(
-            text: "The field Query.schedules does not give a non-null SchedulePage.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list schedules has no parameter limit.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list schedules has no parameter cursor.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The argument after of Query.schedules has no alias cursor.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The argument first of Query.schedules has no alias limit.", card: KnownProblem.Card.pages)
-    ]
+    private static let knownScheduleProblems: [KnownProblem] = []
 
     /// The names that the article on the tool does not name yet, because
     /// they are work of other cards: `findSchedules`, the alias of the
@@ -64,29 +42,25 @@ struct CatalogConformanceTests {
     /// - Parameters:
     ///   - noun: The alias table of the noun.
     ///   - columns: The columns that apply to the noun.
-    ///   - oneSided: The names that only one side has. The default has none.
     ///   - operations: The operations that the tool gives its own name. The
     ///     default has none.
     ///   - hostMakesKey: `true` when the add takes no `id`.
     /// - Returns: The problems.
     /// - Throws: The error of the harness, or of the endpoint.
     private static func problems(
-        of noun: NounAliasTable, columns: Set<GraphQLCatalogColumn>, oneSided: Set<GraphQLCatalogOneSidedName> = [],
-        operations: [String: String] = [:], hostMakesKey: Bool = false
+        of noun: NounAliasTable, columns: Set<GraphQLCatalogColumn>, operations: [String: String] = [:], hostMakesKey: Bool = false
     ) async throws -> [String] {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
         return await GraphQLCatalogConformance.problems(
             tool: harness.tool.operationTool, endpoint: try harness.runHarness.registry.agentsGraph(),
-            rules: AgentsGraph.rules, noun: noun, columns: columns, oneSided: oneSided,
-            operations: operations, hostMakesKey: hostMakesKey)
+            rules: AgentsGraph.rules, noun: noun, columns: columns, operations: operations, hostMakesKey: hostMakesKey)
     }
 
     @Test("the noun agent conforms")
     func theAgentConforms() async throws {
         let problems = try await Self.problems(
-            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search],
-            oneSided: Self.toolOnlyNames)
+            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search])
 
         KnownProblem.expect(problems, known: Self.knownAgentProblems)
     }
@@ -310,14 +284,14 @@ struct CatalogConformanceTests {
 
         let reply = try await side.run(
             """
-            { agents { id description enabled } agent(id: "\(Self.agent)") { id description path } \
+            { agents { items { id description enabled } } agent(id: "\(Self.agent)") { id description path } \
             diagnostics { items { code severity message } } }
             """)
         let listed = try await side.call("list agents", [:])
         let shown = try await side.call("show agent", ["id": .string(Self.agent)])
         let findings = try await side.call("list diagnostics", [:])
 
-        let agents = try reply.objects("agents")
+        let agents = try reply.pageItems("agents")
         let diagnostics = try reply.pageItems("diagnostics")
         #expect(agents.count == 1)
         #expect(!diagnostics.isEmpty)
@@ -345,7 +319,7 @@ struct CatalogConformanceTests {
     /// - Returns: The object.
     /// - Throws: A failed requirement when the side has no schedule.
     private static func schedule(of side: Side) async throws -> NSDictionary {
-        try #require(try await side.run("{ schedules \(scheduleFields) }").objects("schedules").first) as NSDictionary
+        try #require(try await side.run("{ schedules { items \(scheduleFields) } }").pageItems("schedules").first) as NSDictionary
     }
 
     @Test("each write of a schedule has the same result in the tool and in the endpoint")
@@ -401,7 +375,7 @@ struct CatalogConformanceTests {
             ["agent": .string(Self.agent), "prompt": .string("Review."), "schedule": .string("0 9 * * *"),
              "title": .string("morning")])
 
-        let schedules = try await side.run("{ schedules { id title agent schedule } }").objects("schedules")
+        let schedules = try await side.run("{ schedules { items { id title agent schedule } } }").pageItems("schedules")
         let schedule = try #require(schedules.first)
         let id = try #require(schedule["id"] as? String)
         let listed = try await side.call("list schedules", [:])

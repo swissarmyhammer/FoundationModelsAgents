@@ -124,10 +124,21 @@ struct AgentsGraphScheduleChange: Sendable {
     let change: IDChange
 }
 
-/// The arguments of `Query.schedules`.
+/// The arguments of `Query.schedules`: the page, and the session.
 struct AgentsGraphSchedulesArguments: Codable, Sendable {
+    /// The most schedules of the page, or `nil` for
+    /// `ListPaging.defaultSize`.
+    let first: Int?
+
+    /// The cursor of the page before, or `nil` for the first page.
+    let after: String?
+
     /// The session whose schedules to give, or `nil` for each session.
     let sessionId: ToolkitID?
+
+    /// The query that each schedule of the page must pass, or `nil` for each
+    /// schedule.
+    let filter: String?
 }
 
 /// The arguments of `Query.schedule`.
@@ -148,19 +159,39 @@ extension AgentsGraphResolver {
         context.scheduleCursor
     }
 
-    /// Resolves `Query.schedules`.
+    /// Resolves `Query.schedules`: one page of the schedules
+    /// (``AgentsPaging``), the page of `list schedules` of the tool.
     ///
-    /// - Parameter arguments: The session, or none.
-    /// - Returns: Each schedule of each runner of the registry, or only those
-    ///   of the session, oldest first. An id that no session has gives none.
+    /// - Parameter arguments: The page, the session or none, and the filter.
+    /// - Returns: The page of the schedules of each runner of the registry, or
+    ///   only of those of the session, oldest first. An id that no session
+    ///   has gives none. With a filter, only the schedules that pass it
+    ///   (``AgentsListFilter``), as in `list schedules`.
+    /// - Throws: `INVALID_QUERY` for a filter that does not parse. `PageError`
+    ///   for a `first` below one or an `after` that is not a cursor of the
+    ///   list.
     func schedules(
         context _: AgentsGraphContext, arguments: AgentsGraphSchedulesArguments
-    ) async -> [AgentsGraphSchedule] {
-        guard let sessionId = arguments.sessionId else {
-            return await directory.tasks().map(AgentsGraphSchedule.init)
+    ) async throws -> Page<AgentsGraphSchedule> {
+        let request = try PageRequest(size: arguments.first, cursor: arguments.after)
+        let listFilter = try AgentsListFilter(arguments.filter)
+        let tasks = await tasks(ofSession: arguments.sessionId)
+        let kept = listFilter?.matching(tasks, entry: AgentScheduleSearchEntry.init).items ?? tasks
+        let schedules = kept.map(AgentsGraphSchedule.init)
+        return try AgentsPaging.page(of: schedules, id: { schedule in schedule.id.text }, request: request)
+    }
+
+    /// Gives the tasks of each runner of the registry, or of one session.
+    ///
+    /// - Parameter sessionId: The session, or `nil` for each session.
+    /// - Returns: The tasks, oldest first. An id that no session has gives
+    ///   none.
+    private func tasks(ofSession sessionId: ToolkitID?) async -> [AgentScheduledTask] {
+        guard let sessionId else {
+            return await directory.tasks()
         }
         guard let session = ULID(writtenAs: sessionId.text) else { return [] }
-        return await directory.tasks(ofSession: session).map(AgentsGraphSchedule.init)
+        return await directory.tasks(ofSession: session)
     }
 
     /// Resolves `Query.schedule`.
