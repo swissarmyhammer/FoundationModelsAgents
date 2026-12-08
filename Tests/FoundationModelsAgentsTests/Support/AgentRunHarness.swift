@@ -79,6 +79,10 @@ struct AgentRunHarness {
     /// The scratch folder. Its root is the working directory of each run.
     let scratch: TemporaryLayer
 
+    /// The clock of the run plane of each session of the router. A copy of
+    /// the harness (``withStandardModel(_:)``) gives it to its own router.
+    let runClock: any RunClock
+
     /// The working directory of each run. It holds `AGENTS.md`.
     var workingDirectory: URL {
         scratch.root
@@ -238,6 +242,9 @@ struct AgentRunHarness {
     ///     which does not inherit the task-local factory of the test.
     ///   - runEventObserver: The observer of the session events of each run,
     ///     or `nil` (the default) for no observer.
+    ///   - runClock: The clock of the run plane of each session of the
+    ///     router. The default is the real time. A test that ends a settle
+    ///     period with an advance of a `ManualRunClock` gives that clock here.
     /// - Returns: The harness.
     /// - Throws: The error of the file system, of the profile, or of
     ///   `registry.load()`.
@@ -250,14 +257,15 @@ struct AgentRunHarness {
         tracer: (any Tracer)? = nil,
         logger: Logger? = nil,
         metricsFactory: (any MetricsFactory)? = nil,
-        runEventObserver: AgentEnvironment.RunEventObserver? = nil
+        runEventObserver: AgentEnvironment.RunEventObserver? = nil,
+        runClock: any RunClock = ContinuousRunClock()
     ) async throws -> AgentRunHarness {
         let scratch = try TemporaryLayer.makeEmpty()
         try scratch.write(agentsMdText, at: agentsMdName)
         let (router, profile) = try await ScriptedProfile.make(
             script: script,
             recordingsDir: scratch.container.appendingPathComponent(recordingsFolderName, isDirectory: true),
-            tracer: tracer)
+            tracer: tracer, runClock: runClock)
         try await registry.load()
         let skillsTool = try await AgentEnvironment.makeSkillsTool(
             skills: skills, selectionModel: nil, catalogCharacterLimit: nil,
@@ -265,7 +273,8 @@ struct AgentRunHarness {
         return AgentRunHarness(
             router: router, profile: profile, script: script, registry: registry, skills: skills,
             skillsTool: skillsTool, budget: budget, tools: tools, tracer: tracer, logger: logger,
-            metricsFactory: metricsFactory, runEventObserver: runEventObserver, scratch: scratch)
+            metricsFactory: metricsFactory, runEventObserver: runEventObserver, scratch: scratch,
+            runClock: runClock)
     }
 
     /// Makes a copy of the harness with a new router and a new profile whose
@@ -278,11 +287,13 @@ struct AgentRunHarness {
     /// - Throws: Whatever `Router.resolve(profile:reporting:)` throws.
     func withStandardModel(_ standard: ModelRef) async throws -> AgentRunHarness {
         let (router, profile) = try await ScriptedProfile.make(
-            script: script, recordingsDir: recordingsDirectory, standard: standard, tracer: tracer)
+            script: script, recordingsDir: recordingsDirectory, standard: standard, tracer: tracer,
+            runClock: runClock)
         return AgentRunHarness(
             router: router, profile: profile, script: script, registry: registry, skills: skills,
             skillsTool: skillsTool, budget: budget, tools: tools, tracer: tracer, logger: logger,
-            metricsFactory: metricsFactory, runEventObserver: runEventObserver, scratch: scratch)
+            metricsFactory: metricsFactory, runEventObserver: runEventObserver, scratch: scratch,
+            runClock: runClock)
     }
 
     /// Makes a temporary layer that holds `agentFiles` and a harness over it,

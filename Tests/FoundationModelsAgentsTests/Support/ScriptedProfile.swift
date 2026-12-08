@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 import FoundationModelsRouter
 import Tracing
 
@@ -43,6 +44,10 @@ enum ScriptedProfile {
     ///     is a detached task, thus a task-local tracer of the test does not
     ///     reach a submission span or a tool span. A test that reads those
     ///     spans gives its tracer here.
+    ///   - runClock: The clock of the run plane of each session of the
+    ///     router, and of its recap waits. The default is the real time. A
+    ///     test that ends a settle period with an advance of a
+    ///     `ManualRunClock` gives that clock here.
     /// - Returns: The router and the resolved profile.
     /// - Throws: Whatever `Router.resolve(profile:reporting:)` throws.
     static func make(
@@ -50,7 +55,8 @@ enum ScriptedProfile {
         recordingsDir: URL? = nil,
         standard: ModelRef = standardModel,
         flash: ModelRef = flashModel,
-        tracer: (any Tracer)? = nil
+        tracer: (any Tracer)? = nil,
+        runClock: any RunClock = ContinuousRunClock()
     ) async throws -> (Router, LanguageModelProfile) {
         let router = Router(
             cacheDir: FileManager.default.temporaryDirectory.appending(path: "ScriptedProfile-\(UUID().uuidString)"),
@@ -59,7 +65,8 @@ enum ScriptedProfile {
             probe: ScriptedMachine(),
             metadataSource: ScriptedMetadata(),
             loader: ScriptedModelLoader(script: script),
-            pool: ModelPool())
+            pool: ModelPool(),
+            runClock: runClock)
         let profile = try await router.resolve(
             profile: ProfileDefinition(
                 name: "scripted",

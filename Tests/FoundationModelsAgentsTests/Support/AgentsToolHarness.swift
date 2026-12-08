@@ -1,4 +1,5 @@
 import FoundationModels
+import FoundationModelsExtras
 import FoundationModelsRouter
 import FoundationModelsSkills
 import Logging
@@ -40,6 +41,8 @@ struct AgentsToolHarness {
     ///     router and of each run. The default has none of them.
     ///   - runEventObserver: The observer of the session events of each run.
     ///     The default is none.
+    ///   - runClock: The clock of the run plane of each session of the
+    ///     router. The default is the real time.
     /// - Returns: The harness.
     /// - Throws: The error of the run harness, or of `AgentsTool.make`.
     static func make(
@@ -49,11 +52,12 @@ struct AgentsToolHarness {
         catalogCharacterLimit: Int? = nil,
         grant: AgentsToolContext.Grant = .full,
         telemetry: HarnessTelemetry = HarnessTelemetry(),
-        runEventObserver: AgentEnvironment.RunEventObserver? = nil
+        runEventObserver: AgentEnvironment.RunEventObserver? = nil,
+        runClock: any RunClock = ContinuousRunClock()
     ) async throws -> AgentsToolHarness {
         let runHarness = try await AgentRunHarness.make(
             script: script, registry: registry, tracer: telemetry.tracer, logger: telemetry.logger,
-            metricsFactory: telemetry.metricsFactory, runEventObserver: runEventObserver)
+            metricsFactory: telemetry.metricsFactory, runEventObserver: runEventObserver, runClock: runClock)
         let runner = runHarness.makeRunner()
         let context = AgentsToolContext(
             runner: runner, allowedNames: allowedNames, parent: nil, callerLink: nil, grant: grant)

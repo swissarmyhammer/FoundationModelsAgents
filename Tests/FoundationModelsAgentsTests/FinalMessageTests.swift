@@ -1,4 +1,5 @@
 @testable import FoundationModelsAgents
+import FoundationModelsExtras
 import FoundationModelsRouter
 import Testing
 
@@ -41,6 +42,9 @@ struct FinalMessageTests {
     /// The length that the long final text is above: the tail limit that
     /// an older Router put on the detail of a terminal.
     private static let oldDetailLimit = 4096
+
+    /// The default settle period of a call, as a period of a run clock.
+    private static let defaultSettlePeriod = Duration.seconds(ToolMount.defaultInlineSettleGrace)
 
     /// The mark of a pending envelope of the Router in a tool output.
     private static let pendingMark = #""pending":true"#
@@ -89,6 +93,17 @@ struct FinalMessageTests {
         let runs = await harness.runner.runs(caller: root.id)
         #expect(runs.count == 1)
         return try #require(runs.first)
+    }
+
+    /// Makes a root session with the `agents` tool of `harness` and
+    /// `ToolMount.defaultInlineSettleGrace` as its settle period.
+    ///
+    /// - Parameter harness: The harness of the tool.
+    /// - Returns: The session.
+    private static func makeRootSessionWithDefaultSettlePeriod(in harness: AgentsToolHarness) -> any RoutedSession {
+        AgentRunHarness.makeRootSession(
+            on: harness.runHarness.profile.standard, instructions: rootKey, tools: [harness.tool],
+            inlineSettleGrace: ToolMount.defaultInlineSettleGrace)
     }
 
     /// Gives the detail of the final message of a code-reviewer run that
@@ -170,24 +185,33 @@ struct FinalMessageTests {
     @Test(
         "with the default settle period, a child that ends fast gives its final message in the start answer, and no mail")
     func fastChildInTheSettlePeriodAnswersInBand() async throws {
-        let harness = try await AgentsToolHarness.make(script: Self.script(child: [.finalText(Self.childText)]))
+        let clock = ManualRunClock()
+        let rootGate = ScriptedGate()
+        let harness = try await AgentsToolHarness.make(
+            script: Self.script(child: [.finalText(Self.childText)], rootGate: rootGate), runClock: clock)
         defer { try? harness.delete() }
-        let root = AgentRunHarness.makeRootSession(
-            on: harness.runHarness.profile.standard, instructions: Self.rootKey, tools: [harness.tool],
-            inlineSettleGrace: ToolMount.defaultInlineSettleGrace)
+        let root = Self.makeRootSessionWithDefaultSettlePeriod(in: harness)
         let events = await root.streamSessionEvents()
 
-        let answer = try await root.respond(to: Self.rootPrompt)
+        let answering = Task { try await root.respond(to: Self.rootPrompt) }
+        let settled = try await NestedRunTests.firstSettlement(in: events)
+        // runSettled comes when the child posts its terminal, before the call claims the result. The root arrives
+        // at its gate only after the call answered. Thus the advance comes after the start answer, and the settle
+        // period cannot end first.
+        try #require(await rootGate.waitForArrival(orEndOf: answering))
         let startAnswer = try #require(harness.runHarness.script.toolOutputs.first)
+        clock.advance(by: Self.defaultSettlePeriod)
+        rootGate.open()
+        let answer = try await answering.value
         let run = try await Self.childRun(in: harness, of: root)
         await root.close()
-        var settledEvents = 0
+        var laterSettledEvents = 0
         var mailAnswers = 0
         var mailAnswerFilter = MailAnswerFilter()
-        // close() ends the event stream, thus this loop reads each event of the session.
+        // close() ends the event stream, thus this loop reads each event after the first runSettled.
         for await output in events {
             if case .runSettled = output.event {
-                settledEvents += 1
+                laterSettledEvents += 1
             }
             if mailAnswerFilter.answerToMailAlone(in: output.event) != nil {
                 mailAnswers += 1
@@ -198,8 +222,41 @@ struct FinalMessageTests {
         #expect(!startAnswer.contains(Self.pendingMark))
         #expect(startAnswer.contains(Self.finishedDetail(of: run, text: Self.childText)))
         // The Router still tells the host with one runSettled event, but it gives no mail for an in-band result.
-        #expect(settledEvents == 1)
+        #expect(settled.correlationID == run.context?.completionToken)
+        #expect(laterSettledEvents == 0)
         #expect(mailAnswers == 0)
+    }
+
+    @Test(
+        "with the default settle period, a child that ends after the settle period gives its final message as mail")
+    func childAfterTheSettlePeriodComesAsMail() async throws {
+        let clock = ManualRunClock()
+        let childGate = ScriptedGate()
+        let harness = try await AgentsToolHarness.make(
+            script: Self.script(child: [.wait(childGate), .finalText(Self.childText)]), runClock: clock)
+        defer { try? harness.delete() }
+        let root = Self.makeRootSessionWithDefaultSettlePeriod(in: harness)
+        let events = await root.streamSessionEvents()
+
+        let answering = Task { try await root.respond(to: Self.rootPrompt) }
+        // The one wait on the clock is the settle wait of the call: the gate holds the child.
+        try #require(await clock.waitForSleepers(atLeast: 1, orEndOf: answering))
+        clock.advance(by: Self.defaultSettlePeriod)
+        let answer = try await answering.value
+        let startAnswer = try #require(harness.runHarness.script.toolOutputs.first)
+        let run = try await Self.childRun(in: harness, of: root)
+        childGate.open()
+        let settled = try await NestedRunTests.settlement(of: run, in: events)
+        try await NestedRunTests.arrival(ofPromptContaining: Self.childText, in: harness.runHarness.script)
+        let mailPrompt = try #require(harness.runHarness.script.prompts.last)
+        await root.close()
+        let detail = Self.finishedDetail(of: run, text: Self.childText)
+
+        #expect(answer == Self.rootText)
+        #expect(startAnswer.contains(Self.pendingMark))
+        #expect(!startAnswer.contains(Self.childText))
+        #expect(settled.detail == detail)
+        #expect(mailPrompt.contains(detail))
     }
 
     @Test(
