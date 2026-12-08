@@ -238,6 +238,10 @@ enum AgentsTelemetry {
         /// of that record writes it in full.
         static let scheduleRecordNotSaved = prefix + "schedule record not saved"
 
+        /// The message of the record of a schedule state record that the store could not delete at the empty of
+        /// the Trash.
+        static let scheduleRecordNotDeleted = prefix + "schedule record not deleted"
+
         /// The message of the record of a firing whose `notify` session was not open, thus that
         /// session did not get the mail of the result. The session id is in the metadata.
         static let scheduleNotifyClosed = prefix + "schedule notify session not open"

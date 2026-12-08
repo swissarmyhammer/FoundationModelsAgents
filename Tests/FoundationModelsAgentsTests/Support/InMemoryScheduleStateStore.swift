@@ -28,6 +28,15 @@ actor InMemoryScheduleStateStore: ScheduleStateStore {
         records[record.id] = record
     }
 
+    /// Deletes the records of some schedules.
+    ///
+    /// - Parameter ids: The ids of the schedules.
+    func delete(_ ids: [String]) {
+        for id in ids {
+            records[id] = nil
+        }
+    }
+
     /// Gives the saved record of one schedule.
     ///
     /// - Parameter id: The id of the schedule.
@@ -54,6 +63,14 @@ struct FailingScheduleStateStore: ScheduleStateStore {
     /// - Parameter record: The record that is not saved.
     /// - Throws: ``SaveFailure``.
     func save(_ record: ScheduleRecord) throws {
+        throw SaveFailure()
+    }
+
+    /// Fails.
+    ///
+    /// - Parameter ids: The ids whose records are not deleted.
+    /// - Throws: ``SaveFailure``.
+    func delete(_ ids: [String]) throws {
         throw SaveFailure()
     }
 }

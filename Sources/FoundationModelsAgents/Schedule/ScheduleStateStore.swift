@@ -20,4 +20,12 @@ public protocol ScheduleStateStore: Sendable {
     /// - Parameter record: The record.
     /// - Throws: The error of the store.
     func save(_ record: ScheduleRecord) async throws
+
+    /// Deletes the saved records of some schedules. The runner calls it only
+    /// at the empty of the Trash, for a schedule whose file is gone for good.
+    ///
+    /// - Parameter ids: The ids of the schedules. An id with no record is no
+    ///   error.
+    /// - Throws: The error of the store.
+    func delete(_ ids: [String]) async throws
 }

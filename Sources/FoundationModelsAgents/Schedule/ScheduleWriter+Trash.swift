@@ -8,7 +8,9 @@ import FoundationModelsExtras
 // (`LayerTrash`, through `WriteLayerTrash`) does each move.
 //
 // The writer changes only files. The state record of a schedule on this Mac
-// (`ScheduleRecord`) is not a file of a layer.
+// (`ScheduleRecord`) stays while the file is in the Trash; after an empty of
+// the Trash the caller deletes it (`ScheduleRunner.forgetRecords(of:)`), and
+// after a restore the caller starts a new one (`ScheduleRunner.renewRecord(of:)`).
 
 extension ScheduleWriter {
     /// The noun of the Trash of a schedule: the folder `.trash/schedules/` of a
