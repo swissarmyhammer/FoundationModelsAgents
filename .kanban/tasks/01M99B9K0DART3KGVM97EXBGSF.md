@@ -30,8 +30,8 @@ comments:
   id: 01m99jnhb0msdbbz06m28gjdxe
   text: '2026-12-07, Extras main 59ceb67 (add only): `LayerTrash(root:noun:)` with `trash(_:at:)` (one rename to `.trash/<noun>/<ULID>/<encoded path>`, any depth, so both forms of an agent work), `entries()`, `restore(_:)`, `empty(_:) -> TrashEmptied`; `TrashEntry`, `TrashError`; `Trash.isInTrash`, `isNewer`, `unavailableCode(nouns:)`. Each DotfolderStack walk skips `.trash`. DotfolderStack now refuses a relative path with a `.` or empty part (check the agent and schedule scans and writers on the move). The column (K1) and tags follow.'
   timestamp: 2026-12-08T01:00:41.696171+00:00
-position_column: todo
-position_ordinal: '9580'
+position_column: doing
+position_ordinal: '80'
 title: Trash of an agent and of a schedule (Extras LayerTrash, SHARED-SURFACES.md)
 ---
 From the coordinator (2026-12-07). Extras main 4a10b6c `docs/SHARED-SURFACES.md` holds the accepted shared surfaces (read it there). The Trash of a file noun: `<layer root>/.trash/<noun>/<ULID>/<the original relative path>`, by one rename; no sidecar, no .gitignore; `LayerTrash(root:noun:)` with `trash(_:at:)`, `entries()`, `restore(_:)`, `empty(_:)`; `restore` refuses an existing target with `<NOUN>_EXISTS`; the answer of `trash` names a lower-layer copy that becomes visible; no size or age limit. A restore of a schedule restores its file only; its record starts new.
