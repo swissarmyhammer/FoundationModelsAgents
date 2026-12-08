@@ -37,18 +37,24 @@ enum AgentsAliases {
     /// only an agent, never a run (``agentOnlyNames``).
     private static let otherToolIDNames = ["agentType", "subagent", "subagentType"]
 
-    /// The other names of `show` and `start` that the catalog contract does
-    /// not have: `read` and `fetch` for `show`, and `run` for `start`. The
-    /// `schedules` tool has them too (``SchedulesAliases/schedule``).
-    static let showAndStartVerbs: [String: [String]] = [
-        "show": ["read", "fetch"],
-        "start": ["run"],
+    /// The other names of `show` that the catalog contract does not have:
+    /// `read` and `fetch`. The `schedules` tool has them too
+    /// (``SchedulesAliases/schedule``). `run` is not an alias of `start` in a
+    /// table: the shared verb family of Extras (`VerbFamilies`) gives `run`
+    /// to `start` of each noun, and the group check refuses a table that
+    /// repeats a family.
+    static let showVerbs: [String: [String]] = [
+        "show": ["read", "fetch"]
     ]
 
     /// The other names that the catalog contract does not have:
-    /// ``showAndStartVerbs``, `stop` for `cancel`, the verb that stops a run,
-    /// and `status` for `check`, the verb that reads a run.
-    private static let agentVerbs = showAndStartVerbs.merging(["cancel": ["stop"], "check": ["status"]]) { $1 }
+    /// ``showVerbs``, `stop` for `cancel`, the verb that stops a run, and
+    /// `status` for `check`, the verb that reads a run.
+    private static let agentVerbs = showVerbs.merging(["cancel": ["stop"], "check": ["status"]]) { $1 }
+
+    /// The other name of `start` in the root fields of the runs (``run``):
+    /// `run`, thus `runAgent` names `startAgent`.
+    private static let runFieldVerb = "run"
 
     /// The table of the noun `agent`.
     ///
@@ -115,15 +121,15 @@ enum AgentsAliases {
     /// is the id of a run, and takes only ``runIDNames``. The `name` of the
     /// input of `startAgent` is the id of an agent, and takes
     /// ``agentIDAliases``, as `start agent` does. `runAgent` names
-    /// `startAgent` and `stopAgent` names `cancelAgent`: the verb aliases
-    /// `run` and `stop` of the tool (``agentVerbs``).
+    /// `startAgent` (``runFieldVerb``), and `stopAgent` names `cancelAgent`
+    /// (the verb alias `stop` of the tool, ``agentVerbs``).
     static let run: NounAliasTable = {
         let start = "startAgent"
         let cancel = "cancelAgent"
         let rootFields: [String: [String: [String]]] = [
             "Query": ["agentRun": [], "agentRuns": []],
             "Mutation": [
-                start: agentVerbs["start", default: []].map { "\($0)Agent" },
+                start: ["\(runFieldVerb)Agent"],
                 "sendAgent": [],
                 cancel: agentVerbs["cancel", default: []].map { "\($0)Agent" }
             ]

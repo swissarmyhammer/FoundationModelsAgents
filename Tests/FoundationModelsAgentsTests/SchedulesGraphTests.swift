@@ -161,6 +161,17 @@ struct SchedulesGraphTests {
         await fixture.tearDown()
     }
 
+    @Test("the filter of searchSchedules keeps only the matches that pass it", arguments: [("#ops", 1), ("#other", 0)])
+    func theFilterOfTheSearchIsATest(filter: String, count: Int) async throws {
+        let fixture = try await SchedulesGraphFixture.make(holding: Self.titledLines)
+
+        let reply = try await fixture.run(
+            "{ searchSchedules(query: \"morning\", filter: \"\(filter)\") { items { id } } }")
+
+        #expect(try reply.pageItems("searchSchedules").count == count, "\(reply.text)")
+        await fixture.tearDown()
+    }
+
     @Test("a query before the first load of the registry gives CATALOG_NOT_LOADED")
     func queryBeforeTheLoadIsRefused() async throws {
         let layer = try TemporaryLayer.make(holding: [:])

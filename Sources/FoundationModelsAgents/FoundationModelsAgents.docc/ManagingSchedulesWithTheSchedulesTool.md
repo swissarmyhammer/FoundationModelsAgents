@@ -142,6 +142,8 @@ same work: the queries `schedules`, `schedule(id:)`, `searchSchedules` and
 `addTags` and `removeTags` tag and untag it. `cursor` and `changes(after:)`
 give one change for each change of a schedule file, of its tags, of its
 diagnostics, or of its state on this Mac.
+`searchSchedules` takes an optional `filter` that keeps only the matches that
+pass each of its terms. `search schedules` of the tool has no `filter` yet.
 
 A tool that the host makes with its endpoint,
 ``SchedulesTool/make(runner:machineName:sessionFolder:graph:)``, gives the

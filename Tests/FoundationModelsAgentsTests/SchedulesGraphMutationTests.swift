@@ -183,6 +183,12 @@ struct SchedulesGraphMutationTests {
         await fixture.tearDown()
     }
 
+    /// The problem of the argument `filter` of `searchSchedules`, which the
+    /// operation `search schedules` of the tool does not have yet: the tool
+    /// side is the work of step 5 (``KnownProblem/Card/toolSurface``).
+    static let searchFilterProblem =
+        "The argument filter of Query.searchSchedules has no parameter of the same name in search schedules."
+
     @Test("the field marks name the operation of the tool of each root field, and startSchedule delegates")
     func theFieldMarksConform() async throws {
         let fixture = try await SchedulesGraphFixture.make()
@@ -194,7 +200,8 @@ struct SchedulesGraphMutationTests {
             tool: fixture.harness.tool.operationTool, endpoint: fixture.graph,
             oneSided: SchedulesGraph.endpointOnlyNames, exceptions: exceptions)
 
-        #expect(problems == [])
+        KnownProblem.expect(
+            problems, known: [KnownProblem(text: Self.searchFilterProblem, card: KnownProblem.Card.toolSurface)])
         #expect(fixture.graph.fieldMarks["Mutation.startSchedule"]?.operation?.facts == [.delegate])
         await fixture.tearDown()
     }

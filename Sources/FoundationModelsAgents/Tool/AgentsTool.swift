@@ -318,8 +318,9 @@ public struct AgentsTool: Tool {
     /// word orders that the resolver accepts.
     ///
     /// - Parameters:
-    ///   - verbs: The canonical verbs. The aliases of each verb in `table`
-    ///     are included.
+    ///   - verbs: The canonical verbs. The aliases of each verb in `table`,
+    ///     and the verbs of its shared family (`VerbFamilies` of Extras, for
+    ///     example `run` for `start`), are included.
     ///   - nouns: The nouns.
     ///   - table: The table of the aliases of the verbs. The default is
     ///     ``AgentsAliases/agent``.
@@ -328,7 +329,7 @@ public struct AgentsTool: Tool {
     static func compactOps(
         ofVerbs verbs: [String], nouns: [String], in table: NounAliasTable = AgentsAliases.agent
     ) -> Set<String> {
-        let words = verbs.flatMap { verb in [verb] + table.verbs[verb, default: []] }
+        let words = verbs.flatMap { verb in [verb] + table.verbs[verb, default: []] + VerbFamilies.family(of: verb) }
         return Set(words.flatMap { verb in nouns.flatMap { noun in [verb + noun, noun + verb] } })
     }
 

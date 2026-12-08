@@ -195,10 +195,13 @@ with no match names the key.
 `text` and `q` are aliases of `query`, `first` is an alias of `limit`, and
 `after` is an alias of `cursor`.
 
-The endpoint has the same search as `searchAgents(query:first:after:)`, over
+The endpoint has the same search as `searchAgents(query:first:after:filter:)`, over
 each agent that `agents` gives. `first` is optional, with the default 10,
-`limit` is an alias of it, and `cursor` is an alias of `after`. The page has `items`, each with the `item`
-and its `snippets`, the `nextCursor`, and the `unknownKeys` of the query. An
+`limit` is an alias of it, and `cursor` is an alias of `after`. The optional
+`filter` keeps only the matches that pass each of its terms, and does not
+change the order. `search agents` of the tool has no `filter` yet. The page has `items`, each with the `item`
+and its `snippets`, the `nextCursor`, the `unknownKeys` of the query, and the
+`total` of the matches of the page and of each page after it. An
 item has no score. The endpoint uses the search of a runner of the registry, thus
 the tool and the endpoint rank in the same way. A registry with no runner has no
 model, and its search ranks with keywords only.

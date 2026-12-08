@@ -16,10 +16,14 @@ struct CatalogConformanceTests {
     // MARK: - The check of Extras
 
     /// The open problems of the noun `agent` that are work of other cards:
-    /// the tool side of the tags column (``KnownProblem/Card/toolSurface``).
+    /// the tool side of the tags column, and the tool side of the `filter`
+    /// of the search (``KnownProblem/Card/toolSurface``).
     private static let knownAgentProblems: [KnownProblem] = [
         KnownProblem(text: "The operation edit agent has no parameter addTags.", card: KnownProblem.Card.toolSurface),
-        KnownProblem(text: "The operation edit agent has no parameter removeTags.", card: KnownProblem.Card.toolSurface)
+        KnownProblem(text: "The operation edit agent has no parameter removeTags.", card: KnownProblem.Card.toolSurface),
+        KnownProblem(
+            text: "The argument filter of Query.searchAgents has no parameter of the same name in search agents.",
+            card: KnownProblem.Card.toolSurface)
     ]
 
     /// The open problems of the noun `schedule` that are work of other
@@ -44,7 +48,8 @@ struct CatalogConformanceTests {
             text: "The item type Schedule has the field layer, which does not apply to the noun schedule.",
             card: KnownProblem.Card.scheduleLayerColumn),
         KnownProblem(text: "The operation edit schedule has no parameter addTags.", card: KnownProblem.Card.toolSurface),
-        KnownProblem(text: "The operation edit schedule has no parameter removeTags.", card: KnownProblem.Card.toolSurface)
+        KnownProblem(text: "The operation edit schedule has no parameter removeTags.", card: KnownProblem.Card.toolSurface),
+        KnownProblem(text: SchedulesGraphMutationTests.searchFilterProblem, card: KnownProblem.Card.toolSurface)
     ]
 
     /// The names that the article on the tool does not name yet, because
@@ -73,9 +78,7 @@ struct CatalogConformanceTests {
 
     @Test("the noun agent conforms")
     func theAgentConforms() async throws {
-        let problems = try await Self.problems(
-            of: AgentsAliases.agent,
-            columns: [.layer, .enabled, .diagnostics, .content, .path, .search, .tags, .trash])
+        let problems = try await Self.problems(of: AgentsAliases.agent, columns: AgentsGraph.catalogColumns)
 
         KnownProblem.expect(problems, known: Self.knownAgentProblems)
     }
@@ -85,10 +88,48 @@ struct CatalogConformanceTests {
         let fixture = try await SchedulesGraphFixture.make()
         let problems = await GraphQLCatalogConformance.problems(
             tool: fixture.harness.tool.operationTool, endpoint: fixture.graph, rules: SchedulesGraph.rules,
-            noun: SchedulesAliases.schedule, columns: [.enabled, .diagnostics, .search, .tags, .trash])
+            noun: SchedulesAliases.schedule, columns: SchedulesGraph.catalogColumns)
         await fixture.tearDown()
 
         KnownProblem.expect(problems, known: Self.knownScheduleProblems)
+    }
+
+    // MARK: - The group check of Extras
+
+    /// The open problems of the group `agents` and its tool that are work of
+    /// other cards.
+    private static let knownAgentGroupProblems: [KnownProblem] = []
+
+    /// The open problems of the group `schedules` and its tool that are work
+    /// of other cards.
+    private static let knownScheduleGroupProblems: [KnownProblem] = []
+
+    @Test("the group agents and the agents tool conform")
+    func theAgentGroupConforms() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let group = try #require(harness.tool.graphQLGroups.first)
+
+        let problems = await GraphQLCatalogGroupConformance.problems(
+            group: group, tool: harness.tool.operationTool, noun: AgentsAliases.agent,
+            columns: AgentsGraph.catalogColumns)
+
+        KnownProblem.expect(problems, known: Self.knownAgentGroupProblems)
+    }
+
+    @Test("the group schedules and the schedules tool conform")
+    func theScheduleGroupConforms() async throws {
+        let fixture = try await SchedulesGraphFixture.make()
+        let tool = try fixture.toolWithGroup()
+        var problems: [String]?
+        if let group = tool.graphQLGroups.first {
+            problems = await GraphQLCatalogGroupConformance.problems(
+                group: group, tool: tool.operationTool, noun: SchedulesAliases.schedule,
+                columns: SchedulesGraph.catalogColumns)
+        }
+        await fixture.tearDown()
+
+        KnownProblem.expect(try #require(problems), known: Self.knownScheduleGroupProblems)
     }
 
     @Test("the mutations of the endpoint are the catalog writes and the work verbs start, send and cancel")

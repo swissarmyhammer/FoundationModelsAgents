@@ -212,6 +212,20 @@ struct SearchAgentsTests {
         #expect(errors?.isEmpty == false || data?["searchAgents"] is [String: Any], "\(response)")
     }
 
+    @Test("the filter of searchAgents keeps only the matches that pass it")
+    func theFilterOfTheSearchIsATest() async throws {
+        let setup = try await Self.makeSetup()
+        defer { setup.delete() }
+
+        let text = try await setup.harness.runHarness.registry.agentsGraph().execute(
+            query: #"{ searchAgents(query: "\"login code\"", filter: "-old") { items { item { id } } } }"#,
+            variables: [:], operationName: nil, viewer: nil)
+        let reply = try GraphQLReply(text)
+        let ids = try reply.pageItems("searchAgents").map { ($0["item"] as? [String: Any])?["id"] as? String }
+
+        #expect(ids == ["alpha"], "\(text)")
+    }
+
     @Test("a blank filter of list agents is the same as no filter", arguments: ["", " \n"])
     func aBlankFilterIsNoFilter(filter: String) async throws {
         let setup = try await Self.makeSetup()

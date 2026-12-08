@@ -197,6 +197,8 @@ final class AgentSearch: Sendable {
     ///
     /// - Parameters:
     ///   - query: The query.
+    ///   - filter: The filter: each match passes each of its terms. The
+    ///     default is `nil`: no filter.
     ///   - limit: The most agents of the page.
     ///   - cursor: The cursor of the page before, or `nil` for the first page.
     ///   - snippet: The form of the snippets, or `nil` for no snippets.
@@ -205,12 +207,12 @@ final class AgentSearch: Sendable {
     /// - Throws: `SearchCursorMismatch` for a cursor of a different query, a
     ///   cancellation, or the error of the embedder.
     func search(
-        query: SearchQuery, limit: Int, cursor: SearchCursor? = nil, snippet: SearchSnippet.Form? = nil,
-        visible: @escaping @Sendable (String) -> Bool
+        query: SearchQuery, filter: SearchQuery? = nil, limit: Int, cursor: SearchCursor? = nil,
+        snippet: SearchSnippet.Form? = nil, visible: @escaping @Sendable (String) -> Bool
     ) async throws -> SearchPage<AgentSearchEntry> {
         await index.update()
         return try await index.searcher.search(
-            query: query, limit: limit, snippet: snippet, cursor: cursor, visible: visible)
+            query: query, filter: filter, limit: limit, snippet: snippet, cursor: cursor, visible: visible)
     }
 }
 
@@ -310,12 +312,16 @@ enum AgentSearchError: CodedError, Equatable {
     }
 }
 
-/// The text of one search, after the check of its query and its cursor. The
-/// tool and the endpoint read their text here, thus they accept the same
-/// queries.
+/// The text of one search, after the check of its query, its filter and its
+/// cursor. The tool and the endpoint read their text here, thus they accept
+/// the same queries.
 struct AgentSearchInput: Sendable {
     /// The query.
     let query: SearchQuery
+
+    /// The filter: a query whose terms each match must pass, with no effect
+    /// on the order. `nil` for no filter.
+    let filter: SearchQuery?
 
     /// The cursor of the page, or `nil` for the first page.
     let cursor: SearchCursor?
@@ -324,22 +330,24 @@ struct AgentSearchInput: Sendable {
     ///
     /// - Parameters:
     ///   - query: The text of the query. The metadata registry parses it.
+    ///   - filter: The text of the filter, in the syntax of the query. `nil`
+    ///     or a blank text is no filter. The default is `nil`.
     ///   - cursor: The text of the cursor. `nil` or a blank text is the first
     ///     page.
     ///   - nouns: The noun of the search in the plural, for the corrective of
     ///     the Trash. The default is `agents`.
-    /// - Throws: ``AgentSearchError``: `invalidQuery` with the corrective of
-    ///   the Trash (`Trash.searchCorrective(nouns:)`) for a query that names
-    ///   `trashed`, because the Trash is a list.
-    init(query: String, cursor: String?, nouns: String = AgentsAliases.agent.plural) throws(AgentSearchError) {
-        do {
-            self.query = try SearchQuery(parsing: query, timeZone: .current)
-        } catch {
-            throw AgentSearchError(error)
-        }
-        // The Trash is not in the search index (Extras docs/SHARED-SURFACES.md, answer 11).
-        guard !AgentsPaging.namesTrash(query) else {
-            throw .invalidQuery(message: Trash.searchCorrective(nouns: nouns))
+    /// - Throws: ``AgentSearchError``: `invalidQuery` for a query or a filter
+    ///   that does not parse, and with the corrective of the Trash
+    ///   (`Trash.searchCorrective(nouns:)`) for a query or a filter that
+    ///   names `trashed`, because the Trash is a list.
+    init(
+        query: String, filter: String? = nil, cursor: String?, nouns: String = AgentsAliases.agent.plural
+    ) throws(AgentSearchError) {
+        self.query = try Self.parse(query, nouns: nouns)
+        if let filter, AgentDefinitionRules.holdsText(filter) {
+            self.filter = try Self.parse(filter, nouns: nouns)
+        } else {
+            self.filter = nil
         }
         guard let cursor, AgentDefinitionRules.holdsText(cursor) else {
             self.cursor = nil
@@ -349,5 +357,29 @@ struct AgentSearchInput: Sendable {
             throw .invalidCursor
         }
         self.cursor = place
+    }
+
+    /// Parses the text of a query or of a filter of a search.
+    ///
+    /// - Parameters:
+    ///   - text: The text. The metadata registry parses it.
+    ///   - nouns: The noun of the search in the plural, for the corrective of
+    ///     the Trash.
+    /// - Returns: The query.
+    /// - Throws: ``AgentSearchError/invalidQuery(message:)`` for a text that
+    ///   does not parse, and with the corrective of the Trash for a text that
+    ///   names `trashed`.
+    private static func parse(_ text: String, nouns: String) throws(AgentSearchError) -> SearchQuery {
+        let query: SearchQuery
+        do {
+            query = try SearchQuery(parsing: text, timeZone: .current)
+        } catch {
+            throw AgentSearchError(error)
+        }
+        // The Trash is not in the search index (Extras docs/SHARED-SURFACES.md, answer 11).
+        guard !AgentsPaging.namesTrash(text) else {
+            throw .invalidQuery(message: Trash.searchCorrective(nouns: nouns))
+        }
+        return query
     }
 }

@@ -20,6 +20,10 @@ struct KnownProblem: Sendable, Hashable {
         /// tool surface, the tool side is not built (decision of the
         /// coordinator, 2026-12-08): `edit agent` and `edit schedule` become
         /// GraphQL only at step 5, and the check then reads the field view.
+        /// The same is true for the argument `filter` of `searchAgents` and
+        /// `searchSchedules`, which the group check asks for: the operations
+        /// `search agents` and `search schedules` get no `filter` during the
+        /// hold.
         static let toolSurface = "01M9ASB9A6RRE8QBBW4HBD7YHF"
 
         /// The accepted design of the noun `schedule`: a schedule is in the

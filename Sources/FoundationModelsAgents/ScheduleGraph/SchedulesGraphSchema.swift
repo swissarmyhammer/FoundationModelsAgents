@@ -158,7 +158,8 @@ struct SchedulesGraphResolver: Sendable {
         // The metadata registry reads the cursor of a search, thus the request reads only the size.
         let size = try PageRequest(size: arguments.first, cursor: nil).size
         let tool = context.tool
-        let result = try await tool.search(query: arguments.query, size: size, cursor: arguments.after)
+        let result = try await tool.search(
+            query: arguments.query, filter: arguments.filter, size: size, cursor: arguments.after)
         let views = await tool.views(of: catalog)
         return SchedulesGraphSearchPage(
             items: result.found.compactMap { entry in views[entry.id].map { SchedulesGraphSchedule($0, in: catalog) } },
@@ -455,6 +456,7 @@ struct SchedulesGraphAPI: API {
                 .description(ListPaging.firstText)
             Argument("after", at: \.after)
                 .description("The nextCursor of the page before, with the same query. Omit it for the first page.")
+            Argument("filter", at: \.filter).description(AgentsGraphResolver.searchFilterText)
         }
         .description(
             "Searches the schedules that loaded, the best match first. The Trash is not in the search. Gives "

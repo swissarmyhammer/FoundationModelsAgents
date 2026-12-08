@@ -45,11 +45,20 @@ struct AgentsGraphSearchArguments: Codable, Sendable {
 
     /// The cursor of the page before, or `nil` for the first page.
     let after: String?
+
+    /// The filter: each match passes each of its terms. `nil` for no filter.
+    let filter: String?
 }
 
 // MARK: - Resolver
 
 extension AgentsGraphResolver {
+    /// The text of the argument `filter` of `searchAgents` and of
+    /// `searchSchedules`.
+    static let searchFilterText =
+        SearchQuery.syntaxSummary + " The page has only the matches that pass each term. The filter does not change "
+        + "the order. Omit it for no filter."
+
     /// Resolves `Query.searchAgents`.
     ///
     /// The search covers each agent that `agents` gives. It uses the search of
@@ -77,10 +86,10 @@ extension AgentsGraphResolver {
             throw AgentsGraphError.catalogNotLoaded
         }
         do {
-            let input = try AgentSearchInput(query: arguments.query, cursor: arguments.after)
+            let input = try AgentSearchInput(query: arguments.query, filter: arguments.filter, cursor: arguments.after)
             let search = directory.runners.first?.agentSearch ?? AgentSearch(build: context.build)
             let page = try await search.search(
-                query: input.query, limit: size, cursor: input.cursor, snippet: .sentence,
+                query: input.query, filter: input.filter, limit: size, cursor: input.cursor, snippet: .sentence,
                 visible: { catalog.definition(named: $0) != nil })
             let items = page.hits.compactMap { hit in
                 catalog.definition(named: hit.id).map { definition in
@@ -137,6 +146,7 @@ extension AgentsGraphAPI {
                 .description(ListPaging.firstText)
             Argument("after", at: \.after)
                 .description("The nextCursor of the page before, with the same query. Omit it for the first page.")
+            Argument("filter", at: \.filter).description(AgentsGraphResolver.searchFilterText)
         }
         .description(
             "Searches the agents of the catalog of the session folder. Gives INVALID_QUERY, INVALID_CURSOR or "

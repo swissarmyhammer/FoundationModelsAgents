@@ -11,10 +11,10 @@ import FoundationModelsExtras
 /// schedule file. No name of the Extras table changes.
 enum SchedulesAliases {
     /// The verb aliases that the catalog table of Extras does not have:
-    /// `resume` for `enable`, `pause` for `disable`, `cancel` for `trash`, and the names of `show` and `start`
-    /// that the `agents` tool has too (``AgentsAliases/showAndStartVerbs``):
-    /// `run` for `start`, and `read` and `fetch` for `show`.
-    private static let scheduleVerbs: [String: [String]] = AgentsAliases.showAndStartVerbs.merging([
+    /// `resume` for `enable`, `pause` for `disable`, `cancel` for `trash`, and the names of `show` that the
+    /// `agents` tool has too (``AgentsAliases/showVerbs``): `read` and `fetch`. The shared verb family of Extras
+    /// gives `run` to `start`.
+    private static let scheduleVerbs: [String: [String]] = AgentsAliases.showVerbs.merging([
         "enable": ["resume"],
         "disable": ["pause"],
         "trash": ["cancel"]
