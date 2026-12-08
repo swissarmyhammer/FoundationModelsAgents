@@ -26,8 +26,17 @@ comments:
     - notes: (1) The coordinator first removed the external rule and then corrected it; the final code keeps the first brief (external refused, null/empty reads). (2) A model call that comes from a run gets that run as parent (depth limit, own agent), but Agent(a, b) of that run is not known to the endpoint (allowedNames nil), the same as the schedule mutations. (3) cancelAgent of a run that ended gives the run with no error, as cancel agent of the tool gives a success. (4) The rename scheduleContext -> endpointContext touches AgentRunner+Schedules.swift, which main 7715254 changes; expect a small rebase conflict there.
     - next: review
   timestamp: 2026-12-08T13:40:26.780442+00:00
-position_column: doing
-position_ordinal: '8380'
+- actor: claude-code
+  id: 01m9bb49ah3wcwzmcffj29bg9m
+  text: |-
+    ### implement — changed (rebase onto 9016ccb)
+    - evidence: commit 4a336c4 (rebased from 1f1a707 onto 9016ccb) on branch worktree-agent-af4151838cd99aed2. Full run: "Test run with 1501 tests in 171 suites passed after 8.740 seconds with 2 known issues" (the withKnownIssue cases of KnownProblemTests). IntegrationTests: "Build complete! (186.72 sec)".
+    - changes in the rebase: the external client is removed from the run fields (no requireMutationAccess, no null/empty for external, no EXTERNAL_CLIENT_READ_ONLY, no external tests); endpointContext(ofSession:) is now in Run/AgentRunner+Endpoint.swift; the schedule parts of the conflicts are dropped (the schedules are in the schedules endpoint); endpointNouns = [agent, run]; runAgent/stopAgent come from agentVerbs; golden re-recorded (161 lines added, none removed; AgentRunPage has unknownKeys from the shared page type).
+    - note: the IntegrationTests build fails in a worktree, because SwiftPM names the `..` package after its folder (agent-af4151838cd99aed2, not FoundationModelsAgents). I built it in a cloned copy with the folder name FoundationModelsAgents, then removed the copy.
+    - next: review
+  timestamp: 2026-12-08T17:27:25.265143+00:00
+position_column: done
+position_ordinal: ffd080
 title: 'Agents endpoint: the five work verbs (start, check, send, cancel, send caller) as GraphQL fields'
 ---
 Tool plan 2026-12-08 (TestudoApp catalog-contract 1e06c3fd rule 5; Extras SHARED-SURFACES 035050d). Today the agents endpoint has no field for start agent, check agent, send agent, cancel agent, send caller. Add them on today's endpoint (additive, no rename; exposure both later). A verb that runs work is a mutation (refused for trust `external`); check is a read. Open points for the SDL sketch, which goes to the coordinator before the build: the caller of a run started from GraphQL (an endpoint call has no session id), where its result mail goes, and the run type (id, agent, state, result). Steps: SDL sketch -> coordinator -> build -> golden -> tests red/green. Needs nothing from step 1. Parent: 01M9AS4XQC. #surface

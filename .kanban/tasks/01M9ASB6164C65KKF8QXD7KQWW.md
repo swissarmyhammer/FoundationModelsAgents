@@ -22,8 +22,31 @@ comments:
   id: 01m9az89rmj96gyt9pyfzvdm8v
   text: '2026-12-08, the coordinator RELEASED one part of step 3, after the S7 push and the pin move: "give the groups" `agents` and `schedules` as an ADDITIVE change, WITHOUT the EmptyTrash rename. Extras origin/main b801a92 has GraphQLCatalogGroup, GraphQLCatalogGroupProviding, with(endpoint:), the standard `cursor`, NamePosition.groupField and the verb families, so drop our own "start": ["run"]. The pilot to follow is Marketplaces 8c23274. Our own fields (startSchedule, the work verbs) keep their names. The feeds are `agentsChanged` and `schedulesChanged`. The endpoint, the tools and the goldens stay. Send Extras and the coordinator each thing that does not fit. The pin move must take Extras >= b801a92. The other step 3 tasks stay HELD.'
   timestamp: 2026-12-08T13:59:53.876218+00:00
-position_column: todo
-position_ordinal: 9d80
+- actor: claude-code
+  id: 01m9b2qw850ajf54arpdev396v
+  text: |-
+    2026-12-08, STEP 3 FIRST HALF RELEASED (/tmp/sah-shared/STEP3-first-half.md). After the two merges, on main, with Extras >= cd1567f:
+    (1) the groups `agents` and `schedules` (GraphQLCatalogGroupProviding, form .catalog, so `<group>Changed` and `cursor` always exist; the example is Marketplaces 8c23274). enable and disable go through update(input:{id, enabled}). A mutation that takes nothing has no argument.
+    (2) The catalog test ALSO runs GraphQLCatalogGroupConformance.problems(group:tool:noun:columns:exceptions:operations:hostMakesKey:), beside the old check until step 4.
+    (3) The standard `search` uses the registry's searchPage once the registry sends its id. Page.init is public (Extras c92d66f).
+    (4) RENAME EmptyTrashInput to EmptyTrashAgentsInput and EmptyTrashSchedulesInput. This is a break: at the merge, send the id to testudoapp-a4 and to the view kit (agentviewkit-0b).
+    (5) Marks from the field view, only if nothing changes for a model today.
+    SECOND HALF on a BRANCH (push the branch and wait for release): `exposure:` on each operation (all schedules `.graphQL`; an empty model view is legal, Extras 3161337 hasModelOperations), and a mark that hides an operation. Send each main id and branch id to the coordinator, and each misfit to Extras.
+  timestamp: 2026-12-08T15:00:50.053672+00:00
+- actor: claude-code
+  id: 01m9b9bhvk5esrjs4qfr1pz058
+  text: '2026-12-08, registry main d13c18c, for point 3 (the standard search): e747f4b `searchPage(query:filter:first:after:list:snippet:visible:canSeeTarget:) -> Page<SearchHit<Item>>` is THE one form of the standard `search` field of each noun. Use page.map(\.item) for a Page<Item>. It takes first/after, `list: PageList` is required, and a bad cursor throws SearchCursorMismatch (INVALID_CURSOR). It needs Extras >= c92d66f. Breaking: c4c2a82 removes search(intent:limit:), Match, Match.score and Match.signals. A git grep finds no use of them here, only our own ModelMatch and ToolMatch. Also: SearchHit.matchedKeys, SearchPage.total, and `list:` on search/searchGroups. Take the registry pin move in the step-3 work.'
+  timestamp: 2026-12-08T16:56:26.227529+00:00
+- actor: claude-code
+  id: 01m9ba3afv1ja9m2p49k84scrt
+  text: '2026-12-08, the registry (unified app search, accepted by the coordinator), PART 2, WITH point 3: the standard `search` page of the agents and schedules groups also gives `rows: [SearchRow!]!` (one row for each item, in the same order) and `total: Int!`, from the registry helper `SearchHit.row(noun:)` and the page total. SearchRow { id, noun, title, snippet, matchedKeys } is ONE shared type from Extras (part 1), so the composer can merge it. Multitool''s root `search` calls each group''s search. WAIT for the registry and Extras ids.'
+  timestamp: 2026-12-08T17:09:25.115709+00:00
+- actor: claude-code
+  id: 01m9bahc16g921rsc6aaa4vrwv
+  text: '2026-12-08, Extras'' final naming rule inside a group (part 4, main 9f6710a). A non-standard field whose noun is the group''s noun drops the noun in the one schema when the rest is a verb of the noun table: schedules { startSchedule } becomes schedules { start }, and agents { startAgent, sendAgent, cancelAgent, agentRun/check } becomes agents { start, send, cancel, check }. send caller is tool only. The ENDPOINT names do not change, because the group delegates by a map, and the old name stays an alias with a warning. At the pin after Extras card ^z9vrm1n lands, the group DECLARES each extra field as (packageField, verb, noun), for example ("startSchedule", "start", "schedule"). Extras sends the id.'
+  timestamp: 2026-12-08T17:17:05.446461+00:00
+position_column: doing
+position_ordinal: '8580'
 title: 'Step 3: the `agents` and `schedules` groups (GraphQLCatalogGroup) with the standard names'
 ---
 Tool plan step 3 (HELD; needs Extras step-1 GraphQLCatalogGroup id). Give `agents` and `schedules` as groups: static SDL, scope sessionFolder, standard name map (list, show, search, diagnostics, add, update, enable, disable, trash, restore, emptyTrash) from the noun tables; the work verbs and the schedule's own fields beside them. Rename `EmptyTrashInput` to `EmptyTrashAgentsInput` / `EmptyTrashSchedulesInput`. New goldens only at the coordinator's go. Parent: 01M9AS4XQC. #surface
