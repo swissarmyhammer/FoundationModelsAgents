@@ -14,9 +14,17 @@ import FoundationModelsExtras
 /// schedule.
 ///
 /// Each write keeps the other keys of the file, their order, and its
-/// comments (`ScheduleFileText`). A write to a file with no frontmatter adds
-/// it: the fences and the keys go before the text, and the text stays as the
-/// prompt, as in a write of an agent. The schedule reader then reads each new
+/// comments (`ScheduleFileText`). Each change of a schedule, with or without
+/// a tag change, is ONE call of the shared write of Extras
+/// (`CatalogTags.write`, `docs/SHARED-SURFACES.md` of
+/// FoundationModelsExtras, section "Tags"): the key changes, the prompt and
+/// the tags in one line edit of the `SCHEDULE.md`, and a removed tag also
+/// from the entry of the schedule in the facts file `schedules.facts.yaml`
+/// of the user layer. An added tag leaves that entry. Extras orders the two
+/// writes and puts the facts entry back when the write of the file fails.
+/// A write to a file with no frontmatter adds it: the fences and the keys go
+/// before the text, and the text stays as the prompt, as in a write of an
+/// agent. The schedule reader then reads each new
 /// file: a write that gives the file a new finding of the schedule rules is
 /// refused. The one exception is the off advisory that a disable asks for.
 ///
@@ -25,9 +33,10 @@ import FoundationModelsExtras
 /// be later than it, and a schedule that has ended (``ScheduleEnd``) cannot be
 /// turned on.
 ///
-/// Each write and each delete is coordinated (`NSFileCoordinator`), thus a
-/// sync engine sees the change. The writer does not reload: the caller calls
-/// `AgentRegistry.reload()` after a write.
+/// An add and each delete are coordinated (`NSFileCoordinator`), thus a
+/// sync engine sees the change. The shared write writes its files itself.
+/// The writer does not reload: the caller calls `AgentRegistry.reload()`
+/// after a write.
 struct ScheduleWriter: Sendable {
     /// The current file of a schedule in its target layer.
     private struct CurrentFile {
@@ -43,9 +52,6 @@ struct ScheduleWriter: Sendable {
 
     /// The `enabled` key.
     private static let enabledKey = FrontmatterEnablement.key
-
-    /// The `tags` key.
-    private static let tagsKey = "tags"
 
     /// The local layers of the registry, lowest precedence first.
     let localLayers: [DotfolderStack.Layer]
@@ -97,21 +103,24 @@ struct ScheduleWriter: Sendable {
     ///   - fields: The new fields. A field that is `nil` does not change.
     ///   - keys: The keys to remove. `schedule` cannot go, and a key that
     ///     `fields` also gives cannot go.
+    ///   - tags: The tag change, or `nil` for none. `fields.tags` replaces
+    ///     the whole list, thus a call gives one of the two.
     ///   - layer: The target layer, or `nil` for the highest layer that holds
     ///     the schedule.
     ///   - now: The current time.
-    /// - Returns: The URL of the file, or an empty list when there is nothing
-    ///   to change. The call then writes no file.
+    /// - Returns: The `SCHEDULE.md` when it changed, then the facts file when
+    ///   it changed. An empty list when there is nothing to change: the call
+    ///   then writes no file.
     /// - Throws: `invalidID`, `layerUnavailable`, `notFound`, `notLocal`,
     ///   `cannotRemove`, `refusedSchedule`, `untilNotLater`,
-    ///   `uneditableFrontmatter`, `invalidFile`, `ended`,
-    ///   `coordinationFailed` or `writeFailed`.
+    ///   `uneditableFrontmatter`, `invalidFile`, `ended`, `fileFailed` or
+    ///   `writeFailed`.
     func edit(
-        id: String, fields: ScheduleFileFields, removing keys: Set<String> = [], layer: AgentWriteLayer? = nil,
-        now: Date
+        id: String, fields: ScheduleFileFields, removing keys: Set<String> = [], tags: TagEdit? = nil,
+        layer: AgentWriteLayer? = nil, now: Date
     ) throws(ScheduleWriterError) -> [URL] {
         let endCheck = fields.enabled == true ? now : nil
-        return try change(id, in: layer, checkingEndAt: endCheck) { current throws(ScheduleWriterError) in
+        return try change(id, in: layer, tags: tags, checkingEndAt: endCheck) { current throws(ScheduleWriterError) in
             let zone = current.read.timeZone(given: fields.timeZone)
             let changes = try ScheduleFieldChanges.changes(of: fields, timeZone: zone, now: now, current: current.read)
             try ScheduleFieldChanges.checkRemovable(keys, besides: Set(changes.map(\.key)))
@@ -169,7 +178,7 @@ struct ScheduleWriter: Sendable {
     ///   `uneditableFrontmatter`, `invalidFile`, `coordinationFailed` or
     ///   `writeFailed`.
     func disable(id: String, layer: AgentWriteLayer? = nil) throws(ScheduleWriterError) -> [URL] {
-        try change(id, in: layer, checkingEndAt: nil) { current in
+        try change(id, in: layer, tags: nil, checkingEndAt: nil) { current in
             guard current.read.frontmatter?.enablement != .disabled else {
                 return ([], nil)
             }
@@ -177,47 +186,39 @@ struct ScheduleWriter: Sendable {
         }
     }
 
-    /// Adds tags to a schedule. Each tag that the file does not have goes
-    /// after the tags of the file, in the given order.
+    /// Adds tags to a schedule, with the one shared write. Each tag whose
+    /// `TagKey` the file does not have goes after the tags of the file, in
+    /// the given order, and the same tag leaves the facts entry of the
+    /// schedule.
     ///
     /// - Parameters:
     ///   - id: The id of the schedule.
     ///   - tags: The tags to add.
     ///   - layer: The target layer, or `nil` for the highest layer that holds
     ///     the schedule.
-    /// - Returns: The URL of the file, or an empty list when the file has
+    /// - Returns: The files that changed, or an empty list when the file has
     ///   each tag. The call then writes no file.
-    /// - Throws: `blankTag`, or an error of ``disable(id:layer:)``.
+    /// - Throws: `invalidTags`, or an error of ``disable(id:layer:)``.
     func tag(id: String, with tags: [String], layer: AgentWriteLayer? = nil) throws(ScheduleWriterError) -> [URL] {
-        let given = try Self.checkedTags(tags)
-        return try change(id, in: layer, checkingEndAt: nil) { current in
-            let old = current.read.frontmatter?.tags ?? []
-            let added = given.reduce(into: [String]()) { added, tag in
-                if !old.contains(tag) && !added.contains(tag) {
-                    added.append(tag)
-                }
-            }
-            return (added.isEmpty ? [] : [Self.tagsChange(old + added)], nil)
-        }
+        let edit = try Self.tagEdit(add: tags, remove: [])
+        return try change(id, in: layer, tags: edit, checkingEndAt: nil) { _ in ([], nil) }
     }
 
-    /// Removes tags from a schedule. With no tag left, the `tags` key goes.
+    /// Removes tags from a schedule, with the one shared write: from the
+    /// `SCHEDULE.md` and from the facts entry, by `TagKey`. With no tag left,
+    /// the `tags` key goes.
     ///
     /// - Parameters:
     ///   - id: The id of the schedule.
     ///   - tags: The tags to remove.
     ///   - layer: The target layer, or `nil` for the highest layer that holds
     ///     the schedule.
-    /// - Returns: The URL of the file, or an empty list when the file has
-    ///   none of the tags. The call then writes no file.
-    /// - Throws: `blankTag`, or an error of ``disable(id:layer:)``.
+    /// - Returns: The files that changed, or an empty list when neither has
+    ///   one of the tags. The call then writes no file.
+    /// - Throws: `invalidTags`, or an error of ``disable(id:layer:)``.
     func untag(id: String, removing tags: [String], layer: AgentWriteLayer? = nil) throws(ScheduleWriterError) -> [URL] {
-        let given = try Self.checkedTags(tags)
-        return try change(id, in: layer, checkingEndAt: nil) { current in
-            let old = current.read.frontmatter?.tags ?? []
-            let kept = old.filter { !given.contains($0) }
-            return (kept == old ? [] : [Self.tagsChange(kept)], nil)
-        }
+        let edit = try Self.tagEdit(add: [], remove: tags)
+        return try change(id, in: layer, tags: edit, checkingEndAt: nil) { _ in ([], nil) }
     }
 
     /// Gives each write layer that holds a copy of a schedule, lowest
@@ -239,41 +240,53 @@ struct ScheduleWriter: Sendable {
     // MARK: - The steps of a change
 
     /// Reads the file of a schedule, makes the changes of `makeChanges`, and
-    /// writes the new file when it differs.
+    /// writes them with the tag change in ONE call of the shared write of
+    /// Extras (`CatalogTags.write`). A call with no tag change goes through
+    /// it too, with an empty `TagEdit` (rule w of the tags design). The check
+    /// of the shared write reads the new text with the schedule rules and the
+    /// end check, before any write.
     ///
     /// - Parameters:
     ///   - id: The id of the schedule.
     ///   - layer: The target layer, or `nil` for the highest layer that holds
     ///     the schedule.
+    ///   - tags: The tag change, or `nil` for none.
     ///   - now: The current time of the end check, or `nil` for no end
     ///     check. The end check refuses a new file that shows an end.
     ///   - makeChanges: Gives the key changes and the new body, or `nil` to
     ///     keep the body, from the current file.
-    /// - Returns: The URL of the file, or an empty list when there is nothing
-    ///   to change.
+    /// - Returns: The `SCHEDULE.md` when it changed, then the facts file when
+    ///   it changed, or an empty list when there is nothing to change.
     /// - Throws: ``ScheduleWriterError``.
     private func change(
-        _ id: String, in layer: AgentWriteLayer?, checkingEndAt now: Date?,
+        _ id: String, in layer: AgentWriteLayer?, tags: TagEdit?, checkingEndAt now: Date?,
         _ makeChanges: (CurrentFile) throws(ScheduleWriterError) -> ([ScheduleKeyChange], String?)
     ) throws(ScheduleWriterError) -> [URL] {
         let target = try located(id, in: layer)
         let current = try currentFile(of: id, in: target)
         let (changes, prompt) = try makeChanges(current)
-        guard !changes.isEmpty || prompt != nil else {
+        let tagEdit = if let tags { tags } else { try Self.tagEdit(add: [], remove: []) }
+        guard !changes.isEmpty || prompt != nil || !tagEdit.isEmpty else {
             try Self.checkEnd(of: current.read, id: id, at: now)
             return []
         }
-        let text = try Self.edited(id: id, text: current.text) { () throws(FrontmatterEditError) in
-            try ScheduleFileText.changed(current.text, with: changes, prompt: prompt)
+        let facts = CatalogFactsLocation.scheduleFacts(in: localLayers)
+        let factsBefore = facts?.facts(of: id)
+        do {
+            try CatalogTags.write(
+                id: id, itemFile: current.url, changes: changes.map(\.change), body: prompt, tags: tagEdit,
+                facts: facts
+            ) { text in
+                let read = ScheduleFileRead(text: text, layer: current.read.layer)
+                try Self.checkFindings(of: read, id: id, replacing: current.read)
+                try Self.checkEnd(of: read, id: id, at: now)
+            }
+        } catch {
+            throw Self.writeError(error, id: id, text: current.text)
         }
-        let read = ScheduleFileRead(text: text, layer: current.read.layer)
-        try Self.checkFindings(of: read, id: id, replacing: current.read)
-        try Self.checkEnd(of: read, id: id, at: now)
-        guard text != current.text else {
-            return []
-        }
-        try FileCoordination.write(text, to: current.url, failingWith: ScheduleWriterError.self)
-        return [current.url]
+        let changedFile = try currentFile(of: id, in: target).text != current.text ? [current.url] : []
+        let changedFacts = facts.flatMap { $0.facts(of: id) != factsBefore ? [$0.fileURL] : nil } ?? []
+        return changedFile + changedFacts
     }
 
     /// Gives the target layer of a change: the named layer, or the highest
@@ -396,25 +409,19 @@ struct ScheduleWriter: Sendable {
         throw .ended(id: id, end: end, timeZone: checked.timeZone)
     }
 
-    /// Trims each tag, and refuses a blank tag.
+    /// Checks the tags of a call (`CatalogTags.edit(add:remove:)`).
     ///
-    /// - Parameter tags: The tags of a call.
-    /// - Returns: The trimmed tags.
-    /// - Throws: `blankTag`.
-    private static func checkedTags(_ tags: [String]) throws(ScheduleWriterError) -> [String] {
-        let trimmed = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard !trimmed.contains(where: \.isEmpty) else {
-            throw .blankTag
+    /// - Parameters:
+    ///   - add: The tags to add.
+    ///   - remove: The tags to remove.
+    /// - Returns: The checked edit.
+    /// - Throws: `invalidTags` for an empty tag or a tag in both lists.
+    static func tagEdit(add: [String], remove: [String]) throws(ScheduleWriterError) -> TagEdit {
+        do {
+            return try CatalogTags.edit(add: add, remove: remove)
+        } catch {
+            throw .invalidTags(error)
         }
-        return trimmed
-    }
-
-    /// The change of the `tags` key to `tags`. With no tag, the key goes.
-    ///
-    /// - Parameter tags: The new tags.
-    /// - Returns: The change.
-    private static func tagsChange(_ tags: [String]) -> ScheduleKeyChange {
-        ScheduleKeyChange(key: tagsKey, value: tags.isEmpty ? nil : .list(tags))
     }
 
     // MARK: - The line edit
@@ -436,6 +443,29 @@ struct ScheduleWriter: Sendable {
             return try edit()
         } catch {
             throw .uneditableFrontmatter(id: id, reason: ScheduleFileText.refusal(of: error, in: text))
+        }
+    }
+
+    /// Gives the error of the writer for an error of the shared write.
+    ///
+    /// - Parameters:
+    ///   - error: The error of `CatalogTags.write`.
+    ///   - id: The id of the schedule.
+    ///   - text: The full text of the current file, for the reason of a
+    ///     refused line edit.
+    /// - Returns: The error of the check as it is, `uneditableFrontmatter`
+    ///   for a refused line edit (`UNEDITABLE_FILE`), `fileFailed` for a
+    ///   failed write (`FILE_FAILED`), or `writeFailed` for a failed read.
+    private static func writeError(_ error: any Error, id: String, text: String) -> ScheduleWriterError {
+        switch error {
+        case let error as ScheduleWriterError:
+            error
+        case let error as FrontmatterEditError:
+            .uneditableFrontmatter(id: id, reason: ScheduleFileText.refusal(of: error, in: text))
+        case let error as TagWriteError:
+            .fileFailed(error.message)
+        default:
+            .writeFailed(error.localizedDescription)
         }
     }
 }

@@ -356,8 +356,17 @@ time gets a correct example of the same day, for example
 #### The writes of a schedule
 
 `ScheduleWriter` adds, edits, removes, turns on, turns off, tags and untags
-one schedule file, with the coordinated writes of `AgentWriter`
-(`NSFileCoordinator`). A write goes only to a layer with the source `user` or
+one schedule file. An add and a remove are coordinated writes, as in
+`AgentWriter` (`NSFileCoordinator`). Each other write is ONE call of the
+shared write of Extras, `CatalogTags.write` (`docs/SHARED-SURFACES.md` of
+FoundationModelsExtras, section "Tags"), also with no tag change: the key
+changes, the prompt and the tags in one line edit of the `SCHEDULE.md`. An
+added tag goes to the top-level key `tags`, and the same tag leaves the entry
+of the schedule in the facts file `schedules.facts.yaml` of the user layer. A
+removed tag goes from the file and from that entry. Two tags are the same tag
+when their `TagKey` is the same. An empty tag gives `INVALID_TAGS`, a
+frontmatter that the line edit refuses gives `UNEDITABLE_FILE`, and a failed
+write gives `FILE_FAILED` (`ScheduleWriterError`). A write goes only to a layer with the source `user` or
 `project`; a `defaults` layer and a marketplace layer never get a write. An
 add goes to the layer that the call names, and to the user layer by default.
 Each other write goes to the layer that the call names, or else to the layer

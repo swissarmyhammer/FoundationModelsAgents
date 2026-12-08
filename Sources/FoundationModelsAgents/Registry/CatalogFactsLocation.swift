@@ -40,4 +40,13 @@ enum CatalogFactsLocation {
     static func agentFacts(in localLayers: [DotfolderStack.Layer]) -> CatalogItemFacts? {
         facts(nouns: AgentsAliases.agent.plural, in: localLayers)
     }
+
+    /// The facts file of the schedules: `schedules.facts.yaml`.
+    ///
+    /// - Parameter localLayers: The local layers, lowest precedence first.
+    /// - Returns: The facts file, or `nil` when no local layer is a user
+    ///   layer.
+    static func scheduleFacts(in localLayers: [DotfolderStack.Layer]) -> CatalogItemFacts? {
+        facts(nouns: AgentsAliases.schedule.plural, in: localLayers)
+    }
 }
