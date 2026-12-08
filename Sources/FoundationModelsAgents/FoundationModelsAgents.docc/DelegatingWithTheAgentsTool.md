@@ -36,8 +36,11 @@ Each operation takes the singular and the plural of its noun: `list agent` is
 the same call as `list agents`, and `remove agents` is the same call as
 `remove agent`. `show` is different: `show agents` with no `id` is
 `list agents`, and with an `id` it is `show agent`. `show schedules` follows the
-same rule. A blank `id` is no `id`. `show agent` with no `id` gives a
-corrective. `show diagnostics` is `list diagnostics`. The `name` of `start agent` and the `id` of `show agent`,
+same rule, and with the plural a blank `id` is no `id`. `show agent` with no
+`id` gives the first page of `list agents`, and `show schedule` with no `id`
+gives the first page of `list schedules`. A blank `id` of `show agent` or
+`show schedule` is a given `id`, and it gives the corrective of the missing
+`id`. `show diagnostics` is `list diagnostics`. The `name` of `start agent` and the `id` of `show agent`,
 `add agent`, `edit agent`, `remove agent`, `enable agent` and `disable agent`
 have the aliases `agent`, `agentName`, `agentId`, `agentID`, `agentType`,
 `subagent` and `subagentType`.
@@ -108,8 +111,13 @@ before again, for example the same `filter`. A page that does not fit the room
 of one result gives fewer lines, and its cursor follows the last line that it
 gives. A `limit` below one gives `INVALID_PAGE_SIZE`, and a text that is not a
 cursor gives `INVALID_CURSOR`. The cursor of `list agents` is a cursor of the
-`agents` query of the endpoint, and the cursor of `list schedules` is a cursor
-of the `schedules` query.
+`agents` query of the endpoint, and the cursor of `list schedules` of a
+session is a cursor of the `schedules` query of that `sessionId`.
+
+Each cursor holds the identity of its list: the name of the list, the
+`filter`, and for the schedules the session. A cursor of a different list, of
+a different `filter` or of a different session gives `INVALID_CURSOR` one
+time. Call again with no cursor to get the first page.
 
 The cursor names the id of the last item of the page, because each list is
 sorted by id. Thus an agent or a schedule that is added or removed before the
@@ -120,7 +128,8 @@ The `filter` of `list agents` and `list schedules` is a query of the syntax of
 the search. It tests each item, and the list keeps its order. A filter of the
 schedules reads `name` (the title), `agent`, `schedule`, `timeZone`, `state`,
 `enabled` and `created`, and a plain word reads the title and the prompt. A
-filter that does not parse gives `INVALID_QUERY`.
+filter that does not parse gives `INVALID_QUERY`, the one code of the metadata
+registry for a query that does not parse (`SearchQuery.listPage`).
 
 ### Search the agents
 
@@ -526,8 +535,8 @@ The errors of the agents:
 | `AGENT_EXISTS` | The layer already holds the agent of `addAgent`. |
 | `AGENT_READ_ONLY` | Only a read-only layer holds the agent, or the input names a read-only layer. |
 | `INVALID_AGENT` | The input or the new file is not valid. |
-| `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. |
-| `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. |
+| `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. The `filter` of `agents` or `schedules` does not parse. |
+| `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. The cursor of `agents` or `schedules` is not valid, or it belongs to another list, filter or session. |
 | `EXTERNAL_CLIENT_READ_ONLY` | An `external` client sent a mutation. |
 
 The endpoint also gives the scheduled agents (see "Scheduled agents" below):

@@ -24,8 +24,8 @@ user layer or the project layer, and the registry reloads after each write.
 With no `layer`, an add writes the user layer, and an edit or a remove writes
 the project copy first. `enable agent` and `disable agent` turn an agent on
 and off, and `edit agent` with `enabled` does the same. `show agent` gives the fields and the body of one
-agent, also of an agent that cannot start. `show agents` with no `id` gives the
-list, as `list agents` does. `list agents` and `list schedules` give pages of
+agent, also of an agent that cannot start. `show agents` and `show agent`
+with no `id` give the first page of `list agents`. `list agents` and `list schedules` give pages of
 10 with a cursor, and take a `filter` in the query syntax of the search.
 `search agents` searches each agent that
 `list agents` shows, and a small model picks the best matches, as the
@@ -271,7 +271,8 @@ newest change gives `RESYNC_REQUIRED`, and the client reads the catalog again.
 
 The queries `agents` and `schedules` give pages of 10 with a cursor
 (`first`, `after`), the same pages as `list agents` and `list schedules`, and
-take the same `filter`.
+take the same `filter`. A cursor holds its list: a cursor of a different
+`filter` or `sessionId` gives `INVALID_CURSOR`.
 
 The endpoint also gives the scheduled agents. `schedules` gives those of each
 `AgentRunner` over the registry, and `schedules(sessionId:)` gives those of
