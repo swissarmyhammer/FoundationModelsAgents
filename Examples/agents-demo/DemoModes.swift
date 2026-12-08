@@ -254,7 +254,7 @@ enum AgentsDemoModes {
             .submissionStarted, .submissionEnded, .repetitionStopped,
             .elicitationRequested, .generationCall, .compactionStarted, .compactionFailed,
             .reasoningStopped, .runProgress, .mailDelivered, .cancelled, .signalDone, .lost,
-             .workStarted, .workEnded, .elicitationEnded, .elicitationCompleted, .ruleDenied:
+             .workStarted, .workEnded, .elicitationEnded, .elicitationCompleted, .ruleDenied, .toolsChanged:
             []
         }
     }

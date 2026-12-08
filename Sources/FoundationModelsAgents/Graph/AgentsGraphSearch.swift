@@ -80,7 +80,7 @@ extension AgentsGraphSearchPage {
                 .description("The cursor of the next page, for after. Null on the last page.")
             Field(GraphQLPage.unknownKeysField, at: \.unknownKeys)
                 .description("The keys of the query that no \(noun.singular) has. Such a key matches no \(noun.singular).")
-            Field(GraphQLPage.totalField, at: \.total).description(AgentsGraphPage<Item>.totalText)
+            Field(GraphQLPage.totalField, at: \.total).description(GraphQLPage.totalText)
         }
         .description("One page of a search of the \(noun.plural).")
     }
