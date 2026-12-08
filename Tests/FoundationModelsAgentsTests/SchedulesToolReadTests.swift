@@ -18,7 +18,7 @@ struct SchedulesToolReadTests {
 
     /// The one call that moves a schedule to this Mac, as the answer writes
     /// it.
-    private static let moveCall = "call edit schedule with id: \"\(ScheduleFixture.id)\" and machine: \"this\""
+    private static let moveCall = "call edit schedule with this id and machine: \"this\""
 
     // MARK: - list schedules
 
@@ -62,6 +62,30 @@ struct SchedulesToolReadTests {
 
         #expect(answer.contains("on another Mac"), "\(answer)")
         #expect(answer.contains(Self.moveCall), "\(answer)")
+        await harness.tearDown()
+    }
+
+    @Test("a schedule of another Mac shows the state OTHER_MACHINE")
+    func otherMacShowsItsState() async throws {
+        let harness = try await SchedulesToolHarness.make(holding: Self.otherLines)
+
+        let answer = try await harness.call("list schedules")
+
+        #expect(answer.contains("state: OTHER_MACHINE"), "\(answer)")
+        await harness.tearDown()
+    }
+
+    @Test("the filter state:OTHER_MACHINE keeps the schedules of another Mac")
+    func filterKeepsOtherMac() async throws {
+        let harness = try await SchedulesToolHarness.make([
+            ScheduleFixture.documentPath(of: "elsewhere"): ScheduleFixture.text(Self.otherLines),
+            ScheduleFixture.documentPath(of: "here"): ScheduleFixture.text(SchedulesToolHarness.ownLines)
+        ])
+
+        let answer = try await harness.call("list schedules", ["filter": "state:OTHER_MACHINE"])
+
+        #expect(answer.contains("- elsewhere"), "\(answer)")
+        #expect(!answer.contains("- here"), "\(answer)")
         await harness.tearDown()
     }
 

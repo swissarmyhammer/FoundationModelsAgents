@@ -105,7 +105,7 @@ struct ScheduleItemView {
         of definition: ScheduleDefinition, state: ScheduleState?, isOnAnotherMac: Bool, in context: SchedulesToolContext
     ) -> String {
         if isOnAnotherMac {
-            return SchedulesToolText.onAnotherMac(id: definition.id)
+            return state?.machineReason ?? ScheduleState.otherMachineReason
         }
         guard definition.machine != nil else {
             return state?.machineReason ?? ScheduleState.unassignedReason

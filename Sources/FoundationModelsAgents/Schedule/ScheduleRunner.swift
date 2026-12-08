@@ -17,7 +17,10 @@ import ULID
 /// machine. A schedule with no `machine` key fires on no machine, thus two
 /// Macs never fire the same schedule: its state is `unassigned`, and its
 /// ``ScheduleState/machineReason`` tells how to fire it on this Mac. A
-/// schedule that is paused or ended does not fire (``ScheduleState``).
+/// schedule whose `machine` key is another machine does not fire here, and
+/// the runner keeps no record of it: its state is `otherMachine`, with a
+/// ``ScheduleState/machineReason`` of the same form. A schedule that is
+/// paused or ended does not fire (``ScheduleState``).
 ///
 /// The runner keeps one ``ScheduleRecord`` for each schedule of this machine,
 /// and saves each change of a record in the ``ScheduleStateStore`` of the
@@ -197,8 +200,8 @@ public actor ScheduleRunner {
 
     // MARK: - State
 
-    /// Gives the state of one schedule of this machine, or of a schedule
-    /// that names no machine.
+    /// Gives the state of one schedule: a schedule of this machine, a
+    /// schedule that names no machine, or a schedule of another machine.
     ///
     /// - Parameter id: The id of the schedule.
     /// - Returns: The state, or `nil` when the catalog has no such schedule
@@ -208,8 +211,8 @@ public actor ScheduleRunner {
         currentStates()[id]
     }
 
-    /// Gives the state of each schedule of this machine, and of each
-    /// schedule that names no machine.
+    /// Gives the state of each schedule of this machine, of each schedule
+    /// that names no machine, and of each schedule of another machine.
     ///
     /// - Returns: The states, sorted by id.
     public func states() -> [ScheduleState] {
@@ -217,19 +220,31 @@ public actor ScheduleRunner {
     }
 
     /// Gives the state of each schedule of the catalog that this machine
-    /// fires and has a record of, and of each schedule that names no
-    /// machine.
+    /// fires and has a record of, of each schedule that names no machine, and
+    /// of each schedule of another machine.
     ///
     /// - Returns: The states, by id.
     private func currentStates() -> [String: ScheduleState] {
-        let catalog = registry.scheduleCatalog().definitions
-        let own = catalog.filter { $0.machine == machine }.compactMap { definition in
+        let states = registry.scheduleCatalog().definitions.compactMap(currentState(of:))
+        return Dictionary(uniqueKeysWithValues: states.map { ($0.id, $0) })
+    }
+
+    /// Gives the state of one schedule of the catalog. This machine fires
+    /// only a schedule whose `machine` key is this machine, thus only such a
+    /// schedule has a record.
+    ///
+    /// - Parameter definition: The schedule.
+    /// - Returns: The state, or `nil` for a schedule of this machine before
+    ///   its first pass.
+    private func currentState(of definition: ScheduleDefinition) -> ScheduleState? {
+        switch definition.machine {
+        case machine?:
             records[definition.id].map { ScheduleState(definition: definition, record: $0) }
-        }
-        let unassigned = catalog.filter { $0.machine == nil }.map { definition in
+        case nil:
             ScheduleState(unassigned: definition)
+        case _?:
+            ScheduleState(otherMachine: definition)
         }
-        return Dictionary(uniqueKeysWithValues: (own + unassigned).map { ($0.id, $0) })
     }
 
     /// Gives each schedule of the catalog whose `machine` key is this

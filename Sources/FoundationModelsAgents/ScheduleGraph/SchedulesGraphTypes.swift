@@ -22,6 +22,9 @@ enum SchedulesGraphState: String, Codable, CaseIterable, Sendable {
     /// The schedule names no Mac, thus no Mac fires it.
     case unassigned = "UNASSIGNED"
 
+    /// The schedule names another Mac, thus this Mac does not fire it.
+    case otherMachine = "OTHER_MACHINE"
+
     /// Gives the name of a state of the scheduler.
     ///
     /// - Parameter status: The state of the scheduler.
@@ -31,6 +34,7 @@ enum SchedulesGraphState: String, Codable, CaseIterable, Sendable {
         case .paused: self = .paused
         case .ended: self = .ended
         case .unassigned: self = .unassigned
+        case .otherMachine: self = .otherMachine
         }
     }
 }
@@ -93,8 +97,7 @@ struct SchedulesGraphSchedule: Equatable, Sendable {
     let layer: CatalogLayer
 
     /// The state on this Mac, or `nil` when this Mac shows no state: a
-    /// schedule of another Mac, a schedule that the scheduler did not read
-    /// yet, and a copy in the Trash.
+    /// schedule that the scheduler did not read yet, and a copy in the Trash.
     var state: SchedulesGraphState?
 
     /// Why the schedule ended, or `nil`.

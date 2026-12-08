@@ -298,6 +298,7 @@ struct SchedulesGraphAPI: API {
             Value(.paused).description("The enabled key is false: the schedule does not fire until it is enabled.")
             Value(.ended).description("The schedule does not fire again: its until, its count or its one time is past.")
             Value(.unassigned).description("The schedule names no Mac, thus no Mac fires it.")
+            Value(.otherMachine).description("The schedule names another Mac, thus this Mac does not fire it.")
         }
         .description("The state of a schedule on this Mac.")
     }
@@ -338,8 +339,8 @@ struct SchedulesGraphAPI: API {
             Field("layer", at: \.layer).description("The layer of the SCHEDULE.md.")
             Field("state", at: \.state)
                 .description(
-                    "The state on this Mac. Null when this Mac shows no state: a schedule of another Mac, a "
-                        + "schedule that the scheduler did not read yet, and a copy in the Trash.")
+                    "The state on this Mac. Null when this Mac shows no state: a schedule that the scheduler did "
+                        + "not read yet, and a copy in the Trash.")
             Field("endReason", at: \.endReason).description("Why the schedule ended, or null.")
             Field("nextFiring", at: \.nextFiring)
                 .description("The time of the next firing on this Mac, or null when it does not fire.")

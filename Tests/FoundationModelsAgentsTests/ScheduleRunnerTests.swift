@@ -33,6 +33,9 @@ struct ScheduleRunnerTests {
     /// The lines of a schedule of this machine that fires each minute.
     static let minutely = [everyMinute, thisMachine]
 
+    /// The lines of a schedule of another machine that fires each minute.
+    static let otherMinutely = [everyMinute, "machine: other-mac"]
+
     /// The result of a run that a test ends.
     static let result = "The report is done."
 
@@ -200,6 +203,41 @@ struct ScheduleRunnerTests {
         await setup.tearDown()
     }
 
+    @Test("a schedule of another machine has the state otherMachine")
+    func otherMachineHasItsState() async throws {
+        let setup = try await Self.fired(Self.otherMinutely)
+
+        #expect(await setup.runner.state(of: ScheduleFixture.id)?.state == .otherMachine)
+        await setup.tearDown()
+    }
+
+    @Test("a schedule of another machine gives that another Mac fires it, and how to fire it on this Mac")
+    func otherMachineGivesTheReason() async throws {
+        let setup = try await Self.fired(Self.otherMinutely)
+
+        #expect(
+            await setup.runner.state(of: ScheduleFixture.id)?.machineReason
+                == "on another Mac, thus this Mac does not fire it. To fire it on this Mac, call edit schedule with "
+                + "this id and machine: \"this\".")
+        await setup.tearDown()
+    }
+
+    @Test("a schedule of another machine has no next firing on this machine")
+    func otherMachineHasNoNextFiring() async throws {
+        let setup = try await Self.fired(Self.otherMinutely)
+
+        #expect(await setup.runner.state(of: ScheduleFixture.id)?.nextFiring == nil)
+        await setup.tearDown()
+    }
+
+    @Test("the runner makes no record of a schedule of another machine")
+    func otherMachineHasNoRecord() async throws {
+        let setup = try await Self.fired(Self.otherMinutely)
+
+        #expect(await setup.store.record(of: ScheduleFixture.id) == nil)
+        await setup.tearDown()
+    }
+
     @Test("a schedule that its file turns off does not fire")
     func offDoesNotFire() async throws {
         let setup = try await Self.fired(Self.minutely + ["enabled: false"])
@@ -278,17 +316,16 @@ struct ScheduleRunnerTests {
         await setup.tearDown()
     }
 
-    @Test("the states are the states of the schedules of this machine only")
-    func statesAreOfThisMachine() async throws {
+    @Test("the states hold the schedules of this machine and of another machine")
+    func statesHoldEachMachine() async throws {
         let setup = try await Self.makeSetup()
         try setup.layer.write(
-            ScheduleFixture.text([Self.everyMinute, "machine: other-mac"]),
-            at: ScheduleFixture.documentPath(of: "other-report"))
+            ScheduleFixture.text(Self.otherMinutely), at: ScheduleFixture.documentPath(of: "other-report"))
         try await setup.registry.reload()
 
         try await setup.runner.start()
 
-        #expect(await setup.runner.states().map(\.id) == [ScheduleFixture.id])
+        #expect(await setup.runner.states().map(\.id) == [ScheduleFixture.id, "other-report"])
         await setup.tearDown()
     }
 
@@ -471,6 +508,23 @@ struct ScheduleRunnerTests {
             received.append(change)
         }
         #expect(received == [ChangedIDs(added: [ScheduleFixture.id])])
+        await setup.tearDown()
+    }
+
+    @Test("a reload that moves a schedule to another machine gives the change of the schedule")
+    func reloadToAnotherMachineGivesAChange() async throws {
+        let setup = try await Self.makeSetup()
+        try await setup.runner.start()
+        let changes = setup.runner.changes
+
+        try await setup.write(Self.otherMinutely)
+        await setup.runner.stop()
+
+        var received: [ChangedIDs] = []
+        for await change in changes {
+            received.append(change)
+        }
+        #expect(received == [ChangedIDs(changed: [ScheduleFixture.id])])
         await setup.tearDown()
     }
 

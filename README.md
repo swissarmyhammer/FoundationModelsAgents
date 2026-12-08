@@ -313,8 +313,8 @@ Its operations are `list schedules`, `show schedule`, `search schedules`
 `trash schedule` (also `remove` and `cancel`), `restore schedule`,
 `empty trash`, `enable schedule` (also `resume`), `disable schedule` (also
 `pause`), `tag schedule`, `untag schedule`, and `start schedule` (also `run`).
-Each schedule shows its state on this Mac (`ACTIVE`, `PAUSED`, `ENDED` or
-`UNASSIGNED`), and the Mac that fires it by its display name, never by its
+Each schedule shows its state on this Mac (`ACTIVE`, `PAUSED`, `ENDED`,
+`UNASSIGNED` or `OTHER_MACHINE`), and the Mac that fires it by its display name, never by its
 id. `machine: "this"` is the one word for this Mac, and `add schedule` gives
 this Mac by default. A schedule file that did not load stays in
 `list schedules` with its reason.

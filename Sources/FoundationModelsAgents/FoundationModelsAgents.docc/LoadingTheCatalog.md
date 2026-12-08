@@ -443,8 +443,11 @@ try await runner.start()
 - The runner fires only a schedule whose `machine` key is the id of this
   machine. A schedule with no `machine` key fires on no machine: its state is
   `unassigned`, and ``ScheduleState/machineReason`` names the one call that
-  fires it on this Mac: `edit schedule` with its id and `machine: "this"`. The
-  text never shows the id of a Mac, which is opaque.
+  fires it on this Mac: `edit schedule` with its id and `machine: "this"`. A
+  schedule whose `machine` key is another machine does not fire here, and the
+  runner keeps no record of it: its state is `otherMachine`, and its
+  ``ScheduleState/machineReason`` names the same call. The text never shows
+  the id of a Mac, which is opaque.
 - `enabled: false` gives the state `paused`. A schedule ends when it ran its
   `count`, when its next firing is later than its `until` time, or when its
   one time fired. An end wins over `enabled: false`.

@@ -108,16 +108,6 @@ enum SchedulesToolText {
         "on \(name) (this Mac)"
     }
 
-    /// Gives the text of a schedule of another Mac, with the one call that
-    /// moves it to this Mac.
-    ///
-    /// - Parameter id: The id of the schedule.
-    /// - Returns: The text.
-    static func onAnotherMac(id: String) -> String {
-        "on another Mac. To move it to this Mac, call edit schedule with id: \"\(id)\" and machine: "
-            + "\"\(ScheduleDefinitionRules.thisMachineWord)\"."
-    }
-
     /// Gives the corrective of a `machine` value that is not the word of the
     /// tool or a known Mac.
     ///

@@ -26,6 +26,10 @@ public struct ScheduleState: Sendable, Equatable {
         /// The schedule names no machine, thus no Mac fires it.
         /// ``ScheduleState/machineReason`` tells how to fire it.
         case unassigned
+
+        /// The schedule names another machine, thus this Mac does not fire
+        /// it. ``ScheduleState/machineReason`` tells how to fire it here.
+        case otherMachine
     }
 
     /// The id of the schedule: the name of its folder.
@@ -38,8 +42,9 @@ public struct ScheduleState: Sendable, Equatable {
     /// Why the schedule ended, or `nil` while it has not ended.
     public let endReason: String?
 
-    /// Why no Mac fires the schedule, as a person reads it: the schedule
-    /// names no machine. `nil` when it names a machine.
+    /// Why this Mac does not fire the schedule, as a person reads it: the
+    /// schedule names no machine, or it names another machine. `nil` when it
+    /// names this machine.
     public let machineReason: String?
 
     /// The time of the next firing of an active schedule, or `nil` for a
@@ -97,10 +102,33 @@ public struct ScheduleState: Sendable, Equatable {
     ///
     /// - Parameter definition: The schedule.
     init(unassigned definition: ScheduleDefinition) {
+        self.init(notFiredHere: definition, state: .unassigned, reason: Self.unassignedReason)
+    }
+
+    /// Reads a schedule that names another machine. This Mac does not fire
+    /// it, thus this Mac has no record of it.
+    ///
+    /// The reason names the one call that moves the schedule to this Mac:
+    /// `edit schedule` with `machine: "this"`. The id of a machine is opaque,
+    /// thus the text never shows it.
+    ///
+    /// - Parameter definition: The schedule.
+    init(otherMachine definition: ScheduleDefinition) {
+        self.init(notFiredHere: definition, state: .otherMachine, reason: Self.otherMachineReason)
+    }
+
+    /// Reads a schedule that this Mac does not fire: it has no record here,
+    /// no next firing and no counts.
+    ///
+    /// - Parameters:
+    ///   - definition: The schedule.
+    ///   - state: Why this Mac does not fire it.
+    ///   - reason: The text of ``machineReason``.
+    private init(notFiredHere definition: ScheduleDefinition, state: Status, reason: String) {
         id = definition.id
-        state = .unassigned
+        self.state = state
         endReason = nil
-        machineReason = Self.unassignedReason
+        machineReason = reason
         nextFiring = nil
         lastFiring = nil
         lastResult = nil
@@ -116,6 +144,14 @@ public struct ScheduleState: Sendable, Equatable {
     /// shows it.
     static let unassignedReason =
         "No machine is set, thus no Mac fires it. To fire it on this Mac, call edit schedule with this id and "
+        + "machine: \"\(ScheduleDefinitionRules.thisMachineWord)\"."
+
+    /// Why this Mac does not fire a schedule that names another machine. It
+    /// names the one call that moves the schedule to this Mac: `edit schedule`
+    /// with `machine: "this"`. The id of a machine is opaque, and this package
+    /// knows no display name of another Mac, thus the text shows neither.
+    static let otherMachineReason =
+        "on another Mac, thus this Mac does not fire it. To fire it on this Mac, call edit schedule with this id and "
         + "machine: \"\(ScheduleDefinitionRules.thisMachineWord)\"."
 
     /// Gives whether a schedule fires. An end wins over the `enabled` key.

@@ -86,6 +86,9 @@ enum ScheduleState {
 
   """The schedule names no Mac, thus no Mac fires it."""
   UNASSIGNED
+
+  """The schedule names another Mac, thus this Mac does not fire it."""
+  OTHER_MACHINE
 }
 
 """
@@ -146,7 +149,7 @@ type Schedule {
   layer: ScheduleLayer!
 
   """
-  The state on this Mac. Null when this Mac shows no state: a schedule of another Mac, a schedule that the scheduler did not read yet, and a copy in the Trash.
+  The state on this Mac. Null when this Mac shows no state: a schedule that the scheduler did not read yet, and a copy in the Trash.
   """
   state: ScheduleState
 

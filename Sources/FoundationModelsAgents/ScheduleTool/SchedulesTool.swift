@@ -13,8 +13,8 @@ import Operations
 /// Mac, and the folder of the session that holds the tool.
 ///
 /// Each item shows the state of the scheduler of this Mac
-/// (``ScheduleRunner/state(of:)``): `ACTIVE`, `PAUSED`, `ENDED` or
-/// `UNASSIGNED`, the end reason, the next and the last firing, the last
+/// (``ScheduleRunner/state(of:)``): `ACTIVE`, `PAUSED`, `ENDED`, `UNASSIGNED`
+/// or `OTHER_MACHINE`, the end reason, the next and the last firing, the last
 /// result, and the counts. A schedule of another Mac shows `on another Mac`
 /// with the one call that moves it here, and a schedule of this Mac shows the
 /// display name of this Mac, never its id. A schedule file that did not load

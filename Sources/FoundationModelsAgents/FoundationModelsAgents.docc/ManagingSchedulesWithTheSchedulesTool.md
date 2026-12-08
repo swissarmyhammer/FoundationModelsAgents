@@ -65,7 +65,8 @@ in the search.
 ### The state on this Mac
 
 Each line of `list schedules`, and `show schedule`, give the state of the
-scheduler of this Mac: `ACTIVE`, `PAUSED`, `ENDED` or `UNASSIGNED`, and
+scheduler of this Mac: `ACTIVE`, `PAUSED`, `ENDED`, `UNASSIGNED` or
+`OTHER_MACHINE`, and
 `show schedule` adds `endReason`, `nextFiring`, `lastFiring`, `lastResult`,
 `runCount`, `skippedCount` and `missedCount`.
 
@@ -73,8 +74,9 @@ One Mac fires a schedule: the Mac of its `machine` key. No answer shows the
 id of a Mac:
 
 - A schedule of this Mac shows `on <name> (this Mac)`.
-- A schedule of another Mac shows `on another Mac`, with the one call that
-  moves it here: `edit schedule` with its id and `machine: "this"`.
+- A schedule of another Mac has the state `OTHER_MACHINE` and shows
+  `on another Mac`, with the one call that moves it here: `edit schedule`
+  with its id and `machine: "this"`.
 - A schedule with no `machine` shows why no Mac fires it, with the same call.
 
 ### The word this

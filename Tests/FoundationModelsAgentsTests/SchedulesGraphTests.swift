@@ -88,14 +88,14 @@ struct SchedulesGraphTests {
         await fixture.tearDown()
     }
 
-    @Test("a schedule of another Mac has no state here and never the id of a Mac")
-    func otherMacHasNoState() async throws {
+    @Test("a schedule of another Mac has the state OTHER_MACHINE and never the id of a Mac")
+    func otherMacHasItsState() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: Self.otherLines)
 
         let reply = try await fixture.schedule()
         let schedule = try reply.object("schedule")
 
-        #expect(schedule["state"] is NSNull)
+        #expect(schedule["state"] as? String == "OTHER_MACHINE", "\(reply.text)")
         #expect((schedule["machine"] as? String)?.hasPrefix("on another Mac") == true)
         #expect(!reply.text.contains("other-mac-hash"))
         await fixture.tearDown()
