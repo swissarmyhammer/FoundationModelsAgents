@@ -85,8 +85,11 @@ struct DocumentationTests {
     /// The article on the final message.
     private static let finalMessageArticle = "TheFinalMessage"
 
-    /// The four articles of the catalog.
-    private static let articles = [catalogArticle, runArticle, toolArticle, finalMessageArticle]
+    /// The article on the `schedules` tool.
+    private static let schedulesToolArticle = "ManagingSchedulesWithTheSchedulesTool"
+
+    /// Each article of the catalog.
+    private static let articles = [catalogArticle, runArticle, toolArticle, finalMessageArticle, schedulesToolArticle]
 
     /// Each page of the catalog.
     static let pages = [landingPage] + articles
@@ -118,6 +121,15 @@ struct DocumentationTests {
         "send agent", "send caller"
     ]
 
+    /// The operations of the `schedules` tool, in tool order, and the verb
+    /// aliases that only that tool has.
+    private static let schedulesToolNames = [
+        "list schedules", "show schedule", "search schedules", "list diagnostics", "add schedule", "edit schedule",
+        "trash schedule", "restore schedule", "empty trash", "enable schedule", "disable schedule", "tag schedule",
+        "untag schedule", "start schedule", "resume", "pause", "run", "cancel", "find", "removing",
+        "machine: \"this\""
+    ]
+
     /// The rule of the mount of `start agent`.
     private static let backgroundRunRule = "`start agent` is a background run."
 
@@ -134,6 +146,7 @@ struct DocumentationTests {
     private static let claims: [Claim] =
         articles.map { Claim(page: landingPage, text: "<doc:\($0)>") }
         + toolOperations.map { Claim(page: toolArticle, text: "`\($0)`") }
+        + schedulesToolNames.map { Claim(page: schedulesToolArticle, text: "`\($0)`") }
         + [
             Claim(page: landingPage, text: "Skills and agents are separate things."),
             Claim(page: landingPage, text: "uses skills through its `skills:` preload and through the `skills` tool"),

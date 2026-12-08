@@ -1,0 +1,135 @@
+# Managing schedules with the schedules tool
+
+List, show, add, edit, enable, disable, tag, start and trash the schedules of
+the user layer and the project layers with one model tool.
+
+## Overview
+
+A schedule is a file: `<layer>/schedules/<id>/SCHEDULE.md` (see
+<doc:LoadingTheCatalog>). ``SchedulesTool`` gives a model the operations on
+these files, and shows the state of each schedule on this Mac, which the one
+``ScheduleRunner`` of the process keeps.
+
+The tool is not a direct tool of a session by default. A host that wants it
+makes one tool for each session, and registers it:
+
+```swift
+let schedules = try SchedulesTool.make(
+    runner: scheduleRunner, machineName: computerName, sessionFolder: sessionFolder)
+```
+
+The host passes three values:
+
+- `runner`: the one ``ScheduleRunner`` of the process. It gives the registry of
+  the schedules, the id of this Mac (``ScheduleRunner/machine``), the clock,
+  and the state of each schedule.
+- `machineName`: the display name of this Mac, for example its computer name.
+  Each answer shows it in place of the id of the Mac.
+- `sessionFolder`: the folder of the session that holds the tool, or `nil`.
+  `add schedule` gives it as the `folder` of a new schedule of the user layer.
+
+### The operations
+
+| Operation | Aliases | Facts |
+| --- | --- | --- |
+| `list schedules` | `all` | `read` |
+| `show schedule` | `get`, `read`, `fetch` | `read` |
+| `search schedules` | `find` | `read` |
+| `list diagnostics` | | `read` |
+| `add schedule` | `create`, `new` | `change` |
+| `edit schedule` | `update`, `change` | `change` |
+| `trash schedule` | `remove`, `delete`, `rm`, `del`, `cancel` | `change` |
+| `restore schedule` | `untrash`, `putBack` | `change` |
+| `empty trash` | | `delete` |
+| `enable schedule` | `resume` | `change` |
+| `disable schedule` | `pause` | `change` |
+| `tag schedule` | `label` | `change` |
+| `untag schedule` | `unlabel` | `change` |
+| `start schedule` | `run` | `delegate` |
+
+The alias table is ``SchedulesTool``'s own: the catalog table of
+FoundationModelsExtras with the Trash, and only the names that this tool adds.
+`resume`, `pause`, `cancel` and `run` are the verbs of the old scheduled
+tasks; `find` is the search alias of Extras. A call with no `op` runs no
+operation.
+
+### Lists and pages
+
+`list schedules` gives pages of 10 with `limit` and `cursor`. Its `filter`
+is a query of the one query syntax of the metadata registry, and
+`filter: "is:trashed"` lists the Trash. `show schedule` with no id gives the
+first page of `list schedules`, and a blank id gives the one corrective of a
+blank id. `search schedules` ranks the schedules that loaded; the Trash is not
+in the search.
+
+### The state on this Mac
+
+Each line of `list schedules`, and `show schedule`, give the state of the
+scheduler of this Mac: `ACTIVE`, `PAUSED`, `ENDED` or `UNASSIGNED`, and
+`show schedule` adds `endReason`, `nextFiring`, `lastFiring`, `lastResult`,
+`runCount`, `skippedCount` and `missedCount`.
+
+One Mac fires a schedule: the Mac of its `machine` key. No answer shows the
+id of a Mac:
+
+- A schedule of this Mac shows `on <name> (this Mac)`.
+- A schedule of another Mac shows `on another Mac`, with the one call that
+  moves it here: `edit schedule` with its id and `machine: "this"`.
+- A schedule with no `machine` shows why no Mac fires it, with the same call.
+
+### The word this
+
+`machine: "this"` is the one word for this Mac: the tool writes the id of
+this Mac in its place. `add schedule` with no `machine` gives this Mac too. A
+model cannot know the id of a Mac, thus the tool refuses each other value,
+except an id that a schedule of the catalog has. A file never holds the
+word: a hand-written `machine: this` does not load, and its diagnostic says to
+call `edit schedule` with `machine: "this"`.
+
+### Adding and editing
+
+`add schedule` takes the id of the new folder, `schedule`, `prompt`, and the
+other keys of a schedule file. From a session, the defaults are this Mac, the
+user layer (`layer`), and the folder of the session as the `folder` of a
+schedule of the user layer. A schedule of a project layer starts in its
+project folder, thus it gets no folder. `notify` is optional.
+
+`edit schedule` changes the given keys, and `removing` removes keys: each key
+of a schedule file but `schedule`, and no key that the same edit gives a
+value. An edit never enables a schedule by itself: give `enabled: true`.
+
+### Enabling an ended schedule
+
+`enable schedule` refuses an ended schedule with a corrective that says why,
+and which edit makes it active again. The scheduler of this Mac decides the
+end from its record, thus a reached `count` refuses the enable too.
+
+### Starting now
+
+`start schedule` fires a schedule of this Mac one time now, through the
+firing seam of the host (``ScheduleFiringStarter``), also when it is paused.
+The firing counts in `runCount`, and the schedule does not move. A schedule of
+another Mac, an ended schedule, and a schedule whose run works now start
+nothing.
+
+### A file that did not load
+
+A schedule file that did not load does not vanish. `list schedules` keeps a
+line for it: `- <id>: this file did not load, because <reason>.`, with the
+file, and `show schedule` with its id gives the same reason. `list diagnostics`
+gives each finding of the schedule files, also of a file that did not load,
+in pages.
+
+### The Trash
+
+`trash schedule` moves the folder to the Trash of its layer; the record of
+the schedule on this Mac stays. `restore schedule` puts it back, and its
+record starts new: the firings of the time in the Trash do not run.
+`empty trash` deletes the schedules in the Trash for good, and their records.
+
+## Topics
+
+### The tool
+
+- ``SchedulesTool``
+- ``SchedulesToolContext``

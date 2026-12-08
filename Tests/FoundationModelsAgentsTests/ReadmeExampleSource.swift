@@ -144,4 +144,23 @@ enum ReadmeExampleSource {
 
         return Outcome(listing: listing, review: review, answer: answer)
     }
+
+    /// Runs the README example of the `schedules` tool: the host makes the
+    /// tool of one session.
+    ///
+    /// - Parameters:
+    ///   - scheduleRunner: The one scheduler of the process.
+    ///   - computerName: The display name of this Mac.
+    ///   - sessionFolder: The folder of the session.
+    /// - Returns: The tool.
+    /// - Throws: The error of `SchedulesTool.make`.
+    static func makeSchedulesTool(
+        scheduleRunner: ScheduleRunner, computerName: String, sessionFolder: URL
+    ) throws -> SchedulesTool {
+        // README example: begin
+        let schedules = try SchedulesTool.make(
+            runner: scheduleRunner, machineName: computerName, sessionFolder: sessionFolder)
+        // README example: end
+        return schedules
+    }
 }

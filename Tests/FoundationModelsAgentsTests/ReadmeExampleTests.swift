@@ -84,6 +84,18 @@ struct ReadmeExampleTests {
         #expect(try #require(outcome.answer).contains(try Self.finishedChildDetail()))
     }
 
+    @Test("the schedules tool example of the README makes the schedules tool")
+    func schedulesToolExampleMakesTheTool() async throws {
+        let harness = try await SchedulesToolHarness.make()
+
+        let tool = try ReadmeExampleSource.makeSchedulesTool(
+            scheduleRunner: harness.runner, computerName: SchedulesToolHarness.machineName,
+            sessionFolder: SchedulesToolHarness.sessionFolder)
+
+        #expect(tool.name == "schedules")
+        await harness.tearDown()
+    }
+
     @Test("each Swift block of the README has a compiled copy in the example source")
     func eachReadmeBlockHasACompiledCopy() throws {
         let blocks = try Self.readmeBlocks()

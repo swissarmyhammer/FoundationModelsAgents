@@ -27,7 +27,7 @@ works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
 messages to each other. The caller keeps its own context.
 
-The package has three layers:
+The package has four parts:
 
 - **``AgentDefinition``** decodes and validates one `AGENT.md` file.
 - **``AgentRegistry``** keeps the catalog of the agent folders over the local
@@ -37,6 +37,9 @@ The package has three layers:
   operations to find an agent, to delegate a task, to add, edit, and remove
   an agent, to send messages between a run and its caller, and to schedule
   an agent.
+- **``ScheduleRunner``** and **``SchedulesTool``** keep the schedule files of
+  the layers: one scheduler for each process fires the schedules of this Mac,
+  and the `schedules` tool lists, adds, edits and starts them.
 
 The host makes the dependencies: the `DotfolderStack`, the `MarketplaceStore`,
 the `Router` and its resolved `LanguageModelProfile`, and the `SkillsRegistry`.
@@ -61,6 +64,7 @@ skill.
 - <doc:RunningAnAgent>
 - <doc:DelegatingWithTheAgentsTool>
 - <doc:TheFinalMessage>
+- <doc:ManagingSchedulesWithTheSchedulesTool>
 
 ### The catalog
 
@@ -90,6 +94,8 @@ skill.
 - ``ScheduleSessionHost``
 - ``ScheduleSessionRequest``
 - ``ScheduleFiringFolder``
+- ``SchedulesTool``
+- ``SchedulesToolContext``
 
 ### Runs
 

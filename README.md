@@ -300,6 +300,29 @@ each result: the only runner of a registry accepts each valid session id, and
 with several runners an unknown session gives `NOT_FOUND`. A client with the
 trust `external` cannot make a change.
 
+### The schedules tool
+
+A schedule file, `<layer>/schedules/<id>/SCHEDULE.md`, has its own model
+tool, `schedules`. It is not a direct tool of a session by default: a host
+makes one for each session, over the one `ScheduleRunner` of its process, the
+display name of this Mac, and the folder of the session:
+
+```swift
+let schedules = try SchedulesTool.make(
+    runner: scheduleRunner, machineName: computerName, sessionFolder: sessionFolder)
+```
+
+Its operations are `list schedules`, `show schedule`, `search schedules`
+(also `find`), `list diagnostics`, `add schedule`, `edit schedule`,
+`trash schedule` (also `remove` and `cancel`), `restore schedule`,
+`empty trash`, `enable schedule` (also `resume`), `disable schedule` (also
+`pause`), `tag schedule`, `untag schedule`, and `start schedule` (also `run`).
+Each schedule shows its state on this Mac (`ACTIVE`, `PAUSED`, `ENDED` or
+`UNASSIGNED`), and the Mac that fires it by its display name, never by its
+id. `machine: "this"` is the one word for this Mac, and `add schedule` gives
+this Mac by default. A schedule file that did not load stays in
+`list schedules` with its reason.
+
 ### Messages to a run
 
 A caller can send a message to a run that is still running. A model calls
@@ -481,8 +504,8 @@ of `git@github.com:swissarmyhammer/FoundationModelsAgents.git`, and add the
 
 - The DocC catalog in
   [`Sources/FoundationModelsAgents/FoundationModelsAgents.docc`](Sources/FoundationModelsAgents/FoundationModelsAgents.docc)
-  has articles on the catalog, the runs, the `agents` tool, and the final
-  message.
+  has articles on the catalog, the runs, the `agents` tool, the final
+  message, and the `schedules` tool.
 - [`docs/skills-and-agents.md`](docs/skills-and-agents.md) tells what
   transfers from skills to agents, how one plugin gives skills and agents,
   and the partials rule.
