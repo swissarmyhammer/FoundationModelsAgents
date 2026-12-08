@@ -116,7 +116,10 @@ public final class SchedulesGraph: GraphQLEndpoint {
                     }
                 }
                 group.addTask {
+                    // A pass of the scheduler over the new catalog comes first, thus the step reads the state of
+                    // a new schedule, and a write does not give its id two times: once with no state, then again.
                     for await _ in registry.onReload {
+                        await runner.tick()
                         await feed.sync()
                     }
                 }
