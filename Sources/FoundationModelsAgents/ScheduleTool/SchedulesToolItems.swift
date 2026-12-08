@@ -33,11 +33,12 @@ struct ScheduleListEntry: TrashListEntry {
         [id, body].joined(separator: "\n")
     }
 
-    /// Gives the body, which the search ranks.
+    /// Gives the body, which the search ranks: the title and the prompt of
+    /// the entry. The text of ``renderBlock()`` is not read, because the
+    /// entry holds its body.
     ///
-    /// - Parameter block: The text of ``renderBlock()``.
     /// - Returns: The body, or `nil` for an entry with no text.
-    func renderBody(from block: String) -> String? {
+    func renderBody(from _: String) -> String? {
         AgentDefinitionRules.holdsText(body) ? body : nil
     }
 }
@@ -150,9 +151,23 @@ extension SchedulesToolContext {
     /// - Returns: The entries, in no order.
     /// - Throws: ``ScheduleWriterError`` when a Trash folder cannot be read.
     func listEntries(of catalog: ScheduleCatalog) async throws(ScheduleWriterError) -> [ScheduleListEntry] {
-        let trashed = try writer.trashedCopies(in: nil).map(ScheduleListEntry.init(trashed:))
+        let trashed = try writer.trashedCopies(in: nil).map { copy in
+            ScheduleListEntry(trashed: copy, frontmatter: Self.frontmatter(of: copy))
+        }
         return await liveEntries(of: catalog) + ScheduleLoadFailure.all(in: catalog).map(ScheduleListEntry.init)
             + trashed
+    }
+
+    /// Reads the frontmatter of the `SCHEDULE.md` of a schedule copy in the
+    /// Trash, with the read of a schedule file.
+    ///
+    /// - Parameter copy: The copy in the Trash.
+    /// - Returns: The frontmatter, or `nil` when the file has none or it does
+    ///   not decode.
+    private static func frontmatter(of copy: TrashedCopy) -> ScheduleFrontmatter? {
+        let layer = DotfolderStack.Layer(source: copy.layer.source, root: copy.url)
+        return FrontmatterDocumentStack(base: DotfolderStack(layers: [layer]), decode: ScheduleFrontmatter.decode)
+            .item(at: ScheduleLayerScan.documentName)?.value.metadata
     }
 }
 
@@ -241,12 +256,10 @@ extension ScheduleListEntry {
     /// key `trashed` (`Trash.metadataKey`) true and the time of the trash as
     /// `updated`. Its title and its tags are those of its file in the Trash.
     ///
-    /// - Parameter copy: The copy in the Trash.
-    init(trashed copy: TrashedCopy) {
-        let layer = DotfolderStack.Layer(source: copy.layer.source, root: copy.url)
-        let frontmatter = FrontmatterDocumentStack(
-            base: DotfolderStack(layers: [layer]), decode: ScheduleFrontmatter.decode
-        ).item(at: ScheduleLayerScan.documentName)?.value.metadata
+    /// - Parameters:
+    ///   - copy: The copy in the Trash.
+    ///   - frontmatter: The frontmatter of its file in the Trash, or `nil`.
+    init(trashed copy: TrashedCopy, frontmatter: ScheduleFrontmatter?) {
         id = "\(copy.id) \(copy.trashID)"
         line = SchedulesToolText.line(of: copy, title: frontmatter?.title)
         trashed = copy
