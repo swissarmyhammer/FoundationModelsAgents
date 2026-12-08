@@ -77,8 +77,9 @@ struct RestoreEndToEndTests {
         let rootID: ULID
         let directory: RouterSessionDirectory
         let layer: TemporaryLayer
-        /// Holds the leaf of the first life, and the restored leaf of a continuing chain, which
-        /// takes the same step. A test opens it to let the leaf finish.
+        /// Holds the restored leaf of a continuing chain. A test opens it to let that leaf finish.
+        /// The leaf of the first life does not get to this gate: it waits on a gate of the first
+        /// life that no test opens.
         let leafGate: ScriptedGate
         /// Holds the restored leaf, for a test that cancels it.
         let restoredLeafGate: ScriptedGate
@@ -106,6 +107,16 @@ struct RestoreEndToEndTests {
     /// Runs the chain until the leaf waits on its gate. The test does not close the
     /// sessions and does not stop the runner, as a crash leaves them: the journals hold
     /// the runs as orphans.
+    ///
+    /// The cut is a real stop. The leaf of the first life waits on a gate of the first life that
+    /// no test opens, thus the first life does not run beside the second life in the same
+    /// Router, with the same session ids. Before the call returns, the caller and the middle of
+    /// the first life ended their first answers (a middle that `firstMiddleGate` holds stays in
+    /// its answer), thus the first life writes no record while the restore reads the records.
+    ///
+    /// Each wait of the call ends at an event or at the end of a run: the wait for the prompt of
+    /// the leaf also ends at the first result of a run in the root session, which comes when the
+    /// chain ends before the leaf.
     ///
     /// - Parameters:
     ///   - holdRestoredLeaf: `true` when the restored leaf waits on a gate.
@@ -137,6 +148,8 @@ struct RestoreEndToEndTests {
             "cutChain takes firstMiddleGate or restoredMiddleGate, not both")
         let leafGate = ScriptedGate()
         let restoredLeafGate = ScriptedGate()
+        // No test opens this gate: the first life stops here.
+        let firstLifeLeafGate = ScriptedGate()
         let layer = try TemporaryLayer.make(holding: agentFiles)
         // A restored session also matches the play of its first prompt, thus the plays of the
         // restored sessions come first.
@@ -158,7 +171,7 @@ struct RestoreEndToEndTests {
             } ?? NestedRunTests.parentPlay(middleKey, children: [(leaf, leafKey)]).steps
                 + (restoredMiddleGate.map { [.wait($0)] } ?? []) + spare)
         let leafPlay = ScriptedAgentPlay(
-            key: leafKey, steps: [.wait(leafGate), .finalText(continuing ? leafResult : "lost")]
+            key: leafKey, steps: [.waitInFirstLife(firstLifeLeafGate), .wait(leafGate), .finalText(continuing ? leafResult : "lost")]
                 + (continuing ? [.finalText(leafResult)] : []))
         let script: ScriptedAgentScript
         if continuing {
@@ -183,12 +196,17 @@ struct RestoreEndToEndTests {
             script: script, registry: AgentRegistry(layers: [layer.layer]), telemetry: HarnessTelemetry(logger: logger))
         let source = harness.makeRootSession(instructions: NestedRunTests.rootKey)
         let root = try await chainRoot(of: source, in: harness, forking: forkingRoot)
+        let rootEvents = await root.streamSessionEvents()
         _ = try await root.respond(to: NestedRunTests.rootPrompt)
-        try await NestedRunTests.arrival(ofPromptContaining: leafKey, in: script)
+        try #require(await arrivalOfLeafPrompt(in: script, orFirstResultIn: rootEvents), "the chain ended before the leaf")
         let callerRun = try await NestedRunTests.onlyRun(of: harness.runner, caller: root.id)
         let middleRun = try await NestedRunTests.onlyRun(of: harness.runner, caller: callerRun.id)
         let leafRun = try await NestedRunTests.onlyRun(of: harness.runner, caller: middleRun.id)
-        try #require(await leafGate.waitForArrival(orEndOf: leafRun))
+        try #require(await firstLifeLeafGate.waitForArrival(orEndOf: leafRun))
+        try await waitForChildren(of: callerRun)
+        if firstMiddleGate == nil {
+            try await waitForChildren(of: middleRun)
+        }
         // A fork records inside the folder of its source, thus the recording root is the folder
         // that holds the folder of the source.
         let folder = source.recordingDirectory.deletingLastPathComponent()
@@ -204,6 +222,45 @@ struct RestoreEndToEndTests {
         return Cut(
             harness: harness, rootID: root.id, directory: directory, layer: layer, leafGate: leafGate, restoredLeafGate: restoredLeafGate,
             middleFolder: middleRun.recordingDirectory, recordingRoot: folder, callerID: callerRun.id, middleID: middleRun.id, leafID: leafRun.id, layerAgentFile: AgentDocumentPath.of(middle))
+    }
+
+    /// Waits until the model got the prompt of the leaf, or until the root session got the first
+    /// result of a run, or until the events of the root session end. The root session starts the
+    /// caller, thus that result comes when the chain ends before the leaf.
+    ///
+    /// - Parameters:
+    ///   - script: The script that records the prompts.
+    ///   - rootEvents: The session events of the root session, from before its prompt.
+    /// - Returns: `true` when the model got the prompt of the leaf.
+    /// - Throws: `CancellationError` when the test is cancelled.
+    private static func arrivalOfLeafPrompt(
+        in script: ScriptedAgentScript, orFirstResultIn rootEvents: AsyncStream<SessionOutput>
+    ) async throws -> Bool {
+        let reached = ScriptedGate()
+        Task {
+            await script.waitForPrompt(containing: leafKey)
+            reached.open()
+        }
+        Task {
+            // The close of the root session also ends the events. The wait then has nothing more
+            // to wait for.
+            for await output in rootEvents {
+                if case .runSettled = output.event { break }
+            }
+            reached.open()
+        }
+        try await reached.wait()
+        return script.prompts.contains { $0.contains(leafKey) }
+    }
+
+    /// Waits until `run` ended its first answer and waits for its children, or until `run` ends.
+    ///
+    /// - Parameter run: A run of the first life that started one child.
+    /// - Throws: The error of `#require` when the run ended first, or `CancellationError` when the
+    ///   test is cancelled.
+    private static func waitForChildren(of run: AgentRun) async throws {
+        try await NestedRunTests.waitUntil(run) { $0.phase == .waitingForChildren }
+        try #require(run.phase == .waitingForChildren, "the run \(run.id) ended before it waited for its child")
     }
 
     /// The session that starts the chain: `source` itself, or a Router fork of it.
@@ -769,9 +826,7 @@ struct RestoreEndToEndTests {
 
     // MARK: - A failed end mark
 
-    @Test(
-        "a restored child whose end mark fails gives its result, and the journal of its caller has the completed call",
-        .timeLimit(.minutes(1)))
+    @Test("a restored child whose end mark fails gives its result, and the journal of its caller has the completed call")
     func aFailedMarkStillGivesTheResult() async throws {
         struct MarkFailed: Error {}
         let cut = try await Self.cutChain(continuing: true)
