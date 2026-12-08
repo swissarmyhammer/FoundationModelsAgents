@@ -135,6 +135,10 @@ struct AgentsGraphSchedulesArguments: Codable, Sendable {
 
     /// The session whose schedules to give, or `nil` for each session.
     let sessionId: ToolkitID?
+
+    /// The query that each schedule of the page must pass, or `nil` for each
+    /// schedule.
+    let filter: String?
 }
 
 /// The arguments of `Query.schedule`.
@@ -158,17 +162,22 @@ extension AgentsGraphResolver {
     /// Resolves `Query.schedules`: one page of the schedules
     /// (``AgentsPaging``), the page of `list schedules` of the tool.
     ///
-    /// - Parameter arguments: The page, and the session or none.
+    /// - Parameter arguments: The page, the session or none, and the filter.
     /// - Returns: The page of the schedules of each runner of the registry, or
     ///   only of those of the session, oldest first. An id that no session
-    ///   has gives none.
-    /// - Throws: `PageError` for a `first` below one or an `after` that is
-    ///   not a cursor of the list.
+    ///   has gives none. With a filter, only the schedules that pass it
+    ///   (``AgentsListFilter``), as in `list schedules`.
+    /// - Throws: `INVALID_QUERY` for a filter that does not parse. `PageError`
+    ///   for a `first` below one or an `after` that is not a cursor of the
+    ///   list.
     func schedules(
         context _: AgentsGraphContext, arguments: AgentsGraphSchedulesArguments
     ) async throws -> Page<AgentsGraphSchedule> {
         let request = try PageRequest(size: arguments.first, cursor: arguments.after)
-        let schedules = await tasks(ofSession: arguments.sessionId).map(AgentsGraphSchedule.init)
+        let listFilter = try AgentsListFilter(arguments.filter)
+        let tasks = await tasks(ofSession: arguments.sessionId)
+        let kept = listFilter?.matching(tasks, entry: AgentScheduleSearchEntry.init).items ?? tasks
+        let schedules = kept.map(AgentsGraphSchedule.init)
         return try AgentsPaging.page(of: schedules, id: { schedule in schedule.id.text }, request: request)
     }
 

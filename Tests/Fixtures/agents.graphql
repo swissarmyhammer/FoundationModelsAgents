@@ -544,7 +544,7 @@ type Query {
   cursor: String!
 
   """
-  One page of the agents of the catalog of the session folder, sorted by id.
+  One page of the agents of the catalog of the session folder, sorted by id. With a filter, only the agents that pass it. Gives INVALID_QUERY for a filter that does not parse.
   """
   agents(
     """The most items of the page. The default is 10."""
@@ -552,6 +552,11 @@ type Query {
 
     """The nextCursor of the page before. Leave it out for the first page."""
     after: String
+
+    """
+    The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD. The list has only the items that pass each term.
+    """
+    filter: String
   ): AgentPage!
 
   """One agent of the catalog, or null when no agent has the id."""
@@ -595,7 +600,7 @@ type Query {
   scheduleCursor: String!
 
   """
-  One page of the schedules of each session, oldest first. With a sessionId, only those of the session.
+  One page of the schedules of each session, oldest first. With a sessionId, only those of the session. With a filter, only the schedules that pass it. Gives INVALID_QUERY for a filter that does not parse.
   """
   schedules(
     """The most items of the page. The default is 10."""
@@ -606,6 +611,11 @@ type Query {
 
     """The session whose schedules to give. Omit it for each session."""
     sessionId: ID
+
+    """
+    The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD. The list has only the items that pass each term.
+    """
+    filter: String
   ): SchedulePage!
 
   """One schedule, or null when no schedule has the id."""

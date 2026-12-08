@@ -106,7 +106,7 @@ struct AgentsToolSchemaTests {
                 "send agent": ["id", "message"],
                 "send caller": ["message"],
                 "schedule agent": ["schedule", "prompt", "agent?", "until?", "count?", "title?", "timeZone?", "sessionId?"],
-                "list schedules": ["sessionId?", "limit?", "cursor?"],
+                "list schedules": ["sessionId?", "filter?", "limit?", "cursor?"],
                 "show schedule": ["id"],
                 "edit schedule": [
                     "id", "schedule?", "prompt?", "agent?", "until?", "count?", "title?", "timeZone?", "enabled?"

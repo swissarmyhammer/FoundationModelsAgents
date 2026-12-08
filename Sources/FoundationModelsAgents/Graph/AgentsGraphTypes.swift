@@ -247,3 +247,16 @@ struct AgentsGraphChangesArguments: Codable, Sendable {
     /// of the subscription only.
     let after: String?
 }
+
+/// The arguments of `Query.agents`: the page, and the filter.
+struct AgentsGraphAgentsArguments: Codable, Sendable {
+    /// The most agents of the page, or `nil` for `ListPaging.defaultSize`.
+    let first: Int?
+
+    /// The cursor of the page before, or `nil` for the first page.
+    let after: String?
+
+    /// The query that each agent of the page must pass, or `nil` for each
+    /// agent.
+    let filter: String?
+}

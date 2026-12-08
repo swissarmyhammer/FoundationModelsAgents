@@ -6,6 +6,14 @@ enum AgentsToolScheduleText {
     /// The count of next firings that a new task shows.
     static let shownFiringCount = 3
 
+    /// Gives the answer of `list schedules` when no task passes the filter.
+    ///
+    /// - Parameter unknownKeys: The keys of the filter that no task has.
+    /// - Returns: The text, and a line with the keys when there are some.
+    static func noMatchingSchedules(unknownKeys: [String]) -> String {
+        AgentsToolText.naming(unknownKeys, noun: "scheduled agent", after: "No scheduled agent matches this filter.")
+    }
+
     /// The answer of `list schedules` with no task.
     static let noSchedules = "You have no scheduled agents."
 
@@ -105,7 +113,8 @@ enum AgentsToolScheduleText {
 
     /// The sentence for a task whose line alone does not fit the room of one
     /// result: the text of the line is cut.
-    static let readingCutTask = "The line of this scheduled agent is cut. Call show schedule with its id to read it in full."
+    static let readingCutTask =
+        "The line of this scheduled agent is cut. Call show schedule with its id to read it in full."
 
     /// The answer of `list schedules` for one page: the line of each task,
     /// the last results, then the cursor of the next page while more tasks
@@ -136,8 +145,10 @@ enum AgentsToolScheduleText {
         }
         guard !results.isEmpty else { return fitted.text + end }
         let head = fitted.text + "\n\nLast results:\n"
-        let fittedResults = try await ModelText.fitted(results.joined(separator: "\n"), beside: head + end, in: budget) {
-            _ in #"To read one last result, call the tool "agents" with {"op": "show schedule", "id": "<id>"}."#
+        let fittedResults = try await ModelText.fitted(
+            results.joined(separator: "\n"), beside: head + end, in: budget
+        ) { _ in
+            #"To read one last result, call the tool "agents" with {"op": "show schedule", "id": "<id>"}."#
         }
         return head + fittedResults.text + end
     }

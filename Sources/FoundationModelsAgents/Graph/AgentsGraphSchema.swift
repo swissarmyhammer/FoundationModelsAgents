@@ -127,15 +127,21 @@ struct AgentsGraphResolver: Sendable {
     ///
     /// - Parameters:
     ///   - context: The context of the call.
-    ///   - arguments: The size and the cursor of the page.
-    /// - Returns: The page, sorted by id.
+    ///   - arguments: The size and the cursor of the page, and the filter.
+    /// - Returns: The page, sorted by id. With a filter, only the agents that
+    ///   pass it (``AgentsListFilter``), as in `list agents`.
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load
-    ///   of the registry. `PageError` for a `first` below one or an `after`
-    ///   that is not a cursor of the list.
-    func agents(context: AgentsGraphContext, arguments: PageArguments) throws -> Page<AgentsGraphAgent> {
+    ///   of the registry. `INVALID_QUERY` for a filter that does not parse.
+    ///   `PageError` for a `first` below one or an `after` that is not a
+    ///   cursor of the list.
+    func agents(context: AgentsGraphContext, arguments: AgentsGraphAgentsArguments) throws -> Page<AgentsGraphAgent> {
         let catalog = try context.loadedCatalog()
-        let agents = catalog.definitions.map { definition in AgentsGraphAgent(definition, in: catalog) }
-        return try AgentsPaging.page(of: agents, id: { agent in agent.id.text }, request: try arguments.request())
+        let request = try PageRequest(size: arguments.first, cursor: arguments.after)
+        let definitions = try AgentsListFilter(arguments.filter)?.matching(catalog.definitions) { definition in
+            AgentSearchEntry(definition, in: catalog)
+        }.items ?? catalog.definitions
+        let agents = definitions.map { definition in AgentsGraphAgent(definition, in: catalog) }
+        return try AgentsPaging.page(of: agents, id: { agent in agent.id.text }, request: request)
     }
 
     /// Resolves `Query.agent`.
@@ -396,8 +402,11 @@ struct AgentsGraphAPI: API {
             Argument(GraphQLPage.firstArgument, at: \.first).defaultValue(ListPaging.defaultSize)
                 .description(ListPaging.firstText)
             Argument(GraphQLPage.afterArgument, at: \.after).description(ListPaging.afterText)
+            Argument("filter", at: \.filter).description(AgentsToolGuides.filter)
         }
-        .description("One page of the agents of the catalog of the session folder, sorted by id.")
+        .description(
+            "One page of the agents of the catalog of the session folder, sorted by id. With a filter, only the "
+                + "agents that pass it. Gives INVALID_QUERY for a filter that does not parse.")
     }
 
     /// The `Query.agent(id:)` field.

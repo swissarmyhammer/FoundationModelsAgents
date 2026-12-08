@@ -22,9 +22,20 @@ enum AgentsToolText {
     /// - Returns: ``noMatchingAgents``, and a line with the keys when there
     ///   are some.
     static func noMatchingAgents(unknownKeys: [String]) -> String {
-        guard !unknownKeys.isEmpty else { return noMatchingAgents }
-        return noMatchingAgents + "\nNo agent has these keys of the query: "
-            + unknownKeys.joined(separator: listSeparator) + "."
+        naming(unknownKeys, noun: "agent", after: noMatchingAgents)
+    }
+
+    /// Gives the answer of a list or a search with no match, with the keys of
+    /// the query that no item has.
+    ///
+    /// - Parameters:
+    ///   - unknownKeys: The keys of the query that no item has.
+    ///   - noun: The noun of an item, for example `agent`.
+    ///   - text: The sentence that tells that no item matches.
+    /// - Returns: `text`, and a line with the keys when there are some.
+    static func naming(_ unknownKeys: [String], noun: String, after text: String) -> String {
+        guard !unknownKeys.isEmpty else { return text }
+        return text + "\nNo \(noun) has these keys of the query: " + unknownKeys.joined(separator: listSeparator) + "."
     }
 
     /// Gives the corrective for a query or a cursor that is not valid.

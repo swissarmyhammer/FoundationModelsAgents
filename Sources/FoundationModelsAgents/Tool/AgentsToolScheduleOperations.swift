@@ -97,6 +97,11 @@ struct ListSchedules {
     @Guide(description: AgentsToolGuides.sessionId)
     var sessionId: String?
 
+    /// The query that each task of the list must pass, or `nil` for each
+    /// task (``AgentsListFilter``).
+    @Guide(description: AgentsToolGuides.filter)
+    var filter: String?
+
     /// The most tasks of the page, or `nil` for `ListPaging.defaultSize`.
     /// `first`, the name of the endpoint, is an alias in the table of the
     /// noun.
@@ -112,8 +117,9 @@ struct ListSchedules {
 extension ListSchedules {
     /// Gives one page of the tasks of the calling session, or of the session
     /// `sessionId`: one line for each task, the last results, then the cursor
-    /// of the next page while more tasks follow. The page is the page of the
-    /// `schedules` query of the endpoint, with the same cursor.
+    /// of the next page while more tasks follow. With a `filter` that holds
+    /// text, the list has only the tasks that pass it. The page is the page of
+    /// the `schedules` query of the endpoint, with the same cursor.
     ///
     /// The tasks of a different session can be in a different runner, thus
     /// they come from the schedules of the registry, the same source that the
@@ -121,16 +127,29 @@ extension ListSchedules {
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The page, or the text that the session has no scheduled
-    ///   agents. A `limit` below one or a text that is not a cursor gives the
-    ///   corrective of the page error.
+    ///   agents or that no task passes the filter. A filter that does not
+    ///   parse, a `limit` below one or a text that is not a cursor gives a
+    ///   corrective.
     /// - Throws: The error of the token counter of the host.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
+        let listFilter: AgentsListFilter?
+        do throws(AgentSearchError) {
+            listFilter = try AgentsListFilter(filter)
+        } catch {
+            return .corrective(AgentsToolText.refusal(of: error))
+        }
         let session = sessionId.flatMap { AgentDefinitionRules.holdsText($0) ? $0 : nil }
-        let tasks = await self.tasks(ofSession: session, in: context)
+        let all = await self.tasks(ofSession: session, in: context)
+        let matching = listFilter?.matching(all, entry: AgentScheduleSearchEntry.init)
+        if let matching, matching.items.isEmpty, !all.isEmpty {
+            return .success(AgentsToolScheduleText.noMatchingSchedules(unknownKeys: matching.unknownKeys))
+        }
+        let tasks = matching?.items ?? all
         let pages = AgentsToolPage(
             op: Self.opString, moreSentence: "More scheduled agents follow.",
-            sameParameters: session.map { _ in ["sessionId"] } ?? [])
-        let emptyText = session.map(AgentsToolScheduleText.noSchedules(ofSession:)) ?? AgentsToolScheduleText.noSchedules
+            sameParameters: [session.map { _ in "sessionId" }, listFilter.map { _ in "filter" }].compactMap(\.self))
+        let emptyText =
+            session.map(AgentsToolScheduleText.noSchedules(ofSession:)) ?? AgentsToolScheduleText.noSchedules
         return try await AgentsToolPage.answer(limit: limit, cursor: cursor) { request in
             let page = try AgentsPaging.page(of: tasks, id: { task in task.id.description }, request: request)
             return .success(

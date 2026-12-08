@@ -15,12 +15,6 @@ import ULID
 struct CatalogConformanceTests {
     // MARK: - The check of Extras
 
-    /// The name that only the tool has.
-    private static let toolOnlyNames: Set<GraphQLCatalogOneSidedName> = [
-        GraphQLCatalogOneSidedName(
-            "filter", onlyIn: .tool, reason: "A client of the endpoint gets the whole catalog and filters it.")
-    ]
-
     /// The operations that the tool gives its own name, by the name of the
     /// contract. ``scheduleWritesHaveTheSameResult()`` calls each one by the
     /// name of the contract.
@@ -72,8 +66,7 @@ struct CatalogConformanceTests {
     @Test("the noun agent conforms")
     func theAgentConforms() async throws {
         let problems = try await Self.problems(
-            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search],
-            oneSided: Self.toolOnlyNames)
+            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search])
 
         KnownProblem.expect(problems, known: Self.knownAgentProblems)
     }

@@ -23,7 +23,7 @@ typealias AgentsToolAnswer = CorrectiveOutcome<String>
 struct ListAgents {
     /// The query that each agent of the list must pass, or `nil` for each
     /// agent.
-    @Guide(description: ListAgents.filterGuide)
+    @Guide(description: AgentsToolGuides.filter)
     var filter: String?
 
     /// The most agents of the page, or `nil` for `ListPaging.defaultSize`.
@@ -39,18 +39,13 @@ struct ListAgents {
 }
 
 extension ListAgents {
-    /// The guide of `filter`: the query syntax of the metadata registry, and
-    /// the rule of plain words in a list.
-    static let filterGuide = SearchQuery.syntaxSummary
-        + " The list has only the agents that have each word."
-
     /// Gives one page of the agents that the tool can start: one
     /// `- name: description` line for each agent, the cursor of the next page
     /// while more agents follow, then the delegation sentence. An agent that
     /// is off has a `- name (enabled: false): description` line. With a
     /// `filter` that holds text, the list has only the agents that pass it. A
     /// blank `filter` is the same as no `filter`, because the parameter is
-    /// optional. The page is the page of the `agents` query of the endpoint,
+    /// optional (``AgentsListFilter``). The page is the page of the `agents` query of the endpoint,
     /// with the same cursor.
     ///
     /// - Parameter context: The shared context of the tool.
@@ -60,8 +55,7 @@ extension ListAgents {
     /// - Throws: A cancellation, or the error of the token counter.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         try await AgentsToolPage.answer(limit: limit, cursor: cursor) { request in
-            try await context.listAnswer(
-                filter: filter.flatMap { AgentDefinitionRules.holdsText($0) ? $0 : nil }, request: request)
+            try await context.listAnswer(filter: filter, request: request)
         }
     }
 }

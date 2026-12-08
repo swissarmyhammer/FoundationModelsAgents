@@ -1,4 +1,5 @@
 import FoundationModelsExtras
+import FoundationModelsSkills
 
 /// The guides of the parameters that more than one operation of the `agents`
 /// tool declares.
@@ -56,6 +57,10 @@ enum AgentsToolGuides {
     /// `list schedules` and `list diagnostics`.
     static let cursor =
         ListPaging.cursorText + " Give the other parameters of the call before again, for example the same query."
+
+    /// The guide of `filter`: true for `list agents` and `list schedules`.
+    /// The metadata registry gives the query syntax.
+    static let filter = SearchQuery.syntaxSummary + " The list has only the items that pass each term."
 
     /// The guide of `sessionId`.
     static let sessionId =
