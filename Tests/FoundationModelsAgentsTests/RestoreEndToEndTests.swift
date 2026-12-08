@@ -32,8 +32,12 @@ struct RestoreEndToEndTests {
     /// The answer of the root session to ``beforeForkPrompt``.
     private static let beforeForkText = "e2e-root-before-fork-text"
 
-    /// The name of the file that a host keeps in its own folder of a fork, with no `index.md`.
-    private static let hostFileName = "history.jsonl"
+    /// The files that ACPAgent writes in its own folder of each session at the start of the
+    /// session, a fork too, with no `index.md`: the tag of the session and the record of its agent.
+    private static let hostFiles = [
+        "session-tag": "e2e-fork-session-tag",
+        "session-agent.json": #"{"agent":"e2e-caller"}"#,
+    ]
 
     /// The client that asks for the Router fork of the root session.
     private static let forkClient = "e2e-fork-client"
@@ -732,9 +736,9 @@ struct RestoreEndToEndTests {
     }
 
     /// A host keeps files of its own in a direct folder of the recording root that is named by
-    /// the id of a fork, with no `index.md` (ACPAgent keeps the history of a fork there, because
-    /// the recording of the fork sits in the folder of its source). That folder must not hide the
-    /// recorded fork from the restore of the fork by its id.
+    /// the id of a fork, with no `index.md`: ACPAgent writes ``hostFiles`` there at the start of
+    /// each session, a fork too, and the recording of a fork sits in the folder of its source.
+    /// That folder must not hide the recorded fork from the restore of the fork by its id.
     @Test("a host folder named by the id of a fork, with no index.md, does not hide the chain of the fork")
     func hostFolderOfAForkDoesNotHideItsChain() async throws {
         let cut = try await Self.cutChain(continuing: true, forkingRoot: true)
@@ -744,7 +748,9 @@ struct RestoreEndToEndTests {
         }
         let hostFolder = cut.recordingRoot.appendingPathComponent(cut.rootID.description, isDirectory: true)
         try FileManager.default.createDirectory(at: hostFolder, withIntermediateDirectories: true)
-        try Data(Self.forkClient.utf8).write(to: hostFolder.appendingPathComponent(Self.hostFileName))
+        for (name, text) in Self.hostFiles {
+            try Data(text.utf8).write(to: hostFolder.appendingPathComponent(name))
+        }
 
         // The lookup of a host that restores the fork by its id (ACPAgent
         // `restoreSessionForDirectory(id:)`) reads the summary of the fork first.
