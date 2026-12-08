@@ -192,7 +192,7 @@ enum AgentsAliases {
     static let agentIDVerbs = ["show", "add", "edit", "trash", "restore", "enable", "disable", "tag", "untag"]
 
     /// The tables that the endpoint reads.
-    static let endpointNouns = [agent, schedule]
+    static let endpointNouns = [agent]
 
     /// The tables that the resolver of the tool reads: ``agent`` with the
     /// parameter names of `schedule agent`, and ``schedule``.

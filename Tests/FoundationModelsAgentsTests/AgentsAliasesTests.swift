@@ -794,34 +794,6 @@ struct AgentsAliasesTests {
         #expect(layer["name"] as? String == "PROJECT")
     }
 
-    /// In the inputs of a schedule, each name of an agent names the `agent`,
-    /// and never the `id`.
-    @Test(arguments: [("AddScheduleInput", "Mutation.addSchedule"), ("UpdateScheduleInput", "Mutation.updateSchedule")])
-    func anAgentNameNamesTheAgentOfASchedule(type: String, coordinate: String) {
-        let aliases = AgentsGraph.rules.aliases
-        let scope = AliasScope.inputField(type: type, coordinate: coordinate)
-        let names = Set(Self.agentIDAliases).subtracting(["agent", "agent_name", "subagent_type"])
-
-        #expect(names.isSubset(of: aliases.aliases(of: "agent", in: scope)))
-        #expect(names.isDisjoint(with: aliases.aliases(of: "id", in: scope)))
-    }
-
-    /// `name` and `scheduleName` name the `id` in the input of
-    /// `updateSchedule`. The input of `addSchedule` has no `id`, thus they
-    /// name the `agent` and the `title` there.
-    @Test func theNamesOfAScheduleInput() {
-        let aliases = AgentsGraph.rules.aliases
-        let add = AliasScope.inputField(type: "AddScheduleInput", coordinate: "Mutation.addSchedule")
-        let update = AliasScope.inputField(type: "UpdateScheduleInput", coordinate: "Mutation.updateSchedule")
-
-        #expect(aliases.aliases(of: "agent", in: add).contains("name"))
-        #expect(aliases.aliases(of: "title", in: add).contains("scheduleName"))
-        #expect(Set(aliases.aliases(of: "id", in: update)).isSuperset(of: ["name", "scheduleName"]))
-        #expect(!aliases.aliases(of: "agent", in: update).contains("name"))
-        #expect(!aliases.aliases(of: "title", in: update).contains("scheduleName"))
-        #expect(!aliases.aliases(of: "id", in: update).contains("task"))
-    }
-
     /// The inputs of `addAgent` and `updateAgent` take `text` for `content`,
     /// and the input of `updateAgent` takes `document` and `file` for `path`.
     @Test func inputsTakeTheContentAndPathAliases() async throws {
@@ -857,14 +829,6 @@ struct AgentsAliasesTests {
 
         #expect(aliases.aliases(of: "changes", in: .selection(type: "Subscription")) == ["agentChanges", "agentsChanges"])
         #expect(aliases.aliases(of: "after", in: .argument(coordinate: "Subscription.changes")) == ["since"])
-    }
-
-    /// The table of the schedules adds no alias to a field of the agents.
-    @Test(arguments: ["Query.diagnostics", "Query.cursor", "Subscription.changes"])
-    func schedulesAddNoNameToTheFieldsOfTheAgents(_ coordinate: String) {
-        let aliases = AgentsGraph.rules.aliases.aliases(of: "id", in: .argument(coordinate: coordinate))
-
-        #expect(Set(aliases).isDisjoint(with: Self.scheduleIDAliases))
     }
 }
 

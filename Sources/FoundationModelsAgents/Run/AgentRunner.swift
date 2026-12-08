@@ -85,9 +85,9 @@ public actor AgentRunner {
 
     /// Makes a runner. It stores its inputs and does no I/O.
     ///
-    /// The init registers the runner with `registry`, thus the `agents`
-    /// endpoint of the registry gives the scheduled agents of the runner. The
-    /// registry keeps only a weak reference to the runner.
+    /// The init registers the runner with `registry`, thus the agent search
+    /// of the `agents` endpoint of the registry reads the search of the
+    /// runner. The registry keeps only a weak reference to the runner.
     ///
     /// The init also makes `agentSearch` over the current catalog of
     /// `registry`. The search embeds nothing here, and starts one task that

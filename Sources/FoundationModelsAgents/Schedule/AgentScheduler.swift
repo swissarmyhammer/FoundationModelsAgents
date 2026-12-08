@@ -60,13 +60,6 @@ enum AgentScheduleFiring: Sendable, Equatable {
 /// holds one `childSession` lease in the work registry of its owner, when
 /// the owner gave a ``AgentScheduleWorkSite``, from the start of its run to
 /// its end.
-///
-/// Each change of a task puts its id in one change of the change log of
-/// ``AgentScheduleDirectory``: an added or restored task in `added`, a pause,
-/// a resume, an edit, a firing, a result and an end in `changed`, and a task that the
-/// scheduler does not hold any more in `removed`. The task changes before
-/// its change is in the log. Thus a client that reads the cursor and then the
-/// tasks misses no change.
 actor AgentScheduler {
     /// The longest single wait of the timer.
     static let maximumWait: TimeInterval = 60
@@ -77,7 +70,7 @@ actor AgentScheduler {
     /// The runner that starts each firing.
     private let runnerReference: AgentRunnerReference
 
-    /// The schedules of the registry of the runner, with their change log.
+    /// The runners of the registry of the runner.
     private let directory: AgentScheduleDirectory
 
     /// The tasks, by id.
@@ -111,7 +104,7 @@ actor AgentScheduler {
     /// - Parameters:
     ///   - clock: The time source.
     ///   - runnerReference: The link to the runner.
-    ///   - directory: The schedules of the registry of the runner. The runner
+    ///   - directory: The runners of the registry of the runner. The runner
     ///     registers `runnerReference` with it.
     init(
         clock: any AgentScheduleClock, runnerReference: AgentRunnerReference, directory: AgentScheduleDirectory
@@ -119,13 +112,6 @@ actor AgentScheduler {
         self.clock = clock
         self.runnerReference = runnerReference
         self.directory = directory
-    }
-
-    /// Removes the tasks of a runner that the host released with no
-    /// ``stop()`` from the schedules of the registry.
-    deinit {
-        guard !isStopped, !tasks.isEmpty else { return }
-        _ = directory.changeFeed.enqueue(Self.removal(of: Array(tasks.values)))
     }
 
     // MARK: - Tasks
@@ -143,7 +129,7 @@ actor AgentScheduler {
             workSites[owner] = workSite
         }
         log(AgentsTelemetry.LogMessage.scheduleCreated, task)
-        await commit(ChangedIDs(added: Self.ids(of: [task])), owner: task.owner)
+        await persist(owner: task.owner)
         rearm()
         return task
     }
@@ -183,7 +169,7 @@ actor AgentScheduler {
             task.finish(reason)
             tasks[id] = task
             log(AgentsTelemetry.LogMessage.scheduleCancelled, task)
-            await commitChange(of: task)
+            await persist(owner: task.owner)
             rearm()
         }
         return task
@@ -198,7 +184,7 @@ actor AgentScheduler {
         if task.state == .active {
             task.state = .paused
             tasks[id] = task
-            await commitChange(of: task)
+            await persist(owner: task.owner)
             rearm()
         }
         return task
@@ -215,7 +201,7 @@ actor AgentScheduler {
             task.state = .active
             task.advance(after: clock.now)
             tasks[id] = task
-            await commitChange(of: task)
+            await persist(owner: task.owner)
             rearm()
         }
         return task
@@ -234,18 +220,10 @@ actor AgentScheduler {
         task.apply(edit, now: clock.now)
         if task != current {
             tasks[id] = task
-            await commitChange(of: task)
+            await persist(owner: task.owner)
             rearm()
         }
         return task
-    }
-
-    /// Tells whether the scheduler has a task or a work site of a session.
-    ///
-    /// - Parameter session: The session.
-    /// - Returns: `true` when it has one.
-    func knows(session: ULID) -> Bool {
-        workSites[session] != nil || tasks.values.contains { $0.owner == session }
     }
 
     /// Ends each task of `owner`, because its session closed, and removes
@@ -263,74 +241,19 @@ actor AgentScheduler {
         }
         workSites[owner] = nil
         if !owned.isEmpty {
-            await commit(Self.removal(of: owned), owner: owner)
+            await persist(owner: owner)
         }
         rearm()
     }
 
     /// Stops the timer. The saved tasks stay saved, so that the next process
-    /// restores them. The schedules of the registry do not hold the tasks any
-    /// more, thus a later runner of the registry can restore them.
+    /// restores them. The registry does not hold the runner any more.
     func stop() async {
         guard !isStopped else { return }
         timer?.cancel()
         timer = nil
         directory.unregister(runnerReference)
-        let removed = tasks.isEmpty ? nil : enqueue(Self.removal(of: Array(tasks.values)))
         isStopped = true
-        if let removed {
-            await AgentChangeFeed.wait(for: removed)
-        }
-    }
-
-    // MARK: - Changes
-
-    /// Gives the ids of tasks for one change, sorted.
-    ///
-    /// - Parameter tasks: The tasks.
-    /// - Returns: The ids.
-    private static func ids(of tasks: [AgentScheduledTask]) -> [String] {
-        tasks.map(\.id.description).sorted()
-    }
-
-    /// Gives the change that removes tasks.
-    ///
-    /// - Parameter tasks: The removed tasks.
-    /// - Returns: The change.
-    private static func removal(of tasks: [AgentScheduledTask]) -> ChangedIDs {
-        ChangedIDs(removed: ids(of: tasks))
-    }
-
-    /// Saves the tasks of the owner of `task`, and waits until the change of
-    /// `task` is in the change log.
-    ///
-    /// - Parameter task: The changed task.
-    private func commitChange(of task: AgentScheduledTask) async {
-        await commit(ChangedIDs(changed: Self.ids(of: [task])), owner: task.owner)
-    }
-
-    /// Queues `change` for the change log, saves the tasks of `owner`, and
-    /// waits until the change is in the log. The caller changed the tasks in
-    /// the same step of the actor, thus the log has the order of the tasks.
-    ///
-    /// - Parameters:
-    ///   - change: The ids of the changed tasks.
-    ///   - owner: The session, or `nil` for the host.
-    private func commit(_ change: ChangedIDs, owner: ULID?) async {
-        let appended = enqueue(change)
-        await persist(owner: owner)
-        if let appended {
-            await AgentChangeFeed.wait(for: appended)
-        }
-    }
-
-    /// Queues `change` for the change log.
-    ///
-    /// - Parameter change: The ids of the changed tasks.
-    /// - Returns: A stream that ends when the change is in the log, or `nil`
-    ///   after ``stop()``: the registry does not hold the tasks then.
-    private func enqueue(_ change: ChangedIDs) -> AsyncStream<Void>? {
-        isStopped ? nil : directory.changeFeed.enqueue(change)
     }
 
     // MARK: - Store
@@ -362,9 +285,6 @@ actor AgentScheduler {
         }
         if let workSite {
             workSites[owner] = workSite
-        }
-        if !restored.isEmpty, let appended = enqueue(ChangedIDs(added: Self.ids(of: restored))) {
-            await AgentChangeFeed.wait(for: appended)
         }
         rearm()
         return restored
@@ -438,7 +358,7 @@ actor AgentScheduler {
             task.skippedCount += 1
             tasks[id] = task
             log(AgentsTelemetry.LogMessage.scheduleSkipped, task)
-            await commitChange(of: task)
+            await persist(owner: task.owner)
             return .skipped
         }
         task.runCount += 1
@@ -459,7 +379,7 @@ actor AgentScheduler {
         }
         current.endIfDone(at: now)
         tasks[id] = current
-        await commitChange(of: current)
+        await persist(owner: current.owner)
         return start
     }
 
@@ -551,7 +471,7 @@ actor AgentScheduler {
         guard var task = tasks[taskID] else { return }
         task.lastResult = result
         tasks[taskID] = task
-        await commitChange(of: task)
+        await persist(owner: task.owner)
     }
 
     /// Ends the lease of a firing whose run ended, and clears its live run.

@@ -13,26 +13,19 @@ import GraphQL
 ///
 /// The call reads the cursor of the change log first, then the catalog. The
 /// change log takes the change of a build only after the build swapped its
-/// catalog in, thus each change up to the cursor is in the catalog. The call
-/// reads the cursor of the change log of the schedules before the schedules
-/// too.
+/// catalog in, thus each change up to the cursor is in the catalog.
 ///
 /// A client does not rely on this order inside one call. It uses the order of
 /// the catalog contract: it queries `cursor`, then `agents` in a second
 /// request, then it subscribes to `changes(after:)` with that cursor. A change
 /// can come that the state already has, thus the client reads the object of
-/// each change again. The order for the schedules is the same:
-/// `scheduleCursor`, `schedules`, `scheduleChanges(after:)`.
+/// each change again.
 struct AgentsGraphContext: GraphQLRunContext {
     /// The warnings of the call.
     let warnings = ResponseWarnings()
 
     /// The cursor of the newest change when the call started.
     let cursor: String
-
-    /// The cursor of the newest change of the schedules when the call
-    /// started.
-    let scheduleCursor: String
 
     /// The client that makes the call, or `nil` for the agent. A mutation
     /// refuses an external client.
@@ -45,18 +38,14 @@ struct AgentsGraphContext: GraphQLRunContext {
     /// The current build of the registry.
     let build: AgentRegistry.CurrentBuild
 
-    /// Reads the cursors, then the catalog of the current build of a
+    /// Reads the cursor, then the catalog of the current build of a
     /// registry.
     ///
     /// - Parameters:
     ///   - build: The current build of the registry.
-    ///   - schedules: The schedules of the registry.
     ///   - viewer: The client that makes the call, or `nil` for the agent.
-    init(
-        reading build: AgentRegistry.CurrentBuild, schedules: AgentScheduleDirectory, viewer: GraphQLViewer?
-    ) async {
+    init(reading build: AgentRegistry.CurrentBuild, viewer: GraphQLViewer?) async {
         cursor = await build.changeLog.cursor
-        scheduleCursor = await schedules.changeLog.cursor
         catalog = build.loadedCatalog()
         self.build = build
         self.viewer = viewer
@@ -83,13 +72,14 @@ struct AgentsGraphContext: GraphQLRunContext {
 /// `list agents` operation of the `agents` tool reads the same `catalog()`.
 /// Each query field reads the catalog of its call, ``AgentsGraphContext``,
 /// thus each field of one call reads one build. The resolver holds the
-/// change log of the registry, the schedules of its runners, and a weak
+/// change log of the registry, the runners over the registry, and a weak
 /// reference to the registry for the writes and the reload of a mutation.
 struct AgentsGraphResolver: Sendable {
     /// The change log of the registry of the catalog of the session folder.
     let changeLog: ChangeLog<ChangedIDs>
 
-    /// The schedules of each runner of the registry.
+    /// The runners over the registry. `searchAgents` reads the agent search
+    /// of the first runner.
     let directory: AgentScheduleDirectory
 
     /// The registry that a mutation writes and reloads.
@@ -189,9 +179,6 @@ struct AgentsGraphAPI: API {
     /// The name of the subscription of the changes of the catalog.
     static let changesFieldName = "changes"
 
-    /// The name of the subscription of the changes of the schedules.
-    static let scheduleChangesFieldName = "scheduleChanges"
-
     /// The argument of a change subscription that holds the cursor to resume
     /// after.
     static let cursorArgumentName = "after"
@@ -214,15 +201,15 @@ struct AgentsGraphAPI: API {
     ///
     /// - Parameters:
     ///   - changeLog: The change log of the registry of the catalog.
-    ///   - schedules: The schedules of each runner of the registry.
+    ///   - runners: The runners over the registry.
     ///   - registryReference: The registry that a mutation writes.
     /// - Throws: An error of the schema builder.
     init(
-        changeLog: ChangeLog<ChangedIDs>, schedules: AgentScheduleDirectory,
+        changeLog: ChangeLog<ChangedIDs>, runners: AgentScheduleDirectory,
         registryReference: AgentsGraphRegistryReference
     ) throws {
         resolver = AgentsGraphResolver(
-            changeLog: changeLog, directory: schedules, registryReference: registryReference)
+            changeLog: changeLog, directory: runners, registryReference: registryReference)
         schema = try SchemaBuilder(AgentsGraphResolver.self, AgentsGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
@@ -249,34 +236,15 @@ struct AgentsGraphAPI: API {
                 Self.searchAgentsField()
             }
             .addDiagnostics(at: AgentsGraphResolver.diagnostics)
-            .add {
-                Self.scheduleStateEnum()
-                Self.scheduleType()
-                AgentsGraphPage<AgentsGraphSchedule>.type(itemType: "Schedule")
-                Self.scheduleChangeType()
-                Self.removeSchedulePayloadType()
-                Self.addScheduleInput()
-                Self.updateScheduleInput()
-                Self.removeScheduleInput()
-            }
-            .addQuery {
-                Self.scheduleCursorField()
-                Self.schedulesField()
-                Self.scheduleField()
-            }
             .addMutation {
                 Self.addAgentField()
                 Self.updateAgentField()
                 Self.trashAgentField()
                 Self.restoreAgentField()
                 Self.emptyTrashField()
-                Self.addScheduleField()
-                Self.updateScheduleField()
-                Self.removeScheduleField()
             }
             .addSubscription {
                 Self.changesField()
-                Self.scheduleChangesField()
             }
             .build()
     }

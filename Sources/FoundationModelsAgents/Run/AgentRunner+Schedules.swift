@@ -95,19 +95,6 @@ extension AgentRunner {
         try await scheduler.restore(owner: owner, workSite: workSite)
     }
 
-    /// Gives the context that checks the input of a schedule for the `agents`
-    /// endpoint, which has no tool context. The schedule can run each agent.
-    ///
-    /// - Parameter session: The session that owns the schedule, or `nil` for
-    ///   the host.
-    /// - Returns: The context: the open run `session` is its parent, thus the
-    ///   depth, the folder and the own agent of that run apply.
-    func scheduleContext(ofSession session: ULID?) -> AgentsToolContext {
-        AgentsToolContext(
-            runner: self, allowedNames: nil, parent: session.flatMap { openRuns[$0]?.parentRun },
-            callerLink: nil, grant: .full)
-    }
-
     /// Starts the run of one firing of `task`: a child run of the owner of
     /// the task, with the mail route to it.
     ///

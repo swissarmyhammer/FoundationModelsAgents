@@ -1,13 +1,12 @@
 import Foundation
 import FoundationModelsExtras
 import Testing
-import ULID
 
 @testable import FoundationModelsAgents
 
-/// Pins the pages of the lists of the `agents` endpoint: `agents` and
-/// `schedules` give a `<Noun>Page` of 10 items with a cursor
-/// (`ListPaging` of FoundationModelsExtras).
+/// Pins the pages of the lists of the `agents` endpoint: `agents` gives an
+/// `AgentPage` of 10 items with a cursor (`ListPaging` of
+/// FoundationModelsExtras).
 @Suite("Agents graph pages")
 struct AgentsGraphPageTests {
     /// Another value of the `filter` of a list, as GraphQL text: a filter
@@ -53,22 +52,6 @@ struct AgentsGraphPageTests {
 
         let problems = await GraphQLPageConformance.problems(
             ofList: field, on: fixture.graph, otherValues: ["filter": Self.otherFilter], otherLists: Self.otherLists)
-
-        #expect(problems == [])
-    }
-
-    @Test("schedules passes the page check of Extras")
-    func theSchedulesPassThePageCheck() async throws {
-        let fixture = try await ScheduleGraphFixture.make()
-        defer { fixture.delete() }
-        for _ in 1...GraphQLPageConformance.itemCount {
-            _ = await fixture.schedule(owner: nil)
-        }
-
-        let problems = await GraphQLPageConformance.problems(
-            ofList: "schedules", on: fixture.graph,
-            otherValues: ["filter": Self.otherFilter, "sessionId": "\"\(ULID().description)\""],
-            otherLists: Self.otherLists)
 
         #expect(problems == [])
     }

@@ -1,6 +1,5 @@
 import FoundationModelsExtras
 import Testing
-import ULID
 
 @testable import FoundationModelsAgents
 
@@ -195,34 +194,6 @@ struct EnabledAgentTests {
         #expect(listed.contains("- \(Self.onAgent): \(Self.description)"))
         #expect(found.contains(Self.onAgent))
         #expect(!found.contains(Self.offAgent))
-    }
-
-    @Test("addSchedule and updateSchedule refuse a disabled agent with INVALID_SCHEDULE, and tell that it is off")
-    func disabledAgentCannotBeScheduledByTheEndpoint() async throws {
-        let layer = try TemporaryLayer.makeEmpty()
-        defer { try? layer.delete() }
-        try Self.write(Self.onAgent, in: layer)
-        try Self.write(Self.offAgent, in: layer, enabled: "false")
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
-        defer { try? harness.delete() }
-        let graph = try harness.runHarness.registry.agentsGraph()
-        let task = await harness.runner.schedule(
-            AgentScheduleRequest(
-                agent: Self.onAgent, prompt: "check the text", spec: .interval(seconds: 600), owner: nil))
-
-        let added = try await AgentsGraphFixture.run(
-            """
-            mutation { addSchedule(input: { sessionId: "\(ULID())", schedule: "every 10 minutes", \
-            prompt: "check the text", agent: "\(Self.offAgent)" }) { id } }
-            """, on: graph)
-        let updated = try await AgentsGraphFixture.run(
-            "mutation { updateSchedule(input: { id: \"\(task.id)\", agent: \"\(Self.offAgent)\" }) { id } }", on: graph)
-
-        for reply in [added, updated] {
-            #expect(reply.codes == ["INVALID_SCHEDULE"], "\(reply.text)")
-            #expect(reply.text.contains("The agent \(Self.offAgent) is off, and it cannot start."), "\(reply.text)")
-        }
-        #expect(await harness.runner.scheduler.allTasks() == [task])
     }
 
     @Test("start agent and schedule agent refuse a disabled agent, and tell how to enable it")

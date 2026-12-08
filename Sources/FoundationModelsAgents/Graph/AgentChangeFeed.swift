@@ -1,11 +1,9 @@
 import FoundationModelsExtras
 
-/// Appends the changes of one noun to a change log of the `agents` endpoint,
-/// in the order that they occurred (EXTRAS-9 rule 9).
+/// Appends the changes of the catalog to the change log of the `agents`
+/// endpoint, in the order that they occurred (EXTRAS-9 rule 9).
 ///
-/// The registry has one feed for the catalog, and its
-/// ``AgentScheduleDirectory`` has one feed for the schedules. A scheduler
-/// queues the change of a task in the same step that changes the task.
+/// The registry has one feed for the catalog.
 ///
 /// The registry swaps a build in under a lock, and ``ChangeLog`` is an
 /// actor, thus the swap cannot append the change itself. The swap queues

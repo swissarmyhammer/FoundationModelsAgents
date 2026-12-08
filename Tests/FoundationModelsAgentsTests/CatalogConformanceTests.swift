@@ -5,11 +5,11 @@ import FoundationModelsExtras
 import GraphQL
 import Operations
 import Testing
-import ULID
 
 /// Runs the conformance check of the catalog contract (D250, D251) on the
-/// `agents` tool and the `agents` endpoint, for the nouns `agent` and
-/// `schedule`. It also pins that each catalog operation gives the same result
+/// `agents` tool and the `agents` endpoint for the noun `agent`, and on the
+/// `schedules` tool and the `schedules` endpoint for the noun `schedule`. It
+/// also pins that each catalog operation of an agent gives the same result
 /// on the two sides for the same input.
 @Suite("Catalog conformance")
 struct CatalogConformanceTests {
@@ -42,11 +42,8 @@ struct CatalogConformanceTests {
     ]
 
     /// The names that the article on the tool does not name yet, because
-    /// they are work of other cards: `findSchedules`, the alias of the
-    /// search of the schedules that the endpoint does not have yet.
-    private static let knownMissingArticleNames = [
-        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find)
-    ]
+    /// they are work of other cards. None is open.
+    private static let knownMissingArticleNames: [KnownProblem] = []
 
     /// Gives the problems of one noun.
     ///
@@ -95,11 +92,7 @@ struct CatalogConformanceTests {
         let schema = try buildSchema(source: try harness.runHarness.registry.agentsGraph().schema)
         let mutations = try #require(try schema.mutationType?.fields().keys)
 
-        #expect(
-            Set(mutations) == [
-                "addAgent", "updateAgent", "trashAgent", "restoreAgent", "emptyTrash", "addSchedule",
-                "updateSchedule", "removeSchedule"
-            ])
+        #expect(Set(mutations) == ["addAgent", "updateAgent", "trashAgent", "restoreAgent", "emptyTrash"])
     }
 
     // MARK: - The article
@@ -332,88 +325,6 @@ struct CatalogConformanceTests {
         }
         for value in diagnostics.flatMap(\.values) {
             #expect(findings.contains(try #require(value as? String)))
-        }
-    }
-
-    // MARK: - The schedules
-
-    /// The fields of a schedule that do not change from one run of a test to
-    /// the next.
-    private static let scheduleFields = "{ title agent prompt schedule timeZone count enabled state }"
-
-    /// Gives the one schedule of a side from the endpoint.
-    ///
-    /// - Parameter side: The side.
-    /// - Returns: The object.
-    /// - Throws: A failed requirement when the side has no schedule.
-    private static func schedule(of side: Side) async throws -> NSDictionary {
-        try #require(try await side.run("{ schedules { items \(scheduleFields) } }").pageItems("schedules").first) as NSDictionary
-    }
-
-    @Test("each write of a schedule has the same result in the tool and in the endpoint")
-    func scheduleWritesHaveTheSameResult() async throws {
-        let tool = try await Side.make(isEnabled: true)
-        defer { tool.delete() }
-        let endpoint = try await Side.make(isEnabled: true)
-        defer { endpoint.delete() }
-        let new: [String: Map] = [
-            "agent": .string(Self.agent), "prompt": .string("Review."), "schedule": .string("0 9 * * *"),
-            "timeZone": .string("UTC"), "title": .string("morning"), "count": 3
-        ]
-        let edit: [String: Map] = ["prompt": .string("Review all."), "title": .string("early")]
-        let steps: [(op: String, mutation: String, fields: [String: Map], mutationFields: [String: Map])] = [
-            ("edit schedule", "update", edit, [:]),
-            ("disable schedule", "update", [:], ["enabled": .bool(false)]),
-            ("enable schedule", "update", [:], ["enabled": .bool(true)]),
-            ("remove schedule", "remove", [:], [:])
-        ]
-
-        _ = try await tool.call("add schedule", new)
-        let added = try await endpoint.run(
-            "mutation($input: AddScheduleInput!) { addSchedule(input: $input) { id } }",
-            variables: AgentsGraphMutationTests.input(new.merging(["sessionId": .string(ULID().description)]) { $1 }))
-        let toolID = try #require(await tool.harness.runner.scheduledTasks(owner: nil).first).id.description
-        let endpointID = try #require(try added.object("addSchedule")["id"] as? String, "\(added.text)")
-        #expect(try await Self.schedule(of: tool) == Self.schedule(of: endpoint))
-
-        for step in steps {
-            let before = try await Self.schedule(of: tool)
-            let answer = try await tool.call(step.op, step.fields.merging(["id": .string(toolID)]) { $1 })
-            let reply = try await endpoint.run(
-                """
-                mutation($input: \(step.mutation.capitalized)ScheduleInput!) { \
-                \(step.mutation)Schedule(input: $input) { id } }
-                """,
-                variables: AgentsGraphMutationTests.input(
-                    step.fields.merging(step.mutationFields) { $1 }.merging(["id": .string(endpointID)]) { $1 }))
-
-            let after = try await Self.schedule(of: tool)
-            #expect(reply.codes.isEmpty, "\(reply.text)")
-            #expect(after != before, "\(step.op) gave: \(answer)")
-            #expect(try await after == Self.schedule(of: endpoint), "\(step.op)")
-        }
-    }
-
-    @Test("list schedules and show schedule give the schedule of the endpoint")
-    func scheduleReadsGiveTheSameItem() async throws {
-        let side = try await Side.make(isEnabled: true)
-        defer { side.delete() }
-        _ = try await side.call(
-            "add schedule",
-            ["agent": .string(Self.agent), "prompt": .string("Review."), "schedule": .string("0 9 * * *"),
-             "title": .string("morning")])
-
-        let schedules = try await side.run("{ schedules { items { id title agent schedule } } }").pageItems("schedules")
-        let schedule = try #require(schedules.first)
-        let id = try #require(schedule["id"] as? String)
-        let listed = try await side.call("list schedules", [:])
-        let shown = try await side.call("show schedule", ["id": .string(id)])
-
-        #expect(schedules.count == 1)
-        for value in schedule.values {
-            let text = try #require(value as? String)
-            #expect(listed.contains(text), "\(text) is not in: \(listed)")
-            #expect(shown.contains(text), "\(text) is not in: \(shown)")
         }
     }
 }

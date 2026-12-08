@@ -140,14 +140,40 @@ struct AgentsGraphTests {
 
     /// A subscription with no cursor gives only the changes after its start,
     /// thus the endpoint states no stored response.
-    @Test(arguments: [changesField, "scheduleChanges"])
-    func noCursorStatesNoStoredResponse(field: String) async throws {
+    @Test func noCursorStatesNoStoredResponse() async throws {
         let fixture = try await AgentsGraphFixture.make(layers: [])
 
         let count = await fixture.graph.storedResponseCount(
-            ofSubscription: "subscription { \(field) { cursor } }", variables: [:], operationName: nil)
+            ofSubscription: "subscription { \(Self.changesField) { cursor } }", variables: [:], operationName: nil)
 
         #expect(count == 0)
+    }
+
+    /// The schedules moved to the `schedules` endpoint (``SchedulesGraph``):
+    /// a root field of the schedules is an unknown field of the `agents`
+    /// endpoint, not an alias.
+    @Test(
+        arguments: [
+            "{ schedules { items { id } } }", "{ schedule(id: \"morning\") { id } }", "{ scheduleCursor }",
+            "mutation { removeSchedule(input: { id: \"morning\" }) { id } }"
+        ])
+    func aFieldOfTheSchedulesIsUnknown(document: String) async throws {
+        let fixture = try await AgentsGraphFixture.make(layers: [])
+
+        let reply = try await fixture.run(document)
+
+        #expect(reply.codes == [GraphQLToolkitError.graphQLValidationFailed(detail: "").code], "\(reply.text)")
+    }
+
+    /// The subscription of the changes of the schedules moved to the
+    /// `schedules` endpoint: the `agents` endpoint states no count for it.
+    @Test func theScheduleChangesAreNotASubscription() async throws {
+        let fixture = try await AgentsGraphFixture.make(layers: [])
+
+        let count = await fixture.graph.storedResponseCount(
+            ofSubscription: "subscription { scheduleChanges { cursor } }", variables: [:], operationName: nil)
+
+        #expect(count == nil)
     }
 
     /// A cursor that the change log cannot resume after gives the one
@@ -182,20 +208,17 @@ struct AgentsGraphTests {
         #expect(GraphQLSchemaGolden.problems(of: fixture.graph.schema, against: goldenFile).isEmpty)
     }
 
-    /// The user edits agents in place (D190), and the schedules are items of
-    /// the endpoint (D251), thus the schema has the three mutations of each.
-    @Test func theSchemaHasTheMutationsOfEachNoun() async throws {
+    /// The user edits agents in place (D190), thus the schema has the
+    /// mutations of the agents. The mutations of the schedules are in the
+    /// `schedules` endpoint.
+    @Test func theSchemaHasTheMutationsOfTheAgents() async throws {
         let fixture = try await AgentsGraphFixture.make(layers: [])
 
         let schema = try buildSchema(source: fixture.graph.schema)
         let mutation = try #require(schema.mutationType)
         let fields = try mutation.fields().keys.sorted()
 
-        #expect(
-            fields == [
-                "addAgent", "addSchedule", "emptyTrash", "removeSchedule", "restoreAgent", "trashAgent", "updateAgent",
-                "updateSchedule"
-            ])
+        #expect(fields == ["addAgent", "emptyTrash", "restoreAgent", "trashAgent", "updateAgent"])
     }
 
     // MARK: - Queries

@@ -76,8 +76,8 @@ public final class AgentRegistry: Sendable {
     /// endpoint of the registry reads its catalog here.
     let currentBuild = CurrentBuild()
 
-    /// The scheduled agents of each runner over the registry, with their one
-    /// change log. The `agents` endpoint of the registry reads them here.
+    /// The runners over the registry. The agent search of the `agents`
+    /// endpoint of the registry reads the search of the first runner here.
     let schedules = AgentScheduleDirectory()
 
     /// The one `agents` endpoint of the registry (EXTRAS-9 rule 1).

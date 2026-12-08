@@ -47,6 +47,6 @@ enum CatalogFactsLocation {
     /// - Returns: The facts file, or `nil` when no local layer is a user
     ///   layer.
     static func scheduleFacts(in localLayers: [DotfolderStack.Layer]) -> CatalogItemFacts? {
-        facts(nouns: AgentsAliases.schedule.plural, in: localLayers)
+        facts(nouns: SchedulesAliases.schedule.plural, in: localLayers)
     }
 }

@@ -1,15 +1,16 @@
 import FoundationModelsExtras
 import GraphQL
 
-/// The subscription of a document of the `agents` endpoint: the change log
-/// that its root field reads, and the cursor that it resumes after.
+/// The subscription of a document of the `agents` endpoint or of the
+/// `schedules` endpoint: the change log that its root field reads, and the
+/// cursor that it resumes after.
 ///
 /// ``AgentsGraph/storedResponseCount(ofSubscription:variables:operationName:)``
-/// reads it. `changes(after:)` and `scheduleChanges(after:)` give one
-/// response for each entry of their change log after the cursor. A cursor
-/// that the log cannot resume after gives one response with
-/// `RESYNC_REQUIRED`, and with no cursor the stream gives only the changes
-/// after its start.
+/// and ``SchedulesGraph/storedResponseCount(ofSubscription:variables:operationName:)``
+/// read it. `changes(after:)` gives one response for each entry of its
+/// change log after the cursor. A cursor that the log cannot resume after
+/// gives one response with `RESYNC_REQUIRED`, and with no cursor the stream
+/// gives only the changes after its start.
 struct AgentsGraphStoredResponses {
     /// The place in the change log that a subscription starts after.
     enum Start: Equatable {

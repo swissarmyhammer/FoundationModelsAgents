@@ -203,8 +203,8 @@ enum AgentsGraphWriteError: CodedError, Equatable {
 // MARK: - The access of the writes
 
 extension AgentsGraphContext {
-    /// Refuses a mutation that cannot write: each mutation of an agent or a
-    /// schedule calls this check first.
+    /// Refuses a mutation that cannot write: each mutation of an agent calls
+    /// this check first.
     ///
     /// - Throws: `EXTERNAL_CLIENT_READ_ONLY` for an external client.
     ///   ``AgentsGraphError/catalogNotLoaded`` before the first load: the

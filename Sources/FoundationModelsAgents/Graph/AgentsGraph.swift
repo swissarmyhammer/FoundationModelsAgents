@@ -60,33 +60,15 @@ import GraphQL
 ///   write. An `external` client gets `EXTERNAL_CLIENT_READ_ONLY`. The other
 ///   errors are `NOT_FOUND`, `AGENT_EXISTS` and `AGENT_READ_ONLY`.
 ///
-/// - `Query.schedules(sessionId:)` gives the scheduled agents of each runner
-///   of the registry, oldest first, or only those of one session. Each
-///   ``AgentRunner`` registers itself with its registry when it is made.
-///   `Query.schedule(id:)` gives one scheduled agent, or `null`. A `Schedule`
-///   has the state and the last result that `list schedules` and
-///   `show schedule` of the `agents` tool give, and `sessionId`, the session
-///   that owns it.
-/// - `Query.scheduleCursor` and `Subscription.scheduleChanges(after:)` give
-///   the changes of the schedules, from a change log of their own: one
-///   `ScheduleChange` for each change of a schedule. An added or restored
-///   schedule is in `added`. A pause, a resume, an edit, a firing, a result
-///   and an end put the id in `changed`. The close of the session, and the
-///   end of its runner, put the id in `removed`. `schedulesChanges` is an
-///   alias of `scheduleChanges`.
-/// - `Mutation.addSchedule`, `Mutation.updateSchedule` and
-///   `Mutation.removeSchedule` add, change and end a scheduled agent. They
-///   check the input with the check of `schedule agent` and `edit schedule`
-///   of the `agents` tool. `addSchedule` takes the `sessionId` of the session
-///   that gets each result. The only runner of a registry accepts each valid
-///   session id. With several runners, a session that no runner knows gives
-///   `NOT_FOUND`. `enabled` of `updateSchedule` pauses and resumes a
-///   schedule. An input that is not valid, or a change of an ended schedule,
-///   gives `INVALID_SCHEDULE`. An unknown schedule gives `NOT_FOUND`, and an `external` client gets `EXTERNAL_CLIENT_READ_ONLY`.
-///
 /// Before the first `load()` of the registry, each query field of the
-/// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``. The
-/// queries of the schedules do not read the catalog.
+/// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``.
+///
+/// The schedules are not in this endpoint: the `schedules` endpoint
+/// (``SchedulesGraph``) has them. They moved to a different endpoint, thus a
+/// name of the old schedule fields is not an alias here: `schedules`,
+/// `schedule`, `scheduleCursor`, `scheduleChanges`, `addSchedule`,
+/// `updateSchedule` and `removeSchedule` give `GRAPHQL_VALIDATION_FAILED`,
+/// the error of an unknown field.
 ///
 /// The endpoint is a reference type: the registry makes one endpoint, and
 /// each ``AgentsTool`` over the registry gives that same instance in its
@@ -125,9 +107,6 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// that each call reads.
     private let build: AgentRegistry.CurrentBuild
 
-    /// The schedules of each runner of the registry, and their change log.
-    private let schedules: AgentScheduleDirectory
-
     /// The Graphiti engine of the endpoint.
     private let api: AgentsGraphAPI
 
@@ -162,9 +141,8 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// - Throws: An error of the schema builder.
     init(build: AgentRegistry.CurrentBuild, registry: AgentRegistry) throws {
         self.build = build
-        schedules = registry.schedules
         api = try AgentsGraphAPI(
-            changeLog: build.changeLog, schedules: registry.schedules,
+            changeLog: build.changeLog, runners: registry.schedules,
             registryReference: AgentsGraphRegistryReference(registry))
     }
 
@@ -190,7 +168,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        let context = await AgentsGraphContext(reading: build, schedules: schedules, viewer: viewer)
+        let context = await AgentsGraphContext(reading: build, viewer: viewer)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)
@@ -199,9 +177,9 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// The number of responses that a subscription stored in its stream when
     /// ``subscribe(query:variables:operationName:viewer:)`` returned.
     ///
-    /// `changes(after:)` and `scheduleChanges(after:)` give one response for
-    /// each change of their change log after the cursor, thus the count is
-    /// the count of the changes after the cursor
+    /// `changes(after:)` gives one response for each change of the change
+    /// log after the cursor, thus the count is the count of the changes after
+    /// the cursor
     /// (``AgentsGraphStoredResponses``). With no cursor, and with the cursor
     /// of the newest change, it is 0. A cursor that the log cannot resume
     /// after gives 1: the response with `RESYNC_REQUIRED`. The conformance
@@ -213,26 +191,21 @@ public final class AgentsGraph: GraphQLEndpoint {
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document, or `nil`.
     /// - Returns: The count, or `nil` for a document that does not parse or
-    ///   is not one of the two subscriptions.
+    ///   is not the subscription `changes`.
     public func storedResponseCount(
         ofSubscription query: String, variables: [String: Map], operationName: String?
     ) async -> Int? {
-        let changeLogs = [
-            AgentsGraphAPI.changesFieldName: build.changeLog,
-            AgentsGraphAPI.scheduleChangesFieldName: schedules.changeLog,
-        ]
         let subscription = AgentsGraphStoredResponses(
             query: query, variables: variables, operationName: operationName, schema: api.schema.schema,
-            rules: Self.rules, changeLogs: changeLogs)
+            rules: Self.rules, changeLogs: [AgentsGraphAPI.changesFieldName: build.changeLog])
         return await subscription?.count()
     }
 
     /// Starts one GraphQL subscription.
     ///
-    /// `changes(after:)` and `scheduleChanges(after:)` give one response for
-    /// each change after the cursor. A cursor that the change log cannot
-    /// resume after gives one final response with `RESYNC_REQUIRED`, and the
-    /// stream then ends.
+    /// `changes(after:)` gives one response for each change after the cursor.
+    /// A cursor that the change log cannot resume after gives one final
+    /// response with `RESYNC_REQUIRED`, and the stream then ends.
     ///
     /// - Parameters:
     ///   - query: The subscription document.
@@ -244,7 +217,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func subscribe(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> AsyncThrowingStream<String, Error> {
-        let context = await AgentsGraphContext(reading: build, schedules: schedules, viewer: viewer)
+        let context = await AgentsGraphContext(reading: build, viewer: viewer)
         return try await api.subscribe(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)

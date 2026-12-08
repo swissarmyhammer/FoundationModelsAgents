@@ -3,9 +3,9 @@ import Testing
 
 @testable import FoundationModelsAgents
 
-/// One event of the `changes` or the `scheduleChanges` subscription of the
-/// `agents` endpoint, read from a response, and the reads of the endpoint that
-/// give the events.
+/// One event of the `changes` subscription of the `agents` endpoint or of
+/// the `schedules` endpoint, read from a response, and the reads of the
+/// endpoint that give the events.
 ///
 /// ``AgentsGraphChangesTests`` and ``AgentsToolWriteTests`` read the change
 /// log of a registry through these helpers. Thus the two suites read the
@@ -19,12 +19,6 @@ struct ChangeEvent {
 
     /// The response key of the root `cursor` of the agents.
     static let cursorKey = "cursor"
-
-    /// The response key of the `scheduleChanges` subscription.
-    static let scheduleChangesKey = "scheduleChanges"
-
-    /// The response key of the root `scheduleCursor`.
-    static let scheduleCursorKey = "scheduleCursor"
 
     /// The cursor that resumes after the event.
     let cursor: String

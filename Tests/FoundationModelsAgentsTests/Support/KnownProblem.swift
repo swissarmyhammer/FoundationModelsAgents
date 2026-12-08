@@ -14,9 +14,6 @@ struct KnownProblem: Sendable, Hashable {
         /// the endpoint, `limit` and `cursor` on the tool.
         static let pages = "01M988D6A98RY7VW99D93NSJSM"
 
-        /// `find` as the search verb and alias.
-        static let find = "01M989X53CH8XX87Z0M4J2VTAG"
-
         /// The Trash of an agent and of a schedule. At Extras 418e1fd, rule 7
         /// of the endpoint check asks for `emptyTrash(input: EmptyTrashInput!)`,
         /// and the column `trash` of the catalog check (and

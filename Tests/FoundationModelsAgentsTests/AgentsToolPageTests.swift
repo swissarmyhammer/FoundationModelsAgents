@@ -182,68 +182,6 @@ struct AgentsToolPageTests {
         #expect(pages == [Array(ids.prefix(ListPaging.defaultSize)), [ids[ListPaging.defaultSize]]])
     }
 
-    @Test("the cursor of list schedules of a session is a cursor of the schedules query of that session")
-    func theListSchedulesCursorWorksInTheEndpoint() async throws {
-        let session = ULID()
-        let (harness, ids) = try await Self.schedulesSetup(owner: session)
-        defer { try? harness.delete() }
-
-        let answer = try await Self.call(harness, "list schedules", limit: 1, sessionId: session.description)
-        let cursor = try #require(Self.nextCursor(of: answer), "\(answer)")
-        let reply = try await AgentsGraphFixture.run(
-            "{ schedules(first: 1, after: \"\(cursor)\", sessionId: \"\(session)\") { items { id } } }",
-            on: harness.runHarness.registry.agentsGraph())
-
-        #expect(try reply.pageItems("schedules").compactMap { $0["id"] as? String } == [ids[1]])
-    }
-
-    /// Gives the cursor of the first page of one schedule of `list schedules`
-    /// with no `sessionId`, called in the session `session`.
-    ///
-    /// - Parameters:
-    ///   - harness: The tool harness.
-    ///   - session: The calling session.
-    /// - Returns: The cursor.
-    /// - Throws: The error of the call, or a failed requirement.
-    private static func callerCursor(_ harness: AgentsToolHarness, in session: ULID) async throws -> String {
-        let call = ToolContext(
-            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
-            sink: DroppingSink(), tool: ToolVocabulary.agentsToolName, op: ListSchedules.opString,
-            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false })
-        let answer = try await ToolContext.$current.withValue(call) {
-            try await Self.call(harness, "list schedules", limit: 1)
-        }
-        return try #require(Self.nextCursor(of: answer), "\(answer)")
-    }
-
-    @Test("the cursor of list schedules with no sessionId is a cursor of the schedules query of the caller's session")
-    func theCallerCursorWorksInTheQueryOfTheCallerSession() async throws {
-        let session = ULID()
-        let (harness, ids) = try await Self.schedulesSetup(owner: session)
-        defer { try? harness.delete() }
-
-        let cursor = try await Self.callerCursor(harness, in: session)
-        let reply = try await AgentsGraphFixture.run(
-            "{ schedules(first: 1, after: \"\(cursor)\", sessionId: \"\(session)\") { items { id } } }",
-            on: harness.runHarness.registry.agentsGraph())
-
-        #expect(try reply.pageItems("schedules").compactMap { $0["id"] as? String } == [ids[1]])
-    }
-
-    @Test("the cursor of list schedules with no sessionId gives INVALID_CURSOR in the schedules query of each session")
-    func theCallerCursorIsRefusedByTheQueryOfEachSession() async throws {
-        let session = ULID()
-        let (harness, _) = try await Self.schedulesSetup(owner: session)
-        defer { try? harness.delete() }
-
-        let cursor = try await Self.callerCursor(harness, in: session)
-        let reply = try await AgentsGraphFixture.run(
-            "{ schedules(first: 1, after: \"\(cursor)\") { items { id } } }",
-            on: harness.runHarness.registry.agentsGraph())
-
-        #expect(reply.codes == [PageError.invalidCursor.code], "\(reply.text)")
-    }
-
     // MARK: - The page errors
 
     @Test(
