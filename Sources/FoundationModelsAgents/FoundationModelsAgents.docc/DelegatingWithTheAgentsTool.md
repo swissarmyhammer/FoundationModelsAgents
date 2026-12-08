@@ -18,7 +18,7 @@ operations on agents and on runs. The schedule operations are in
 | `check agent` | `id?` | At once: the state of the run. With no `id`, one block for each run of the caller. |
 | `cancel agent` | `id` | What the cancel did. |
 | `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
-| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
 | `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
 | `enable agent` | `id` | The file that the call changed and its layer, then the diagnostics of the agent. When the agent is already on, a sentence that says so. |
 | `disable agent` | `id` | The same for an agent that goes off. The agent stays in `list agents`, but it cannot start. |
@@ -627,7 +627,7 @@ runner. After each write that the writer does, the registry reloads. Thus a
 | Operation | Fields | What it does |
 |---|---|---|
 | `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md`, from the separate fields, or with `content` as its full text. |
-| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
 | `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
 | `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
 | `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
@@ -754,6 +754,10 @@ call writes no file and gives no change event, and the answer says "The agent
 `reviewer` is already on. No file changed." A value of the key that is not
 `true` or `false` also turns an agent off. Each of the two operations then
 writes the key, thus the file is correct after the call.
+
+`edit agent` with `enabled` writes the same key with the same rules, thus
+`edit agent` and `updateAgent` take the same fields. `enabled` with `content`
+gives `INVALID_AGENT`: the full text holds the key.
 
 In the endpoint, `enabled` of `Agent` gives the state, and `enabled` in the
 input of `updateAgent` changes it with the same rules.

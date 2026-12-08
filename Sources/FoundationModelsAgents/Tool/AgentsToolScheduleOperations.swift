@@ -199,9 +199,9 @@ struct EditSchedule {
     var timeZone: String?
 
     /// `true` to resume the task, `false` to pause it, or `nil`. The guide text
-    /// is the same in `add agent`, because the fused schema has one `enabled`
-    /// field.
-    @Guide(description: "Optional. For add agent, false makes a disabled agent, and the default is true; do not give it with content. For edit schedule, false pauses the scheduled agent, and true resumes it.")
+    /// is the same in `add agent` and `edit agent`, because the fused schema
+    /// has one `enabled` field.
+    @Guide(description: AgentsToolGuides.enabled)
     var enabled: Bool?
 }
 

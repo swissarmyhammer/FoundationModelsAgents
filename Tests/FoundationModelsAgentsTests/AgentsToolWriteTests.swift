@@ -398,6 +398,34 @@ struct AgentsToolWriteTests {
         #expect(definition.body.contains(AgentFolderFixture.body))
     }
 
+    @Test("edit agent with enabled turns the agent off, and on again, as disable agent and enable agent do")
+    func editTakesEnabled() async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+        let edit = #"{"op": "edit agent", "id": "\#(Self.id)", "enabled": "#
+
+        let answer = try await fixture.harness.tool.call(arguments: GeneratedContent(json: edit + "false}"))
+        let isOffAfterTheFirstEdit = fixture.registry.catalog().definition(named: Self.id)?.isEnabled == false
+        _ = try await fixture.harness.tool.call(arguments: GeneratedContent(json: edit + "true}"))
+
+        #expect(answer.hasPrefix("Edited the agent `\(Self.id)`"), "\(answer)")
+        #expect(isOffAfterTheFirstEdit)
+        #expect(fixture.registry.catalog().definition(named: Self.id)?.isEnabled == true)
+    }
+
+    @Test("edit agent with content and enabled gives INVALID_AGENT, and writes no file")
+    func editWithContentAndEnabledIsRefused() async throws {
+        let fixture = try await WriteFixture.make(user: Self.agentFiles)
+        defer { fixture.delete() }
+        let before = try fixture.snapshot()
+        let payload = #"{"op": "edit agent", "id": "\#(Self.id)", "content": "text", "enabled": false}"#
+
+        let answer = try await fixture.harness.tool.call(arguments: GeneratedContent(json: payload))
+
+        #expect(answer == "INVALID_AGENT: \(AgentWriterError.contentWithFields.message)")
+        #expect(try fixture.snapshot() == before)
+    }
+
     @Test("an edit of one key leaves each other byte of the file as it was")
     func editOfOneKeyKeepsEachOtherByte() async throws {
         let path = AgentFolderFixture.documentPath(of: Self.id)

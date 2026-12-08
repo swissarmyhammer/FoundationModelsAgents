@@ -23,7 +23,7 @@ call). The tool also has the schedule operations.
 user layer or the project layer, and the registry reloads after each write.
 With no `layer`, an add writes the user layer, and an edit or a remove writes
 the project copy first. `enable agent` and `disable agent` turn an agent on
-and off. `show agent` gives the fields and the body of one
+and off, and `edit agent` with `enabled` does the same. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `show agents` with no `id` gives the
 list, as `list agents` does. `search agents` searches each agent that
 `list agents` shows, and a small model picks the best matches, as the

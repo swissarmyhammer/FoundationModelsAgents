@@ -99,8 +99,8 @@ struct AgentsToolSchemaTests {
                     "content?", "layer?"
                 ],
                 "edit agent": [
-                    "id", "name?", "description?", "model?", "color?", "background?", "body?", "content?",
-                    "path?", "layer?"
+                    "id", "name?", "description?", "model?", "color?", "background?", "enabled?", "body?",
+                    "content?", "path?", "layer?"
                 ],
                 "remove agent": ["id", "layer?"],
                 "enable agent": ["id"],
@@ -181,7 +181,7 @@ struct AgentsToolSchemaTests {
         #expect((property["description"] as? String)?.hasSuffix(Self.startableQuerySentence) == true, "\(property)")
     }
 
-    @Test("the guide of the one enabled field names add agent and edit schedule")
+    @Test("the guide of the one enabled field names add agent, edit agent and edit schedule")
     func theEnabledFieldNamesEachUse() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
@@ -190,6 +190,7 @@ struct AgentsToolSchemaTests {
         let guide = try #require(property["description"] as? String)
 
         #expect(guide.contains("For add agent, false makes a disabled agent, and the default is true"))
+        #expect(guide.contains("For edit agent, false disables the agent, and true enables it"))
         #expect(guide.contains("For edit schedule, false pauses"))
     }
 

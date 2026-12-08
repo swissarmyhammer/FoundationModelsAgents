@@ -49,6 +49,18 @@ enum AgentsToolGuides {
         "Optional. An IANA time zone, for example America/New_York. The default of schedule agent is "
         + "the local time zone."
 
+    /// The guide of `enabled`: true for `add agent`, `edit agent` and
+    /// `edit schedule`.
+    static let enabled =
+        "Optional. For add agent, false makes a disabled agent, and the default is true; do not give it with "
+        + "content. For edit agent, false disables the agent, and true enables it; do not give it with content. "
+        + "For edit schedule, false pauses the scheduled agent, and true resumes it."
+
+    /// The guide of `content`: true for `add agent` and `edit agent`.
+    static let content =
+        "Optional. The full text of the file, in place of name, description, model, color, background, enabled "
+        + "and body. For AGENT.md, the whole file with its frontmatter."
+
     /// The guide of `limit`: true for `search agents` and `list diagnostics`.
     static let limit =
         "Optional. The most items to give. search agents with no limit gives as many agents as fit. "
