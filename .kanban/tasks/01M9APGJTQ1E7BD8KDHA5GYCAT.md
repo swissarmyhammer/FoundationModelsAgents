@@ -10,8 +10,8 @@ comments:
   id: 01m9aqnm178f13a4p04sexf2pg
   text: '2026-12-08, from the registry: the helper is on registry main 26fcbdd (pushed): `SearchMetadata.noun(_ noun: String, id: String, name: String?) -> [String: MetadataValue]` gives `<noun>.id`, `<noun>.name` (none when the name is nil or blank) and `<noun>` = [id, name]. Use in SchedulesToolItems: `values.merge(SearchMetadata.noun("agent", id: definition.agent, name: <display name of the agent from the catalog>)) { own, _ in own }` and remove the plain `"agent": .text(...)`. Waits for the coordinator''s one pin move (registry >= 26fcbdd).'
   timestamp: 2026-12-08T11:47:21.767302+00:00
-position_column: todo
-position_ordinal: '9880'
+position_column: done
+position_ordinal: ffce80
 title: 'Search keys: `id` on each item, and `agent.name`/`agent.id` on a schedule'
 ---
 User decision 2026-12-08 (through the coordinator): a reference to an agent in a search has the keys `agent.name` (display name) and `agent.id`; plain `agent:<text>` matches the name or the id. The agent noun itself has `name` and `id`.
