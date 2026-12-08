@@ -50,19 +50,35 @@ extension AgentCatalog {
         else {
             return self
         }
-        let entries = facts.allFacts()
         let knownIDs = Set(definitions.map(\.id)).union(diagnostics.compactMap(\.agent))
-        let ignored = definitions.filter { $0.isWritable && entries[$0.id]?.enabled != nil }.map { definition in
-            facts.ignoredEnabledDiagnostic(of: definition.id)
-        }
         let provenance = AgentDiagnostic.Provenance(
             layerIndex: marketplaceLayerCount + userIndex, layerRoot: localLayers[userIndex].root, url: facts.fileURL)
-        let findings = (facts.diagnostics(knownIDs: knownIDs) + ignored).compactMap { finding in
+        let writableIDs = definitions.filter(\.isWritable).map(\.id)
+        let findings = facts.findings(knownIDs: knownIDs, writableIDs: writableIDs).compactMap { finding in
             AgentDiagnostic(finding, provenance: provenance)
         }
         return AgentCatalog(
             definitions: definitions, diagnostics: diagnostics + findings, conflicts: conflictsByID,
-            fileDates: fileDatesByID, facts: entries)
+            fileDates: fileDatesByID, facts: facts.allFacts())
+    }
+}
+
+extension CatalogItemFacts {
+    /// Gives the findings of this facts file for one catalog: the findings of
+    /// Extras (`diagnostics(knownIDs:)`: `FACTS_INVALID` and `FACTS_ORPHAN`),
+    /// then `IGNORED_FACTS_ENABLED` for each writable item whose entry has
+    /// `enabled`, because its file holds `enabled`. The agents and the
+    /// schedules read their facts with it.
+    ///
+    /// - Parameters:
+    ///   - knownIDs: Each id that the catalog knows, also an item that did not
+    ///     load.
+    ///   - writableIDs: The ids of the items whose file takes a write.
+    /// - Returns: The findings, in that order.
+    func findings(knownIDs: Set<String>, writableIDs: [String]) -> [CatalogDiagnostic] {
+        let entries = allFacts()
+        let ignored = writableIDs.filter { entries[$0]?.enabled != nil }.map(ignoredEnabledDiagnostic(of:))
+        return diagnostics(knownIDs: knownIDs) + ignored
     }
 }
 

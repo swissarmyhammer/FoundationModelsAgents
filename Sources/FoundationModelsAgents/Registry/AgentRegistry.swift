@@ -392,7 +392,7 @@ public final class AgentRegistry: Sendable {
                 catalog: AgentCatalogBuilder.build(marketplaceLayers: marketplaceLayers, localLayers: localLayers)
                     .readingFacts(of: localLayers, marketplaceLayerCount: marketplaceLayers.count)
                     .readingConflicts(from: conflictVersions).readingFileDates(),
-                schedules: ScheduleCatalogBuilder.build(localLayers: localLayers))
+                schedules: ScheduleCatalogBuilder.build(localLayers: localLayers).readingFacts(of: localLayers))
         }
     }
 }

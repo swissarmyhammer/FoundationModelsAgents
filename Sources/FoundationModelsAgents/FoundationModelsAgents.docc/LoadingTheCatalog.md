@@ -335,6 +335,14 @@ finds one by id. The precedence of the layers is the precedence of the agents:
 the highest layer that holds an id wins it, and each lower copy gives a
 hidden-copy advisory.
 
+``ScheduleCatalog/tags(of:)`` gives the effective tags of a schedule: the tags
+of its `SCHEDULE.md`, then the tags of its entry in `schedules.facts.yaml` of
+the user layer, once each (the tags design of FoundationModelsExtras). Each
+schedule is in a writable layer, thus its file holds `enabled`: a facts entry
+with `enabled` gives the advisory `IGNORED_FACTS_ENABLED`. An entry of an id
+that is no schedule gives `FACTS_ORPHAN`, and a facts file that does not parse
+gives `FACTS_INVALID`. A schedule that did not load is not an orphan.
+
 ``ScheduleCatalog/diagnostics`` gives each ``ScheduleDiagnostic``. A bad
 schedule does not stop a good schedule next to it. A schedule fires with no
 person to watch it, thus each value that does not read is a `skip`, and the

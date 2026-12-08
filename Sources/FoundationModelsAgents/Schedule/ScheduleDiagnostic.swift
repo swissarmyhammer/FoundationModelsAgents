@@ -1,3 +1,5 @@
+import FoundationModelsExtras
+
 /// One finding of the read of the schedule files.
 ///
 /// The shape is the shape of ``AgentDiagnostic``: a code, a severity, the id
@@ -88,6 +90,22 @@ public struct ScheduleDiagnostic: Sendable, Equatable {
         /// The `enabled` value is not `true` or `false`. The schedule is in
         /// the catalog, and it is off.
         case invalidEnabled = "INVALID_ENABLED"
+
+        // MARK: The facts file
+
+        /// The facts entry of a schedule has `enabled`. The file of each
+        /// schedule holds `enabled`, thus the entry value is ignored. The raw
+        /// value is `CatalogTags.Code.ignoredFactsEnabled` of
+        /// FoundationModelsExtras; a raw value must be a literal.
+        case ignoredFactsEnabled = "IGNORED_FACTS_ENABLED"
+
+        /// The facts file has an entry for an id that is no schedule. The
+        /// entry stays. The raw value is `CatalogTags.Code.factsOrphan`.
+        case factsOrphan = "FACTS_ORPHAN"
+
+        /// The facts file does not parse, thus no schedule has its facts. The
+        /// raw value is `CatalogTags.Code.factsInvalid`.
+        case factsInvalid = "FACTS_INVALID"
     }
 
     /// What this diagnostic is about.
@@ -105,4 +123,22 @@ public struct ScheduleDiagnostic: Sendable, Equatable {
 
     /// The text of the diagnostic.
     public let message: String
+}
+
+extension ScheduleDiagnostic {
+    /// Makes the diagnostic of a finding of the facts file.
+    ///
+    /// - Parameters:
+    ///   - finding: The finding of `CatalogItemFacts`.
+    ///   - provenance: The facts file and its layer.
+    /// - Returns: The diagnostic, or `nil` for a code that ``Code`` does not
+    ///   have.
+    init?(_ finding: CatalogDiagnostic, provenance: Provenance) {
+        guard let code = Code(rawValue: finding.code) else {
+            return nil
+        }
+        self.init(
+            code: code, severity: Severity(finding.severity), schedule: finding.id?.text, provenance: provenance,
+            message: finding.message)
+    }
 }
