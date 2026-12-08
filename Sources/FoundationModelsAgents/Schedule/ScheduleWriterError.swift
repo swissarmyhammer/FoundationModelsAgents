@@ -131,7 +131,9 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
         case .uneditableFrontmatter: CatalogTags.Code.uneditableFile
         case .invalidTags: CatalogTags.Code.invalidTags
         case .fileFailed: CatalogTags.Code.fileFailed
-        default: nil
+        case .invalidID, .alreadyExists, .notFound, .layerUnavailable, .notLocal, .invalidFile, .refusedSchedule,
+            .untilNotLater, .ended, .cannotRemove, .coordinationFailed, .writeFailed:
+            nil
         }
     }
 

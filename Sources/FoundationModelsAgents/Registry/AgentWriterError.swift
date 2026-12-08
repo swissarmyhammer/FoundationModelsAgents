@@ -198,7 +198,8 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
             CatalogTags.Code.invalidTags
         case .fileFailed:
             CatalogTags.Code.fileFailed
-        default:
+        case .invalidID, .reservedID, .alreadyExists, .notFound, .readOnly, .unsafeDocument, .unreadableFrontmatter,
+            .noFactsFile, .cannotRemoveDefault, .layerUnavailable, .coordinationFailed, .writeFailed:
             nil
         }
     }
