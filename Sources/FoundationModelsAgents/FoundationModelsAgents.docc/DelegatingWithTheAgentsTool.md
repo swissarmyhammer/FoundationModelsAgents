@@ -28,6 +28,15 @@ schedules are in the `schedules` tool (see "Schedules" below).
 | `send agent` | `id`, `message` | At once: "The message was sent to Agent `name` (`id`)." The run answers the message before it ends. |
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
 
+Each operation states its exposure (`@Operation(exposure:)` of
+FoundationModelsExtras). A model sees only `search agents`, `start agent`,
+`check agent`, `cancel agent`, `send agent` and `send caller`: the schema and
+the description of the tool name only these. Each other operation of the
+table is in GraphQL only, in the group `agents`, and a model call of it gets
+the GraphQL-only text of Extras. `OperationTool.perform(_:)` of
+``AgentsTool/operationTool`` runs each operation, also an operation in GraphQL
+only. The payloads in this article are the payloads of that call.
+
 The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
 `check`, `all` for `list`, `find` for `search`, `get`, `read` and `fetch` for `show`, `create` and
 `new` for `add`, `update` and `change` for `edit`, `remove`, `delete`, `rm`
@@ -351,17 +360,20 @@ runner one time. The model-visible agents go into two places:
   model does a task of one step itself. It gives the work to the agent whose
   description matches it. When the list does not show all the agents or their
   descriptions, or no listed agent matches, the model calls
-  `{"op": "list agents"}`. When no agent matches after that, the model does
+  `search agents`. When no agent matches after that, the model does
   the work itself. The model puts the full task in the `prompt`, because the
   agent sees only that prompt, and tells an agent that changes files to
   commit after each step that works, so that each commit is a point to undo
   to. Each call in the text
   names the tool `agents`, and the text tells that the value of `op` is not
-  the name of a tool. With no `catalogCharacterLimit`, the agent
+  the name of a tool. The guidance of the group `agents`
+  (`GraphQLCatalogGroup.toolGuidance(operations:)` of Extras) follows the
+  fixed sentences: it tells that the agents are managed through GraphQL.
+  With no `catalogCharacterLimit`, the agent
   list is the full list. With a limit, it uses the first form that fits: full `- name: description` lines, the
   same lines with the long descriptions cut to the longest length that fits
   and marked with `…`, names only, or as many names as fit and the count of
-  the other agents with the `list agents` call. The fixed sentences are
+  the other agents with the `search agents` call. The fixed sentences are
   never cut.
 - The `name` field of the schema is a plain string. `start agent` checks the
   name against the live catalog when the call runs.
@@ -704,7 +716,8 @@ of a run" in <doc:RunningAnAgent>.
 
 ## Writing agents
 
-The tool also makes, changes, and trashes agents (AG-9, D87, D175). The
+The tool also makes, changes, and trashes agents (AG-9, D87, D175). These
+operations are in GraphQL only: a model does not call them in the tool. The
 writes go to `AgentWriter` over the local layers of the registry of the
 runner. After each write that the writer does, the registry reloads. Thus a
 `start agent` call in the same session starts the new agent, and the next
@@ -1036,11 +1049,11 @@ files of the layers, and ``ScheduleRunner`` fires them. See
 The old schedule operations of the `agents` tool are gone: `schedule agent`,
 `list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
 `resume schedule`, `start schedule` and `cancel schedule`. An op with the noun
-`schedule` or `schedules`, and `schedule agent`, runs no operation. It gets one
-corrective, which names the operation of the `schedules` tool that does the
-work, when that tool has one:
+`schedule` or `schedules`, and `schedule agent`, runs no operation. Each
+schedule operation is in GraphQL only, thus the op gets the GraphQL-only text
+of Extras for the schedule operation that does the work:
 
-> The agents tool has no schedule operations. Use the tool schedules, with the op "add schedule".
+> The operation `add schedule` is in GraphQL only, in the group `schedules`. Use the `graphql` tool.
 
 | Op of the `agents` tool | Operation of the `schedules` tool |
 |---|---|
@@ -1053,9 +1066,9 @@ work, when that tool has one:
 | `resume schedule` | `enable schedule` |
 | `start schedule`, `run schedule` | `start schedule` |
 
-An op on a schedule that the `schedules` tool does not have, for example
+An op on a schedule that no schedule operation does, for example
 `check schedule`, gets the corrective with no operation: "The agents tool has
-no schedule operations. Use the tool schedules."
+no schedule operations."
 
 The Swift API of the runner has no schedule method. Use ``ScheduleRunner``,
 ``SchedulesTool`` and ``SchedulesGraph``.

@@ -1,17 +1,23 @@
 # Managing schedules with the schedules tool
 
 List, show, add, edit, enable, disable, tag, start and trash the schedules of
-the user layer and the project layers with one model tool.
+the user layer and the project layers with one tool and its GraphQL group.
 
 ## Overview
 
 A schedule is a file: `<layer>/schedules/<id>/SCHEDULE.md` (see
-<doc:LoadingTheCatalog>). ``SchedulesTool`` gives a model the operations on
+<doc:LoadingTheCatalog>). ``SchedulesTool`` has the operations on
 these files, and shows the state of each schedule on this Mac, which the one
 ``ScheduleRunner`` of the process keeps.
 
-The tool is not a direct tool of a session by default. A host that wants it
-makes one tool for each session, and registers it:
+Each operation is in GraphQL only (`exposure: .graphQL`). The model view of
+the tool is empty: `hasModelOperations` of ``SchedulesTool/operationTool`` is
+`false`, the schema has no `op`, and a model call gets the GraphQL-only text of
+Extras. A host does not mount the tool for a model. It gives the group
+`schedules`, and `OperationTool.perform(_:)` runs each operation. The
+payloads in this article are the payloads of that call.
+
+A host makes one tool for each session:
 
 ```swift
 let schedules = try SchedulesTool.make(

@@ -13,16 +13,18 @@ session.
 An agent run is a new Router session in the same process. The run gets a task,
 works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
-messages to each other. The caller keeps its own context. A model starts
-agents through one tool, `agents`, with eighteen operations on agents and runs:
-`list agents`, `show agent`, `search agents`, `start agent`, `check agent`, `cancel agent`,
+messages to each other. The caller keeps its own context. The `agents` tool has
+eighteen operations on agents and runs, and each one states its exposure
+(`@Operation(exposure:)` of FoundationModelsExtras). A model sees six of them:
+`search agents`, `start agent`, `check agent`, `cancel agent`, `send agent`,
+and `send caller` (`send parent` is the same call). The other twelve are in
+GraphQL only, in the group `agents`: `list agents`, `show agent`,
 `add agent`, `edit agent`, `trash agent`, `restore agent`, `empty trash`,
-`enable agent`, `disable agent`, `tag agent`, `untag agent`,
-`list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
-call). The tool has no schedule operations: the `schedules` tool has the
-schedules, and an op on a schedule, for example `schedule agent`, gets one
-corrective that names that tool and its matching operation, here
-`add schedule`.
+`enable agent`, `disable agent`, `tag agent`, `untag agent`, and
+`list diagnostics`. `OperationTool.perform(_:)` runs each operation, also an
+operation in GraphQL only. The tool has no schedule operations: an op on a
+schedule, for example `schedule agent`, gets the GraphQL-only text of Extras
+for the matching schedule operation, here `add schedule`.
 `add agent` and `edit agent` write an agent folder in the user layer or the
 project layer, and the registry reloads after each write. With no `layer`, an
 add writes the user layer, and an edit or a trash writes the project copy
@@ -53,8 +55,11 @@ that needs many reads, a long output, or a loop of fixes and tests), to do a
 task of one step itself, and to give the work to the agent whose description
 matches it. The model puts the full task in the prompt, and tells an agent
 that changes files to commit after each step that works. When the list is cut
-or no listed agent matches, the model calls `{"op": "list agents"}`. When no
-agent matches after that, the model does the work itself. The tool of a run does not list,
+or no listed agent matches, the model calls `search agents`. When no
+agent matches after that, the model does the work itself. The description
+names only the operations that the model has. The guidance of the group
+`agents` (`GraphQLCatalogGroup.toolGuidance(operations:)` of Extras) tells
+that the agents are managed through GraphQL. The tool of a run does not list,
 start, or send a message to its own agent or run, thus a run cannot give its
 own task to a new run of its own agent. The tool of a host session lists each
 agent.
@@ -318,9 +323,11 @@ mutation gives `RUNNER_NOT_AVAILABLE`.
 
 ### The schedules tool
 
-A schedule file, `<layer>/schedules/<id>/SCHEDULE.md`, has its own model
-tool, `schedules`. It is not a direct tool of a session by default: a host
-makes one for each session, over the one `ScheduleRunner` of its process, the
+A schedule file, `<layer>/schedules/<id>/SCHEDULE.md`, has its own tool,
+`schedules`. Each of its operations is in GraphQL only, thus a model sees no
+operation of the tool (`hasModelOperations` is `false`), and a host does not
+mount it for a model. The host gives its group `schedules`. A host
+makes one tool for each session, over the one `ScheduleRunner` of its process, the
 display name of this Mac, and the folder of the session:
 
 ```swift

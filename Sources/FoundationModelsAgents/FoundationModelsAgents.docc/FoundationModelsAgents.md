@@ -34,8 +34,9 @@ The package has four parts:
   layers and the marketplace layers.
 - **``AgentRunner``**, **``AgentRun``**, and **``AgentsTool``** start the runs,
   drive each Router session, and give a model one tool, `agents`, with the
-  operations to find an agent, to delegate a task, to add, edit, and remove
-  an agent, and to send messages between a run and its caller.
+  operations to find an agent, to delegate a task, and to send messages
+  between a run and its caller. The operations that add, edit, and remove an
+  agent are in GraphQL only, in the group `agents`.
 - **``ScheduleRunner``** and **``SchedulesTool``** keep the schedule files of
   the layers: one scheduler for each process fires the schedules of this Mac,
   and the `schedules` tool and the ``SchedulesGraph`` endpoint list, add,
