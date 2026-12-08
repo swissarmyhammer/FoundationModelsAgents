@@ -161,9 +161,9 @@ struct AgentsToolEnableTests {
         #expect(try fixture.snapshot() == before)
     }
 
-    @Test("a file with no frontmatter gives the corrective, and does not change", arguments: ["enable agent", "disable agent"])
-    func aFileWithNoFrontmatterIsRefused(op: String) async throws {
-        let fixture = try await Fixture.make(user: [Self.path: "No frontmatter here."])
+    @Test("a frontmatter that is not a YAML mapping gives the corrective, and does not change", arguments: ["enable agent", "disable agent"])
+    func aFrontmatterThatIsNotAMappingIsRefused(op: String) async throws {
+        let fixture = try await Fixture.make(user: [Self.path: "---\n- one\n---\n\(Self.body)"])
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
@@ -171,6 +171,20 @@ struct AgentsToolEnableTests {
 
         #expect(answer == AgentWriterError.unreadableFrontmatter(Self.id).message)
         #expect(try fixture.snapshot() == before)
+    }
+
+    // MARK: - A file with no frontmatter
+
+    @Test(
+        "a file with no frontmatter gets the fences and the key, as an edit does",
+        arguments: [("enable agent", true), ("disable agent", false)])
+    func aFileWithNoFrontmatterGetsTheFences(op: String, state: Bool) async throws {
+        let fixture = try await Fixture.make(user: [Self.path: Self.body])
+        defer { fixture.delete() }
+
+        _ = try await fixture.harness.call(op, ["id": Self.id])
+
+        #expect(try fixture.user.text(at: Self.path) == "---\nenabled: \(state)\n---\n\(Self.body)")
     }
 }
 

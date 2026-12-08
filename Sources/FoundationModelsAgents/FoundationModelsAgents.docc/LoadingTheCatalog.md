@@ -374,9 +374,11 @@ frontmatter that the edit cannot change by its lines is refused, and no
 file changes: a frontmatter in the flow form, such as `{a: 1}`, and a
 frontmatter that the reader reads only after its colon retry. The
 corrective tells what to correct, and names each line that must have its
-value in double quotes. The schedule reader then reads the new file: a
-write that gives the file a new diagnostic is refused, except the off
-advisory of a disable.
+value in double quotes. An edit of a file with no frontmatter adds it: the
+fences and the keys of the edit go before the text, and the text stays as
+the prompt. The edit of an agent does the same. The schedule reader then
+reads the new file: a write that gives the file a new diagnostic is
+refused, except the off advisory of a disable.
 
 The writer has no clock: each write that checks a time takes the current
 time as a parameter. A `schedule` is written in its normalized form, and a

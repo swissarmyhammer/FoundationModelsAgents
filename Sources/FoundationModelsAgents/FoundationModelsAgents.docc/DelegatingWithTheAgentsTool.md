@@ -695,7 +695,10 @@ The fields:
   its parsed form. Thus a frontmatter in the flow form, such as `{a: 1}`,
   and a frontmatter that the reader reads only after its colon retry, are
   refused with a corrective that tells what to correct, and no file
-  changes. `enable agent` and `disable agent` use the same edit.
+  changes. An edit of a file with no frontmatter adds it: the fences and
+  the keys of the call go before the text, and the text stays as the
+  body. `enable agent` and `disable agent` use the same edit, thus they
+  add the fences and the `enabled` key to a file with no frontmatter.
 - `enabled` is also a separate field of `add agent`. `false` makes an agent
   that is off. With no `enabled`, the new agent is on. `enable agent` and
   `disable agent` change the state of an agent that exists.
@@ -724,7 +727,9 @@ calls. A write that gives the `AGENT.md` a new warning or error is refused, in t
 tool and in the endpoint, with `content` and with the separate fields. Nothing is
 written. The answer of the tool starts with `INVALID_AGENT` and gives each
 finding, thus the model can correct the text and send it again. A finding that
-the file had before does not stop a write.
+the file had before does not stop a write. A file with no frontmatter has the
+findings of an empty frontmatter, for example no `name` and no `description`,
+thus these findings do not stop a write that adds the frontmatter.
 
 With no `layer`, `add agent` writes the user layer. `edit agent` and
 `remove agent` write the writable layer of the highest precedence that holds
@@ -788,7 +793,10 @@ An agent with no `enabled` key is on. When the agent already has the state, the
 call writes no file and gives no change event, and the answer says "The agent
 `reviewer` is already on. No file changed." A value of the key that is not
 `true` or `false` also turns an agent off. Each of the two operations then
-writes the key, thus the file is correct after the call.
+writes the key, thus the file is correct after the call. An `AGENT.md` with no
+frontmatter does not load. Each of the two operations adds the fences and the
+`enabled` key to it, as `edit agent` adds the fences and its keys, and the text
+of the file stays as the body.
 
 `edit agent` with `enabled` writes the same key with the same rules, thus
 `edit agent` and `updateAgent` take the same fields. `enabled` with `content`
