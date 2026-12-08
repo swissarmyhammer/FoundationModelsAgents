@@ -111,8 +111,12 @@ before again, for example the same `filter`. A page that does not fit the room
 of one result gives fewer lines, and its cursor follows the last line that it
 gives. A `limit` below one gives `INVALID_PAGE_SIZE`, and a text that is not a
 cursor gives `INVALID_CURSOR`. The cursor of `list agents` is a cursor of the
-`agents` query of the endpoint, and the cursor of `list schedules` of a
-session is a cursor of the `schedules` query of that `sessionId`.
+`agents` query of the endpoint. The cursor of `list schedules` is a cursor of
+the `schedules` query with the same `sessionId`. With no `sessionId`,
+`list schedules` lists the schedules of the calling session, thus its cursor
+is a cursor of `schedules(sessionId:)` with the id of the calling session. It
+is not a cursor of `schedules` with no `sessionId`, which lists the schedules
+of each session.
 
 Each cursor holds the identity of its list: the name of the list, the
 `filter`, and for the schedules the session. A cursor of a different list, of

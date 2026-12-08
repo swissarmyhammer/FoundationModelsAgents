@@ -119,7 +119,10 @@ extension ListSchedules {
     /// `sessionId`: one line for each task, the last results, then the cursor
     /// of the next page while more tasks follow. With a `filter` that holds
     /// text, the list has only the tasks that pass it. The page is the page of
-    /// the `schedules` query of the endpoint, with the same cursor.
+    /// the `schedules` query of the endpoint with the same `sessionId`, with
+    /// the same cursor. With no `sessionId`, that is the `sessionId` of the
+    /// calling session: the cursor is not a cursor of `schedules` with no
+    /// `sessionId`, which lists the tasks of each session.
     ///
     /// The tasks of a different session can be in a different runner, thus
     /// they come from the schedules of the registry, the same source that the

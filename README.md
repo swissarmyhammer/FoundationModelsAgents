@@ -272,7 +272,10 @@ newest change gives `RESYNC_REQUIRED`, and the client reads the catalog again.
 The queries `agents` and `schedules` give pages of 10 with a cursor
 (`first`, `after`), the same pages as `list agents` and `list schedules`, and
 take the same `filter`. A cursor holds its list: a cursor of a different
-`filter` or `sessionId` gives `INVALID_CURSOR`.
+`filter` or `sessionId` gives `INVALID_CURSOR`. `list schedules` with no
+`sessionId` lists the schedules of the calling session, thus its cursor is a
+cursor of `schedules(sessionId:)` with the id of the calling session, not of
+`schedules` with no `sessionId`.
 
 The endpoint also gives the scheduled agents. `schedules` gives those of each
 `AgentRunner` over the registry, and `schedules(sessionId:)` gives those of
