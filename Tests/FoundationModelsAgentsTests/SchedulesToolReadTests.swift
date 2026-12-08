@@ -179,7 +179,10 @@ struct SchedulesToolReadTests {
 
     @Test("show schedule with no id gives the first page of list schedules")
     func showWithNoIDGivesTheFirstPage() async throws {
-        let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
+        let harness = try await SchedulesToolHarness.make([
+            ScheduleFixture.documentPath(of: "first"): ScheduleFixture.text(SchedulesToolHarness.ownLines),
+            ScheduleFixture.documentPath(of: "second"): ScheduleFixture.text(SchedulesToolHarness.ownLines)
+        ])
 
         let shown = try await harness.call("show schedule")
 

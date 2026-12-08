@@ -19,8 +19,13 @@ struct SchedulesToolHarness {
     /// The folder of the session that holds the tool.
     static let sessionFolder = URL(filePath: "/tmp/schedules-tool-session", directoryHint: .isDirectory)
 
+    /// The start time of the clock, in seconds after 1970: 2027-01-15T08:00:00Z,
+    /// a Friday before 09:00 UTC. Thus the weekday cron of `ScheduleFixture`
+    /// fires next at 09:00 UTC on the same day, and no test waits for it.
+    private static let startSeconds: TimeInterval = 1_800_000_000
+
     /// The start time of the clock: 2027-01-15T08:00:00Z.
-    static let start = Date(timeIntervalSince1970: 1_800_000_000)
+    static let start = Date(timeIntervalSince1970: startSeconds)
 
     /// The user layer.
     let user: TemporaryLayer
@@ -95,9 +100,7 @@ struct SchedulesToolHarness {
     /// - Returns: The answer.
     /// - Throws: The error of the tool.
     func call(_ op: String, _ fields: [String: Any] = [:]) async throws -> String {
-        let payload = fields.merging(["op": op]) { _, op in op }
-        let data = try JSONSerialization.data(withJSONObject: payload)
-        return try await tool.call(arguments: GeneratedContent(json: String(decoding: data, as: UTF8.self)))
+        try await send(fields.merging(["op": op]) { _, op in op })
     }
 
     /// Calls the tool with a JSON payload that has no `op`.
@@ -106,7 +109,16 @@ struct SchedulesToolHarness {
     /// - Returns: The answer.
     /// - Throws: The error of the tool.
     func callWithNoOp(_ fields: [String: Any]) async throws -> String {
-        let data = try JSONSerialization.data(withJSONObject: fields)
+        try await send(fields)
+    }
+
+    /// Encodes a payload as JSON, and calls the tool with it.
+    ///
+    /// - Parameter payload: The fields of the call.
+    /// - Returns: The answer.
+    /// - Throws: The error of the encoder or of the tool.
+    private func send(_ payload: [String: Any]) async throws -> String {
+        let data = try JSONSerialization.data(withJSONObject: payload)
         return try await tool.call(arguments: GeneratedContent(json: String(decoding: data, as: UTF8.self)))
     }
 
