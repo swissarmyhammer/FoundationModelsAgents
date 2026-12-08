@@ -405,9 +405,9 @@ struct AgentsGraphTests {
         #expect(reply.rewrites.contains { $0.from == "listAgents" && $0.to == "agents" })
     }
 
-    /// `getAgent` and `findAgent` name the `agent` field, and `agentName`
-    /// names its `id` argument.
-    @Test(arguments: ["getAgent", "findAgent"])
+    /// `getAgent` names the `agent` field, and `agentName` names its `id`
+    /// argument.
+    @Test(arguments: ["getAgent"])
     func aliasNamesTheAgentField(alias: String) async throws {
         let layer = try Self.makeLayer(ids: [AgentFolderFixture.helperID])
         defer { try? layer.delete() }

@@ -36,9 +36,7 @@ struct CatalogConformanceTests {
         KnownProblem(text: "The field Query.agents does not give a non-null AgentPage.", card: KnownProblem.Card.pages),
         KnownProblem(text: "The argument first of Query.searchAgents is not Int = 10.", card: KnownProblem.Card.pages),
         KnownProblem(text: "The operation list agents has no parameter limit.", card: KnownProblem.Card.pages),
-        KnownProblem(text: "The operation list agents has no parameter cursor.", card: KnownProblem.Card.pages),
-        KnownProblem(
-            text: "The operation edit agent has no parameter enabled.", card: KnownProblem.Card.coreOperations)
+        KnownProblem(text: "The operation list agents has no parameter cursor.", card: KnownProblem.Card.pages)
     ]
 
     /// The open problems of the noun `schedule` that are work of other
@@ -55,11 +53,11 @@ struct CatalogConformanceTests {
     ]
 
     /// The names that the article on the tool does not name yet, because
-    /// they are work of other cards: `find` as the search verb and its
-    /// aliases.
-    private static let knownMissingArticleNames = ["find", "findAgents", "findSchedules"].map { name in
-        KnownProblem(text: name, card: KnownProblem.Card.find)
-    }
+    /// they are work of other cards: `findSchedules`, the alias of the
+    /// search of the schedules that the endpoint does not have yet.
+    private static let knownMissingArticleNames = [
+        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find)
+    ]
 
     /// Gives the problems of one noun.
     ///
@@ -187,6 +185,8 @@ struct CatalogConformanceTests {
         Write(
             op: "edit agent", mutation: "updateAgent",
             fields: ["id": .string(agent), "path": .string("notes.md"), "content": .string("Notes.")]),
+        Write(
+            op: "edit agent", mutation: "updateAgent", fields: ["id": .string(agent), "enabled": .bool(false)]),
         Write(op: "remove agent", mutation: "removeAgent", fields: ["id": .string(agent)]),
         Write(
             op: "enable agent", mutation: "updateAgent", fields: ["id": .string(agent)],

@@ -352,22 +352,6 @@ public struct AgentsToolContext: Sendable {
         }?.tool
     }
 
-    /// Tells whether `id` is the id of the session of the caller.
-    ///
-    /// A run id is the id of its session, thus the id of a parent run is
-    /// the id of the caller of its child.
-    ///
-    /// - Parameter id: The id that the model gave. White space at the start
-    ///   or the end, and the case of the letters, do not matter.
-    /// - Returns: `true` when the run has a caller and `id` names its
-    ///   session.
-    func isCaller(_ id: String) -> Bool {
-        guard let callerLink else {
-            return false
-        }
-        return ULID(ulidString: Self.key(of: id)) == callerLink.sessionID
-    }
-
     /// Sends `message` to the caller of the run (`send caller`).
     ///
     /// The message goes out as a `message` event of the `start agent` call

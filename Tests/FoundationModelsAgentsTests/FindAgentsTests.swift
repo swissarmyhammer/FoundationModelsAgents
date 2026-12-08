@@ -5,7 +5,8 @@ import Testing
 
 @testable import FoundationModelsAgents
 
-/// Pins `find agents` and the search under it (D61).
+/// Pins `find agents`, the alias of `search agents` (`find` is the search
+/// verb of the catalog contract), and the search under it (D61).
 ///
 /// The search ranks the descriptions of the model-visible agents with the
 /// retrieval tier of `MetadataSearcher` (keywords and the embedding), and a

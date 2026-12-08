@@ -47,7 +47,7 @@ public protocol AgentScheduleNormalizing: Sendable {
 }
 
 /// The normalizer on the flash slot of the profile: the selection model of
-/// the environment, as `find agents` and `searchTools` use it.
+/// the environment, as `search agents` and `searchTools` use it.
 public struct ModelScheduleNormalizer: AgentScheduleNormalizing {
     /// The model.
     let model: any LanguageModel

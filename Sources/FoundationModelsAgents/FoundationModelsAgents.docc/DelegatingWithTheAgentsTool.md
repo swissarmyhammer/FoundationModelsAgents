@@ -13,13 +13,12 @@ operations on agents and on runs. The schedule operations are in
 |---|---|---|
 | `list agents` | `filter?` | One `- name: description` line for each agent, or for each match of the query `filter`: the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. |
 | `show agent` | `id` | The fields of one agent of the catalog. See "Show an agent" below. |
-| `find agents` | `query`, `limit?` | One `- name: description` line for each agent that the search finds, best first. With no `limit`, as many agents as fit. |
 | `search agents` | `query`, `limit?`, `cursor?` | One page of the agents that match the query, best first, and the `nextCursor` of the next page. |
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
 | `check agent` | `id?` | At once: the state of the run. With no `id`, one block for each run of the caller. |
 | `cancel agent` | `id` | What the cancel did. |
 | `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
-| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
 | `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
 | `enable agent` | `id` | The file that the call changed and its layer, then the diagnostics of the agent. When the agent is already on, a sentence that says so. |
 | `disable agent` | `id` | The same for an agent that goes off. The agent stays in `list agents`, but it cannot start. |
@@ -28,7 +27,7 @@ operations on agents and on runs. The schedule operations are in
 | `send caller` | `message` | At once: the message was sent to the session that started the run. The run continues. |
 
 The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
-`check`, `all` for `list`, `get`, `read` and `fetch` for `show`, `create` and
+`check`, `all` for `list`, `find` for `search`, `get`, `read` and `fetch` for `show`, `create` and
 `new` for `add`, `update` and `change` for `edit`, and `delete`, `rm` and `del`
 for `remove`. The noun alias is `parent` for `caller`.
 `send parent` is the same call as `send caller`.
@@ -99,13 +98,26 @@ run. An id that no agent has gives the corrective "NOT_FOUND: No agent has the
 id `id`." with the ids of the catalog. A call that names two different agents,
 for example in `id` and `name`, gives a corrective too.
 
-### Find an agent
+### Search the agents
 
-`find agents` selects agents by a search of them (decision D61).
-A model calls it with the task, or the kind of work, as the query:
+`search agents` searches each agent that `list agents` shows, also an agent that
+is off. It puts the best matches first, and it can give an agent that does not
+have each word. The `filter` of `list agents` has the same syntax, but it is a
+test: the list has only the agents that pass each term, in the order of the
+catalog.
 
 ```json
-{"op": "find agents", "query": "write unit tests for the parser"}
+{"op": "search agents", "query": "model:flash", "limit": 10}
+```
+
+`find` is the search verb of the catalog contract (decision D61 and the
+contract of 2026-12-07), thus `find agents` is the same call as
+`search agents`. A model finds an agent for a task with the task, or the kind of
+work, as the query. `enabled:true` keeps only the agents that the model can
+start now, and the guide of `query` says so:
+
+```json
+{"op": "find agents", "query": "enabled:true write unit tests for the parser"}
 ```
 
 The search does the same steps as the `search skill` operation of the
@@ -121,25 +133,12 @@ The search does the same steps as the `search skill` operation of the
    of the selection model does not decode, the rank of step 1 answers the call,
    and the call does not fail.
 
-The search covers only the agents that the tool can start: not an agent that is
-off or that the model cannot see, not the agent of the run that holds the tool,
-and only `a` and `b` for `Agent(a, b)`. The answer has one
-`- name: description` line for each match, best first, then the sentence that
-tells how to start an agent. With no match, the answer is
-"No agent matches this search. Do the task yourself." The query has the same
-syntax as the query of `search agents`.
-
-### Search the agents
-
-`search agents` searches each agent that `list agents` shows, also an agent that
-is off. It puts the best matches first, and it can give an agent that does not
-have each word. The `filter` of `list agents` has the same syntax, but it is a
-test: the list has only the agents that pass each term, in the order of the
-catalog.
-
-```json
-{"op": "search agents", "query": "model:flash", "limit": 10}
-```
+The search never gives an agent that the model cannot see, the agent of the run
+that holds the tool, or, for `Agent(a, b)`, an agent other than `a` and `b`.
+The answer has one `- name: description` line for each match, best first, then
+the `nextCursor` when more agents match, and the sentence that tells how to
+start an agent. With no match, the answer is
+"No agent matches this search. Do the task yourself."
 
 FoundationModelsMetadataRegistry owns the search and the query syntax: see
 `QUERY.md` of that package. This package gives it the metadata of each agent:
@@ -200,7 +199,9 @@ each message that it accepted before it ends, and its final message still
 comes to the caller as mail. A run that ended gets no message: the call gives
 the corrective "The run `id` ended (`state`), and it gets no more messages.
 Start a new run." An id of a run of a different caller gives the corrective of
-an unknown id.
+an unknown id. The id of the caller session is not the id of a run of the
+caller, thus it gives the corrective of an unknown id too: a run sends to its
+caller with `send caller` only.
 
 A run with a caller can send a message to that caller while it works. Each
 message wakes the caller, thus the caller sentence of the tool description
@@ -262,7 +263,7 @@ result, or else it does nothing. The tool description does not tell the model
 to call `check agent` for a run in the background.
 The final message comes to the calling session as mail. The session injects
 it as a new message, and that message starts the model again (see
-<doc:TheFinalMessage>). `list agents`, `show agent`, `find agents`, `search agents`, `check agent`,
+<doc:TheFinalMessage>). `list agents`, `show agent`, `search agents`, `check agent`,
 `cancel agent`, `add agent`, `edit agent`, `remove agent`, `enable agent`,
 `disable agent`, `list diagnostics`, `send agent`, and `send caller` are synchronous: each
 call gives its real answer in the same answer of the model.
@@ -477,7 +478,8 @@ The fields have these aliases:
 | Field | Aliases |
 |---|---|
 | `agents` | `listAgents`, `allAgents` |
-| `agent` | `getAgent`, `showAgent`, `findAgent` |
+| `searchAgents` | `findAgents` |
+| `agent` | `getAgent`, `showAgent` |
 | `diagnostics` | `listDiagnostics` |
 | `addAgent` | `createAgent` |
 | `updateAgent` | `editAgent` |
@@ -627,7 +629,7 @@ runner. After each write that the writer does, the registry reloads. Thus a
 | Operation | Fields | What it does |
 |---|---|---|
 | `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md`, from the separate fields, or with `content` as its full text. |
-| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
+| `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
 | `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
 | `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
 | `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
@@ -754,6 +756,10 @@ call writes no file and gives no change event, and the answer says "The agent
 `reviewer` is already on. No file changed." A value of the key that is not
 `true` or `false` also turns an agent off. Each of the two operations then
 writes the key, thus the file is correct after the call.
+
+`edit agent` with `enabled` writes the same key with the same rules, thus
+`edit agent` and `updateAgent` take the same fields. `enabled` with `content`
+gives `INVALID_AGENT`: the full text holds the key.
 
 In the endpoint, `enabled` of `Agent` gives the state, and `enabled` in the
 input of `updateAgent` changes it with the same rules.

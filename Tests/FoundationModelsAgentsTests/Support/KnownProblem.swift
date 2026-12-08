@@ -16,9 +16,6 @@ struct KnownProblem: Sendable, Hashable {
 
         /// `find` as the search verb and alias.
         static let find = "01M989X53CH8XX87Z0M4J2VTAG"
-
-        /// The core operations of the catalog contract.
-        static let coreOperations = "01M98ACRGQ6FGC7JVKCYEP93R9"
     }
 
     /// The text of the problem, exactly as the check gives it.

@@ -14,7 +14,7 @@ import Testing
 struct OperationMarkTests {
     /// The operations that only read, in tool order.
     private static let readOnly = [
-        "list agents", "show agent", "find agents", "search agents", "list diagnostics", "list schedules",
+        "list agents", "show agent", "search agents", "list diagnostics", "list schedules",
         "show schedule"
     ]
 

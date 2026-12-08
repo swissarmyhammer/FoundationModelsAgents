@@ -3,7 +3,7 @@
 This document tells how the agents of this package relate to the skills of
 FoundationModelsSkills. It gives the decisions that transfer from skills to
 agents, it tells how one marketplace plugin gives skills and agents, and it
-gives the access rule of the `agents` tool, the search of `find agents`, the
+gives the access rule of the `agents` tool, the search of `search agents`, the
 rule for partials, and the agent folders with the default agent.
 
 ## Skills and agents are separate
@@ -86,7 +86,7 @@ surface transfer. Decisions about text in the current context do not.
 | `preload: true` into the host's instructions | Not copied. The `skills:` key preloads into the agent's own context. |
 | Resources and `run script` under the skill folder | The agent folder holds resources: each file of the folder other than `AGENT.md`. `AgentDefinition.folderURL` gives the folder of the winning layer. No operation reads the resources yet, and there is no `run script`. `edit agent` with a `path` and `content` writes a resource. |
 | `add skill`, `edit skill`, `remove skill` with the `layer` option `user` or `project` | Same: `add agent`, `edit agent`, and `remove agent` of the `agents` tool, with the same `layer` values. With no `layer`, `add agent` writes `user`, and `edit agent` and `remove agent` write the highest layer that holds the agent. The registry reloads after each write. |
-| `search skill` | Replaced by D61: `find agents` of the `agents` tool. See "Find an agent" below. `list agents` still gives the full catalog. |
+| `search skill` | Replaced by D61: `search agents` of the `agents` tool. See "Find an agent" below. `list agents` still gives the full catalog. |
 | `OperationDescribing`, `ForkableTool` | Not copied. |
 | A slash command delivers the raw body as a prompt | Different: a slash command starts a run. |
 | Skills and agents | Separate things. An agent uses skills: the `skills:` preload and the `skills` tool. To run a skill in its own context, prompt an agent that has the `skills` tool to use the named skill. |
@@ -95,7 +95,9 @@ surface transfer. Decisions about text in the current context do not.
 
 Decision D61 of the SwissArmyHammer app replaces the earlier decision "`search
 skill`: not copied". A model finds an agent for a task in the same way that it
-finds a skill: `{"op": "find agents", "query": "<the task>"}`. The search
+finds a skill: `{"op": "search agents", "query": "<the task>"}`. `find` is
+the search verb of the catalog contract, thus `find agents` is the same call.
+`enabled:true` in the query keeps only the agents that can start. The search
 first ranks the descriptions and the bodies of the agents with keywords and with the
 embedding model of the profile. Then the selection model picks the best
 matches. The selection model is the `skillsSelectionModel` of

@@ -131,46 +131,6 @@ extension ListDiagnostics {
     }
 }
 
-/// Finds the agents whose descriptions match a task (`find agents`, D61).
-///
-/// The search ranks the descriptions of the model-visible agents with
-/// keywords and the embedding, then the selection model picks the best
-/// matches (``AgentSearch``).
-@Generable
-@Operation(
-    verb: "find", noun: "agents",
-    description: "Find the agents whose descriptions match a task. You get the best matches first.",
-    isReadOnly: true)
-struct FindAgents {
-    /// The task, or the kind of work, to find agents for. The metadata
-    /// registry gives the guide.
-    @Guide(description: SearchQuery.syntaxSummary)
-    var query: String
-
-    /// The most agents to give, or `nil` for as many agents as fit.
-    @Guide(description: AgentsToolGuides.limit)
-    var limit: Int?
-}
-
-extension FindAgents {
-    /// Gives one `- name: description` line for each agent that the search
-    /// finds for `query` and that the tool can start, best first, then the
-    /// delegation sentence.
-    ///
-    /// The search covers only the agents that the tool can start now
-    /// (``AgentsToolContext/startableAgents()``): not the agent of the run,
-    /// only the names of `Agent(a, b)`, and no agent that is off or that the
-    /// model cannot see.
-    ///
-    /// - Parameter context: The shared context of the tool.
-    /// - Returns: The answer of
-    ///   ``AgentsToolContext/searchAnswer(query:limit:cursor:among:)``.
-    /// - Throws: The error of the search.
-    func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await context.searchAnswer(query: query, limit: limit, cursor: nil, among: context.startableAgents)
-    }
-}
-
 /// Starts an agent on a task (`start agent`).
 ///
 /// The one background operation of the tool: in a Router session each call
@@ -408,29 +368,24 @@ extension SendAgent {
     /// run that accepts the message answers it before it ends, and its final
     /// message comes to the caller as mail.
     ///
-    /// When `id` is the id of the session that started the run of this
-    /// tool, the call does the same as `send caller`
-    /// (``AgentsToolContext/messageCaller(_:from:)``). A run id is the id of its
-    /// session, thus the id of the parent run names the caller.
+    /// The id of the session that started the run of this tool names no run
+    /// of the caller, thus it gives the corrective of an unknown run. A
+    /// message to the caller goes through `send caller` only.
     ///
     /// Each message that goes to a run, or that a run refuses because it
     /// ended, gives one `agent.message.sent` record with the `to_run`
-    /// direction. A message to the caller gives the `to_caller` record of
-    /// `send caller`. A blank message and an unknown id send nothing and give
-    /// no record.
+    /// direction. A blank message and an unknown id send nothing and give no
+    /// record.
     ///
     /// - Parameter context: The shared context of the tool.
-    /// - Returns: The sent text when the run or the caller accepted the
-    ///   message. A corrective for a blank message, for the id of the run
-    ///   that holds the tool (``AgentsToolContext/isOwnRun(_:)``), for a run
-    ///   that ended, or for an id that names no run of the caller and not the
+    /// - Returns: The sent text when the run accepted the message. A
+    ///   corrective for a blank message, for the id of the run that holds the
+    ///   tool (``AgentsToolContext/isOwnRun(_:)``), for a run that ended, or
+    ///   for an id that names no run of the caller, also the id of the
     ///   caller.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         if let corrective = AgentsToolContext.blankMessageCorrective(message) {
             return corrective
-        }
-        guard !context.isCaller(id) else {
-            return await context.messageCaller(message)
         }
         guard !context.isOwnRun(id) else {
             return .corrective(AgentsToolText.ownRun(id))

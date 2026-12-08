@@ -43,9 +43,9 @@ struct AddAgent {
     var background: Bool?
 
     /// The `enabled` key, or `nil` for no key: the agent is then on. The guide
-    /// text is the same in `edit schedule`, because the fused schema has one
-    /// `enabled` field.
-    @Guide(description: "Optional. For add agent, false makes a disabled agent, and the default is true; do not give it with content. For edit schedule, false pauses the scheduled agent, and true resumes it.")
+    /// text is the same in `edit agent` and `edit schedule`, because the fused
+    /// schema has one `enabled` field.
+    @Guide(description: AgentsToolGuides.enabled)
     var enabled: Bool?
 
     /// The Markdown body, or `nil` for an empty body.
@@ -55,7 +55,7 @@ struct AddAgent {
     /// The full text of the `AGENT.md`, or `nil` for the separate fields. The guide
     /// text is the same in the two operations, because the fused schema has
     /// one `content` field.
-    @Guide(description: "Optional. The full text of the file, in place of name, description, model, color, background and body. For AGENT.md, the whole file with its frontmatter.")
+    @Guide(description: AgentsToolGuides.content)
     var content: String?
 
     /// The layer to write, `user` or `project`, or `nil` for `user`. The
@@ -127,6 +127,12 @@ struct EditAgent {
     @Guide(description: "Optional. The background key of the agent.")
     var background: Bool?
 
+    /// The `enabled` key, or `nil` for no change: `false` turns the agent
+    /// off, as `disable agent` does, and `true` turns it on, as
+    /// `enable agent` does (D251).
+    @Guide(description: AgentsToolGuides.enabled)
+    var enabled: Bool?
+
     /// The Markdown body, or `nil` for no change.
     @Guide(description: "Optional. The Markdown body of the AGENT.md: the instructions of the agent.")
     var body: String?
@@ -134,7 +140,7 @@ struct EditAgent {
     /// The full text of the file, or `nil` for the separate fields. The guide
     /// text is the same in the two operations, because the fused schema has
     /// one `content` field.
-    @Guide(description: "Optional. The full text of the file, in place of name, description, model, color, background and body. For AGENT.md, the whole file with its frontmatter.")
+    @Guide(description: AgentsToolGuides.content)
     var content: String?
 
     /// The path of the file that `content` replaces, relative to the agent
@@ -153,7 +159,8 @@ extension EditAgent {
     /// The separate fields of the call.
     private var fields: AgentFileFields {
         AgentFileFields(
-            name: name, description: description, model: model, color: color, background: background, body: body)
+            name: name, description: description, model: model, color: color, background: background,
+            enabled: enabled, body: body)
     }
 
     /// Writes the change, reloads the registry, and reports the result.

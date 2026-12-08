@@ -5,14 +5,22 @@ import Operations
 
 /// Searches the agents with the query syntax of the metadata registry
 /// (`search agents`), the search of the catalog contract (D251).
+///
+/// `find` is the search verb alias of the contract (`NounAliasTable` of
+/// Extras), thus `find agents` is this operation. The search covers each
+/// agent that `list agents` shows, also an agent that is off: `enabled:true`
+/// in the query keeps only the agents that the caller can start, and the
+/// guide of `query` says so.
 @Generable
 @Operation(
     verb: "search", noun: "agents",
     description: "Search the agents with a query. You get one page, the best matches first, and the cursor of the next page.",
     isReadOnly: true)
 struct SearchAgents {
-    /// The text of the query. The metadata registry gives the guide.
-    @Guide(description: SearchQuery.syntaxSummary)
+    /// The text of the query. The metadata registry gives the guide, and
+    /// ``AgentsToolGuides/query`` adds the key that keeps the agents that can
+    /// start.
+    @Guide(description: AgentsToolGuides.query)
     var query: String
 
     /// The most agents of the page, or `nil` for as many agents as fit.
@@ -86,8 +94,7 @@ extension AgentsToolContext {
             try await AgentsToolText.searchPage(agents, next: nil, in: ToolContext.current?.modelTextBudget))
     }
 
-    /// Searches `agents`, and gives the answer of `search agents` and
-    /// `find agents`.
+    /// Searches `agents`, and gives the answer of `search agents`.
     ///
     /// With no `limit`, the answer has the agents that fit the text budget of
     /// the call, and the cursor of the rest. A call with no budget gives each

@@ -84,7 +84,7 @@ struct ProfileEmbedding: PooledEmbedding {
 /// The search over the agents of one registry: the one search of the metadata
 /// registry (`MetadataSearcher`), with the query syntax of its `QUERY.md`.
 ///
-/// `find agents` and `search agents` of the tool, and `searchAgents` of the
+/// `search agents` of the tool (also named `find agents`), and `searchAgents` of the
 /// endpoint, all use it. The `filter` of `list agents` is a test with the same
 /// query syntax, not a search. This package has no query parser and no filter
 /// after the search.

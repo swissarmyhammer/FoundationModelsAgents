@@ -414,14 +414,18 @@ struct AgentsAliasesTests {
         #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["filter"]))
     }
 
-    @Test("find agents takes no agent, thus two agent names do not stop it", arguments: ["find agents", "find agent"])
-    func findAgentsIgnoresAgentNames(op: String) async throws {
+    /// The answer names the two keys that the search ignored after the
+    /// answer of the search (`OperationTool.call(arguments:)` of Extras).
+    @Test(
+        "search agents takes no agent, thus two agent names do not stop it",
+        arguments: ["search agents", "find agents", "find agent"])
+    func searchAgentsIgnoresAgentNames(op: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call(
             op, ["query": Self.id, "name": Self.unknownName, "agent": Self.otherName])
-        let plain = try await fixture.harness.call("find agents", ["query": Self.id])
+        let plain = try await fixture.harness.call("search agents", ["query": Self.id])
 
         #expect(answer == IgnoredKeys.text(plain, ignoring: ["agent", "name"], has: ["query", "limit"]))
     }
@@ -579,18 +583,30 @@ struct AgentsAliasesTests {
         #expect(try reply.objects(alias).map { $0["id"] as? String } == [Self.id])
     }
 
-    /// `findAgents` is not a name of the list: `find` is a name of the search.
-    @Test func findAgentsIsNotTheList() async throws {
+    /// `findAgents` is a name of the search `searchAgents`, not of the list:
+    /// `find` is the search verb of the catalog contract.
+    @Test func findAgentsIsTheSearch() async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let reply = try await fixture.run("{ findAgents { id } }")
+        let reply = try await fixture.run("{ findAgents(query: \"^\(Self.id)\", first: 1) { items { item { id } } } }")
+
+        #expect(try reply.pageItems("findAgents").map { ($0["item"] as? [String: Any])?["id"] as? String } == [Self.id])
+    }
+
+    /// `findAgent` in the singular is not a name of `agent`: `find` is a name
+    /// of the search only.
+    @Test func findAgentIsNotTheAgent() async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let reply = try await fixture.run("{ findAgent(id: \"\(Self.id)\") { id } }")
 
         #expect(!reply.codes.isEmpty, "\(reply.text)")
     }
 
     /// Each alias of `agent` gives one agent.
-    @Test(arguments: ["getAgent", "showAgent", "findAgent"])
+    @Test(arguments: ["getAgent", "showAgent"])
     func aliasOfAgentGivesOneAgent(_ alias: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
