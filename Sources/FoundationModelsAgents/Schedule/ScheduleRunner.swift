@@ -414,9 +414,28 @@ public actor ScheduleRunner {
             await save(record)
             return
         }
+        await startFiring(definition, record: record, number: number)
+    }
+
+    /// Counts one firing that starts a run, saves the record, and starts the
+    /// run through the seam of the host. The pass and ``startNow(_:)`` fire
+    /// with it; the pass sets the time of the firing before, and a start now
+    /// does not move the schedule.
+    ///
+    /// - Parameters:
+    ///   - definition: The schedule.
+    ///   - record: The record of the schedule, with the other changes of the
+    ///     firing.
+    ///   - number: The number of the firing.
+    /// - Returns: What the start did.
+    @discardableResult
+    private func startFiring(
+        _ definition: ScheduleDefinition, record: ScheduleRecord, number: Int
+    ) async -> ScheduleFiringStart {
+        var record = record
         record.runCount = number
         await save(record)
-        await startRun(of: definition, firing: number)
+        return await startRun(of: definition, firing: number)
     }
 
     /// Gives the reason of the record of missed firings.
@@ -633,7 +652,7 @@ extension ScheduleRunner {
     /// - Returns: What the call did.
     private func fireNow(_ id: String) async -> ScheduleStartNow {
         guard phase == .started, let definition = ownDefinitions().first(where: { $0.id == id }),
-            var record = records[id]
+            let record = records[id]
         else {
             return .notOnThisMachine
         }
@@ -644,9 +663,7 @@ extension ScheduleRunner {
             return .running(live)
         }
         let number = record.runCount + 1
-        record.runCount = number
-        await save(record)
-        let start = await startRun(of: definition, firing: number)
+        let start = await startFiring(definition, record: record, number: number)
         publishChanges()
         switch start {
         case .started(let run):
