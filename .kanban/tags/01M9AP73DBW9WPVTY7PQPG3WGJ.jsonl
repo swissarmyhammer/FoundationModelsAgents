@@ -1,0 +1,1 @@
+{"id":"01M9AP73DB7R54Z8XBRKBPN8EM","timestamp":"2026-12-08T11:21:57.419719Z","op":"create","item_id":"01M9AP73DBW9WPVTY7PQPG3WGJ","forward_patch":"--- original\n+++ modified\n@@ -0,0 +1,2 @@\n+color: 1d76db\n+tag_name: trash\n","reverse_patch":"--- original\n+++ modified\n@@ -1,2 +0,0 @@\n-color: 1d76db\n-tag_name: trash\n","transaction_id":null}
