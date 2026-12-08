@@ -131,46 +131,6 @@ extension ListDiagnostics {
     }
 }
 
-/// Finds the agents whose descriptions match a task (`find agents`, D61).
-///
-/// The search ranks the descriptions of the model-visible agents with
-/// keywords and the embedding, then the selection model picks the best
-/// matches (``AgentSearch``).
-@Generable
-@Operation(
-    verb: "find", noun: "agents",
-    description: "Find the agents whose descriptions match a task. You get the best matches first.",
-    isReadOnly: true)
-struct FindAgents {
-    /// The task, or the kind of work, to find agents for. The metadata
-    /// registry gives the guide.
-    @Guide(description: SearchQuery.syntaxSummary)
-    var query: String
-
-    /// The most agents to give, or `nil` for as many agents as fit.
-    @Guide(description: AgentsToolGuides.limit)
-    var limit: Int?
-}
-
-extension FindAgents {
-    /// Gives one `- name: description` line for each agent that the search
-    /// finds for `query` and that the tool can start, best first, then the
-    /// delegation sentence.
-    ///
-    /// The search covers only the agents that the tool can start now
-    /// (``AgentsToolContext/startableAgents()``): not the agent of the run,
-    /// only the names of `Agent(a, b)`, and no agent that is off or that the
-    /// model cannot see.
-    ///
-    /// - Parameter context: The shared context of the tool.
-    /// - Returns: The answer of
-    ///   ``AgentsToolContext/searchAnswer(query:limit:cursor:among:)``.
-    /// - Throws: The error of the search.
-    func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        try await context.searchAnswer(query: query, limit: limit, cursor: nil, among: context.startableAgents)
-    }
-}
-
 /// Starts an agent on a task (`start agent`).
 ///
 /// The one background operation of the tool: in a Router session each call

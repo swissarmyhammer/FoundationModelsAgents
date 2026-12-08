@@ -14,8 +14,8 @@ An agent run is a new Router session in the same process. The run gets a task,
 works in the background with its own context and its own tools, and gives back
 one final text when it ends. While the run works, it and its caller can send
 messages to each other. The caller keeps its own context. A model starts
-agents through one tool, `agents`, with fifteen operations on agents and runs:
-`list agents`, `show agent`, `find agents`, `search agents`, `start agent`, `check agent`, `cancel agent`,
+agents through one tool, `agents`, with fourteen operations on agents and runs:
+`list agents`, `show agent`, `search agents`, `start agent`, `check agent`, `cancel agent`,
 `add agent`, `edit agent`, `remove agent`, `enable agent`, `disable agent`,
 `list diagnostics`, `send agent`, and `send caller` (`send parent` is the same
 call). The tool also has the schedule operations.
@@ -25,11 +25,13 @@ With no `layer`, an add writes the user layer, and an edit or a remove writes
 the project copy first. `enable agent` and `disable agent` turn an agent on
 and off. `show agent` gives the fields and the body of one
 agent, also of an agent that cannot start. `show agents` with no `id` gives the
-list, as `list agents` does. `find agents` searches the
-agents that can start, and a small model picks the best matches, as the
-`search skill` operation of the `skills` tool does. `search agents` gives the
-same search in pages, over each agent that `list agents` shows. The query
-syntax is in `QUERY.md` of FoundationModelsMetadataRegistry. An agent whose `tools` key
+list, as `list agents` does. `search agents` searches each agent that
+`list agents` shows, and a small model picks the best matches, as the
+`search skill` operation of the `skills` tool does. The answer comes in pages.
+`find` is the search verb of the catalog contract, thus `find agents` is the
+same call as `search agents`, and `findAgents` of the endpoint names
+`searchAgents`. `enabled:true` in the query keeps only the agents that can
+start. The query syntax is in `QUERY.md` of FoundationModelsMetadataRegistry. An agent whose `tools` key
 lists `Agent` gets each operation, thus agents can start agents. Each other
 run that a `start agent` call started gets only `send agent` and
 `send caller`.
@@ -89,8 +91,8 @@ You are a code reviewer. Read the code and give specific feedback.
 - `disable-model-invocation: true` removes the agent from the `agents` tool.
   `user-invocable: false` removes its slash command.
 - `enabled: false` turns the agent off: it stays in the catalog and in
-  `list agents`, but it cannot start, and it is not in `find agents` or the
-  slash commands. A value that is not `true` or `false`
+  `list agents`, but it cannot start, and it is not in the slash commands. A
+  search with `enabled:true` does not give it. A value that is not `true` or `false`
   turns it off too. The nearest layer wins, thus a nearer `AGENT.md` with only
   `enabled: false` in its frontmatter turns off the agent of a farther layer.
 - `$ARGUMENTS` in the body is the prompt of the run. The body can include

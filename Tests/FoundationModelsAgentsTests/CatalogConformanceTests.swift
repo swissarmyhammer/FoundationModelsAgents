@@ -55,11 +55,11 @@ struct CatalogConformanceTests {
     ]
 
     /// The names that the article on the tool does not name yet, because
-    /// they are work of other cards: `find` as the search verb and its
-    /// aliases.
-    private static let knownMissingArticleNames = ["find", "findAgents", "findSchedules"].map { name in
-        KnownProblem(text: name, card: KnownProblem.Card.find)
-    }
+    /// they are work of other cards: `findSchedules`, the alias of the
+    /// search of the schedules that the endpoint does not have yet.
+    private static let knownMissingArticleNames = [
+        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find)
+    ]
 
     /// Gives the problems of one noun.
     ///

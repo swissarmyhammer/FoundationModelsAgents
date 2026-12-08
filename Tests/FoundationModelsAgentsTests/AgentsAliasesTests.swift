@@ -413,15 +413,19 @@ struct AgentsAliasesTests {
         #expect(answer == (try await fixture.harness.call("list agents")))
     }
 
-    @Test("find agents takes no agent, thus two agent names do not stop it", arguments: ["find agents", "find agent"])
-    func findAgentsIgnoresAgentNames(op: String) async throws {
+    /// The answer names the two keys that the search ignored after the
+    /// answer of the search (`OperationTool.call(arguments:)` of Extras).
+    @Test(
+        "search agents takes no agent, thus two agent names do not stop it",
+        arguments: ["search agents", "find agents", "find agent"])
+    func searchAgentsIgnoresAgentNames(op: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call(
             op, ["query": Self.id, "name": Self.unknownName, "agent": Self.otherName])
 
-        #expect(answer == (try await fixture.harness.call("find agents", ["query": Self.id])))
+        #expect(answer.hasPrefix(try await fixture.harness.call("search agents", ["query": Self.id])), "\(answer)")
     }
 
     // MARK: - The tool: the id of a run

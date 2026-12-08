@@ -18,7 +18,7 @@ struct AgentsToolSchemaTests {
 
     /// The op strings of the operations, in tool order.
     private static let opStrings = [
-        "list agents", "show agent", "find agents", "search agents", "start agent", "check agent", "cancel agent",
+        "list agents", "show agent", "search agents", "start agent", "check agent", "cancel agent",
         "add agent", "edit agent", "remove agent", "enable agent", "disable agent", "list diagnostics", "send agent", "send caller",
         "schedule agent", "list schedules", "show schedule", "edit schedule", "pause schedule", "resume schedule",
         "start schedule", "cancel schedule"
@@ -39,6 +39,10 @@ struct AgentsToolSchemaTests {
         "Optional. Where to write: user (the user folder, for all projects) or project "
         + "(the .agents folder of this project). Leave it out and add agent writes user, and edit agent and "
         + "remove agent write the highest layer that holds the agent: project before user."
+
+    /// The last sentence of the guide of `query`, word for word: the key that
+    /// keeps only the agents that can start.
+    private static let startableQuerySentence = "enabled:true keeps only the agents that you can start."
 
     /// The fixture agent with `disable-model-invocation: true`.
     private static let modelHiddenName = "release-manager"
@@ -86,7 +90,6 @@ struct AgentsToolSchemaTests {
             parameters == [
                 "list agents": ["filter?"],
                 "show agent": ["id"],
-                "find agents": ["query", "limit?"],
                 "search agents": ["query", "limit?", "cursor?"],
                 "start agent": ["name", "prompt", "workingDirectory?"],
                 "check agent": ["id?"],
@@ -166,6 +169,16 @@ struct AgentsToolSchemaTests {
         let property = try Self.property(named: name, in: harness.tool.parameters)
 
         #expect((property["description"] as? String)?.hasPrefix(SearchQuery.syntaxSummary) == true)
+    }
+
+    @Test("the guide of the query field tells that enabled:true keeps only the agents that can start")
+    func theQueryFieldTellsTheStartableKey() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let property = try Self.property(named: "query", in: harness.tool.parameters)
+
+        #expect((property["description"] as? String)?.hasSuffix(Self.startableQuerySentence) == true, "\(property)")
     }
 
     @Test("the guide of the one enabled field names add agent and edit schedule")

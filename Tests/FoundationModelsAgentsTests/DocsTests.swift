@@ -33,7 +33,7 @@ struct DocsTests {
         "a prompt tells an agent that has the `skills` tool to use the named skill.",
         "gives `skills/` and `agents/`",
         "`<plugin root>/_partials/`",
-        "| `search skill` | Replaced by D61: `find agents`"
+        "| `search skill` | Replaced by D61: `search agents`"
     ]
 
     /// A relative link to a file that the repository does not have.

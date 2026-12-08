@@ -106,7 +106,7 @@ public struct AgentEnvironment: Sendable {
     let skillsVisibility: SkillsVisibility
 
     /// The model that chooses among the candidates of a `search skill` call
-    /// of ``skillsTool`` and of a `find agents` call of the `agents` tool, or
+    /// of ``skillsTool`` and of a `search agents` call of the `agents` tool, or
     /// `nil` for the retrieval rank with no model.
     let selectionModel: (any FoundationModels.LanguageModel)?
 
@@ -348,7 +348,7 @@ public struct AgentEnvironment: Sendable {
     ///   - skillsSelectionModel: The model that chooses among the candidate
     ///     skills of a `search skill` call (`SkillsTool.make(registry:model:)`),
     ///     or `nil` (the default) for a keyword search with no model
-    ///     (`SkillsTool.make(registry:)`). The `find agents` operation of the
+    ///     (`SkillsTool.make(registry:)`). The `search agents` operation of the
     ///     `agents` tool uses the same model to choose among the candidate
     ///     agents.
     ///   - skillsCatalogCharacterLimit: The most characters that the catalog
@@ -505,7 +505,7 @@ public struct AgentEnvironment: Sendable {
     /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
     /// made from `skills` and `skillsVisibility`. The init adds it to `tools`
     /// under its name. `selectionModel` is the model of the selection tier of
-    /// `find agents`, and the default is `nil`. Give the model that made
+    /// `search agents`, and the default is `nil`. Give the model that made
     /// `skillsTool`, thus both tools choose with one model.
     ///
     /// A value out of its range, and a `skills` entry in `tools`, are

@@ -8,7 +8,8 @@ import ULID
 ///
 /// `enabled: false` turns an agent off: it stays in the catalog and in
 /// `list agents`, with `enabled` false, but it cannot start, and it is not in
-/// `find agents` or the slash commands. A value that is not `true` or `false`
+/// a search with `enabled:true` or in the slash commands. A value that is not
+/// `true` or `false`
 /// fails closed. FoundationModelsExtras reads the key
 /// (`FrontmatterEnablement`). The scan of Agents applies it after its own
 /// shadowing: the nearest copy wins, and when it is off, the agent is off.
@@ -177,7 +178,7 @@ struct EnabledAgentTests {
         #expect(catalog.definitions.map(\.id) == [Self.onAgent])
     }
 
-    @Test("a disabled agent is in list agents as off, and not in the tool description or find agents")
+    @Test("a disabled agent is in list agents as off, and not in the tool description or a search with enabled:true")
     func disabledAgentIsListedAsOff() async throws {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
@@ -187,11 +188,12 @@ struct EnabledAgentTests {
         defer { try? harness.delete() }
 
         let listed = try await harness.call("list agents")
-        let found = try await harness.call("find agents", ["query": Self.description])
+        let found = try await harness.call("search agents", ["query": "enabled:true \(Self.description)"])
 
         #expect(!harness.tool.description.contains(Self.offAgent))
         #expect(listed.contains("- \(Self.offAgent) (enabled: false): \(Self.description)"))
         #expect(listed.contains("- \(Self.onAgent): \(Self.description)"))
+        #expect(found.contains(Self.onAgent))
         #expect(!found.contains(Self.offAgent))
     }
 

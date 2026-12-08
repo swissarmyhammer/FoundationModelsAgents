@@ -57,6 +57,7 @@ struct SearchAgentsTests {
         ("name:gamma", ["gamma"]),
         ("layer:project", ["alpha", "beta", "gamma", "delta"]),
         ("not:enabled", ["delta"]),
+        ("\"login code\" enabled:true", ["alpha"]),
         ("updated:2026-04-01..2026-05-31", ["beta", "delta"]),
         ("created:2026-01-10", ["alpha"]),
         ("after:2026-06-01", ["gamma"])
@@ -232,14 +233,15 @@ struct SearchAgentsTests {
         #expect(answer.hasPrefix("INVALID_QUERY: "), "\(answer)")
     }
 
-    @Test("find agents gives no agent that is off")
-    func findGivesOnlyStartableAgents() async throws {
+    @Test("find agents is search agents: it also gives an agent that is off")
+    func findIsTheSearch() async throws {
         let setup = try await Self.makeSetup()
         defer { setup.delete() }
 
         let answer = try await setup.harness.call("find agents", ["query": "\"login code\""])
 
-        #expect(Self.ids(in: answer) == ["alpha"])
+        #expect(answer == (try await setup.search("\"login code\"")))
+        #expect(Set(Self.ids(in: answer)) == ["alpha", "delta"])
     }
 
     @Test("an agent with no date in its frontmatter has the dates of its file")

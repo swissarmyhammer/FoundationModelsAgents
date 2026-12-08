@@ -248,8 +248,8 @@ in <doc:DelegatingWithTheAgentsTool>.
 
 An agent whose winning copy has `enabled: false` is off. It is in
 ``AgentCatalog/definitions`` with ``AgentDefinition/isEnabled`` `false`, and
-`list agents` shows it with `(enabled: false)`. It is not in `find agents` or in
-the slash commands, and `start agent` and `schedule agent` give an error that
+`list agents` shows it with `(enabled: false)`. A search with `enabled:true`
+does not give it, and it is not in the slash commands, and `start agent` and `schedule agent` give an error that
 tells the model to turn it on with `enable agent`. ``AgentCatalog/defaultAgent`` is `nil` when the default
 agent is off. One `advisory` diagnostic tells that the agent is turned off.
 `FrontmatterEnablement` of FoundationModelsExtras reads the key: a value that is
