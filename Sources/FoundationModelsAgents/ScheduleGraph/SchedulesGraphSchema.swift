@@ -263,12 +263,27 @@ struct SchedulesGraphAPI: API {
                 AgentsGraphPage<SchedulesGraphSchedule>.type(itemType: Self.itemType)
                 Self.searchPageType()
                 Self.changeType()
+                Self.emptyTrashPayloadType()
+                Self.addInput()
+                Self.updateInput()
+                Self.trashInput()
+                Self.restoreInput()
+                Self.emptyTrashInput()
+                Self.startInput()
             }
             .addQuery {
                 Self.cursorField()
                 Self.schedulesField()
                 Self.scheduleField()
                 Self.searchSchedulesField()
+            }
+            .addMutation {
+                Self.addScheduleField()
+                Self.updateScheduleField()
+                Self.trashScheduleField()
+                Self.restoreScheduleField()
+                Self.emptyTrashField()
+                Self.startScheduleField()
             }
             .addSubscription {
                 Self.changesField()

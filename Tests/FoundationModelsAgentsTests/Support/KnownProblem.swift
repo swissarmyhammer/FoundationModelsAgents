@@ -25,15 +25,18 @@ struct KnownProblem: Sendable, Hashable {
         static let trash = "01M99B9K0DART3KGVM97EXBGSF"
 
         /// The accepted design of the noun `schedule`: a schedule is in the
-        /// user or the project layer, thus `add schedule` takes `layer`. At
+        /// user or the project layer, thus `add schedule` and `addSchedule`
+        /// take `layer`, and the item has `layer`. At
         /// Extras 418e1fd, the table of the catalog contract gives the noun
         /// `schedule` no `layer` column; Extras must add it.
         static let scheduleLayerColumn = "01M98GH6T7Y2SSYXH546E1SVBP"
 
-        /// The `schedules` endpoint (S6): the mutations, the inputs, the
-        /// aliases and the item fields of the schedule files and of their
-        /// Trash, which the `schedules` tool has.
-        static let schedulesEndpoint = "01M98MEN9NGQGN7AV5ZZ7MWCSV"
+        /// The accepted design of the noun `schedule`: the findings of a
+        /// schedule file are in `list diagnostics` and in the query
+        /// `diagnostics`, and the item has `diagnostics`. At Extras 418e1fd,
+        /// the table of the catalog contract gives the noun `schedule` no
+        /// `diagnostics` column; Extras must add it.
+        static let scheduleDiagnosticsColumn = "01M98GH6T7Y2SSYXH546E1SVBP"
     }
 
     /// The text of the problem, exactly as the check gives it.

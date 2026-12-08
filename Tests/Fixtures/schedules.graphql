@@ -252,6 +252,195 @@ type ScheduleChange {
   removed: [ID!]!
 }
 
+"""What emptyTrash deleted for good."""
+type EmptyTrashPayload {
+  """
+  The count of the deleted folders of the Trash, also the ones that were not readable.
+  """
+  count: Int!
+
+  """The id of the schedule of each deleted copy, newest first."""
+  ids: [ID!]!
+}
+
+"""The fields of addSchedule: the parameters of add schedule."""
+input AddScheduleInput {
+  """
+  The id of the schedule: the name of its folder, 1 to 64 characters of a-z, 0-9 and '-'. add schedule makes the folder with this id.
+  """
+  id: ID!
+
+  """
+  When the schedule fires: a 5-field cron expression (0 9 * * 1-5), one ISO date and time (2027-01-10T09:00:00Z), or an interval (every 10 minutes). The shortest interval is 1 minute. Put the words of the person, for example weekdays at 9, in scheduleText.
+  """
+  schedule: String!
+
+  """The full task of each firing. The agent sees only this text."""
+  prompt: String!
+
+  """Optional. A short name to show."""
+  title: String
+
+  """Optional. The words of the person that the schedule comes from."""
+  scheduleText: String
+
+  """
+  Optional. An IANA time zone, for example Europe/Paris. The default is the local time zone.
+  """
+  timeZone: String
+
+  """
+  Optional. The id of the agent of each firing. The default is the default agent.
+  """
+  agent: String
+
+  """
+  Optional. An ISO date and time with a time zone, after which the schedule does not fire.
+  """
+  until: String
+
+  """Optional. The most firings of the schedule on its Mac, 1 or more."""
+  count: Int
+
+  """
+  Optional. false pauses the schedule, and true enables it. An edit never enables a schedule by itself: give true to enable a paused schedule.
+  """
+  enabled: Boolean
+
+  """
+  The tags to add (add schedule, tag schedule) or to remove (untag schedule). Two tags are the same tag when they differ only in case, spaces, hyphens or underscores.
+  """
+  tags: [String!]
+
+  """
+  Optional. For a schedule of the user layer, the absolute path of the folder that each firing starts in. add schedule gives the folder of this session. A schedule of the project layer starts in its project folder.
+  """
+  folder: String
+
+  """
+  Optional. The Mac that fires the schedule. "this" is the only word: it means this Mac, and the tool writes the id of this Mac. add schedule gives this Mac. Do not give the name of a Mac.
+  """
+  machine: String
+
+  """
+  Optional. The id of a session that also gets the result of each firing as mail.
+  """
+  notify: String
+
+  """
+  Optional, for add schedule. user (the user folder, for all projects) or project (the .agents folder of this project). The default is user.
+  """
+  layer: String
+}
+
+"""The fields of updateSchedule. A field that you omit does not change."""
+input UpdateScheduleInput {
+  """
+  The id of the schedule: the name of its folder, 1 to 64 characters of a-z, 0-9 and '-'. add schedule makes the folder with this id.
+  """
+  id: ID!
+
+  """
+  When the schedule fires: a 5-field cron expression (0 9 * * 1-5), one ISO date and time (2027-01-10T09:00:00Z), or an interval (every 10 minutes). The shortest interval is 1 minute. Put the words of the person, for example weekdays at 9, in scheduleText.
+  """
+  schedule: String
+
+  """The full task of each firing. The agent sees only this text."""
+  prompt: String
+
+  """Optional. A short name to show."""
+  title: String
+
+  """Optional. The words of the person that the schedule comes from."""
+  scheduleText: String
+
+  """
+  Optional. An IANA time zone, for example Europe/Paris. The default is the local time zone.
+  """
+  timeZone: String
+
+  """
+  Optional. The id of the agent of each firing. The default is the default agent.
+  """
+  agent: String
+
+  """
+  Optional. An ISO date and time with a time zone, after which the schedule does not fire.
+  """
+  until: String
+
+  """Optional. The most firings of the schedule on its Mac, 1 or more."""
+  count: Int
+
+  """
+  Optional. false pauses the schedule, and true enables it. An edit never enables a schedule by itself: give true to enable a paused schedule. With enabled alone, the call is enable schedule or disable schedule.
+  """
+  enabled: Boolean
+
+  """
+  Optional. For a schedule of the user layer, the absolute path of the folder that each firing starts in. add schedule gives the folder of this session. A schedule of the project layer starts in its project folder.
+  """
+  folder: String
+
+  """
+  Optional. The Mac that fires the schedule. "this" is the only word: it means this Mac, and the tool writes the id of this Mac. add schedule gives this Mac. Do not give the name of a Mac.
+  """
+  machine: String
+
+  """
+  Optional. The id of a session that also gets the result of each firing as mail.
+  """
+  notify: String
+
+  """
+  Optional, for edit schedule. The keys to remove from the file: title, scheduleText, timeZone, agent, until, count, enabled, tags, folder, machine, notify. schedule cannot be removed, nor a key that the same edit gives a value.
+  """
+  removing: [String!]
+
+  """The tags to add, as tag schedule adds them."""
+  addTags: [String!]
+
+  """The tags to remove, as untag schedule removes them."""
+  removeTags: [String!]
+}
+
+"""The fields of trashSchedule."""
+input TrashScheduleInput {
+  """
+  The id of the schedule: the name of its folder, 1 to 64 characters of a-z, 0-9 and '-'. add schedule makes the folder with this id.
+  """
+  id: ID!
+}
+
+"""The fields of restoreSchedule."""
+input RestoreScheduleInput {
+  """
+  The id of the schedule: the name of its folder, 1 to 64 characters of a-z, 0-9 and '-'. add schedule makes the folder with this id.
+  """
+  id: ID!
+
+  """
+  Optional, for restore schedule. The trash id of one copy in the Trash, from list schedules with the filter is:trashed. Leave it out for the newest copy.
+  """
+  trashID: ID
+}
+
+"""The fields of emptyTrash."""
+input EmptyTrashInput {
+  """
+  Optional, for empty trash. The schedules to delete for good: the id of a schedule deletes each of its copies in the Trash, and a trash id one copy. Leave it out to delete each schedule in the Trash.
+  """
+  ids: [ID!]
+}
+
+"""The fields of startSchedule."""
+input StartScheduleInput {
+  """
+  The id of the schedule: the name of its folder, 1 to 64 characters of a-z, 0-9 and '-'. add schedule makes the folder with this id.
+  """
+  id: ID!
+}
+
 type Query {
   """
   Each finding of the load of the catalog, one page at a time, in the order of the list. A finding has no unique id, so the cursor names a position. When the list changed, the call gives INVALID_CURSOR: start again with no cursor.
@@ -310,6 +499,56 @@ type Query {
     """
     after: String
   ): ScheduleSearchPage!
+}
+
+type Mutation {
+  """
+  Makes a new schedule, as add schedule does: its SCHEDULE.md in the user or the project layer, on this Mac. Gives SCHEDULE_EXISTS, INVALID_SCHEDULE or EXTERNAL_CLIENT_READ_ONLY for a refused add.
+  """
+  addSchedule(
+    """The new schedule."""
+    input: AddScheduleInput!
+  ): Schedule!
+
+  """
+  Changes the given fields of a schedule and removes the keys of removing, as edit schedule does; enabled alone enables or pauses it, as enable schedule and disable schedule do; addTags and removeTags tag and untag it. Gives NOT_FOUND, INVALID_SCHEDULE, UNEDITABLE_FILE, INVALID_TAGS, FILE_FAILED or EXTERNAL_CLIENT_READ_ONLY for a refused change.
+  """
+  updateSchedule(
+    """The schedule and the changes."""
+    input: UpdateScheduleInput!
+  ): Schedule!
+
+  """
+  Moves a schedule folder to the Trash of its layer, as trash schedule does: it does not fire. Gives the copy in the Trash, with the schedule of a lower layer that applies now in uncovered. Gives NOT_FOUND or EXTERNAL_CLIENT_READ_ONLY for a refused move.
+  """
+  trashSchedule(
+    """The schedule to move to the Trash."""
+    input: TrashScheduleInput!
+  ): Schedule!
+
+  """
+  Puts a schedule from the Trash back in its layer, with a new state on this Mac, as restore schedule does. Gives NOT_FOUND for a copy that the Trash does not hold, SCHEDULE_EXISTS when the layer of the copy holds the id, or EXTERNAL_CLIENT_READ_ONLY.
+  """
+  restoreSchedule(
+    """The schedule to put back."""
+    input: RestoreScheduleInput!
+  ): Schedule!
+
+  """
+  Deletes schedules in the Trash for good, with their state, as empty trash does: there is no way to restore them. Gives NOT_FOUND when the ids select no copy, or INVALID_SCHEDULE or EXTERNAL_CLIENT_READ_ONLY.
+  """
+  emptyTrash(
+    """The schedules in the Trash to delete. Omit it to delete each."""
+    input: EmptyTrashInput
+  ): EmptyTrashPayload!
+
+  """
+  Starts a run of the agent of a schedule of this Mac now, one time, as start schedule does. The schedule does not move. Gives the schedule: liveRunId names the run, and lastResult tells why a firing could not start a run. Gives NOT_FOUND, INVALID_SCHEDULE for a schedule that ended, whose run works now or that this Mac does not fire, or EXTERNAL_CLIENT_READ_ONLY.
+  """
+  startSchedule(
+    """The schedule to fire now."""
+    input: StartScheduleInput!
+  ): Schedule!
 }
 
 type Subscription {

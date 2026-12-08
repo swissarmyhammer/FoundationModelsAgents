@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModelsExtras
 import GraphQL
+import Operations
 
 /// The `schedules` GraphQL endpoint: the schedules of the user layer and the
 /// open project layers, with the state of each on this Mac, over the one
@@ -41,6 +42,24 @@ public final class SchedulesGraph: GraphQLEndpoint {
         nouns: [SchedulesAliases.schedule]
     )
 
+    /// The operations of the `schedules` tool that have no root field of
+    /// their own: `updateSchedule` does their work, with `enabled` for
+    /// `enable schedule` and `disable schedule`, and with `addTags` and
+    /// `removeTags` for `tag schedule` and `untag schedule` (the column of
+    /// the tags of the catalog contract).
+    static let operationsInUpdate = [
+        SchedulesEnable.opString, SchedulesDisable.opString, SchedulesTag.opString, SchedulesUntag.opString
+    ]
+
+    /// The names that only the endpoint has: `addTags` and `removeTags` of
+    /// `updateSchedule`, whose work `tag schedule` and `untag schedule` do in
+    /// the tool. The check of the field marks reads them.
+    static let endpointOnlyNames: Set<GraphQLCatalogOneSidedName> = Set(
+        ["addTags", "removeTags"].map { name in
+            GraphQLCatalogOneSidedName(
+                name, onlyIn: .endpoint, reason: "tag schedule and untag schedule do its work in the tool.")
+        })
+
     /// The name of the endpoint.
     public let name = endpointName
 
@@ -56,6 +75,11 @@ public final class SchedulesGraph: GraphQLEndpoint {
     public var nameRules: GraphQLNameRules {
         Self.rules
     }
+
+    /// The marks of the root fields: the operation of the `schedules` tool
+    /// that each one runs, and which one an external viewer can select (each
+    /// query and the subscription, and no mutation).
+    public let fieldMarks: GraphQLFieldMarks
 
     /// The feed of the change log.
     private let feed: SchedulesGraphFeed
@@ -81,6 +105,8 @@ public final class SchedulesGraph: GraphQLEndpoint {
             context: SchedulesToolContext(runner: runner, machineName: machineName, sessionFolder: nil))
         self.feed = feed
         api = try SchedulesGraphAPI(feed: feed)
+        let tool = try SchedulesTool.make(runner: runner, machineName: machineName, sessionFolder: nil)
+        fieldMarks = Self.fieldMarks(descriptors: tool.operationTool.operationDescriptors)
         let registry = runner.registry
         follow = Task {
             await withDiscardingTaskGroup { group in
@@ -96,6 +122,52 @@ public final class SchedulesGraph: GraphQLEndpoint {
                 }
             }
         }
+    }
+
+    /// The names of the page parameters: `limit` and `cursor` in the tool,
+    /// `first` and `after` in the endpoint.
+    private static let pageRenames = ["limit": GraphQLPage.firstArgument, "cursor": GraphQLPage.afterArgument]
+
+    /// The root field of each operation of the tool, by the op of the
+    /// operation, and the parameters whose name in the endpoint is another
+    /// name.
+    private static let operationFields: [(coordinate: String, op: String, renamed: [String: String])] = [
+        ("Query.schedules", SchedulesList.opString, pageRenames),
+        ("Query.schedule", SchedulesShow.opString, [:]),
+        ("Query.searchSchedules", SchedulesSearch.opString, pageRenames),
+        ("Query.diagnostics", SchedulesListDiagnostics.opString, pageRenames),
+        ("Mutation.addSchedule", SchedulesAdd.opString, [:]),
+        ("Mutation.updateSchedule", SchedulesEdit.opString, [:]),
+        ("Mutation.trashSchedule", SchedulesTrash.opString, [:]),
+        ("Mutation.restoreSchedule", SchedulesRestore.opString, [:]),
+        ("Mutation.emptyTrash", SchedulesEmptyTrash.opString, [:]),
+        ("Mutation.startSchedule", SchedulesStart.opString, [:])
+    ]
+
+    /// The root fields that run no operation of the tool. An external viewer
+    /// can select them: they only read.
+    private static let readFieldsWithNoOperation = ["Query.cursor", "Subscription.changes"]
+
+    /// Makes the marks of the root fields from the operations of the tool,
+    /// thus each mark has the facts of its operation: `startSchedule` has
+    /// `.delegate`, and `emptyTrash` has `.delete`. An external viewer can
+    /// select a query and the subscription, and no mutation.
+    ///
+    /// - Parameter descriptors: The operations of the `schedules` tool.
+    /// - Returns: The marks.
+    private static func fieldMarks(descriptors: [OperationDescriptor]) -> GraphQLFieldMarks {
+        var marks: [String: GraphQLFieldMark] = [:]
+        for field in operationFields {
+            guard let descriptor = descriptors.first(where: { $0.opString == field.op }) else { continue }
+            marks[field.coordinate] = GraphQLFieldMark(
+                externalViewer: field.coordinate.hasPrefix("Query."),
+                operation: GraphQLFieldOperation(
+                    tool: SchedulesTool.toolName, descriptor: descriptor, renamedParameters: field.renamed))
+        }
+        for coordinate in readFieldsWithNoOperation {
+            marks[coordinate] = GraphQLFieldMark(externalViewer: true)
+        }
+        return GraphQLFieldMarks(marks)
     }
 
     /// Stops the follow of the changes.

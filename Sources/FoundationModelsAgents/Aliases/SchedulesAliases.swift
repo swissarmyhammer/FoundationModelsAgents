@@ -45,10 +45,25 @@ enum SchedulesAliases {
     /// breaks (D86).
     static let taskIDNames = ["taskID", "taskId", "jobID", "jobId"]
 
-    /// The table of the noun `schedule` of the `schedules` tool: the fields
-    /// of a schedule file, the prompt and the agent get their names, the `id`
-    /// keeps the names of the scheduled tasks, and the `id` of
-    /// `show schedule` also takes `schedule` and `task`, its only field.
+    /// The root query of the cursor of the change feed of an endpoint.
+    private static let cursorField = "cursor"
+
+    /// The root fields of the `schedules` endpoint that the catalog table of
+    /// Extras does not have: `scheduleCursor` for `cursor`, the name of the
+    /// cursor of the schedules in the `agents` endpoint, and `startSchedule`,
+    /// with `runSchedule`, the alias of the verb `run`. A root field with no
+    /// alias of its own is in the table too, so that the aliases of the
+    /// parameters reach its `input`.
+    private static let endpointRootFields: [String: [String: [String]]] = [
+        "Query": [cursorField: ["scheduleCursor"]],
+        "Mutation": ["startSchedule": ["runSchedule"]]
+    ]
+
+    /// The table of the noun `schedule` of the `schedules` tool and of the
+    /// `schedules` endpoint: the fields of a schedule file, the prompt and the
+    /// agent get their names, the `id` keeps the names of the scheduled
+    /// tasks, and the `id` of `show schedule` and of `schedule(id:)` also
+    /// takes `schedule` and `task`, its only field.
     static let schedule = NounAliasTable.makeCatalog(singular: "schedule", plural: "schedules", trash: true)
         .adding(
             verbs: scheduleVerbs,
@@ -56,7 +71,9 @@ enum SchedulesAliases {
                 "prompt": AgentsAliases.promptNames, "agent": AgentsAliases.scheduleAgentNames,
                 NounAliasTable.idParameter: taskIDNames
             ]) { $1 },
-            operationParameters: ["show": [NounAliasTable.idParameter: AgentsAliases.loneScheduleIDNames]])
+            operationParameters: ["show": [NounAliasTable.idParameter: AgentsAliases.loneScheduleIDNames]],
+            rootFields: endpointRootFields,
+            arguments: ["Query.schedule": [NounAliasTable.idParameter: AgentsAliases.loneScheduleIDNames]])
 
     /// The aliases of the `ids` of `empty trash` in ``schedule``: `id`. The
     /// noun of the operation is `trash`, which has no table in the resolver,
