@@ -186,6 +186,18 @@ extension EditAgent {
     }
 }
 
+/// What the `layer` value of an operation of the Trash selects.
+enum TrashLayerScope: Equatable {
+    /// No value: the Trash of each writable layer.
+    case eachWritableLayer
+
+    /// The Trash of one write layer.
+    case layer(AgentWriteLayer)
+
+    /// A value that is not a write layer. The value is the refused text.
+    case invalid(String)
+}
+
 /// The steps that the write operations share: read the layer, write, reload,
 /// and give the answer.
 struct AgentsToolWrite {
@@ -304,13 +316,54 @@ struct AgentsToolWrite {
     /// layer when it has no `layer`.
     ///
     /// - Parameter name: The value, or `nil`.
-    /// - Returns: `.some(nil)` with no value: each layer. `.some(layer)` for a
-    ///   write layer. `nil` when the value is not a write layer.
-    static func trashLayer(named name: String?) -> AgentWriteLayer?? {
+    /// - Returns: ``TrashLayerScope/eachWritableLayer`` with no value,
+    ///   ``TrashLayerScope/layer(_:)`` for a write layer, and
+    ///   ``TrashLayerScope/invalid(_:)`` for a value that is not a write layer.
+    static func trashLayerScope(named name: String?) -> TrashLayerScope {
         guard let name else {
-            return .some(nil)
+            return .eachWritableLayer
         }
-        return layer(named: name).map { .some($0) }
+        guard let layer = layer(named: name) else {
+            return .invalid(name)
+        }
+        return .layer(layer)
+    }
+
+    /// Runs one write of the Trash that reads each layer when it has no
+    /// `layer`: `restore agent` and `empty trash`. It reads the layer, calls
+    /// the writer, and gives the answer of the result.
+    ///
+    /// - Parameters:
+    ///   - name: The `layer` value of the call, or `nil` for each writable
+    ///     layer.
+    ///   - context: The shared context of the tool.
+    ///   - operation: The write, with the writer of the registry and the
+    ///     layer, or `nil` for each writable layer.
+    ///   - answer: Gives the answer of the result of the write.
+    /// - Returns: The answer, or a corrective for a bad layer or with the
+    ///   message of ``AgentWriterError``.
+    /// - Throws: The error of `answer`.
+    static func runTrashOperation<Value>(
+        layer name: String?, in context: AgentsToolContext,
+        _ operation: (AgentWriter, AgentWriteLayer?) throws(AgentWriterError) -> Value,
+        answer: (Value) async throws -> AgentsToolAnswer
+    ) async throws -> AgentsToolAnswer {
+        let layer: AgentWriteLayer?
+        switch trashLayerScope(named: name) {
+        case .eachWritableLayer:
+            layer = nil
+        case .layer(let named):
+            layer = named
+        case .invalid(let invalidName):
+            return .corrective(AgentsToolWriteText.invalidLayer(invalidName))
+        }
+        let value: Value
+        do {
+            value = try operation(AgentWriter(registry: context.runner.registry), layer)
+        } catch {
+            return .corrective(AgentsToolWriteText.refusal(of: error))
+        }
+        return try await answer(value)
     }
 
     /// Reads a `layer` value in any case and style, as each tool of the

@@ -125,7 +125,7 @@ extension AgentsGraphResolver {
         let registry = try writableRegistry(for: context)
         let input = arguments.input
         let id = input.id.text
-        let layer = try input.layer.map { try Self.writeLayer(named: try Self.layerName(of: $0)) }
+        let layer = try Self.writeLayer(ofText: input.layer)
         _ = try Self.performing { () throws(AgentWriterError) in
             try AgentWriter(registry: registry).restore(id: id, trashID: input.trashID?.text, layer: layer)
         }
@@ -152,7 +152,7 @@ extension AgentsGraphResolver {
         context: AgentsGraphContext, arguments: AgentsGraphOptionalInputArguments<EmptyTrashInput>
     ) async throws -> EmptyTrashPayload {
         let registry = try writableRegistry(for: context)
-        let layer = try arguments.input?.layer.map { try Self.writeLayer(named: try Self.layerName(of: $0)) }
+        let layer = try Self.writeLayer(ofText: arguments.input?.layer)
         let ids = arguments.input?.ids?.map(\.text)
         let result = try Self.performing { () throws(AgentWriterError) in
             try AgentWriter(registry: registry).emptyTrash(ids: ids, layer: layer)
@@ -188,6 +188,17 @@ extension AgentsGraphResolver {
             return []
         }
         return try Self.performing { () throws(AgentWriterError) in try AgentWriter(registry: registry).trashEntries() }
+    }
+
+    /// The write layer that an optional `layer` text of an input of the Trash
+    /// names, in any case.
+    ///
+    /// - Parameter text: The `layer` text of the input, or `nil`.
+    /// - Returns: The write layer, or `nil` with no text: each writable layer.
+    /// - Throws: `INVALID_AGENT` for a text that names no layer of the agents;
+    ///   `AGENT_READ_ONLY` for a read-only layer.
+    private static func writeLayer(ofText text: String?) throws -> AgentWriteLayer? {
+        try text.map { try writeLayer(named: try layerName(of: $0)) }
     }
 
     /// The layer that a `layer` text of an input of the Trash names, in any

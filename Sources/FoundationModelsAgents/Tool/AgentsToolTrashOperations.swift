@@ -107,22 +107,19 @@ extension RestoreAgent {
     ///   message of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        guard let named = AgentsToolWrite.trashLayer(named: layer) else {
-            return .corrective(AgentsToolWriteText.invalidLayer(layer ?? ""))
-        }
         let registry = context.runner.registry
-        let restored: RestoredCopy
-        do {
-            restored = try AgentWriter(registry: registry).restore(id: id, trashID: trashID, layer: named)
-        } catch {
-            return .corrective(AgentsToolWriteText.refusal(of: error))
+        return try await AgentsToolWrite.runTrashOperation(layer: layer, in: context) {
+            writer, named throws(AgentWriterError) in
+            try writer.restore(id: id, trashID: trashID, layer: named)
+        } answer: { restored in
+            try await registry.reload()
+            return .success(
+                AgentsToolWriteText.joined([
+                    AgentsToolWriteText.Sentence.restored.text(
+                        id: id, layer: restored.copy.layer, changed: [restored.url]),
+                    AgentsToolWriteText.catalogReport(of: id, in: registry.catalog())
+                ]))
         }
-        try await registry.reload()
-        return .success(
-            AgentsToolWriteText.joined([
-                AgentsToolWriteText.Sentence.restored.text(id: id, layer: restored.copy.layer, changed: [restored.url]),
-                AgentsToolWriteText.catalogReport(of: id, in: registry.catalog())
-            ]))
     }
 }
 
@@ -157,14 +154,11 @@ extension EmptyTrash {
     ///   no copy. A corrective for a bad layer, or with the message of
     ///   ``AgentWriterError``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        guard let named = AgentsToolWrite.trashLayer(named: layer) else {
-            return .corrective(AgentsToolWriteText.invalidLayer(layer ?? ""))
-        }
-        do {
-            let result = try AgentWriter(registry: context.runner.registry).emptyTrash(ids: ids, layer: named)
-            return .success(AgentsToolWriteText.emptied(result))
-        } catch {
-            return .corrective(AgentsToolWriteText.refusal(of: error))
+        try await AgentsToolWrite.runTrashOperation(layer: layer, in: context) {
+            writer, named throws(AgentWriterError) in
+            try writer.emptyTrash(ids: ids, layer: named)
+        } answer: { result in
+            .success(AgentsToolWriteText.emptied(result))
         }
     }
 }
