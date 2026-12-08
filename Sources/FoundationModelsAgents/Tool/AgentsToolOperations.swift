@@ -45,7 +45,7 @@ extension ListAgents {
     /// is off has a `- name (enabled: false): description` line. With a
     /// `filter` that holds text, the list has only the agents that pass it. A
     /// blank `filter` is the same as no `filter`, because the parameter is
-    /// optional (``AgentsListFilter``). The page is the page of the `agents`
+    /// optional (``AgentsPaging``). The page is the page of the `agents`
     /// query of the endpoint, with the same cursor.
     ///
     /// - Parameter context: The shared context of the tool.
@@ -89,8 +89,12 @@ extension ShowAgent {
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The fields, or the `NOT_FOUND` corrective with the ids of
-    ///   the catalog when no agent has the id.
+    ///   the catalog when no agent has the id. A blank id gives
+    ///   ``AgentsToolText/blankID``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
+        guard AgentDefinitionRules.holdsText(id) else {
+            return .corrective(AgentsToolText.blankID)
+        }
         let catalog = context.runner.registry.catalog()
         guard let definition = catalog.definition(named: id) else {
             return .corrective(AgentsToolText.agentNotFound(id, ids: catalog.definitions.map(\.id)))
@@ -108,15 +112,14 @@ extension ShowAgent {
 struct ListDiagnostics {
     /// The most diagnostics of the page, or `nil` for
     /// `ListPaging.defaultSize`. `first`, the name of the endpoint, is an
-    /// alias.
+    /// alias in the shared table of the noun (`NounAliasTable.diagnostics`
+    /// of Extras).
     @Guide(description: AgentsToolGuides.limit)
-    @OperationParam(aliases: ["first"])
     var limit: Int?
 
     /// The cursor of the page before, or `nil` for the first page. `after`,
-    /// the name of the endpoint, is an alias.
+    /// the name of the endpoint, is an alias in the shared table of the noun.
     @Guide(description: AgentsToolGuides.cursor)
-    @OperationParam(aliases: ["after"])
     var cursor: String?
 }
 

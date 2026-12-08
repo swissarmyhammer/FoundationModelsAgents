@@ -37,18 +37,20 @@ struct AgentsToolPageTests {
         return (harness, layer)
     }
 
-    /// Makes the tool, with ``itemCount`` scheduled agents of the host.
+    /// Makes the tool, with ``itemCount`` scheduled agents of one owner.
     ///
+    /// - Parameter owner: The session that owns the schedules, or `nil` for
+    ///   the host. The default is the host.
     /// - Returns: The tool harness and the ids of the schedules, oldest
     ///   first. The test deletes the harness.
     /// - Throws: The error of the harness.
-    private static func schedulesSetup() async throws -> (AgentsToolHarness, [String]) {
+    private static func schedulesSetup(owner: ULID? = nil) async throws -> (AgentsToolHarness, [String]) {
         let harness = try await AgentsToolHarness.make()
         for _ in 1...itemCount {
             _ = await harness.runner.schedule(
-                AgentScheduleRequest(agent: scheduledAgent, prompt: "Review.", spec: .interval(seconds: 600), owner: nil))
+                AgentScheduleRequest(agent: scheduledAgent, prompt: "Review.", spec: .interval(seconds: 600), owner: owner))
         }
-        return (harness, await harness.runner.scheduledTasks(owner: nil).map(\.id.description))
+        return (harness, await harness.runner.scheduledTasks(owner: owner).map(\.id.description))
     }
 
     /// Calls an operation with a page size and a cursor.
@@ -58,13 +60,15 @@ struct AgentsToolPageTests {
     ///   - op: The op.
     ///   - limit: The page size, or `nil` for none.
     ///   - cursor: The cursor, or `nil` for none.
+    ///   - sessionId: The session of the list, or `nil` for none.
     /// - Returns: The answer.
     private static func call(
-        _ harness: AgentsToolHarness, _ op: String, limit: Int? = nil, cursor: String? = nil
+        _ harness: AgentsToolHarness, _ op: String, limit: Int? = nil, cursor: String? = nil, sessionId: String? = nil
     ) async throws -> String {
         var fields: [(String, any ConvertibleToGeneratedContent)] = [("op", op)]
         if let limit { fields.append(("limit", limit)) }
         if let cursor { fields.append(("cursor", cursor)) }
+        if let sessionId { fields.append(("sessionId", sessionId)) }
         return try await harness.tool.call(
             arguments: GeneratedContent(properties: fields, uniquingKeysWith: { _, last in last }))
     }
@@ -178,14 +182,16 @@ struct AgentsToolPageTests {
         #expect(pages == [Array(ids.prefix(ListPaging.defaultSize)), [ids[ListPaging.defaultSize]]])
     }
 
-    @Test("the cursor of list schedules is a cursor of the schedules query of the endpoint")
+    @Test("the cursor of list schedules of a session is a cursor of the schedules query of that session")
     func theListSchedulesCursorWorksInTheEndpoint() async throws {
-        let (harness, ids) = try await Self.schedulesSetup()
+        let session = ULID()
+        let (harness, ids) = try await Self.schedulesSetup(owner: session)
         defer { try? harness.delete() }
 
-        let cursor = try #require(Self.nextCursor(of: try await Self.call(harness, "list schedules", limit: 1)))
+        let answer = try await Self.call(harness, "list schedules", limit: 1, sessionId: session.description)
+        let cursor = try #require(Self.nextCursor(of: answer), "\(answer)")
         let reply = try await AgentsGraphFixture.run(
-            "{ schedules(first: 1, after: \"\(cursor)\") { items { id } } }",
+            "{ schedules(first: 1, after: \"\(cursor)\", sessionId: \"\(session)\") { items { id } } }",
             on: harness.runHarness.registry.agentsGraph())
 
         #expect(try reply.pageItems("schedules").compactMap { $0["id"] as? String } == [ids[1]])

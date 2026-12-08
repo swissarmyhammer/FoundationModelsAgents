@@ -1,7 +1,8 @@
 import FoundationModelsSkills
 
 /// The metadata of one scheduled agent for the filter of `list schedules`
-/// and of the query `schedules` (``AgentsListFilter``).
+/// and of the query `schedules` (``AgentsPaging``), with the task, for a
+/// list that shows the tasks of its page.
 ///
 /// The keys have the names of the fields of a `Schedule` of the endpoint, thus
 /// `agent:code-reviewer` and `state:paused` test a schedule. A plain word of a
@@ -22,6 +23,9 @@ struct AgentScheduleSearchEntry: SearchableMetadata {
     /// The key that tells if the schedule fires.
     private static let enabledKey = "enabled"
 
+    /// The task.
+    let task: AgentScheduledTask
+
     /// The id of the task.
     let id: String
 
@@ -35,6 +39,7 @@ struct AgentScheduleSearchEntry: SearchableMetadata {
     ///
     /// - Parameter task: The task.
     init(_ task: AgentScheduledTask) {
+        self.task = task
         id = task.id.description
         text = [task.name, task.prompt].joined(separator: "\n")
         searchMetadata = SearchMetadata([

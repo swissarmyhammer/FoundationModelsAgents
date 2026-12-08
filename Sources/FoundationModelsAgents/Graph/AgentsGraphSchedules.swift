@@ -165,20 +165,20 @@ extension AgentsGraphResolver {
     /// - Parameter arguments: The page, the session or none, and the filter.
     /// - Returns: The page of the schedules of each runner of the registry, or
     ///   only of those of the session, oldest first. An id that no session
-    ///   has gives none. With a filter, only the schedules that pass it
-    ///   (``AgentsListFilter``), as in `list schedules`.
-    /// - Throws: `INVALID_QUERY` for a filter that does not parse. `PageError`
-    ///   for a `first` below one or an `after` that is not a cursor of the
-    ///   list.
+    ///   has gives none. With a filter, only the schedules that pass it, as in
+    ///   `list schedules`. The session is a part of the identity of the list.
+    /// - Throws: `SearchQueryError` (`INVALID_QUERY`) for a filter that does
+    ///   not parse. `PageError` for a `first` below one or an `after` that is
+    ///   not a cursor of the list.
     func schedules(
         context _: AgentsGraphContext, arguments: AgentsGraphSchedulesArguments
-    ) async throws -> Page<AgentsGraphSchedule> {
+    ) async throws -> AgentsGraphPage<AgentsGraphSchedule> {
         let request = try PageRequest(size: arguments.first, cursor: arguments.after)
-        let listFilter = try AgentsListFilter(arguments.filter)
         let tasks = await tasks(ofSession: arguments.sessionId)
-        let kept = listFilter?.matching(tasks, entry: AgentScheduleSearchEntry.init).items ?? tasks
-        let schedules = kept.map(AgentsGraphSchedule.init)
-        return try AgentsPaging.page(of: schedules, id: { schedule in schedule.id.text }, request: request)
+        let page = try AgentsPaging.page(
+            of: tasks.map(AgentScheduleSearchEntry.init), filter: arguments.filter, request: request,
+            list: AgentsPaging.schedulesList, parts: arguments.sessionId.map { [AgentsPaging.sessionPart($0.text)] } ?? [])
+        return AgentsGraphPage(page) { entry in AgentsGraphSchedule(entry.task) }
     }
 
     /// Gives the tasks of each runner of the registry, or of one session.

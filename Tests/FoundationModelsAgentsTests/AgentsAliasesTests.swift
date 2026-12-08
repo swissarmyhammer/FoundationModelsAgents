@@ -359,15 +359,31 @@ struct AgentsAliasesTests {
     }
 
     @Test(
-        "show with the singular and no id gives the corrective of the missing id",
-        arguments: ["show agent", "showAgent", "get agent", "show schedule", "showSchedule", "get schedule"])
-    func showWithTheSingularNeedsAnID(op: String) async throws {
+        "show with the singular and no id gives the first page of the list of the noun",
+        arguments: [
+            ("show agent", "list agents"), ("showAgent", "list agents"), ("get agent", "list agents"),
+            ("show schedule", "list schedules"), ("showSchedule", "list schedules"), ("get schedule", "list schedules"),
+        ])
+    func showWithTheSingularAndNoIDGivesTheFirstPage(op: String, list: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
-        let corrective = OperationError.missingRequired(["id"]).description
 
-        #expect(try await fixture.harness.call(op) == corrective)
-        #expect(try await fixture.harness.call(op, ["id": " "]) == corrective, "a blank id is no id")
+        let shown = try await fixture.harness.call(op)
+        let listed = try await fixture.harness.call(list)
+
+        #expect(shown == listed)
+    }
+
+    @Test(
+        "show with the singular and a blank id gives the corrective of the missing id",
+        arguments: ["show agent", "showAgent", "get agent", "show schedule", "showSchedule", "get schedule"])
+    func showWithTheSingularAndABlankIDNeedsAnID(op: String) async throws {
+        let fixture = try await ToolFixture.make(holding: [Self.id])
+        defer { fixture.delete() }
+
+        let answer = try await fixture.harness.call(op, ["id": " "])
+
+        #expect(answer == OperationError.missingRequired(["id"]).description)
     }
 
     @Test("show alone names two operations, thus it runs none", arguments: ["show", "get"])

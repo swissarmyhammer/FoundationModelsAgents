@@ -129,19 +129,20 @@ struct AgentsGraphResolver: Sendable {
     ///   - context: The context of the call.
     ///   - arguments: The size and the cursor of the page, and the filter.
     /// - Returns: The page, sorted by id. With a filter, only the agents that
-    ///   pass it (``AgentsListFilter``), as in `list agents`.
+    ///   pass it, as in `list agents`.
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load
-    ///   of the registry. `INVALID_QUERY` for a filter that does not parse.
-    ///   `PageError` for a `first` below one or an `after` that is not a
-    ///   cursor of the list.
-    func agents(context: AgentsGraphContext, arguments: AgentsGraphAgentsArguments) throws -> Page<AgentsGraphAgent> {
+    ///   of the registry. `SearchQueryError` (`INVALID_QUERY`) for a filter
+    ///   that does not parse. `PageError` for a `first` below one or an
+    ///   `after` that is not a cursor of the list.
+    func agents(
+        context: AgentsGraphContext, arguments: AgentsGraphAgentsArguments
+    ) throws -> AgentsGraphPage<AgentsGraphAgent> {
         let catalog = try context.loadedCatalog()
         let request = try PageRequest(size: arguments.first, cursor: arguments.after)
-        let definitions = try AgentsListFilter(arguments.filter)?.matching(catalog.definitions) { definition in
-            AgentSearchEntry(definition, in: catalog)
-        }.items ?? catalog.definitions
-        let agents = definitions.map { definition in AgentsGraphAgent(definition, in: catalog) }
-        return try AgentsPaging.page(of: agents, id: { agent in agent.id.text }, request: request)
+        let page = try AgentsPaging.page(
+            of: catalog.definitions.map { AgentSearchEntry($0, in: catalog) }, filter: arguments.filter,
+            request: request, list: AgentsPaging.agentsList)
+        return AgentsGraphPage(page) { entry in AgentsGraphAgent(entry.definition, in: catalog) }
     }
 
     /// Resolves `Query.agent`.
@@ -339,7 +340,7 @@ struct AgentsGraphAPI: API {
     ///   example `Agent`. The Swift type of an item is the generic `Item`.
     /// - Returns: The type, for example `AgentPage`.
     static func pageType<Item: Sendable>(of _: Item.Type, itemType: String) -> SchemaType {
-        Type(Page<Item>.self, as: GraphQLPage.typeName(itemType: itemType)) {
+        Type(AgentsGraphPage<Item>.self, as: GraphQLPage.typeName(itemType: itemType)) {
             Field(GraphQLPage.itemsField, at: \.items).description("The items of the page, in the order of the list.")
             Field(GraphQLPage.nextCursorField, at: \.nextCursor)
                 .description("The cursor of the next page, for the argument after. Null on the last page.")

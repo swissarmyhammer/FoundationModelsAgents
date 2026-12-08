@@ -2,6 +2,7 @@ import Foundation
 import FoundationModelsExtras
 import FoundationModelsRouter
 import FoundationModelsSkills
+import Operations
 import ULID
 
 /// The plain-text answers of the `agents` tool.
@@ -12,6 +13,11 @@ enum AgentsToolText {
     /// The answer of `list agents` when no agent matches, and the end of a
     /// corrective when the tool can start no agent.
     static let noAgents = "No agents are available."
+
+    /// The corrective of `show agent` and `show schedule` for a blank `id`:
+    /// the corrective of the missing `id`. A blank `id` is a given `id`, thus
+    /// the shared tool does not give the first page of the list for it.
+    static let blankID = OperationError.missingRequired([AgentsAliases.idParameter]).description
 
     /// The answer of a search that finds no agent.
     static let noMatchingAgents = "No agent matches this search. Do the task yourself."
@@ -38,11 +44,13 @@ enum AgentsToolText {
         return text + "\nNo \(noun) has these keys of the query: " + unknownKeys.joined(separator: listSeparator) + "."
     }
 
-    /// Gives the corrective for a query or a cursor that is not valid.
+    /// Gives the corrective for a query, a filter or a cursor that is not
+    /// valid.
     ///
-    /// - Parameter error: The error.
+    /// - Parameter error: The error, for example `AgentSearchError` or the
+    ///   `SearchQueryError` of a filter.
     /// - Returns: The code of the endpoint, then the message.
-    static func refusal(of error: AgentSearchError) -> String {
+    static func refusal(of error: some CodedError) -> String {
         "\(error.code): \(error.message)"
     }
 
@@ -131,18 +139,20 @@ enum AgentsToolText {
     ///   page.
     /// - Throws: The error of the token counter of the host.
     static func agentsPage(
-        _ page: Page<AgentDefinition>, pages: AgentsToolPage, in budget: ModelTextBudget?
+        _ page: Page<AgentSearchEntry>, pages: AgentsToolPage, in budget: ModelTextBudget?
     ) async throws -> String {
         guard !page.items.isEmpty else {
             return AgentsToolPage.noMoreItems
         }
-        let fitted = try await page.fitted(in: budget, render: agentLines) { _ in readingCutAgent }
+        let fitted = try await page.fitted(in: budget, render: { entries in agentLines(entries.map(\.definition)) }) { _ in
+            readingCutAgent
+        }
         return fitted.text + agentsPageEnd(nextPage: fitted.nextCursor.map(pages.nextPage(after:)))
     }
 
     /// The corrective of a search with a query that holds no text.
     static let blankQuery = refusal(
-        of: .invalidQuery(
+        of: AgentSearchError.invalidQuery(
             message: "The query is blank. Put the task, or the kind of work, that you want an agent for in the query."))
 
     /// The answer of `list diagnostics` for a catalog with no diagnostic.

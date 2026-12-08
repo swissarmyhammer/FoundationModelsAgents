@@ -11,7 +11,11 @@ import Synchronization
 /// The search ranks the short metadata, and the description with the body. The
 /// selection model reads only the id and the description. A snippet is the
 /// sentence of the description or the body with the most words of the query.
+/// The list of the agents tests and pages the same entries (``AgentsPaging``).
 struct AgentSearchEntry: SearchableMetadata {
+    /// The agent, for a list that shows the agents of its page.
+    let definition: AgentDefinition
+
     /// The id of the agent.
     let id: String
 
@@ -30,6 +34,7 @@ struct AgentSearchEntry: SearchableMetadata {
     ///   - definition: An agent of the catalog.
     ///   - catalog: The catalog, which has the dates of the file.
     init(_ definition: AgentDefinition, in catalog: AgentCatalog) {
+        self.definition = definition
         id = definition.id
         description = definition.description
         body = definition.body

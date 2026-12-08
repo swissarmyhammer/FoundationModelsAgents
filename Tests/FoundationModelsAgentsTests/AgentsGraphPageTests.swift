@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModelsExtras
 import Testing
+import ULID
 
 @testable import FoundationModelsAgents
 
@@ -9,6 +10,14 @@ import Testing
 /// (`ListPaging` of FoundationModelsExtras).
 @Suite("Agents graph pages")
 struct AgentsGraphPageTests {
+    /// Another value of the `filter` of a list, as GraphQL text: a filter
+    /// makes another list, thus a cursor of no filter does not open it.
+    private static let otherFilter = #""other""#
+
+    /// The arguments of each other list of the endpoint that requires some,
+    /// as GraphQL text: the search needs a query.
+    private static let otherLists = ["searchAgents": #"query: "other""#]
+
     /// Makes a layer with one agent for each id.
     ///
     /// - Parameter ids: The ids of the agents.
@@ -42,7 +51,10 @@ struct AgentsGraphPageTests {
         defer { try? layer.delete() }
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
-        #expect(await GraphQLPageConformance.problems(ofList: field, on: fixture.graph) == [])
+        let problems = await GraphQLPageConformance.problems(
+            ofList: field, on: fixture.graph, otherValues: ["filter": Self.otherFilter], otherLists: Self.otherLists)
+
+        #expect(problems == [])
     }
 
     @Test("schedules passes the page check of Extras")
@@ -53,7 +65,12 @@ struct AgentsGraphPageTests {
             _ = await fixture.schedule(owner: nil)
         }
 
-        #expect(await GraphQLPageConformance.problems(ofList: "schedules", on: fixture.graph) == [])
+        let problems = await GraphQLPageConformance.problems(
+            ofList: "schedules", on: fixture.graph,
+            otherValues: ["filter": Self.otherFilter, "sessionId": "\"\(ULID().description)\""],
+            otherLists: Self.otherLists)
+
+        #expect(problems == [])
     }
 
     @Test("a page after the remove of the agent of the cursor and an add before it gives each other agent one time")

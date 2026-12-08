@@ -221,7 +221,9 @@ struct ScheduleOperationsTests {
     /// - Returns: The listing.
     private static func listing(of tasks: [AgentScheduledTask], room: Int?) async throws -> String {
         try await AgentsToolScheduleText.listing(
-            try AgentsPaging.page(of: tasks, id: { task in task.id.description }, request: PageRequest(size: nil, cursor: nil)),
+            try AgentsPaging.page(
+                of: tasks.map(AgentScheduleSearchEntry.init), filter: nil, request: PageRequest(size: nil, cursor: nil),
+                list: AgentsPaging.schedulesList),
             whenEmpty: AgentsToolScheduleText.noSchedules, pages: AgentsToolPage(op: ListSchedules.opString, moreSentence: ""),
             in: ModelTextBudget(tokensLeft: { room }, countTokens: { $0.count }))
     }

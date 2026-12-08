@@ -98,7 +98,7 @@ struct ListSchedules {
     var sessionId: String?
 
     /// The query that each task of the list must pass, or `nil` for each
-    /// task (``AgentsListFilter``).
+    /// task (``AgentsPaging``).
     @Guide(description: AgentsToolGuides.filter)
     var filter: String?
 
@@ -123,7 +123,9 @@ extension ListSchedules {
     ///
     /// The tasks of a different session can be in a different runner, thus
     /// they come from the schedules of the registry, the same source that the
-    /// `agents` endpoint reads (``AgentScheduleDirectory``).
+    /// `agents` endpoint reads (``AgentScheduleDirectory``). The session is a
+    /// part of the identity of the list (``AgentsPaging/sessionPart(_:)``),
+    /// thus a cursor of one session does not open the list of another.
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The page, or the text that the session has no scheduled
@@ -132,26 +134,23 @@ extension ListSchedules {
     ///   corrective.
     /// - Throws: The error of the token counter of the host.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        let listFilter: AgentsListFilter?
-        do throws(AgentSearchError) {
-            listFilter = try AgentsListFilter(filter)
-        } catch {
-            return .corrective(AgentsToolText.refusal(of: error))
-        }
         let session = sessionId.flatMap { AgentDefinitionRules.holdsText($0) ? $0 : nil }
-        let all = await self.tasks(ofSession: session, in: context)
-        let matching = listFilter?.matching(all, entry: AgentScheduleSearchEntry.init)
-        if let matching, matching.items.isEmpty, !all.isEmpty {
-            return .success(AgentsToolScheduleText.noMatchingSchedules(unknownKeys: matching.unknownKeys))
-        }
-        let tasks = matching?.items ?? all
+        let entries = await self.tasks(ofSession: session, in: context).map(AgentScheduleSearchEntry.init)
+        let hasFilter = filter.map(AgentDefinitionRules.holdsText) ?? false
         let pages = AgentsToolPage(
             op: Self.opString, moreSentence: "More scheduled agents follow.",
-            sameParameters: [session.map { _ in "sessionId" }, listFilter.map { _ in "filter" }].compactMap(\.self))
+            sameParameters: [session.map { _ in "sessionId" }, hasFilter ? "filter" : nil].compactMap(\.self))
         let emptyText =
             session.map(AgentsToolScheduleText.noSchedules(ofSession:)) ?? AgentsToolScheduleText.noSchedules
+        let parts = [AgentsPaging.sessionPart(session ?? context.scheduleOwner?.description)]
         return try await AgentsToolPage.answer(limit: limit, cursor: cursor) { request in
-            let page = try AgentsPaging.page(of: tasks, id: { task in task.id.description }, request: request)
+            let page = try AgentsPaging.page(
+                of: entries, filter: filter, request: request, list: AgentsPaging.schedulesList, parts: parts)
+            if let filter, hasFilter, page.items.isEmpty, request.after == nil, !entries.isEmpty {
+                return .success(
+                    AgentsToolScheduleText.noMatchingSchedules(
+                        unknownKeys: try AgentsPaging.unknownKeys(of: filter, in: entries)))
+            }
             return .success(
                 try await AgentsToolScheduleText.listing(
                     page, whenEmpty: request.after == nil ? emptyText : AgentsToolPage.noMoreItems, pages: pages,
@@ -198,9 +197,12 @@ extension ShowSchedule {
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The detail, or a corrective for an id that names no task of
-    ///   the session.
+    ///   the session. A blank id gives ``AgentsToolText/blankID``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        await context.answer(forSchedule: id) { task in .success(AgentsToolScheduleText.detail(of: task)) }
+        guard AgentDefinitionRules.holdsText(id) else {
+            return .corrective(AgentsToolText.blankID)
+        }
+        return await context.answer(forSchedule: id) { task in .success(AgentsToolScheduleText.detail(of: task)) }
     }
 }
 

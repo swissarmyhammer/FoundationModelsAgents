@@ -1,4 +1,5 @@
 import FoundationModelsExtras
+import FoundationModelsSkills
 
 /// The end of a page of a list or of the search of the `agents` tool: the
 /// cursor of the next page, and how to get that page.
@@ -37,7 +38,9 @@ struct AgentsToolPage {
     ///
     /// A size below one, or a cursor that is not a cursor of the list, gives
     /// the corrective of the page error (`INVALID_PAGE_SIZE` or
-    /// `INVALID_CURSOR`), also when `answer` throws it.
+    /// `INVALID_CURSOR`), also when `answer` throws it. A filter that does not
+    /// parse gives the corrective of the `SearchQueryError` that `answer`
+    /// throws (`INVALID_QUERY`).
     ///
     /// - Parameters:
     ///   - limit: The page size of the call, or `nil` for
@@ -45,8 +48,10 @@ struct AgentsToolPage {
     ///   - cursor: The cursor of the call, or `nil` for the first page. The
     ///     search gives `nil`, because the metadata registry reads its cursor.
     ///   - answer: Gives the answer of the page of a request.
-    /// - Returns: The answer, or the corrective of the page error.
-    /// - Throws: The error of `answer` that is not a page error.
+    /// - Returns: The answer, or the corrective of the page error or of the
+    ///   filter.
+    /// - Throws: The error of `answer` that is not a page error or a filter
+    ///   error.
     static func answer(
         limit: Int?, cursor: String?, _ answer: (PageRequest) async throws -> AgentsToolAnswer
     ) async throws -> AgentsToolAnswer {
@@ -54,6 +59,8 @@ struct AgentsToolPage {
             return try await answer(try PageRequest(size: limit, cursor: cursor))
         } catch let error as PageError {
             return .corrective(AgentsToolText.pageRefusal(error))
+        } catch let error as SearchQueryError {
+            return .corrective(AgentsToolText.refusal(of: error))
         }
     }
 }

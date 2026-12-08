@@ -134,13 +134,15 @@ enum AgentsToolScheduleText {
     /// - Returns: The text.
     /// - Throws: The error of the token counter of the host.
     static func listing(
-        _ page: Page<AgentScheduledTask>, whenEmpty emptyText: String, pages: AgentsToolPage,
+        _ page: Page<AgentScheduleSearchEntry>, whenEmpty emptyText: String, pages: AgentsToolPage,
         in budget: ModelTextBudget?
     ) async throws -> String {
         guard !page.items.isEmpty else { return emptyText }
-        let fitted = try await page.fitted(in: budget, render: lines(of:)) { _ in readingCutTask }
+        let fitted = try await page.fitted(in: budget, render: { entries in lines(of: entries.map(\.task)) }) { _ in
+            readingCutTask
+        }
         let end = fitted.nextCursor.map { cursor in "\n\n" + pages.nextPage(after: cursor) } ?? ""
-        let results = page.items.prefix(fitted.itemCount).compactMap { task in
+        let results = page.items.prefix(fitted.itemCount).map(\.task).compactMap { task in
             task.lastResult.map { "- \(task.id): \($0)" }
         }
         guard !results.isEmpty else { return fitted.text + end }

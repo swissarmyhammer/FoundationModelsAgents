@@ -99,13 +99,15 @@ extension AgentsTool {
     ///   `list agents`, and `show schedules` is `list schedules`.
     /// - The plural with an `id` gives the item: `show agents` is then
     ///   `show agent`.
-    /// - The singular gives the item. With no `id`, the call gets the
-    ///   corrective of the missing `id`.
+    /// - The singular gives the item. With no `id`, the shared tool of Extras
+    ///   gives the first page of the list. A blank `id` is a given `id`, and
+    ///   the show refuses it with the corrective of the missing `id`.
     /// - `show diagnostics` is `list diagnostics`.
     ///
     /// The aliases of the verb and of the `id`, the reverse word order, and
-    /// each separator or none follow the same rule. A blank `id` is no `id`:
-    /// the payload loses it, thus an alias with a value names the item.
+    /// each separator or none follow the same rule. When an alias of the `id`
+    /// has a value, the payload loses each blank `id`, thus the alias names
+    /// the item. With the plural, a blank `id` is no `id`.
     ///
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The payload with the op of the operation, or `arguments`
@@ -127,8 +129,10 @@ extension AgentsTool {
         }
         let fields = properties.filter { key, value in !(noun.idKeys.contains(normalizedKey(key)) && isBlank(value)) }
         let namesItem = fields.keys.contains { key in noun.idKeys.contains(normalizedKey(key)) }
-        let givesList = noun.pluralOps.contains(op) && !namesItem
-        return payload(of: fields, orderedKeys: orderedKeys, withOp: givesList ? noun.listOp : noun.showOp)
+        guard noun.pluralOps.contains(op) else {
+            return payload(of: namesItem ? fields : properties, orderedKeys: orderedKeys, withOp: noun.showOp)
+        }
+        return payload(of: fields, orderedKeys: orderedKeys, withOp: namesItem ? noun.showOp : noun.listOp)
     }
 
     /// Makes a payload with a different op.

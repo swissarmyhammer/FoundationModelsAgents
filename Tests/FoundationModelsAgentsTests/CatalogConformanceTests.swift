@@ -34,7 +34,9 @@ struct CatalogConformanceTests {
     /// they are work of other cards: `findSchedules`, the alias of the
     /// search of the schedules that the endpoint does not have yet.
     private static let knownMissingArticleNames = [
-        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find)
+        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find),
+        KnownProblem(text: "tag", card: KnownProblem.Card.tags),
+        KnownProblem(text: "unlabel", card: KnownProblem.Card.tags)
     ]
 
     /// Gives the problems of one noun.
