@@ -22,19 +22,6 @@ struct SessionAgentTests {
     /// The agent that no layer gives.
     private static let unknownAgent = "nobody"
 
-    /// The text of an agent file that is on, with the frontmatter lines
-    /// `lines` added.
-    ///
-    /// - Parameters:
-    ///   - name: The id of the agent.
-    ///   - lines: The frontmatter lines to add after `description`.
-    /// - Returns: The file text.
-    private static func agentText(_ name: String, adding lines: [String] = []) -> String {
-        AgentFolderFixture.agentText(name: name)
-            .replacingOccurrences(
-                of: "description: \(AgentFolderFixture.description)\n",
-                with: "description: \(AgentFolderFixture.description)\n" + lines.map { "\($0)\n" }.joined())
-    }
 
     /// Loads the catalog of a registry over `layers`, lowest precedence
     /// first.
@@ -84,7 +71,7 @@ struct SessionAgentTests {
     @Test("the default agent with a root AGENT.md gives that agent")
     func defaultWithFileIsTheFile() async throws {
         let catalog = try await Self.catalog(holding: [
-            AgentDocumentPath.documentName: Self.agentText(AgentCatalog.defaultAgentID)
+            AgentDocumentPath.documentName: AgentFolderFixture.agentText(name: AgentCatalog.defaultAgentID)
         ])
 
         #expect(try catalog.sessionAgent(named: AgentCatalog.defaultAgentID)?.id == AgentCatalog.defaultAgentID)
@@ -93,7 +80,7 @@ struct SessionAgentTests {
     @Test("the default agent that is off gives nil, the built-in agent of the host")
     func offDefaultIsBuiltIn() async throws {
         let catalog = try await Self.catalog(holding: [
-            AgentDocumentPath.documentName: Self.agentText(AgentCatalog.defaultAgentID, adding: ["enabled: false"])
+            AgentDocumentPath.documentName: AgentFolderFixture.agentText(name: AgentCatalog.defaultAgentID, adding: ["enabled: false"])
         ])
 
         #expect(try catalog.sessionAgent(named: AgentCatalog.defaultAgentID) == nil)
@@ -101,7 +88,7 @@ struct SessionAgentTests {
 
     @Test("an agent that is on and user-invocable gives its definition")
     func onAgentIsAccepted() async throws {
-        let catalog = try await Self.catalog(holding: [AgentDocumentPath.of(Self.onAgent): Self.agentText(Self.onAgent)])
+        let catalog = try await Self.catalog(holding: [AgentDocumentPath.of(Self.onAgent): AgentFolderFixture.agentText(name: Self.onAgent)])
 
         #expect(try catalog.sessionAgent(named: Self.onAgent)?.id == Self.onAgent)
     }
@@ -116,7 +103,7 @@ struct SessionAgentTests {
     @Test("an agent with enabled: false in its own file stays in the catalog, and is refused as off")
     func agentOffInItsOwnFileIsRefused() async throws {
         let catalog = try await Self.catalog(holding: [
-            AgentDocumentPath.of(Self.offAgent): Self.agentText(Self.offAgent, adding: ["enabled: false"])
+            AgentDocumentPath.of(Self.offAgent): AgentFolderFixture.agentText(name: Self.offAgent, adding: ["enabled: false"])
         ])
 
         #expect(catalog.definition(named: Self.offAgent)?.isEnabled == false)
@@ -125,7 +112,7 @@ struct SessionAgentTests {
 
     @Test("an agent that a nearer layer turns off stays in the catalog, and is refused as off")
     func agentOffByANearerLayerIsRefused() async throws {
-        let far = try TemporaryLayer.make(holding: [AgentDocumentPath.of(Self.offAgent): Self.agentText(Self.offAgent)])
+        let far = try TemporaryLayer.make(holding: [AgentDocumentPath.of(Self.offAgent): AgentFolderFixture.agentText(name: Self.offAgent)])
         let near = try TemporaryLayer.make(holding: [AgentDocumentPath.of(Self.offAgent): "---\nenabled: false\n---\n"])
         defer {
             try? far.delete()
@@ -141,7 +128,7 @@ struct SessionAgentTests {
     @Test("an agent with user-invocable: false is refused as not user-invocable")
     func hiddenAgentIsRefused() async throws {
         let catalog = try await Self.catalog(holding: [
-            AgentDocumentPath.of(Self.hiddenAgent): Self.agentText(Self.hiddenAgent, adding: ["user-invocable: false"])
+            AgentDocumentPath.of(Self.hiddenAgent): AgentFolderFixture.agentText(name: Self.hiddenAgent, adding: ["user-invocable: false"])
         ])
 
         #expect(Self.cause(of: Self.hiddenAgent, in: catalog) == .notUserInvocable)

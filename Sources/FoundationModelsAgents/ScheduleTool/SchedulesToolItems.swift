@@ -245,7 +245,7 @@ extension ScheduleListEntry {
         trashed = nil
         body = [definition.title, definition.prompt].compactMap(\.self).joined(separator: "\n")
         var values: [String: MetadataValue] = [
-            SearchMetadata.Key.name: .text(definition.title ?? definition.id),
+            SearchMetadata.Key.name: .text(definition.displayTitle),
             Self.layerKey: .text(CatalogLayer.Name(definition.layer.source).rawValue),
             FrontmatterEnablement.key: .bool(definition.isEnabled),
             Self.stateKey: .text(view.stateName),

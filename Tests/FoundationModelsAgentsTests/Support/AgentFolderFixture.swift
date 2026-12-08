@@ -64,6 +64,19 @@ enum AgentFolderFixture {
     /// The body of each agent file that does not name a body.
     static let body = "You are an agent of a test."
 
+    /// Gives the text of a valid agent file with more frontmatter lines
+    /// after its `description` line, for example `enabled: false` or
+    /// `user-invocable: false`.
+    ///
+    /// - Parameters:
+    ///   - name: The name of the agent.
+    ///   - lines: The frontmatter lines to add, each with no line end.
+    /// - Returns: The text of the file.
+    static func agentText(name: String, adding lines: [String]) -> String {
+        agentText(name: name).replacingOccurrences(
+            of: "description: \(description)\n", with: "description: \(description)\n" + lines.map { "\($0)\n" }.joined())
+    }
+
     /// Gives the text of a valid agent file.
     ///
     /// This is the one source of the text of a valid agent file for each test

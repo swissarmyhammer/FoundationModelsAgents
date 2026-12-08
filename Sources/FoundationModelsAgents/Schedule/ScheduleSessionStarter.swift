@@ -79,7 +79,7 @@ public struct ScheduleSessionStarter: ScheduleFiringStarter {
             return .failed(error.reason)
         }
         let request = ScheduleSessionRequest(
-            schedule: definition.id, title: definition.title ?? definition.id, agent: agent, prompt: definition.prompt,
+            schedule: definition.id, title: definition.displayTitle, agent: agent, prompt: definition.prompt,
             folder: definition.firingFolder)
         return await host.openRootSession(for: request)
     }
@@ -99,7 +99,7 @@ public struct ScheduleSessionStarter: ScheduleFiringStarter {
             return
         }
         let header = ScheduleMailHeader.schedule.line(
-            name: definition.title ?? definition.id, id: definition.id, firing: number, agent: definition.agent)
+            name: definition.displayTitle, id: definition.id, firing: number, agent: definition.agent)
         let isDelivered = await host.mail("\(header)\n\n\(result)", toOpenSession: session)
         guard !isDelivered else {
             return

@@ -20,6 +20,12 @@ public struct ScheduleDefinition: Sendable {
     /// holds no text.
     public let title: String?
 
+    /// The name of the schedule as a person reads it: its ``title``, or its
+    /// ``id`` when it has no title.
+    public var displayTitle: String {
+        title ?? id
+    }
+
     /// The `schedule` key: when the schedule fires. The key holds a direct
     /// form of ``AgentScheduleSpec``: a five-field cron text, an ISO 8601
     /// time, or `every N unit`.

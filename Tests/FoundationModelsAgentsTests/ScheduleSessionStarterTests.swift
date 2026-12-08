@@ -66,17 +66,6 @@ struct ScheduleSessionStarterTests {
         }
     }
 
-    /// Gives the text of an agent file with one frontmatter line added
-    /// after `name`.
-    ///
-    /// - Parameters:
-    ///   - name: The id of the agent.
-    ///   - line: The frontmatter line to add.
-    /// - Returns: The file text.
-    static func agentText(_ name: String, adding line: String) -> String {
-        AgentFolderFixture.agentText(name: name)
-            .replacingOccurrences(of: "name: \(name)\n", with: "name: \(name)\n\(line)\n")
-    }
 
     /// Makes a starter over one user layer with the agent that is on, the
     /// agent that is off, the agent that is not user-invocable, and one
@@ -101,8 +90,8 @@ struct ScheduleSessionStarterTests {
             .compactMap(\.self)
         let layer = try TemporaryLayer.make(holding: [
             AgentDocumentPath.of(Self.agent): AgentFolderFixture.agentText(name: Self.agent),
-            AgentDocumentPath.of(offAgent): agentText(offAgent, adding: "enabled: false"),
-            AgentDocumentPath.of(hiddenAgent): agentText(hiddenAgent, adding: "user-invocable: false"),
+            AgentDocumentPath.of(offAgent): AgentFolderFixture.agentText(name: offAgent, adding: ["enabled: false"]),
+            AgentDocumentPath.of(hiddenAgent): AgentFolderFixture.agentText(name: hiddenAgent, adding: ["user-invocable: false"]),
             ScheduleFixture.documentPath(): ScheduleFixture.text(lines),
         ])
         let registry = AgentRegistry(layers: [layer.userLayer])
