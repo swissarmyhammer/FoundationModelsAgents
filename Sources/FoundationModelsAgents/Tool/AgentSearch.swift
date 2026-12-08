@@ -326,10 +326,12 @@ struct AgentSearchInput: Sendable {
     ///   - query: The text of the query. The metadata registry parses it.
     ///   - cursor: The text of the cursor. `nil` or a blank text is the first
     ///     page.
+    ///   - nouns: The noun of the search in the plural, for the corrective of
+    ///     the Trash. The default is `agents`.
     /// - Throws: ``AgentSearchError``: `invalidQuery` with the corrective of
     ///   the Trash (`Trash.searchCorrective(nouns:)`) for a query that names
     ///   `trashed`, because the Trash is a list.
-    init(query: String, cursor: String?) throws(AgentSearchError) {
+    init(query: String, cursor: String?, nouns: String = AgentsAliases.agent.plural) throws(AgentSearchError) {
         do {
             self.query = try SearchQuery(parsing: query, timeZone: .current)
         } catch {
@@ -337,7 +339,7 @@ struct AgentSearchInput: Sendable {
         }
         // The Trash is not in the search index (Extras docs/SHARED-SURFACES.md, answer 11).
         guard !AgentsPaging.namesTrash(query) else {
-            throw .invalidQuery(message: Trash.searchCorrective(nouns: AgentsAliases.agent.plural))
+            throw .invalidQuery(message: Trash.searchCorrective(nouns: nouns))
         }
         guard let cursor, AgentDefinitionRules.holdsText(cursor) else {
             self.cursor = nil

@@ -68,14 +68,7 @@ enum AgentsPaging {
     }
 
     /// Cuts one page of the list of the agents: the live agents and each
-    /// agent copy in the Trash.
-    ///
-    /// The registry tests each entry with the filter, and its default hides
-    /// a copy in the Trash unless the filter names `trashed` (`is:trashed`).
-    /// A filter that can keep a copy in the Trash (``listsTrash(_:)``) gives
-    /// the one order of the Trash: the trash id descending
-    /// (`Trash.isNewer(_:than:)`), with each live agent that passes after the
-    /// Trash. Each other list is sorted by id.
+    /// agent copy in the Trash (``trashListPage(of:filter:request:list:)``).
     ///
     /// - Parameters:
     ///   - entries: The live agents and the copies in the Trash, in any order.
@@ -88,23 +81,49 @@ enum AgentsPaging {
     static func agentsPage(
         of entries: [AgentSearchEntry], filter: String?, request: PageRequest
     ) throws -> Page<AgentSearchEntry> {
+        try trashListPage(of: entries, filter: filter, request: request, list: agentsList)
+    }
+
+    /// Cuts one page of the list of a noun with a Trash: the live items and
+    /// each item copy in the Trash. The agents and the schedules cut their
+    /// lists with it.
+    ///
+    /// The registry tests each entry with the filter, and its default hides
+    /// a copy in the Trash unless the filter names `trashed` (`is:trashed`).
+    /// A filter that can keep a copy in the Trash (``listsTrash(_:)``) gives
+    /// the one order of the Trash: the trash id descending
+    /// (`Trash.isNewer(_:than:)`), with each live item that passes after the
+    /// Trash. Each other list is sorted by id.
+    ///
+    /// - Parameters:
+    ///   - entries: The live items and the copies in the Trash, in any order.
+    ///   - filter: The text of the filter, or `nil`.
+    ///   - request: The size and the cursor of the call.
+    ///   - name: The name of the list, for example ``agentsList``.
+    /// - Returns: The page.
+    /// - Throws: `SearchQueryError` (`INVALID_QUERY`) for a filter that does
+    ///   not parse, and `PageError.invalidCursor` for a cursor of another
+    ///   list.
+    static func trashListPage<Entry: TrashListEntry>(
+        of entries: [Entry], filter: String?, request: PageRequest, list name: String
+    ) throws -> Page<Entry> {
         guard listsTrash(filter) else {
-            return try page(of: entries.sorted { $0.id < $1.id }, filter: filter, request: request, list: agentsList)
+            return try page(of: entries.sorted { $0.id < $1.id }, filter: filter, request: request, list: name)
         }
         return try SearchQuery.listPage(
             of: entries.sorted { (trashKey(of: $0), $0.id) > (trashKey(of: $1), $1.id) }, filter: filter,
             order: PageOrder(descending: true) { entry in .text(trashKey(of: entry)) }, request: request,
-            list: agentsList)
+            list: name)
     }
 
     /// The order value of an entry in a list of the Trash: the trash id of a
     /// copy in the Trash, in one case (`Trash.trashIDKey(_:)`), so that the
     /// text order is the order of `Trash.isNewer(_:than:)`; an empty text for
-    /// a live agent, which comes after each copy.
+    /// a live item, which comes after each copy.
     ///
     /// - Parameter entry: The entry.
     /// - Returns: The order value.
-    private static func trashKey(of entry: AgentSearchEntry) -> String {
+    private static func trashKey(of entry: some TrashListEntry) -> String {
         entry.trashed.map { Trash.trashIDKey($0.trashID) } ?? ""
     }
 
@@ -165,3 +184,12 @@ enum AgentsPaging {
         try SearchQuery(parsing: filter, timeZone: .current).unknownKeys(in: entries)
     }
 }
+
+/// An entry of the list of a noun with a Trash: a live item, or an item copy
+/// in the Trash of a write layer.
+protocol TrashListEntry: SearchableMetadata {
+    /// The copy in the Trash, or `nil` for a live item.
+    var trashed: TrashedCopy? { get }
+}
+
+extension AgentSearchEntry: TrashListEntry {}

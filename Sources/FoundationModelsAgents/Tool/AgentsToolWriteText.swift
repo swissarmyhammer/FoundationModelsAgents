@@ -51,10 +51,13 @@ enum AgentsToolWriteText {
         ///   - id: The id of the agent.
         ///   - layer: The layer of the write.
         ///   - changed: Each file or folder that the write changed.
+        ///   - noun: The noun of the item. The default is `agent`.
         /// - Returns: For example ``Added the agent `reviewer` to the user layer: `/path/reviewer/AGENT.md`.``
-        func text(id: String, layer: AgentWriteLayer, changed: [URL]) -> String {
+        func text(
+            id: String, layer: AgentWriteLayer, changed: [URL], noun: String = AgentsAliases.agent.singular
+        ) -> String {
             let paths = changed.map { "`\($0.path)`" }.joined(separator: pathSeparator)
-            return "\(action) the agent `\(id)` \(preposition) the \(layer.rawValue) layer\(place): \(paths)."
+            return "\(action) the \(noun) `\(id)` \(preposition) the \(layer.rawValue) layer\(place): \(paths)."
         }
     }
 

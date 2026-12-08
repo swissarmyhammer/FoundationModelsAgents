@@ -187,32 +187,61 @@ enum AgentsToolText {
         guard !diagnostics.isEmpty else {
             return noDiagnostics
         }
-        return diagnosticLines(diagnostics.map(CatalogDiagnostic.init(_:)))
+        return DiagnosticsListing.agents.lines(diagnostics.map(CatalogDiagnostic.init(_:)))
     }
 
-    /// Gives one line for each diagnostic.
-    ///
-    /// - Parameter diagnostics: The diagnostics, in the order of the catalog.
-    /// - Returns: The lines, each
-    ///   ``- <SEVERITY> <CODE>: <message> (agent `<id>`, file `<path>`)``.
-    private static func diagnosticLines(_ diagnostics: [CatalogDiagnostic]) -> String {
-        diagnostics.map { diagnostic in
-            let place = [
-                diagnostic.id.map { "agent `\($0)`" },
-                diagnostic.path.map { "file `\($0)`" }
-            ].compactMap(\.self).joined(separator: listSeparator)
-            return "\(AgentsToolWriteText.line(of: diagnostic)) (\(place))"
-        }.joined(separator: "\n")
+    /// The words of one list of the diagnostics of a catalog noun: the noun
+    /// of the `id` of a line, the end of a page, and the sentence of a cut
+    /// line. `list diagnostics` of the `agents` tool and of the `schedules`
+    /// tool give their pages in this one form.
+    struct DiagnosticsListing: Sendable {
+        /// The list of the diagnostics of the agents.
+        static let agents = DiagnosticsListing(
+            noun: AgentsAliases.agent.singular, op: ListDiagnostics.opString, showOp: ShowAgent.opString)
+
+        /// The noun of the `id` of a diagnostic, for example `agent`.
+        let noun: String
+
+        /// The end of a page of the list.
+        let pages: AgentsToolPage
+
+        /// The sentence for a diagnostic that alone does not fit the room of
+        /// one result: the text of the line is cut.
+        let readingCut: String
+
+        /// Makes the words of a list.
+        ///
+        /// - Parameters:
+        ///   - noun: The noun of the `id` of a diagnostic.
+        ///   - op: The op of the list, `list diagnostics`.
+        ///   - showOp: The op that shows one item with its diagnostics.
+        init(noun: String, op: String, showOp: String) {
+            self.noun = noun
+            pages = AgentsToolPage(op: op, moreSentence: "More diagnostics follow.")
+            readingCut =
+                "The line of this diagnostic is cut. Call \(showOp) with its \(noun) to read its diagnostics in full."
+        }
+
+        /// Gives one line for each diagnostic.
+        ///
+        /// - Parameter diagnostics: The diagnostics, in the order of the
+        ///   catalog.
+        /// - Returns: The lines, each
+        ///   ``- <SEVERITY> <CODE>: <message> (<noun> `<id>`, file `<path>`)``.
+        func lines(_ diagnostics: [CatalogDiagnostic]) -> String {
+            diagnostics.map { diagnostic in
+                let place = [
+                    diagnostic.id.map { "\(noun) `\($0)`" },
+                    diagnostic.path.map { "file `\($0)`" }
+                ].compactMap(\.self).joined(separator: listSeparator)
+                return "\(AgentsToolWriteText.line(of: diagnostic)) (\(place))"
+            }.joined(separator: "\n")
+        }
     }
 
-    /// The end of a page of `list diagnostics`.
-    private static let diagnosticsPages = AgentsToolPage(
-        op: ListDiagnostics.opString, moreSentence: "More diagnostics follow.")
-
-    /// The sentence for a diagnostic that alone does not fit the room of one
-    /// result: the text of the line is cut.
-    static let readingCutDiagnostic =
-        "The line of this diagnostic is cut. Call show agent with its agent to read its diagnostics in full."
+    /// The sentence for a diagnostic of an agent that alone does not fit the
+    /// room of one result: the text of the line is cut.
+    static let readingCutDiagnostic = DiagnosticsListing.agents.readingCut
 
     /// Gives the answer of `list diagnostics` for one page: one line for each
     /// diagnostic, then the cursor of the next page while more diagnostics
@@ -222,15 +251,19 @@ enum AgentsToolText {
     ///
     /// - Parameters:
     ///   - page: The page of the diagnostics.
+    ///   - listing: The words of the list. The default is the list of the
+    ///     agents.
     ///   - budget: The text budget of the call, or `nil` for no limit.
     /// - Returns: The text, or ``noDiagnostics`` for an empty page.
     /// - Throws: The error of the token counter of the host.
-    static func diagnosticsPage(_ page: Page<CatalogDiagnostic>, in budget: ModelTextBudget?) async throws -> String {
+    static func diagnosticsPage(
+        _ page: Page<CatalogDiagnostic>, listing: DiagnosticsListing = .agents, in budget: ModelTextBudget?
+    ) async throws -> String {
         guard !page.items.isEmpty else {
             return noDiagnostics
         }
-        let fitted = try await page.fitted(in: budget, render: diagnosticLines) { _ in readingCutDiagnostic }
-        let end = fitted.nextCursor.map { cursor in blockSeparator + diagnosticsPages.nextPage(after: cursor) }
+        let fitted = try await page.fitted(in: budget, render: listing.lines) { _ in listing.readingCut }
+        let end = fitted.nextCursor.map { cursor in blockSeparator + listing.pages.nextPage(after: cursor) }
         return fitted.text + (end ?? "")
     }
 
