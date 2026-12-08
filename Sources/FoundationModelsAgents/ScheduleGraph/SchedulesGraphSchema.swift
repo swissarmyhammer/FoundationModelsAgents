@@ -157,7 +157,7 @@ struct SchedulesGraphResolver: Sendable {
         let page = try await tool.searchPage(
             query: arguments.query, filter: arguments.filter, first: arguments.first, after: arguments.after)
         let views = await tool.views(of: catalog)
-        return AgentsGraphSearchPage(page, noun: SchedulesAliases.schedule.plural) { hit in
+        return AgentsGraphSearchPage(page, noun: SchedulesAliases.schedule.singular) { hit in
             views[hit.id].map { SchedulesGraphSchedule($0, in: catalog) }
         }
     }

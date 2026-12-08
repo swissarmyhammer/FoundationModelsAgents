@@ -162,7 +162,7 @@ struct SchedulesGraphTests {
         await fixture.tearDown()
     }
 
-    @Test("a search page gives one row of the noun schedules for each item, with the title and the total")
+    @Test("a search page gives one row of the noun schedule for each item, with the title and the total")
     func aSearchPageGivesTheRows() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: Self.titledLines)
 
@@ -173,7 +173,7 @@ struct SchedulesGraphTests {
 
         #expect(try reply.pageItems("searchSchedules").map { $0["id"] as? String } == [ScheduleFixture.id])
         #expect(rows.map { [$0["id"] as? String, $0["noun"] as? String, $0["title"] as? String] }
-            == [[ScheduleFixture.id, SchedulesAliases.schedule.plural, "Morning report"]], "\(reply.text)")
+            == [[ScheduleFixture.id, SchedulesAliases.schedule.singular, "Morning report"]], "\(reply.text)")
         #expect(rows.allSatisfy { ($0["matchedKeys"] as? [String])?.contains(SearchMetadata.Key.name) == true })
         #expect(page["total"] as? Int == 1, "\(reply.text)")
         await fixture.tearDown()

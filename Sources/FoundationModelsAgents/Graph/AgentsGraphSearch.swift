@@ -46,7 +46,7 @@ struct AgentsGraphSearchPage<Item: Sendable>: Sendable {
     ///
     /// - Parameters:
     ///   - page: The page of `searchPage` of the metadata registry.
-    ///   - noun: The noun of each row, in the plural, for example `agents`.
+    ///   - noun: The noun of each row, the singular of the noun table, for example `agent`.
     ///   - item: Gives the item of the endpoint of one hit, or `nil` for a hit
     ///     that is no item of the endpoint. The page leaves out such a hit and
     ///     its row.
@@ -138,7 +138,7 @@ extension AgentsGraphResolver {
         let page = try await search.searchPage(
             input, first: arguments.first, after: arguments.after,
             visible: { catalog.definition(named: $0) != nil })
-        return AgentsGraphSearchPage(page, noun: AgentsAliases.agent.plural) { hit in
+        return AgentsGraphSearchPage(page, noun: AgentsAliases.agent.singular) { hit in
             catalog.definition(named: hit.id).map { definition in
                 AgentsGraphSearchItem(
                     item: AgentsGraphAgent(definition, in: catalog),

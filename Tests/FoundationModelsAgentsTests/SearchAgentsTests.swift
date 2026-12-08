@@ -226,7 +226,7 @@ struct SearchAgentsTests {
         #expect(ids == ["alpha"], "\(text)")
     }
 
-    @Test("a search page gives one row of the noun agents for each item, in the same order, with the total")
+    @Test("a search page gives one row of the noun agent for each item, in the same order, with the total")
     func aSearchPageGivesTheRows() async throws {
         let setup = try await Self.makeSetup()
         defer { setup.delete() }
@@ -241,7 +241,7 @@ struct SearchAgentsTests {
 
         #expect(Set(ids) == ["alpha", "beta"], "\(text)")
         #expect(rows.map { [$0["id"] as? String, $0["noun"] as? String, $0["title"] as? String] }
-            == ids.map { [$0, AgentsAliases.agent.plural, $0] }, "\(text)")
+            == ids.map { [$0, AgentsAliases.agent.singular, $0] }, "\(text)")
         #expect(rows.map { $0["matchedKeys"] as? [String] } == ids.map { _ in [SearchMetadata.Key.tags] }, "\(text)")
         #expect(page["total"] as? Int == ids.count, "\(text)")
     }
