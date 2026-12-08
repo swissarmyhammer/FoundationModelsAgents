@@ -29,6 +29,15 @@ struct AgentsGraphTrashTests {
     /// The query of the Trash.
     private static let trashQuery = "{ agents(filter: \"is:trashed\") { items { id trashID trashedAt } } }"
 
+    /// The tag in the `AGENT.md` of the agent of a test of the tags.
+    private static let fileTag = "file-tag"
+
+    /// The tag in the facts entry of the agent of a test of the tags.
+    private static let factsTag = "facts-tag"
+
+    /// The facts file of the agents in the user layer.
+    private static let factsPath = "agents.facts.yaml"
+
     /// The variables of a call on the agent ``id``.
     private static let idInput = AgentsGraphMutationTests.input(["id": .string(id)])
 
@@ -232,6 +241,22 @@ struct AgentsGraphTrashTests {
         let items = try await side.run(Self.trashQuery).pageItems("agents")
 
         #expect(items.map { ($0["trashedAt"] as? String).flatMap { try? Date($0, strategy: .iso8601) } != nil } == [true])
+    }
+
+    @Test("a trashed copy gives the tags of its file in the Trash, not the tags of the facts entry of its id")
+    func aTrashedCopyGivesTheTagsOfItsFile() async throws {
+        let side = try await Side.make()
+        defer { side.layers.delete() }
+        let text = AgentFolderFixture.agentText(name: Self.id).replacingOccurrences(
+            of: "---\n", with: "---\ntags: [\(Self.fileTag)]\n", options: .anchored)
+        try side.layers.project.write(text, at: AgentFolderFixture.documentPath(of: Self.id))
+        try side.layers.user.write("\(Self.id):\n  tags: [\(Self.factsTag)]\n", at: Self.factsPath)
+        let fixture = try await side.layers.fixture()
+        _ = try await fixture.run(Self.trashMutation, variables: Self.idInput)
+
+        let items = try await fixture.run("{ agents(filter: \"is:trashed\") { items { tags } } }").pageItems("agents")
+
+        #expect(items.map { $0["tags"] as? [String] } == [[Self.fileTag]])
     }
 
     @Test("searchAgents with a query that names trashed gives the corrective of the Trash")
