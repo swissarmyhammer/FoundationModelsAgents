@@ -14,8 +14,8 @@ comments:
   id: 01m9btnxd73m5d51e5w7cg5qtv
   text: '2026-12-08, the Router fix is on Router MAIN 780951e4 (^q0w77mc). A close changes the directory only when the entry holds THAT session, or a session that is already gone; the restored session keeps its entry, held fork, recap job, deliveries and suspend mark. Router full suite 3821 + 65 + 19, 0 failures. NEXT, after the OperationDescribing lane on main: ONE Router pin move to 780951e4 or newer (root and IntegrationTests). With it: (1) add our race test to RestoreEndToEndTests (red at 2d2fedbd, green at 780951e4); (2) the toolsChanged arm of card 01M9BK1VTJ (Examples/agents-demo/DemoModes.swift:241), because 780951e4 is newer than 32a832ea; (3) check the other Router breaks since 2d2fedbd.'
   timestamp: 2026-12-08T21:59:11.527515+00:00
-position_column: todo
-position_ordinal: a880
+position_column: done
+position_ordinal: ffd780
 title: 'Router: a closing old session unregisters the restored session of the same id (add our race test at the fix)'
 ---
 2026-12-08, found in 01M98WNJ0K. Router RoutedSessionActorClosing.close() calls sessionDirectory.unregister(id), and RouterSessionDirectoryRegistration.unregister(_:) removes entries[id] with no identity check. So the close of an OLD first life removes the directory entry of the NEWER restored session with the same id. Red (deterministic, failed at once): restore a chain, check that the leaf id entry is the restored session, cancel the first-life leaf, and after its end the entry is gone. Sent to the Router with the test at /tmp/sah-shared/agents-router-race/router-race-test.swift and the fix proposal (unregister only when the entry holds the closing session). At the Router pin with the fix, add that test to RestoreEndToEndTests (it is not committed now, because it fails until the Router fix). #bug #restore

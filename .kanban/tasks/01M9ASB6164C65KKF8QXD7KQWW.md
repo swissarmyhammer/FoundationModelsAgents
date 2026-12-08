@@ -73,6 +73,10 @@ comments:
   id: 01m9bq6e9qpj0dxa17b615eqr7
   text: '2026-12-08, POINT 5 PUSHED: 8735b5e (searchAgents and searchSchedules use the registry''s searchPage; AgentSearchPage and ScheduleSearchPage give rows: [SearchRow!]! from SearchHit.row(noun:); total stays Int nullable, as the Extras contract requires), c3f6110 (the audit points 2-4: the refusals are the registry''s and Extras'' errors, with the same codes), ece59df (review: one refusal helper). Pins: registry af52c8f, FolderWatch 564c0b9. Visible changes: a blank `after` gives INVALID_CURSOR; the search error texts are now the registry''s and Extras''; a plain not:trashed in a search is not refused. Extras'' addUnifiedSearchTypes adds SearchRow, SearchSection, SectionError and SearchResult to each schema. The page texts of Extras are still internal at 376065e, so the copy stays until an Extras pin moves. Point 6 is skipped.'
   timestamp: 2026-12-08T20:58:18.807585+00:00
+- actor: claude-code
+  id: 01m9bxa1kjmxqhn95x8ep318bc
+  text: '2026-12-08, coordinator decision (registry 9447702, Extras doc): SearchRow.noun is the SINGULAR noun of the tool''s noun table, so the rows use row(noun: "agent") and "schedule", read from the noun table. 8735b5e used the plurals; the fix is sent to the pin lane as its own commit.'
+  timestamp: 2026-12-08T22:45:08.338829+00:00
 position_column: doing
 position_ordinal: '8580'
 title: 'Step 3: the `agents` and `schedules` groups (GraphQLCatalogGroup) with the standard names'

@@ -10,9 +10,13 @@ comments:
   id: 01m9btx86gew9m0dax9y8sh05c
   text: '2026-12-08, Extras main 9043a0e has CodedError.correction in code. message = the person text (Apple style, no operation or field names); correction = the model text (for example Trash.searchCorrective(group:)). The tool path renders error.toolAnswer {"code","message","correction"}; GraphQL gives message plus extensions.correction; OperationError is a CodedError too. START: on a branch, from main AFTER the OperationDescribing lane (01M9BN499B) lands, because that lane moves the Extras pin to the newest main (>= 9043a0e). Every person text goes to the coordinator for the user before the merge.'
   timestamp: 2026-12-08T22:03:11.952178+00:00
+- actor: claude-code
+  id: 01m9bvzrtzndq2e6mmf0wbv5ra
+  text: '2026-12-08: STUCK at the first start; no change. Extras 3c82ed2 (our pin) does NOT hold CodedError.correction or toolAnswer. They come in Extras 9043a0e, which is an ancestor of Extras main 9fb2633 and not of 3c82ed2. The pin lane on main (01M9BNT7QS) now also moves Extras to 9fb2633 or newer. Note: 9043a0e makes a resolver''s OperationError give its own code and the person text, not INTERNAL. Restart this card on a branch from main AFTER that pin move lands. The idle worktree is removed; the empty branch two-part-errors was never pushed.'
+  timestamp: 2026-12-08T22:22:03.103667+00:00
 depends_on: []
 position_column: todo
-position_ordinal: a680
+position_ordinal: a480
 title: 'Errors and answers: a person''s text names no operation; the model''s correction names the group field'
 ---
 Coordinator rule 2026-12-08 (after the release of step3-exposure, on main): an error has a CODE and TWO texts for two readers. (1) The text that a PERSON reads in the app is in Apple's style and names NO operation, tool or field ("This agent is turned off."). (2) The guidance for a MODEL, the correction part of the answer, names the GROUP field (update, restore, show, list, add).
