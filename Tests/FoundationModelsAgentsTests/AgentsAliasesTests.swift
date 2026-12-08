@@ -66,6 +66,48 @@ struct AgentsAliasesTests {
     /// The aliases of the layer.
     private static let layerAliases = ["source", "target"]
 
+    /// The aliases that one operation declares on one of its parameters, and
+    /// the list of ``AgentsAliases`` that they must be.
+    struct DeclaredAliases: Sendable, CustomTestStringConvertible {
+        /// The op of the operation, for example `show agent`.
+        let op: String
+
+        /// The aliases that the operation declares on the parameter, or `nil`
+        /// when the operation has no such parameter.
+        let declared: [String]?
+
+        /// The list of ``AgentsAliases`` that the operation must declare.
+        let table: [String]
+
+        /// The name of the case in the test report: the op.
+        var testDescription: String { op }
+
+        /// Reads the aliases that an operation declares on a parameter.
+        ///
+        /// - Parameters:
+        ///   - operation: The operation.
+        ///   - parameter: The canonical name of the parameter.
+        ///   - table: The list of ``AgentsAliases`` that the operation must
+        ///     declare.
+        init(_ operation: AnyOperation<AgentsToolContext>, parameter: String, table: [String]) {
+            op = operation.opString
+            declared = operation.parameters.first { $0.name == parameter }?.aliases
+            self.table = table
+        }
+    }
+
+    /// The operations on one agent or one schedule that declare a list of
+    /// ``AgentsAliases`` on their `id`.
+    static let declaredIDAliases: [DeclaredAliases] =
+        [
+            AnyOperation(ShowAgent.self), AnyOperation(RemoveAgent.self), AnyOperation(EnableAgent.self),
+            AnyOperation(DisableAgent.self)
+        ].map { DeclaredAliases($0, parameter: "id", table: AgentsAliases.idNamesWithNoDisplayName) }
+        + [
+            AnyOperation(ShowSchedule.self), AnyOperation(CancelSchedule.self), AnyOperation(PauseSchedule.self),
+            AnyOperation(ResumeSchedule.self), AnyOperation(StartSchedule.self)
+        ].map { DeclaredAliases($0, parameter: "id", table: AgentsAliases.loneScheduleIDNames) }
+
     // MARK: - The tool: agents
 
     @Test("add, edit and remove agent take each name of the id", arguments: ["id"] + agentIDAliases)
@@ -170,6 +212,11 @@ struct AgentsAliasesTests {
         let name = try #require(StartAgent.parameterMetadata.first { $0.name == AgentsAliases.nameParameter })
 
         #expect([AgentsAliases.nameParameter] + name.aliases == AgentsAliases.agentNames)
+    }
+
+    @Test("an operation on one item declares the aliases of its id from the table", arguments: declaredIDAliases)
+    func operationDeclaresTheIDAliasesOfTheTable(_ row: DeclaredAliases) {
+        #expect(row.declared == row.table)
     }
 
     @Test("edit agent takes document and file for path", arguments: ["path", "document", "file"])

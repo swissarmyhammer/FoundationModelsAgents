@@ -15,7 +15,7 @@ struct EnableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["name"])
+    @OperationParam(aliases: AgentsAliases.idNamesWithNoDisplayName)
     var id: String
 }
 
@@ -43,7 +43,7 @@ struct DisableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
     @Guide(description: AgentsToolGuides.id)
-    @OperationParam(aliases: ["name"])
+    @OperationParam(aliases: AgentsAliases.idNamesWithNoDisplayName)
     var id: String
 }
 
