@@ -84,7 +84,7 @@ struct AgentsGraphTests {
     /// none.
     private static let knownEndpointProblems: [KnownProblem] = []
 
-    /// The endpoint has the name `agents`, the version `2`, the scope of the
+    /// The endpoint has the name `agents`, the version `3`, the scope of the
     /// session folder, an SDL schema that builds, the response conventions
     /// of the toolkit and each rule of EXTRAS-9 but the one known problem
     /// (``knownEndpointProblems``), and it
@@ -114,7 +114,7 @@ struct AgentsGraphTests {
 
         KnownProblem.expect(problems, known: Self.knownEndpointProblems)
         #expect(fixture.graph.name == "agents")
-        #expect(fixture.graph.version == "2")
+        #expect(fixture.graph.version == "3")
     }
 
     /// A subscription that resumes before one change of the catalog stored
@@ -204,8 +204,9 @@ struct AgentsGraphTests {
     }
 
     /// The user edits agents in place (D190), thus the schema has the
-    /// mutations of the agents. The mutations of the schedules are in the
-    /// `schedules` endpoint.
+    /// mutations of the agents. The work verbs `startAgent`, `sendAgent` and
+    /// `cancelAgent` are mutations too. The mutations of the schedules are in
+    /// the `schedules` endpoint.
     @Test func theSchemaHasTheMutationsOfTheAgents() async throws {
         let fixture = try await AgentsGraphFixture.make(layers: [])
 
@@ -213,7 +214,11 @@ struct AgentsGraphTests {
         let mutation = try #require(schema.mutationType)
         let fields = try mutation.fields().keys.sorted()
 
-        #expect(fields == ["addAgent", "emptyTrash", "restoreAgent", "trashAgent", "updateAgent"])
+        #expect(
+            fields == [
+                "addAgent", "cancelAgent", "emptyTrash", "restoreAgent", "sendAgent", "startAgent", "trashAgent",
+                "updateAgent"
+            ])
     }
 
     // MARK: - Queries

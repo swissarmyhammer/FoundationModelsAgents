@@ -403,6 +403,122 @@ type DiagnosticPage {
   nextCursor: String
 }
 
+"""The state of a run of an agent."""
+enum AgentRunState {
+  """The run works."""
+  RUNNING
+
+  """The run finished. Its result is in result."""
+  FINISHED
+
+  """The run failed. The reason is in failure."""
+  FAILED
+
+  """A caller cancelled the run."""
+  CANCELLED
+}
+
+"""One run of an agent: a task that an agent works on, or did work on."""
+type AgentRun {
+  """The id of the run. sendAgent and cancelAgent take it."""
+  id: ID!
+
+  """The id of the agent of the run."""
+  agentId: ID!
+
+  """
+  The agent of the run in the catalog, or null when the catalog has no such agent now.
+  """
+  agent: Agent
+
+  """
+  The session that started the run, or null for a run that the host or a client of the host started.
+  """
+  caller: ID
+
+  """The run that started this run, or null when no run started it."""
+  parentRunId: ID
+
+  """The depth of the run. A run that the host started has depth 1."""
+  depth: Int!
+
+  """The state of the run."""
+  state: AgentRunState!
+
+  """The time of the start of the run."""
+  startedAt: DateTime!
+
+  """The full final text of a finished run, else null."""
+  result: String
+
+  """The reason of a failed run, else null."""
+  failure: String
+
+  """
+  The progress of a run that works: its last tools and its text so far. Null after the end.
+  """
+  progress: String
+
+  """
+  The absolute path of the working folder of the run, or null when its setup failed.
+  """
+  workingDirectory: String
+
+  """
+  The text of the state of the run, as check agent of the agents tool gives it.
+  """
+  report: String!
+}
+
+"""One page of a list of AgentRun items."""
+type AgentRunPage {
+  """The items of the page, in the order of the list."""
+  items: [AgentRun!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+
+  """
+  The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.
+  """
+  unknownKeys: [String!]!
+}
+
+"""
+The fields of startAgent: the fields of start agent of the agents tool.
+"""
+input StartAgentInput {
+  """The id of the agent to start, as agent(id:) takes it."""
+  name: ID!
+
+  """The full task. The agent sees only this text."""
+  prompt: String!
+
+  """
+  The path of an existing folder for the run. Omit it for the folder of the creator of the run. A relative path starts from that folder.
+  """
+  workingDirectory: String
+}
+
+"""The fields of sendAgent: the fields of send agent of the agents tool."""
+input SendAgentInput {
+  """The id of the run that gets the message."""
+  id: ID!
+
+  """The full text of the message. The receiver sees only this text."""
+  message: String!
+}
+
+"""
+The fields of cancelAgent: the fields of cancel agent of the agents tool.
+"""
+input CancelAgentInput {
+  """The id of the run to cancel."""
+  id: ID!
+}
+
 type Query {
   """
   The cursor of the newest change. To follow the changes: Query cursor first, then query the state in a second request, then subscribe to changes(after:) with that cursor. You can get a change that the state already has: read the changed object again.
@@ -459,6 +575,27 @@ type Query {
     """The nextCursor of the page before. Leave it out for the first page."""
     after: String
   ): DiagnosticPage!
+
+  """
+  One run, as check agent with an id gives it, or null for a run that you cannot see. The read never waits, and it does not change what check agent tells as unchanged.
+  """
+  agentRun(
+    """
+    The id of the run, or the completion token of the start agent call that started it.
+    """
+    id: ID!
+  ): AgentRun
+
+  """
+  One page of the runs that you can see, oldest first, as check agent with no id gives them. A model sees the runs of its session. A client of the host sees each run.
+  """
+  agentRuns(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): AgentRunPage!
 }
 
 type Mutation {
@@ -503,6 +640,30 @@ type Mutation {
     """
     input: EmptyTrashInput!
   ): EmptyTrashPayload!
+
+  """
+  Starts an agent on a task, and never waits for the run. Gives the run: a run whose setup failed has the state FAILED. Gives NOT_FOUND for an unknown agent, INVALID_AGENT, CATALOG_NOT_LOADED or RUNNER_NOT_AVAILABLE.
+  """
+  startAgent(
+    """The agent and its task."""
+    input: StartAgentInput!
+  ): AgentRun!
+
+  """
+  Sends a message to a run that you can see. The run answers it before it ends. Gives the run, or NOT_FOUND, INVALID_AGENT for a blank message or a run that ended, or RUNNER_NOT_AVAILABLE.
+  """
+  sendAgent(
+    """The run and the message."""
+    input: SendAgentInput!
+  ): AgentRun!
+
+  """
+  Stops a run and the runs that it started, before their work is done. Gives the run, or NOT_FOUND or RUNNER_NOT_AVAILABLE.
+  """
+  cancelAgent(
+    """The run to cancel."""
+    input: CancelAgentInput!
+  ): AgentRun!
 }
 
 type Subscription {

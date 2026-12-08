@@ -59,8 +59,24 @@ import GraphQL
 ///   and writes nothing. The agent (no viewer) and each client can write.
 ///   The other errors are `NOT_FOUND`, `AGENT_EXISTS` and `AGENT_READ_ONLY`.
 ///
+/// - `Mutation.startAgent`, `Mutation.sendAgent` and `Mutation.cancelAgent`
+///   start a run, send a message to a run and cancel a run, with the checks
+///   of `start agent`, `send agent` and `cancel agent` of the `agents` tool.
+///   `Query.agentRun(id:)` and `Query.agentRuns` give the state of the runs,
+///   as `check agent` does, and they do not change the memory of the last
+///   check of the tool. `startAgent` never waits: a run whose setup failed
+///   is a `FAILED` run. A model that calls through its GraphQL tool
+///   (`ToolContext.current`) starts a run with its session as the caller, and
+///   sees only the runs of its session. Each other client, or the host,
+///   starts a host-driven run with no caller, and sees each run of each
+///   runner. The first runner of the registry starts each run, and a lookup
+///   reads each runner. With no runner, or after ``AgentRunner/stop()``, a
+///   work mutation gives ``AgentsGraphError/runnerNotAvailable``.
+///   `send caller` has no field: only a run has a caller.
+///
 /// Before the first `load()` of the registry, each query field of the
-/// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``.
+/// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``. The
+/// queries of the runs do not read the catalog.
 ///
 /// The schedules are not in this endpoint: the `schedules` endpoint
 /// (``SchedulesGraph``) has them. They moved to a different endpoint, thus a
@@ -97,7 +113,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     public let name = endpointName
 
     /// The version of the schema.
-    public let version = "2"
+    public let version = "3"
 
     /// The scope of the endpoint: the session folder.
     public let scope = GraphQLEndpointScope.sessionFolder

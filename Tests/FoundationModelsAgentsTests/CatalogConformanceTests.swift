@@ -91,14 +91,18 @@ struct CatalogConformanceTests {
         KnownProblem.expect(problems, known: Self.knownScheduleProblems)
     }
 
-    @Test("an operation that runs work is not in the endpoint")
-    func workIsNotInTheEndpoint() async throws {
+    @Test("the mutations of the endpoint are the catalog writes and the work verbs start, send and cancel")
+    func theMutationsAreTheWritesAndTheWorkVerbs() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
         let schema = try buildSchema(source: try harness.runHarness.registry.agentsGraph().schema)
         let mutations = try #require(try schema.mutationType?.fields().keys)
 
-        #expect(Set(mutations) == ["addAgent", "updateAgent", "trashAgent", "restoreAgent", "emptyTrash"])
+        #expect(
+            Set(mutations) == [
+                "addAgent", "updateAgent", "trashAgent", "restoreAgent", "emptyTrash", "startAgent", "sendAgent",
+                "cancelAgent"
+            ])
     }
 
     // MARK: - The article

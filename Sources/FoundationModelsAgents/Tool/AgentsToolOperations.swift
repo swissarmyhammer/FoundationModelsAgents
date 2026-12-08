@@ -199,6 +199,9 @@ extension StartAgent {
     ///
     /// The call reads the catalog again, thus after a reload a changed agent
     /// runs with its new definition, and a removed agent gives a corrective.
+    /// The checks and the start are
+    /// ``AgentsToolContext/startRun(name:prompt:workingDirectory:)``, which
+    /// the `startAgent` mutation of the `agents` endpoint calls too.
     ///
     /// The new run gets the depth of the calling run plus one, and the slot
     /// of the calling run for `model: inherit`. A session that is not a run
@@ -227,73 +230,18 @@ extension StartAgent {
     ///   limit, for a folder that does not exist, or for a runner that
     ///   ``AgentRunner/stop()`` stopped.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        guard AgentDefinitionRules.holdsText(prompt) else {
-            return .corrective(AgentsToolText.blankPrompt)
-        }
-        let startable = context.startableAgents()
-        guard let definition = startable.first(where: { $0.id == name }) else {
-            return .corrective(unavailableText(startable: startable.map(\.id), in: context))
-        }
-        let runner = context.runner
-        let maxDepth = runner.environment.maxDepth
-        guard context.childDepth <= maxDepth else {
-            return .corrective(AgentsToolText.atDepthLimit(maxDepth: maxDepth))
-        }
-        let requestedDirectory = context.requestedDirectory(at: workingDirectory)
-        if let requestedDirectory, !Self.isFolder(requestedDirectory) {
-            return .corrective(AgentsToolText.missingFolder(requestedDirectory))
-        }
-        let callContext = ToolContext.current
-        let started = await runner.startUnlessStopped(
-            AgentRunRequest(
-                definition: definition, prompt: prompt, context: callContext,
-                inheritedSlot: context.inheritedSlot, depth: context.childDepth, parent: context.parent,
-                agentsTool: AgentRun.agentsTool(of: runner), questionTarget: SubagentQuestionTarget.current,
-                requestedDirectory: requestedDirectory))
-        guard let run = started else {
-            return .corrective(AgentsToolText.stopped)
+        let run: AgentRun
+        switch await context.startRun(name: name, prompt: prompt, workingDirectory: workingDirectory) {
+        case .success(let started): run = started
+        case .failure(let refusal): return .corrective(refusal.text)
         }
         guard !run.isSetupFailure else {
             return .success(run.report)
         }
-        guard let callContext else {
+        guard let callContext = ToolContext.current else {
             return .success(AgentsToolText.started(run))
         }
         return .success(await context.finalMessage(of: run, startedBy: callContext))
-    }
-
-    /// Tells whether `url` is a folder that exists.
-    ///
-    /// The stack of Extras reads the file system: a one-layer stack whose
-    /// root is `url` holds its root only when that root is a folder.
-    ///
-    /// - Parameter url: The folder that `workingDirectory` names.
-    /// - Returns: `true` when the file system has a folder at `url`.
-    private static func isFolder(_ url: URL) -> Bool {
-        !DotfolderStack(layers: [DotfolderStack.Layer(source: .project, root: url)]).layerDirectories().isEmpty
-    }
-
-    /// Gives the corrective for a name that the tool cannot start.
-    ///
-    /// - Parameters:
-    ///   - startable: The names of the agents that the tool can start now.
-    ///   - context: The shared context of the tool.
-    /// - Returns: The own-agent corrective when `name` is the agent of the
-    ///   run that holds the tool. The disabled corrective when the agent is
-    ///   off. The not-permitted corrective when the
-    ///   catalog has a model-visible agent `name` that `Agent(a, b)` does not
-    ///   permit. Otherwise the unknown-agent corrective.
-    private func unavailableText(startable: [String], in context: AgentsToolContext) -> String {
-        guard !context.isOwnAgent(name) else {
-            return AgentsToolText.ownAgent(name, available: startable)
-        }
-        if let corrective = context.disabledCorrective(forAgent: name, startable: startable) {
-            return corrective
-        }
-        let isVisible = context.runner.registry.catalog().definition(named: name)?.isModelVisible == true
-        return isVisible
-            ? AgentsToolText.notPermitted(name, available: startable)
-            : AgentsToolText.unknownAgent(name, available: startable)
     }
 }
 
@@ -374,7 +322,9 @@ struct SendAgent {
 
 extension SendAgent {
     /// Sends `message` to the run `id` of the caller
-    /// (``AgentRun/deliver(_:from:)``).
+    /// (``AgentsToolContext/deliver(_:to:)``). The checks are
+    /// ``AgentsToolContext/sendRefusal(_:toRun:)``, which the `sendAgent`
+    /// mutation of the `agents` endpoint calls too.
     ///
     /// The id is the id of the run, or the completion token of the
     /// `start agent` call that started it. When that call did not add its
@@ -398,45 +348,11 @@ extension SendAgent {
     ///   for an id that names no run of the caller, also the id of the
     ///   caller.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        if let corrective = AgentsToolContext.blankMessageCorrective(message) {
-            return corrective
+        if let refusal = context.sendRefusal(message, toRun: id) {
+            return .corrective(refusal.text)
         }
-        guard !context.isOwnRun(id) else {
-            return .corrective(AgentsToolText.ownRun(id))
-        }
-        return try await context.answer(forRun: id) { run in try deliver(to: run, in: context) }
-    }
-
-    /// Gives `message` to `run`, and records the message: one
-    /// `agent.message.sent` log record and span event with the `to_run`
-    /// direction (``AgentsToolContext/record(_:)``).
-    ///
-    /// The sender is the session of the call (`MailSender.session(_:)` with
-    /// the `sessionID` of `ToolContext.current`). A call that has no
-    /// `ToolContext`, for example a call of the tool outside a Router
-    /// session, sends as `MailSender.user`.
-    ///
-    /// - Parameters:
-    ///   - run: A run of the caller.
-    ///   - context: The shared context of the tool.
-    /// - Returns: The sent text when the run accepted the message, or the
-    ///   corrective for a run that ended.
-    /// - Throws: Never in practice: ``AgentRun/deliver(_:from:)`` throws only
-    ///   for a sender that is not a session and not a user.
-    private func deliver(to run: AgentRun, in context: AgentsToolContext) throws -> AgentsToolAnswer {
-        let sender: MailSender = ToolContext.current.map { .session($0.sessionID) } ?? .user
-        let outcome = try run.deliver(message, from: sender)
-        context.record(
-            AgentMessageRecord(
-                direction: .toRun, run: run, outcome: AgentsTelemetry.MessageOutcome(outcome), length: message.count))
-        switch outcome {
-        case .delivered(let mailID):
-            AgentMessageSent.attach(
-                mailID: mailID, direction: .toChild, receiverRunID: run.id, receiverSession: run.id,
-                logger: context.runner.environment.makeRunLogger())
-            return .success(AgentsToolText.messageSent(to: run))
-        case .ended(let state):
-            return .corrective(AgentsToolText.runEnded(id: run.id.description, state: state))
+        return try await context.answer(forRun: id) { run in
+            try context.deliver(message, to: run).answer(AgentsToolText.messageSent(to:))
         }
     }
 }

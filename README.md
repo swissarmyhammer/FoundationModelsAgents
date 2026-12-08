@@ -263,7 +263,7 @@ session that runs the command.
 
 `AgentsTool` is also a `GraphQLEndpointTool` (FoundationModelsExtras). Its
 `graphQLEndpoints` is one endpoint, `AgentsGraph`: the `agents` endpoint,
-version `2`, with the scope of the session folder. It reads the same registry
+version `3`, with the scope of the session folder. It reads the same registry
 as `list agents`, thus a reload shows in both. A host finds the endpoint in
 the tools of a session, which it holds as `any Tool` values, with
 `tool as? any GraphQLEndpointTool` and its `graphQLEndpoints`. A host with no
@@ -295,6 +295,15 @@ to another endpoint is not an alias, thus the `agents` endpoint gives
 
 The Swift API of `AgentRunner` has no schedule method. Use
 `ScheduleRunner`, `SchedulesTool` and `SchedulesGraph`.
+
+The endpoint also does the work of the tool. `startAgent` starts a run and
+never waits, `sendAgent` sends a message to a run, and `cancelAgent` cancels a
+run, with the checks of `start agent`, `send agent` and `cancel agent`.
+`agentRun(id:)` and `agentRuns` give the runs, as `check agent` does, and do
+not change its memory. A model that calls through its GraphQL tool starts a
+run with its session as the caller, and sees only its runs. A client of the
+host, for example the app, starts a host-driven run, and sees each run. With no runner, a work
+mutation gives `RUNNER_NOT_AVAILABLE`.
 
 ### The schedules tool
 

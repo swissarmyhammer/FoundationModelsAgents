@@ -20,7 +20,7 @@ struct AgentsToolEndpointTests {
     private static let extra = "extra"
 
     /// The version of the schema of the endpoint.
-    private static let version = "2"
+    private static let version = "3"
 
     /// The grants of a tool. Each grant gives the endpoint.
     private static let grants: [AgentsToolContext.Grant] = [.full, .messagingOnly]

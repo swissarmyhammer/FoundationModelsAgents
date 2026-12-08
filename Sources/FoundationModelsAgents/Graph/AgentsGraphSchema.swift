@@ -67,12 +67,14 @@ struct AgentsGraphContext: GraphQLRunContext {
 /// thus each field of one call reads one build. The resolver holds the
 /// change log of the registry, the runners over the registry, and a weak
 /// reference to the registry for the writes and the reload of a mutation.
+/// The runners also do the work of the run fields.
 struct AgentsGraphResolver: Sendable {
     /// The change log of the registry of the catalog of the session folder.
     let changeLog: ChangeLog<ChangedIDs>
 
     /// The runners over the registry. `searchAgents` reads the agent search
-    /// of the first runner.
+    /// of the first runner. The run fields start, find and cancel the runs
+    /// of the runners.
     let directory: AgentRunnerDirectory
 
     /// The registry that a mutation writes and reloads.
@@ -229,12 +231,27 @@ struct AgentsGraphAPI: API {
                 Self.searchAgentsField()
             }
             .addDiagnostics(at: AgentsGraphResolver.diagnostics)
+            .add {
+                Self.runStateEnum()
+                Self.runType()
+                AgentsGraphPage<AgentsGraphRun>.type(itemType: "AgentRun")
+                Self.startAgentInput()
+                Self.sendAgentInput()
+                Self.cancelAgentInput()
+            }
+            .addQuery {
+                Self.agentRunField()
+                Self.agentRunsField()
+            }
             .addMutation {
                 Self.addAgentField()
                 Self.updateAgentField()
                 Self.trashAgentField()
                 Self.restoreAgentField()
                 Self.emptyTrashField()
+                Self.startAgentField()
+                Self.sendAgentField()
+                Self.cancelAgentField()
             }
             .addSubscription {
                 Self.changesField()

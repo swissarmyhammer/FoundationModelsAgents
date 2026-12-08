@@ -1,6 +1,7 @@
 import FoundationModelsExtras
 
-/// The alias table of the noun `agent` (D250, EXTRAS-13).
+/// The alias table of the noun `agent` (D250, EXTRAS-13), and the table of
+/// the runs of the endpoint (``run``).
 ///
 /// This is the one place of the names. The resolver of the `agents` tool
 /// reads ``toolNouns``, and the `agents` endpoint reads ``endpointNouns``.
@@ -95,12 +96,49 @@ enum AgentsAliases {
     /// The names of an agent that name only an agent, never a run.
     static let agentOnlyNames = ["agentName"] + otherToolIDNames
 
+    /// The aliases of the id of a run: the aliases of the `id` of ``agent``
+    /// but ``agentOnlyNames``, thus `agent`, `agentId` and `agentID`. This is
+    /// the one table of the names of a run id. The `id` of `check agent`,
+    /// `cancel agent` and `send agent` of the tool (``toolNouns``) and the
+    /// `id` of `agentRun`, `sendAgent` and `cancelAgent` of the endpoint
+    /// (``run``) read it.
+    static let runIDNames = agent.parameters[idParameter, default: []].filter { name in
+        !agentOnlyNames.contains(name)
+    }
+
+    /// The table of the runs of the `agents` endpoint: the work fields
+    /// `startAgent`, `sendAgent` and `cancelAgent`, and the reads `agentRun`
+    /// and `agentRuns`. The tool has no table for them, because its work
+    /// operations have the noun `agent`.
+    ///
+    /// The table is separate from ``agent``: the `id` of each of these fields
+    /// is the id of a run, and takes only ``runIDNames``. The `name` of the
+    /// input of `startAgent` is the id of an agent, and takes
+    /// ``agentIDAliases``, as `start agent` does. `runAgent` names
+    /// `startAgent` and `stopAgent` names `cancelAgent`: the verb aliases
+    /// `run` and `stop` of the tool (``agentVerbs``).
+    static let run: NounAliasTable = {
+        let start = "startAgent"
+        let cancel = "cancelAgent"
+        let rootFields: [String: [String: [String]]] = [
+            "Query": ["agentRun": [], "agentRuns": []],
+            "Mutation": [
+                start: agentVerbs["start", default: []].map { "\($0)Agent" },
+                "sendAgent": [],
+                cancel: agentVerbs["cancel", default: []].map { "\($0)Agent" }
+            ]
+        ]
+        return NounAliasTable(
+            singular: "agentRun", plural: "agentRuns", parameters: [idParameter: runIDNames], rootFields: rootFields,
+            arguments: ["Mutation.\(start)": [nameParameter: agentIDAliases]])
+    }()
+
     /// The canonical verbs of the operations on an agent whose `id` is the id
     /// of the agent.
     static let agentIDVerbs = ["show", "add", "edit", "trash", "restore", "enable", "disable", "tag", "untag"]
 
     /// The tables that the endpoint reads.
-    static let endpointNouns = [agent]
+    static let endpointNouns = [agent, run]
 
     /// The tables that the resolver of the tool reads: ``agent`` with the
     /// names of an agent that are not the name of a run.
@@ -117,9 +155,7 @@ enum AgentsAliases {
     /// `agentId` and `agentID` stay aliases of the `id` of each verb.
     static let toolNouns: [NounAliasTable] = {
         var table = agent
-        table.parameters[idParameter] = table.parameters[idParameter, default: []].filter { name in
-            !agentOnlyNames.contains(name)
-        }
+        table.parameters[idParameter] = runIDNames
         for verb in agentIDVerbs {
             table.operationParameters[verb, default: [:]][idParameter, default: []].append(contentsOf: agentOnlyNames)
         }

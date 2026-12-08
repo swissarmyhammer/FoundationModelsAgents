@@ -11,8 +11,14 @@ public enum AgentsGraphError: CodedError, Equatable, CaseIterable {
     /// agent, which is not known yet.
     case catalogNotLoaded
 
+    /// `RUNNER_NOT_AVAILABLE`: no ``AgentRunner`` over the registry can do
+    /// the work of `startAgent`, `sendAgent` or `cancelAgent`. The host made
+    /// no runner, or it stopped each runner (``AgentRunner/stop()``).
+    case runnerNotAvailable
+
     /// Each code that the endpoint gives of its own: the code of each case,
-    /// in the order of the cases, then the codes of the agent mutations:
+    /// in the order of the cases (`CATALOG_NOT_LOADED` and
+    /// `RUNNER_NOT_AVAILABLE`), then the codes of the agent mutations:
     /// `AGENT_EXISTS`, `AGENT_READ_ONLY` and `INVALID_AGENT`, then the codes
     /// of the search: `INVALID_QUERY` and `INVALID_CURSOR`. The codes of the toolkit
     /// are not in the list. The endpoint gives no warning code. This
@@ -26,6 +32,7 @@ public enum AgentsGraphError: CodedError, Equatable, CaseIterable {
     public var code: String {
         switch self {
         case .catalogNotLoaded: "CATALOG_NOT_LOADED"
+        case .runnerNotAvailable: "RUNNER_NOT_AVAILABLE"
         }
     }
 
@@ -35,6 +42,9 @@ public enum AgentsGraphError: CodedError, Equatable, CaseIterable {
         case .catalogNotLoaded:
             "The agent catalog of the session folder is not loaded yet. Send the query again after the host "
                 + "loads the agent registry."
+        case .runnerNotAvailable:
+            "No agent runner is available: the host made no runner, or it stopped the runner. Send the call again "
+                + "after the host makes a runner."
         }
     }
 }

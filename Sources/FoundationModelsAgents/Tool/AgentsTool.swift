@@ -429,15 +429,15 @@ public struct AgentsTool: Tool {
         else {
             return nil
         }
-        let caller = ToolContext.current?.sessionID
-        guard let run = await context.run(named: id), run.caller == caller else {
+        let visibility = AgentRunVisibility.caller(ToolContext.current?.sessionID)
+        guard let run = await context.visibleRun(named: id, to: visibility) else {
             return nil
         }
         let names = [run.agent.id, run.agent.displayName].map { $0.lowercased() }
         guard !names.contains(name.lowercased()) else {
             return nil
         }
-        let ids = await context.runner.runs(caller: caller).map(\.id.description)
+        let ids = await context.visibleRuns(to: visibility).map(\.id.description)
         return AgentsToolText.otherAgentOfRun(id, of: run.agent.id, named: name, ids: ids)
     }
 

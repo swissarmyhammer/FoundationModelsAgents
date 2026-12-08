@@ -444,7 +444,7 @@ The codes of the diagnostics (``AgentDiagnostic/Code``):
 
 The tool is also `GraphQLEndpointTool` (FoundationModelsExtras). Its
 `graphQLEndpoints` is one endpoint, ``AgentsGraph``: the `agents` endpoint,
-version `2`, with the scope `sessionFolder`. The endpoint gives the
+version `3`, with the scope `sessionFolder`. The endpoint gives the
 `agents`, `agent(id:)`, and `diagnostics` queries over the catalog of the
 registry of the runner, the same catalog that `list agents` reads. Thus a
 reload shows in the endpoint and in `list agents`. A host finds the endpoint
@@ -511,8 +511,36 @@ change gives `RESYNC_REQUIRED`. `agentChanges` and `agentsChanges` name
 `changes`, and `since` names `after`.
 
 `addAgent`, `updateAgent`, `trashAgent`, `restoreAgent` and `emptyTrash`
-change the agent files (see "Writing agents" and "The Trash" below). The operations that run work, for example
-`start agent`, are only in the tool.
+change the agent files (see "Writing agents" and "The Trash" below).
+
+The endpoint also does the work of `start agent`, `send agent`,
+`cancel agent` and `check agent`, with the same checks as the tool:
+
+- `startAgent(input: StartAgentInput!)` starts a run, and never waits for it.
+  The input has the fields of `start agent`: `name`, `prompt` and
+  `workingDirectory`. A run whose setup failed is a run with the state
+  `FAILED`, not an error.
+- `sendAgent(input: SendAgentInput!)` sends `message` to the run `id`.
+- `cancelAgent(input: CancelAgentInput!)` cancels the run `id` and the runs
+  that it started.
+- `agentRun(id:)` gives one `AgentRun`, or null for a run that the caller
+  cannot see. `agentRuns(first:after:)` gives one `AgentRunPage` of the runs
+  that the caller can see, oldest first. The two reads never wait, and they
+  do not change the memory of `check agent`: the next `check agent` of the
+  tool does not tell "nothing changed" because of a read of the endpoint.
+
+An `AgentRun` has `id`, `agentId`, `agent`, `caller`, `parentRunId`, `depth`,
+`state` (`RUNNING`, `FINISHED`, `FAILED` or `CANCELLED`), `startedAt`,
+`result`, `failure`, `progress`, `workingDirectory` and `report`, the text
+of `check agent`.
+
+The caller of a call decides the run and the visibility. A model that calls
+through its GraphQL tool has a `ToolContext`: its run has its session as the
+caller, as in the tool, and it sees only the runs of its session. A client
+of the host, or the host with no viewer, starts a host-driven run with no
+caller, and nothing is mailed; it sees each run of each ``AgentRunner``. The
+first runner of the registry starts each run, and a lookup reads each runner. `send caller` has
+no field, because only a run has a caller.
 
 The fields have these aliases:
 
@@ -526,6 +554,14 @@ The fields have these aliases:
 | `updateAgent` | `editAgent` |
 | `trashAgent` | `removeAgent`, `deleteAgent` |
 | `restoreAgent` | `untrashAgent`, `putBackAgent` |
+| `startAgent` | `runAgent` |
+| `cancelAgent` | `stopAgent` |
+
+The `name` of `StartAgentInput` has the aliases of the `name` of
+`start agent`, for example `subagentType`. The `id` of `agentRun`,
+`SendAgentInput` and `CancelAgentInput` has the aliases of the id of a run in
+the tool: `agent`, `agentId` and `agentID`. A name of an agent only, for
+example `subagentType`, is not the id of a run.
 
 The errors of the agents:
 
@@ -538,6 +574,12 @@ The errors of the agents:
 | `INVALID_AGENT` | The input or the new file is not valid. |
 | `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. The `filter` of `agents` does not parse. |
 | `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. The cursor of `agents` is not valid, or it belongs to another list or filter. |
+| `RUNNER_NOT_AVAILABLE` | No ``AgentRunner`` over the registry can do the work of `startAgent`, `sendAgent` or `cancelAgent`: the host made no runner, or it stopped the runner. |
+
+For the run fields, `NOT_FOUND` names an unknown agent or a run that the
+caller cannot see, and `INVALID_AGENT` names a blank prompt or message, an
+agent that is off or not permitted, the depth limit, a folder that does not
+exist, a run that ended, or the run of the caller itself.
 
 The endpoint has no schedule fields: the schedules are in the `schedules`
 endpoint (``SchedulesGraph``). `schedules`, `schedule`, `scheduleCursor`,

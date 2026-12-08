@@ -316,12 +316,12 @@ public struct AgentsToolContext: Sendable {
     func answer(
         forRun id: String, _ body: (AgentRun) async throws -> AgentsToolAnswer
     ) async rethrows -> AgentsToolAnswer {
-        let caller = ToolContext.current?.sessionID
-        guard let run = await run(named: id), run.caller == caller else {
+        let visibility = AgentRunVisibility.caller(ToolContext.current?.sessionID)
+        guard let run = await visibleRun(named: id, to: visibility) else {
             if let tool = await toolOfPendingCall(id) {
                 return .corrective(AgentsToolText.pendingCallOfAnotherTool(id, tool: tool))
             }
-            let callerRuns = await runner.runs(caller: caller)
+            let callerRuns = await visibleRuns(to: visibility)
             return .corrective(AgentsToolText.unknownRun(id, ids: callerRuns.map(\.id.description)))
         }
         return try await body(run)
@@ -409,10 +409,7 @@ public struct AgentsToolContext: Sendable {
     /// - Returns: ``AgentsToolText/blankMessage`` as a corrective when
     ///   `message` holds no text, or `nil` when it holds text.
     static func blankMessageCorrective(_ message: String) -> AgentsToolAnswer? {
-        guard AgentDefinitionRules.holdsText(message) else {
-            return .corrective(AgentsToolText.blankMessage)
-        }
-        return nil
+        blankMessageRefusal(message).map { refusal in .corrective(refusal.text) }
     }
 
     /// Gives the answer of `check agent` with no id: one block for each run
@@ -427,7 +424,7 @@ public struct AgentsToolContext: Sendable {
     func reportsOfCallerRuns() async -> AgentsToolAnswer {
         await startedRuns.waitForStarts()
         let caller = ToolContext.current?.sessionID
-        return .success(AgentsToolText.reports(of: await runner.runs(caller: caller), caller: caller))
+        return .success(AgentsToolText.reports(of: await visibleRuns(to: .caller(caller)), caller: caller))
     }
 
     /// Finds the run that `id` names: the run with that id, or the run that

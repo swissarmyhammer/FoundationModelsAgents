@@ -435,10 +435,17 @@ public actor AgentRunner {
     /// - Returns: The runs whose ``AgentRun/caller`` is `caller`, sorted by
     ///   id.
     public func runs(caller: ULID?) -> [AgentRun] {
+        everyRun().filter { $0.caller == caller }
+    }
+
+    /// Gives each run of each caller: the runs in operation and the records
+    /// of the finished runs. A client of the host sees this set in the
+    /// `agentRuns` query of the `agents` endpoint.
+    ///
+    /// - Returns: The runs, sorted by id.
+    func everyRun() -> [AgentRun] {
         retireEndedRuns()
-        return (Array(openRuns.values) + records)
-            .filter { $0.caller == caller }
-            .sorted { $0.id < $1.id }
+        return (Array(openRuns.values) + records).sorted { $0.id < $1.id }
     }
 
     /// Sends `message` as mail to the session `caller`: the mail route of a
