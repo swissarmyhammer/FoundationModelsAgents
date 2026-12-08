@@ -538,7 +538,6 @@ The errors of the agents:
 | `INVALID_AGENT` | The input or the new file is not valid. |
 | `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. The `filter` of `agents` does not parse. |
 | `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. The cursor of `agents` is not valid, or it belongs to another list or filter. |
-| `EXTERNAL_CLIENT_READ_ONLY` | An `external` client sent a mutation. |
 
 The endpoint has no schedule fields: the schedules are in the `schedules`
 endpoint (``SchedulesGraph``). `schedules`, `schedule`, `scheduleCursor`,

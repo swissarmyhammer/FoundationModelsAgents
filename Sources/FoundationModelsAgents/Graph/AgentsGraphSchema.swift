@@ -27,10 +27,6 @@ struct AgentsGraphContext: GraphQLRunContext {
     /// The cursor of the newest change when the call started.
     let cursor: String
 
-    /// The client that makes the call, or `nil` for the agent. A mutation
-    /// refuses an external client.
-    let viewer: GraphQLViewer?
-
     /// The catalog of the call, or `nil` before the first load of the
     /// registry.
     private let catalog: AgentCatalog?
@@ -41,14 +37,11 @@ struct AgentsGraphContext: GraphQLRunContext {
     /// Reads the cursor, then the catalog of the current build of a
     /// registry.
     ///
-    /// - Parameters:
-    ///   - build: The current build of the registry.
-    ///   - viewer: The client that makes the call, or `nil` for the agent.
-    init(reading build: AgentRegistry.CurrentBuild, viewer: GraphQLViewer?) async {
+    /// - Parameter build: The current build of the registry.
+    init(reading build: AgentRegistry.CurrentBuild) async {
         cursor = await build.changeLog.cursor
         catalog = build.loadedCatalog()
         self.build = build
-        self.viewer = viewer
     }
 
     /// Gives the catalog of the call.

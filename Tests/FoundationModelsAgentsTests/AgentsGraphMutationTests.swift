@@ -479,29 +479,20 @@ struct AgentsGraphMutationTests {
         #expect(added == [Self.id])
     }
 
-    /// An external client cannot write: each mutation gives
-    /// `EXTERNAL_CLIENT_READ_ONLY` and writes no file. A device of the user
-    /// can write.
-    @Test func anExternalClientCannotWrite() async throws {
+    /// A client can write: the endpoint has one kind of client, thus a
+    /// mutation of a client adds the agent, as a mutation of the agent does.
+    @Test func aClientCanWrite() async throws {
         let layers = try Layers.make()
         defer { layers.delete() }
         let fixture = try await layers.fixture()
         let variables = Self.input(["id": .string(Self.id), "description": .string(Self.description)])
 
-        let external = try GraphQLReply(
+        let reply = try GraphQLReply(
             await fixture.graph.execute(
                 query: Self.addMutation, variables: variables, operationName: nil,
-                viewer: GraphQLViewer(clientId: "phone", trust: .external)))
-        let externalWrote = FileManager.default.fileExists(
-            atPath: layers.documentURL(of: Self.id, in: layers.user).path)
-        let device = try GraphQLReply(
-            await fixture.graph.execute(
-                query: Self.addMutation, variables: variables, operationName: nil,
-                viewer: GraphQLViewer(clientId: "mac", trust: .userDevice)))
+                viewer: GraphQLViewer(clientId: "phone")))
 
-        #expect(external.codes == ["EXTERNAL_CLIENT_READ_ONLY"])
-        #expect(!externalWrote)
-        #expect(device.codes.isEmpty, "\(device.text)")
+        #expect(reply.codes.isEmpty, "\(reply.text)")
     }
 
     /// A body whose template does not parse gives `INVALID_AGENT` and changes

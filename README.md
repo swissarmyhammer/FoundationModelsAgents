@@ -336,8 +336,8 @@ parameters and aliases: the queries `schedules` (pages of 10, `filter`, and
 `enabled`, `addTags` and `removeTags`), `trashSchedule`, `restoreSchedule`,
 `emptyTrash` and `startSchedule`, each with one `input`. A client follows the
 changes with `cursor` (also `scheduleCursor`) and `changes(after:)` (also
-`scheduleChanges`). An external client cannot make a change, and
-`startSchedule` has the fact `delegate` in the field marks.
+`scheduleChanges`). `startSchedule` has the fact `delegate` in the field
+marks.
 
 ### Messages to a run
 

@@ -152,21 +152,21 @@ struct SchedulesGraphMutationTests {
 
     // MARK: - Access and marks
 
-    @Test("each mutation refuses an external client through the gate, and writes nothing")
-    func externalClientIsRefused() async throws {
+    @Test("a client starts a schedule through the gate, as the agent does")
+    func aClientCanStartASchedule() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
         let document = "mutation($input: StartScheduleInput!) { startSchedule(input: $input) { id } }"
+        let viewer = GraphQLViewer(clientId: "phone")
 
         let denial = await GraphQLGate.check(
             query: document, variables: AgentsGraphMutationTests.input(Self.idInput), operationName: nil,
-            endpoint: fixture.graph, viewer: GraphQLViewer(clientId: "phone", trust: .external), checks: [])
+            endpoint: fixture.graph, viewer: viewer, checks: [])
         let reply = try await fixture.run(
-            document, variables: AgentsGraphMutationTests.input(Self.idInput),
-            viewer: GraphQLViewer(clientId: "phone", trust: .external))
+            document, variables: AgentsGraphMutationTests.input(Self.idInput), viewer: viewer)
 
-        #expect(denial?.code == "EXTERNAL_CLIENT_READ_ONLY")
-        #expect(reply.codes == ["EXTERNAL_CLIENT_READ_ONLY"], "\(reply.text)")
-        #expect(fixture.harness.starter.firings.isEmpty)
+        #expect(denial == nil)
+        #expect(reply.codes.isEmpty, "\(reply.text)")
+        #expect(fixture.harness.starter.firings == [RecordingFiringStarter.Firing(id: ScheduleFixture.id, number: 1)])
         await fixture.tearDown()
     }
 

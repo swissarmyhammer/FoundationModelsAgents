@@ -463,7 +463,7 @@ type Query {
 
 type Mutation {
   """
-  Makes a new agent: its AGENT.md. Gives the agent that wins for the id, or AGENT_EXISTS, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
+  Makes a new agent: its AGENT.md. Gives the agent that wins for the id, or AGENT_EXISTS, AGENT_READ_ONLY or INVALID_AGENT.
   """
   addAgent(
     """The new agent."""
@@ -471,7 +471,7 @@ type Mutation {
   ): Agent
 
   """
-  Writes the given fields and tags into the AGENT.md of an agent, or content into one file of its folder. Gives the agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT, UNEDITABLE_FILE, INVALID_TAGS, FILE_FAILED or EXTERNAL_CLIENT_READ_ONLY.
+  Writes the given fields and tags into the AGENT.md of an agent, or content into one file of its folder. Gives the agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT, UNEDITABLE_FILE, INVALID_TAGS or FILE_FAILED.
   """
   updateAgent(
     """The agent and its changes."""
@@ -479,7 +479,7 @@ type Mutation {
   ): Agent
 
   """
-  Moves an agent and all its files to the Trash of its layer, and gives the copy in the Trash, with the copy of a lower layer that applies now in uncovered. Gives NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY for an agent that cannot go to the Trash.
+  Moves an agent and all its files to the Trash of its layer, and gives the copy in the Trash, with the copy of a lower layer that applies now in uncovered. Gives NOT_FOUND, AGENT_READ_ONLY or INVALID_AGENT for an agent that cannot go to the Trash.
   """
   trashAgent(
     """The agent to move to the Trash."""
@@ -487,7 +487,7 @@ type Mutation {
   ): Agent!
 
   """
-  Puts an agent from the Trash back in its layer, and gives the agent that wins for the id. Gives NOT_FOUND for a copy that the Trash does not hold, AGENT_EXISTS when the layer of the copy holds the id, or AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
+  Puts an agent from the Trash back in its layer, and gives the agent that wins for the id. Gives NOT_FOUND for a copy that the Trash does not hold, AGENT_EXISTS when the layer of the copy holds the id, or AGENT_READ_ONLY or INVALID_AGENT.
   """
   restoreAgent(
     """The agent to put back."""
@@ -495,7 +495,7 @@ type Mutation {
   ): Agent!
 
   """
-  Deletes agents in the Trash for good, with no way to restore them. Gives NOT_FOUND when the ids select no copy, or AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
+  Deletes agents in the Trash for good, with no way to restore them. Gives NOT_FOUND when the ids select no copy, or AGENT_READ_ONLY or INVALID_AGENT.
   """
   emptyTrash(
     """

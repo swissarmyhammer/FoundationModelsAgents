@@ -377,10 +377,8 @@ extension SchedulesGraphContext {
     /// Refuses a mutation that cannot write: each mutation calls this check
     /// first.
     ///
-    /// - Throws: `EXTERNAL_CLIENT_READ_ONLY` for an external client.
-    ///   ``SchedulesGraphError/catalogNotLoaded`` before the first load.
+    /// - Throws: ``SchedulesGraphError/catalogNotLoaded`` before the first load.
     func requireWriteAccess() throws {
-        try GraphQLViewer.requireMutationAccess(for: viewer)
         _ = try loadedCatalog()
     }
 }

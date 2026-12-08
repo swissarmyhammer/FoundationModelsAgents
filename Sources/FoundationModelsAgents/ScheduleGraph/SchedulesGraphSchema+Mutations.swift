@@ -127,7 +127,7 @@ extension SchedulesGraphAPI {
         }
         .description(
             "Makes a new schedule, as add schedule does: its SCHEDULE.md in the user or the project layer, on this "
-                + "Mac. Gives SCHEDULE_EXISTS, INVALID_SCHEDULE or EXTERNAL_CLIENT_READ_ONLY for a refused add.")
+                + "Mac. Gives SCHEDULE_EXISTS or INVALID_SCHEDULE for a refused add.")
     }
 
     /// The `Mutation.updateSchedule` field.
@@ -140,8 +140,8 @@ extension SchedulesGraphAPI {
         .description(
             "Changes the given fields of a schedule and removes the keys of removing, as edit schedule does; "
                 + "enabled alone enables or pauses it, as enable schedule and disable schedule do; addTags and "
-                + "removeTags tag and untag it. Gives NOT_FOUND, INVALID_SCHEDULE, UNEDITABLE_FILE, INVALID_TAGS, "
-                + "FILE_FAILED or EXTERNAL_CLIENT_READ_ONLY for a refused change.")
+                + "removeTags tag and untag it. Gives NOT_FOUND, INVALID_SCHEDULE, UNEDITABLE_FILE, INVALID_TAGS "
+                + "or FILE_FAILED for a refused change.")
     }
 
     /// The `Mutation.trashSchedule` field.
@@ -154,7 +154,7 @@ extension SchedulesGraphAPI {
         .description(
             "Moves a schedule folder to the Trash of its layer, as trash schedule does: it does not fire. Gives "
                 + "the copy in the Trash, with the schedule of a lower layer that applies now in uncovered. Gives "
-                + "NOT_FOUND or EXTERNAL_CLIENT_READ_ONLY for a refused move.")
+                + "NOT_FOUND for a refused move.")
     }
 
     /// The `Mutation.restoreSchedule` field.
@@ -166,8 +166,8 @@ extension SchedulesGraphAPI {
         }
         .description(
             "Puts a schedule from the Trash back in its layer, with a new state on this Mac, as restore schedule "
-                + "does. Gives NOT_FOUND for a copy that the Trash does not hold, SCHEDULE_EXISTS when the layer of "
-                + "the copy holds the id, or EXTERNAL_CLIENT_READ_ONLY.")
+                + "does. Gives NOT_FOUND for a copy that the Trash does not hold, or SCHEDULE_EXISTS when the layer "
+                + "of the copy holds the id.")
     }
 
     /// The `Mutation.emptyTrash` field.
@@ -180,8 +180,8 @@ extension SchedulesGraphAPI {
         }
         .description(
             "Deletes schedules in the Trash for good, with their state, as empty trash does: there is no way to "
-                + "restore them. Gives NOT_FOUND when the ids select no copy, or INVALID_SCHEDULE or "
-                + "EXTERNAL_CLIENT_READ_ONLY.")
+                + "restore them. Gives NOT_FOUND when the ids select no copy, or "
+                + "INVALID_SCHEDULE.")
     }
 
     /// The `Mutation.startSchedule` field.
@@ -194,7 +194,7 @@ extension SchedulesGraphAPI {
         .description(
             "Starts a run of the agent of a schedule of this Mac now, one time, as start schedule does. The "
                 + "schedule does not move. Gives the schedule: liveRunId names the run, and lastResult tells why a "
-                + "firing could not start a run. Gives NOT_FOUND, INVALID_SCHEDULE for a schedule that ended, "
-                + "whose run works now or that this Mac does not fire, or EXTERNAL_CLIENT_READ_ONLY.")
+                + "firing could not start a run. Gives NOT_FOUND, or INVALID_SCHEDULE for a schedule that "
+                + "ended, whose run works now or that this Mac does not fire.")
     }
 }

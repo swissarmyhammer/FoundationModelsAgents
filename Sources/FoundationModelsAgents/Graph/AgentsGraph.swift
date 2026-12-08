@@ -56,9 +56,8 @@ import GraphQL
 ///   off, as `enable agent` and `disable agent` of the tool do. An update
 ///   that changes nothing writes no file and gives no change. A mutation that would give the file
 ///   a new finding of the severity `WARNING` or `ERROR` gives `INVALID_AGENT`
-///   and writes nothing. The agent (no viewer) and a device of the user can
-///   write. An `external` client gets `EXTERNAL_CLIENT_READ_ONLY`. The other
-///   errors are `NOT_FOUND`, `AGENT_EXISTS` and `AGENT_READ_ONLY`.
+///   and writes nothing. The agent (no viewer) and each client can write.
+///   The other errors are `NOT_FOUND`, `AGENT_EXISTS` and `AGENT_READ_ONLY`.
 ///
 /// Before the first `load()` of the registry, each query field of the
 /// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``.
@@ -162,13 +161,13 @@ public final class AgentsGraph: GraphQLEndpoint {
     ///   - operationName: The operation of the document to run, or `nil`.
     ///   - viewer: The client that makes the call, or `nil` for the agent.
     ///     The host checks the folder of the call, thus each viewer sees the
-    ///     same catalog. A mutation refuses an `external` client.
+    ///     same catalog.
     /// - Returns: The GraphQL response as JSON text.
     /// - Throws: A fault that is not a GraphQL error.
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        let context = await AgentsGraphContext(reading: build, viewer: viewer)
+        let context = await AgentsGraphContext(reading: build)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)
@@ -217,7 +216,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func subscribe(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> AsyncThrowingStream<String, Error> {
-        let context = await AgentsGraphContext(reading: build, viewer: viewer)
+        let context = await AgentsGraphContext(reading: build)
         return try await api.subscribe(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)

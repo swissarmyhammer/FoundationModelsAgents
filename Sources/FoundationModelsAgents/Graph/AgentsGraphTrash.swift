@@ -280,8 +280,8 @@ extension AgentsGraphAPI {
         }
         .description(
             "Moves an agent and all its files to the Trash of its layer, and gives the copy in the Trash, with the "
-                + "copy of a lower layer that applies now in uncovered. Gives NOT_FOUND, AGENT_READ_ONLY, "
-                + "INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY for an agent that cannot go to the Trash.")
+                + "copy of a lower layer that applies now in uncovered. Gives NOT_FOUND, AGENT_READ_ONLY "
+                + "or INVALID_AGENT for an agent that cannot go to the Trash.")
     }
 
     /// The `Mutation.restoreAgent` field.
@@ -294,7 +294,7 @@ extension AgentsGraphAPI {
         .description(
             "Puts an agent from the Trash back in its layer, and gives the agent that wins for the id. Gives "
                 + "NOT_FOUND for a copy that the Trash does not hold, AGENT_EXISTS when the layer of the copy holds "
-                + "the id, or AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
+                + "the id, or AGENT_READ_ONLY or INVALID_AGENT.")
     }
 
     /// The `Mutation.emptyTrash` field.
@@ -307,6 +307,6 @@ extension AgentsGraphAPI {
         }
         .description(
             "Deletes agents in the Trash for good, with no way to restore them. Gives NOT_FOUND when the ids select "
-                + "no copy, or AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
+                + "no copy, or AGENT_READ_ONLY or INVALID_AGENT.")
     }
 }

@@ -82,7 +82,7 @@ extension AgentsGraphAPI {
         }
         .description(
             "Makes a new agent: its AGENT.md. Gives the agent that wins for the id, or AGENT_EXISTS, "
-                + "AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
+                + "AGENT_READ_ONLY or INVALID_AGENT.")
     }
 
     /// The `Mutation.updateAgent` field.
@@ -95,6 +95,6 @@ extension AgentsGraphAPI {
         .description(
             "Writes the given fields and tags into the AGENT.md of an agent, or content into one file of its folder. "
                 + "Gives the agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT, UNEDITABLE_FILE, "
-                + "INVALID_TAGS, FILE_FAILED or EXTERNAL_CLIENT_READ_ONLY.")
+                + "INVALID_TAGS or FILE_FAILED.")
     }
 }

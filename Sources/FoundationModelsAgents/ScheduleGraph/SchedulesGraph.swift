@@ -77,8 +77,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
     }
 
     /// The marks of the root fields: the operation of the `schedules` tool
-    /// that each one runs, and which one an external viewer can select (each
-    /// query and the subscription, and no mutation).
+    /// that each one runs.
     public let fieldMarks: GraphQLFieldMarks
 
     /// The feed of the change log.
@@ -147,14 +146,12 @@ public final class SchedulesGraph: GraphQLEndpoint {
         ("Mutation.startSchedule", SchedulesStart.opString, [:])
     ]
 
-    /// The root fields that run no operation of the tool. An external viewer
-    /// can select them: they only read.
+    /// The root fields that run no operation of the tool: they only read.
     private static let readFieldsWithNoOperation = ["Query.cursor", "Subscription.changes"]
 
     /// Makes the marks of the root fields from the operations of the tool,
     /// thus each mark has the facts of its operation: `startSchedule` has
-    /// `.delegate`, and `emptyTrash` has `.delete`. An external viewer can
-    /// select a query and the subscription, and no mutation.
+    /// `.delegate`, and `emptyTrash` has `.delete`.
     ///
     /// - Parameter descriptors: The operations of the `schedules` tool.
     /// - Returns: The marks.
@@ -164,14 +161,13 @@ public final class SchedulesGraph: GraphQLEndpoint {
                 (
                     field.coordinate,
                     GraphQLFieldMark(
-                        externalViewer: field.coordinate.hasPrefix("Query."),
                         operation: GraphQLFieldOperation(
                             tool: SchedulesTool.toolName, descriptor: descriptor, renamedParameters: field.renamed))
                 )
             }
         }
         let readMarks = readFieldsWithNoOperation.map { coordinate in
-            (coordinate, GraphQLFieldMark(externalViewer: true))
+            (coordinate, GraphQLFieldMark())
         }
         return GraphQLFieldMarks(Dictionary(uniqueKeysWithValues: operationMarks + readMarks))
     }
@@ -192,14 +188,13 @@ public final class SchedulesGraph: GraphQLEndpoint {
     ///   - query: The GraphQL document.
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document to run, or `nil`.
-    ///   - viewer: The client that makes the call, or `nil` for the agent. A
-    ///     mutation refuses an `external` client.
+    ///   - viewer: The client that makes the call, or `nil` for the agent.
     /// - Returns: The GraphQL response as JSON text.
     /// - Throws: A fault that is not a GraphQL error.
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        let context = await SchedulesGraphContext(feed: feed, viewer: viewer)
+        let context = await SchedulesGraphContext(feed: feed)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)
@@ -245,7 +240,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
     public func subscribe(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> AsyncThrowingStream<String, Error> {
-        let context = await SchedulesGraphContext(feed: feed, viewer: viewer)
+        let context = await SchedulesGraphContext(feed: feed)
         return try await api.subscribe(
             to: query, variables: variables, operationName: operationName, rules: Self.rules,
             formattedWith: .sortedKeys, context: context)

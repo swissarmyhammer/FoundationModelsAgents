@@ -206,11 +206,9 @@ extension AgentsGraphContext {
     /// Refuses a mutation that cannot write: each mutation of an agent calls
     /// this check first.
     ///
-    /// - Throws: `EXTERNAL_CLIENT_READ_ONLY` for an external client.
-    ///   ``AgentsGraphError/catalogNotLoaded`` before the first load: the
-    ///   agent of the input cannot be checked then.
+    /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load:
+    ///   the agent of the input cannot be checked then.
     func requireWriteAccess() throws {
-        try GraphQLViewer.requireMutationAccess(for: viewer)
         _ = try loadedCatalog()
     }
 }
@@ -320,9 +318,8 @@ extension AgentsGraphResolver {
     ///
     /// - Parameter context: The context of the call.
     /// - Returns: The registry.
-    /// - Throws: `EXTERNAL_CLIENT_READ_ONLY` of the toolkit for an external
-    ///   client. ``AgentsGraphError/catalogNotLoaded`` before the
-    ///   first load. `INTERNAL` when the host released the registry.
+    /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first
+    ///   load. `INTERNAL` when the host released the registry.
     func writableRegistry(for context: AgentsGraphContext) throws -> AgentRegistry {
         try context.requireWriteAccess()
         guard let registry = registryReference.registry else {

@@ -12,7 +12,7 @@ import GraphQL
 // MARK: - Resolver and context
 
 /// The context of one call of the `schedules` endpoint: the cursor of the
-/// change log when the call started, the viewer, and the shared context of
+/// change log when the call started, and the shared context of
 /// the `schedules` tool, which each field reads.
 ///
 /// The call makes a step of the feed (``SchedulesGraphFeed/sync()``) before
@@ -28,24 +28,17 @@ struct SchedulesGraphContext: GraphQLRunContext {
     /// The cursor of the newest change when the call started.
     let cursor: String
 
-    /// The client that makes the call, or `nil` for the agent. A mutation
-    /// refuses an external client.
-    let viewer: GraphQLViewer?
-
     /// The shared context of the `schedules` tool: the scheduler, the
     /// registry and the display name of this Mac.
     let tool: SchedulesToolContext
 
     /// Makes a step of the feed, then reads its cursor.
     ///
-    /// - Parameters:
-    ///   - feed: The feed of the endpoint.
-    ///   - viewer: The client that makes the call, or `nil` for the agent.
-    init(feed: SchedulesGraphFeed, viewer: GraphQLViewer?) async {
+    /// - Parameter feed: The feed of the endpoint.
+    init(feed: SchedulesGraphFeed) async {
         await feed.sync()
         cursor = await feed.changeLog.cursor
         tool = feed.context
-        self.viewer = viewer
     }
 
     /// Gives the catalog of the schedules.
