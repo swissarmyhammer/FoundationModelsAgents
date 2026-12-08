@@ -23,8 +23,8 @@ struct AgentsGraphTrashTests {
     private static let restoreMutation =
         "mutation($input: RestoreAgentInput!) { restoreAgent(input: $input) { id trashID layer { name } } }"
 
-    /// The `emptyTrash` mutation with no input.
-    private static let emptyMutation = "mutation { emptyTrash { count ids } }"
+    /// The `emptyTrash` mutation with an empty input: each field is optional.
+    private static let emptyMutation = "mutation { emptyTrash(input: {}) { count ids } }"
 
     /// The query of the Trash.
     private static let trashQuery = "{ agents(filter: \"is:trashed\") { items { id trashID trashedAt } } }"
@@ -175,7 +175,21 @@ struct AgentsGraphTrashTests {
 
     // MARK: - emptyTrash
 
-    @Test("emptyTrash with no input deletes each trashed agent, and gives their ids")
+    @Test("emptyTrash with no input is refused: the input is required, and the copy stays in the Trash")
+    func emptyTrashNeedsItsInput() async throws {
+        let side = try await Side.make(user: [Self.id])
+        defer { side.layers.delete() }
+        _ = try await side.run(Self.trashMutation, Self.idInput)
+
+        let refused = try await side.run("mutation { emptyTrash { count ids } }")
+        let emptied = try await side.run(Self.emptyMutation)
+
+        #expect(refused.data?["emptyTrash"] == nil, "\(refused.text)")
+        #expect(refused.text.contains("input"), "\(refused.text)")
+        #expect(try emptied.object("emptyTrash")["count"] as? Int == 1, "\(emptied.text)")
+    }
+
+    @Test("emptyTrash with an empty input deletes each trashed agent, and gives their ids")
     func emptyTrashGivesTheIDs() async throws {
         let side = try await Side.make(user: [Self.id])
         defer { side.layers.delete() }

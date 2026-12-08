@@ -493,8 +493,10 @@ type Mutation {
   Deletes agents in the Trash for good, with no way to restore them. Gives NOT_FOUND when the ids select no copy, or AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
   """
   emptyTrash(
-    """The agents in the Trash to delete. Omit it to delete each one."""
-    input: EmptyTrashInput
+    """
+    The agents in the Trash to delete. Each field is optional: an empty input deletes each one.
+    """
+    input: EmptyTrashInput!
   ): EmptyTrashPayload!
 }
 

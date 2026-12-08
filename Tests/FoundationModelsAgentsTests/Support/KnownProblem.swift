@@ -14,12 +14,11 @@ struct KnownProblem: Sendable, Hashable {
         /// the endpoint, `limit` and `cursor` on the tool.
         static let pages = "01M988D6A98RY7VW99D93NSJSM"
 
-        /// The Trash of an agent and of a schedule. At Extras 418e1fd, rule 7
-        /// of the endpoint check asks for `emptyTrash(input: EmptyTrashInput!)`,
-        /// and the column `trash` of the catalog check (and
-        /// docs/SHARED-SURFACES.md) asks for an optional `input`. The endpoint
-        /// follows the column; the coordinator decides the one form.
-        static let trash = "01M99B9K0DART3KGVM97EXBGSF"
+        /// The one pin move to Extras 25d493e or later. At Extras 418e1fd the
+        /// column `trash` of the catalog check asks for an optional `input` of
+        /// `emptyTrash`. The coordinator decided `emptyTrash(input:
+        /// EmptyTrashInput!)`, which is the form of Extras c178ffa and later.
+        static let pinMove = "01M9AWM0J7MP10ED79FMSMMHVP"
 
         /// The accepted design of the noun `schedule`: a schedule is in the
         /// user or the project layer, thus `add schedule` and `addSchedule`

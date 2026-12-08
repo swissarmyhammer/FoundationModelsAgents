@@ -24,13 +24,8 @@ struct SchedulesGraphChangesTests {
     private static let secondsToTheFiring: TimeInterval = 3600
 
     /// The open problems of the endpoint check that are work of other cards:
-    /// the form of the `input` of `emptyTrash` (``KnownProblem/Card/trash``).
-    private static let knownEndpointProblems = [
-        KnownProblem(
-            text: "rule 7: The mutation emptyTrash(input: EmptyTrashInput) is not of the form "
-                + "emptyTrash(input: EmptyTrashInput!).",
-            card: KnownProblem.Card.trash)
-    ]
+    /// none.
+    private static let knownEndpointProblems: [KnownProblem] = []
 
     /// Gives each event after a cursor through the newest change.
     ///

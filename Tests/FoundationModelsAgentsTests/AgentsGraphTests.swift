@@ -81,13 +81,8 @@ struct AgentsGraphTests {
     // MARK: - The endpoint contract
 
     /// The open problems of the endpoint check that are work of other cards:
-    /// the form of the `input` of `emptyTrash` (``KnownProblem/Card/trash``).
-    private static let knownEndpointProblems = [
-        KnownProblem(
-            text: "rule 7: The mutation emptyTrash(input: EmptyTrashInput) is not of the form "
-                + "emptyTrash(input: EmptyTrashInput!).",
-            card: KnownProblem.Card.trash)
-    ]
+    /// none.
+    private static let knownEndpointProblems: [KnownProblem] = []
 
     /// The endpoint has the name `agents`, the version `2`, the scope of the
     /// session folder, an SDL schema that builds, the response conventions

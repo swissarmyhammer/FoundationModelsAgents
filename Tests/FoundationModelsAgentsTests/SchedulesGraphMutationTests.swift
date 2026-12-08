@@ -117,7 +117,7 @@ struct SchedulesGraphMutationTests {
         let trashed = try await fixture.mutate("trashSchedule", Self.idInput, selection: "{ id trashID }")
         let restored = try await fixture.mutate("restoreSchedule", Self.idInput, selection: "{ id trashID state }")
         _ = try await fixture.mutate("trashSchedule", Self.idInput, selection: "{ id }")
-        let emptied = try await fixture.run("mutation { emptyTrash { count ids } }")
+        let emptied = try await fixture.run("mutation { emptyTrash(input: {}) { count ids } }")
 
         #expect(try trashed.object("trashSchedule")["trashID"] is String, "\(trashed.text)")
         #expect(try restored.object("restoreSchedule")["state"] as? String == "ACTIVE", "\(restored.text)")

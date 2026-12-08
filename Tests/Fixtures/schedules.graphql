@@ -538,8 +538,10 @@ type Mutation {
   Deletes schedules in the Trash for good, with their state, as empty trash does: there is no way to restore them. Gives NOT_FOUND when the ids select no copy, or INVALID_SCHEDULE or EXTERNAL_CLIENT_READ_ONLY.
   """
   emptyTrash(
-    """The schedules in the Trash to delete. Omit it to delete each."""
-    input: EmptyTrashInput
+    """
+    The schedules in the Trash to delete. Each field is optional: an empty input deletes each.
+    """
+    input: EmptyTrashInput!
   ): EmptyTrashPayload!
 
   """

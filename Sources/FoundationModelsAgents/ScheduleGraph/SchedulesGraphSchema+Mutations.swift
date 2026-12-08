@@ -175,7 +175,8 @@ extension SchedulesGraphAPI {
     /// - Returns: The field.
     static func emptyTrashField() -> QueryField {
         Field("emptyTrash", at: SchedulesGraphResolver.emptyTrash) {
-            Argument("input", at: \.input).description("The schedules in the Trash to delete. Omit it to delete each.")
+            Argument("input", at: \.input).description(
+                "The schedules in the Trash to delete. Each field is optional: an empty input deletes each.")
         }
         .description(
             "Deletes schedules in the Trash for good, with their state, as empty trash does: there is no way to "

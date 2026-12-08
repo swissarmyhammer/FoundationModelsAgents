@@ -13,13 +13,6 @@ import Graphiti
 
 // MARK: - Inputs and payloads
 
-/// The one optional `input` argument of a mutation whose fields are each
-/// optional: `emptyTrash`.
-struct AgentsGraphOptionalInputArguments<Input: Decodable & Sendable>: Decodable, Sendable {
-    /// The `input` object of the mutation, or `nil`.
-    let input: Input?
-}
-
 /// The `input` object of `trashAgent`.
 struct TrashAgentInput: Codable, Sendable {
     /// The id of the agent to move to the Trash.
@@ -142,18 +135,18 @@ extension AgentsGraphResolver {
     ///
     /// - Parameters:
     ///   - context: The context of the call.
-    ///   - arguments: The ids and the layer, each one optional. No input
-    ///     deletes each copy of each writable layer.
+    ///   - arguments: The required input. Its ids and its layer are each
+    ///     optional: an empty input deletes each copy of each writable layer.
     /// - Returns: The count and the ids of the deleted copies.
     /// - Throws: `NOT_FOUND` when the ids select no copy; `AGENT_READ_ONLY`
     ///   for a read-only layer; `INVALID_AGENT` for an unknown layer or an
     ///   empty list of ids.
     func emptyTrash(
-        context: AgentsGraphContext, arguments: AgentsGraphOptionalInputArguments<EmptyTrashInput>
+        context: AgentsGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashInput>
     ) async throws -> EmptyTrashPayload {
         let registry = try writableRegistry(for: context)
-        let layer = try Self.writeLayer(ofText: arguments.input?.layer)
-        let ids = arguments.input?.ids?.map(\.text)
+        let layer = try Self.writeLayer(ofText: arguments.input.layer)
+        let ids = arguments.input.ids?.map(\.text)
         let result = try Self.performing { () throws(AgentWriterError) in
             try AgentWriter(registry: registry).emptyTrash(ids: ids, layer: layer)
         }
@@ -309,7 +302,8 @@ extension AgentsGraphAPI {
     /// - Returns: The field.
     static func emptyTrashField() -> QueryField {
         Field("emptyTrash", at: AgentsGraphResolver.emptyTrash) {
-            Argument("input", at: \.input).description("The agents in the Trash to delete. Omit it to delete each one.")
+            Argument("input", at: \.input).description(
+                "The agents in the Trash to delete. Each field is optional: an empty input deletes each one.")
         }
         .description(
             "Deletes agents in the Trash for good, with no way to restore them. Gives NOT_FOUND when the ids select "

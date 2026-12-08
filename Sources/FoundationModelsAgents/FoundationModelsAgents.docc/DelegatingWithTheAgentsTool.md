@@ -801,8 +801,9 @@ catalog reads the Trash. In a project layer, git sees the rename; add
 
 The endpoint has the same parts: `trashAgent(input: TrashAgentInput!)`
 (aliases `removeAgent`, `deleteAgent`) and `restoreAgent(input:
-RestoreAgentInput!)` give the `Agent`; `emptyTrash(input: EmptyTrashInput)`
-gives `EmptyTrashPayload` with `count` and `ids`. The `Agent` has `trashID`,
+RestoreAgentInput!)` give the `Agent`; `emptyTrash(input: EmptyTrashInput!)`,
+whose fields are each optional (`input: {}` empties the whole Trash), gives
+`EmptyTrashPayload` with `count` and `ids`. The `Agent` has `trashID`,
 `trashedAt` (ISO 8601, UTC) and `uncovered`, the live agent of a lower layer
 that a trash uncovered; each is null for a live agent.
 `agents(filter: "is:trashed")` lists the Trash.

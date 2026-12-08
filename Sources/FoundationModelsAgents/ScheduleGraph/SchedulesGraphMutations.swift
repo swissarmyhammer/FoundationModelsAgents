@@ -250,14 +250,15 @@ extension SchedulesGraphResolver {
     ///
     /// - Parameters:
     ///   - context: The context of the call.
-    ///   - arguments: The ids, or no input for each copy in the Trash.
+    ///   - arguments: The required input. Its ids are optional: an empty
+    ///     input deletes each copy in the Trash.
     /// - Returns: The count and the ids of the deleted copies.
     /// - Throws: The errors of ``mapping(_:)``.
     func emptyTrash(
-        context: SchedulesGraphContext, arguments: AgentsGraphOptionalInputArguments<EmptyTrashInput>
+        context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashInput>
     ) async throws -> EmptyTrashPayload {
         try context.requireWriteAccess()
-        let ids = arguments.input?.ids?.map(\.text)
+        let ids = arguments.input.ids?.map(\.text)
         let result = try await Self.mapping { try await context.tool.emptyTrash(ids: ids) }
         await feed.sync()
         return EmptyTrashPayload(count: result.count, ids: result.deleted.map { ToolkitID($0.id) })
