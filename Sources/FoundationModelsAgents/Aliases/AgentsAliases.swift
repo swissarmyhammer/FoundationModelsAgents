@@ -118,7 +118,7 @@ enum AgentsAliases {
         let idNames = ["scheduleID", "scheduleId"] + SchedulesAliases.taskIDNames
         let catalogNames = table.parameters[idParameter, default: []].filter { !idNames.contains($0) }
         table.parameters[idParameter] = idNames + catalogNames
-        table.parameters.merge(SchedulesAliases.fieldNames) { existing, added in existing + added }
+        table = table.adding(parameters: SchedulesAliases.fieldNames)
         table.parameters["prompt"] = promptNames
         table.parameters[agentParameter] = scheduleAgentNames
         table.rootFields["Query"]?["diagnostics"] = nil
@@ -219,7 +219,7 @@ enum AgentsAliases {
             table.operationParameters[verb, default: [:]][idParameter, default: []].append(contentsOf: agentOnlyNames)
         }
         table.parameters[agentParameter] = agentNames.filter { $0 != agentParameter } + [workerName]
-        table.parameters.merge(SchedulesAliases.fieldNames) { existing, added in existing + added }
+        table = table.adding(parameters: SchedulesAliases.fieldNames)
         table.parameters[titleParameter, default: []].append(scheduleNameParameter)
         return [table, schedule]
     }()
