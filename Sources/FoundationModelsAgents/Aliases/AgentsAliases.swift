@@ -52,37 +52,23 @@ enum AgentsAliases {
     /// their `id`.
     static let loneScheduleIDNames = ["schedule", "task"]
 
-    /// The aliases of the fields of a schedule that no operation on an agent
-    /// has, except `schedule agent`.
-    private static let scheduleFields: [String: [String]] = [
-        "schedule": [
-            "cron", "when", "at", "every", "interval", "frequency", "recurrence", "spec", "expression", "time",
-            "timing"
-        ],
-        "until": [
-            "end", "ends", "endAt", "endDate", "endTime", "expires", "expiresAt", "expiry", "stopAt", "deadline",
-            "untilDate"
-        ],
-        "count": [
-            "times", "repeat", "repeats", "maxRuns", "runs", "occurrences", "iterations", "limit", "maxCount"
-        ],
-        titleParameter: ["label", "taskName", "description"],
-        "timeZone": ["tz", "zone", "timezone", "timeZoneID", "timeZoneId", "timeZoneName"]
-    ]
-
     /// The aliases of the prompt of a schedule. `schedule agent` declares the
     /// same names on its `prompt`: the table of the agents does not have them,
     /// because it also reaches the `prompt` of `start agent`.
     static let promptNames = ["task", "message", "instructions", "instruction", "text", "query", "job"]
 
-    /// The other names that the catalog contract does not have, for the two
-    /// nouns: those of the verbs that run work, and `read` and `fetch` for
-    /// `show`.
-    private static let sharedVerbs: [String: [String]] = [
+    /// The other names of `show` and `start` that the catalog contract does
+    /// not have: `read` and `fetch` for `show`, and `run` for `start`. The
+    /// `schedules` tool has them too (``SchedulesAliases/schedule``).
+    static let showAndStartVerbs: [String: [String]] = [
         "show": ["read", "fetch"],
         "start": ["run"],
-        "cancel": ["stop"],
     ]
+
+    /// The other names that the catalog contract does not have, for the two
+    /// nouns of this tool: ``showAndStartVerbs``, and `stop` for `cancel`,
+    /// the verb that stops a run.
+    private static let sharedVerbs = showAndStartVerbs.merging(["cancel": ["stop"]]) { $1 }
 
     /// The verb aliases that only the noun `agent` has: `status` for `check`,
     /// the verb that reads a run.
@@ -129,13 +115,12 @@ enum AgentsAliases {
     /// `first` and `cursor` for `after`.
     static let schedule: NounAliasTable = {
         var table = NounAliasTable.makeCatalog(singular: "schedule", plural: "schedules").adding(verbs: sharedVerbs)
-        let idNames = ["scheduleID", "scheduleId", "taskID", "taskId", "jobID", "jobId"]
+        let idNames = ["scheduleID", "scheduleId"] + SchedulesAliases.taskIDNames
         let catalogNames = table.parameters[idParameter, default: []].filter { !idNames.contains($0) }
         table.parameters[idParameter] = idNames + catalogNames
-        table.parameters.merge(scheduleFields) { existing, added in existing + added }
+        table.parameters.merge(SchedulesAliases.fieldNames) { existing, added in existing + added }
         table.parameters["prompt"] = promptNames
-        table.parameters[agentParameter] =
-            agent.parameters[idParameter, default: []].filter { $0 != agentParameter } + [workerName]
+        table.parameters[agentParameter] = scheduleAgentNames
         table.rootFields["Query"]?["diagnostics"] = nil
         table.rootFields["Query"]?["cursor"] = nil
         table.rootFields["Query"]?["scheduleCursor"] = []
@@ -150,6 +135,12 @@ enum AgentsAliases {
         ]
         return table
     }()
+
+    /// The aliases of the `agent` of a schedule: the aliases of the `id` of
+    /// an agent but `agent` itself, and ``workerName``. The `schedules` tool
+    /// and the schedules of the `agents` endpoint read them.
+    static let scheduleAgentNames =
+        agent.parameters[idParameter, default: []].filter { $0 != agentParameter } + [workerName]
 
     /// The verb `trash` of ``agent``.
     private static let trashVerb = "trash"
@@ -228,7 +219,7 @@ enum AgentsAliases {
             table.operationParameters[verb, default: [:]][idParameter, default: []].append(contentsOf: agentOnlyNames)
         }
         table.parameters[agentParameter] = agentNames.filter { $0 != agentParameter } + [workerName]
-        table.parameters.merge(scheduleFields) { existing, added in existing + added }
+        table.parameters.merge(SchedulesAliases.fieldNames) { existing, added in existing + added }
         table.parameters[titleParameter, default: []].append(scheduleNameParameter)
         return [table, schedule]
     }()

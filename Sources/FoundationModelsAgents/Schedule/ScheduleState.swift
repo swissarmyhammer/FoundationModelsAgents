@@ -100,8 +100,7 @@ public struct ScheduleState: Sendable, Equatable {
         id = definition.id
         state = .unassigned
         endReason = nil
-        machineReason = "No machine is set, thus no Mac fires it. To fire it on this Mac, call edit schedule with "
-            + "this id and machine: \"this\"."
+        machineReason = Self.unassignedReason
         nextFiring = nil
         lastFiring = nil
         lastResult = nil
@@ -110,6 +109,14 @@ public struct ScheduleState: Sendable, Equatable {
         skippedCount = 0
         missedCount = 0
     }
+
+    /// Why no Mac fires a schedule that names no machine. It names the one
+    /// call that moves the schedule to this Mac: `edit schedule` with
+    /// `machine: "this"`. The id of a machine is opaque, thus the text never
+    /// shows it.
+    static let unassignedReason =
+        "No machine is set, thus no Mac fires it. To fire it on this Mac, call edit schedule with this id and "
+        + "machine: \"\(ScheduleDefinitionRules.thisMachineWord)\"."
 
     /// Gives whether a schedule fires. An end wins over the `enabled` key.
     ///

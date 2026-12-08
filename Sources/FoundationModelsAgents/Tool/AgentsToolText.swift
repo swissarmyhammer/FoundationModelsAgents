@@ -239,10 +239,6 @@ enum AgentsToolText {
         }
     }
 
-    /// The sentence for a diagnostic of an agent that alone does not fit the
-    /// room of one result: the text of the line is cut.
-    static let readingCutDiagnostic = DiagnosticsListing.agents.readingCut
-
     /// Gives the answer of `list diagnostics` for one page: one line for each
     /// diagnostic, then the cursor of the next page while more diagnostics
     /// follow. A page that does not fit the room of one result gives fewer

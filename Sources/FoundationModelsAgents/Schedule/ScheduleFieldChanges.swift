@@ -18,6 +18,10 @@ enum ScheduleFieldChanges {
         FrontmatterEnablement.key, "tags", "folder", "machine", "notify"
     ]
 
+    /// The keys that an edit can remove: each key of a schedule file but
+    /// `schedule` (``checkRemovable(_:besides:)``).
+    static let removableKeys = keyOrder.filter { $0 != ScheduleFrontmatterField.scheduleKey }
+
     /// The `until` key.
     private static let untilKey = "until"
 

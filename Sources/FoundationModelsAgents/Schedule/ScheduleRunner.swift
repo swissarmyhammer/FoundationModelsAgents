@@ -62,7 +62,7 @@ public actor ScheduleRunner {
     }
 
     /// The registry whose schedule catalog the runner reads.
-    private let registry: AgentRegistry
+    let registry: AgentRegistry
 
     /// The id of this machine: the `machine` key of each schedule that this
     /// runner fires. The value is an opaque id that the host gives: a hash of

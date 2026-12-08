@@ -1,0 +1,146 @@
+import Foundation
+import FoundationModels
+import FoundationModelsExtras
+import Operations
+
+/// The `schedules` tool: the operations that list, show, search, add, edit,
+/// turn on and off, tag, start, and move to the Trash the schedules of the
+/// user layer and the project layers (`<layer>/schedules/<id>/SCHEDULE.md`).
+///
+/// The tool is not a direct tool of a session by default: a host that wants
+/// it registers it. A host makes it with ``make(runner:machineName:sessionFolder:)``
+/// over the one ``ScheduleRunner`` of its process, the display name of this
+/// Mac, and the folder of the session that holds the tool.
+///
+/// Each item shows the state of the scheduler of this Mac
+/// (``ScheduleRunner/state(of:)``): `ACTIVE`, `PAUSED`, `ENDED` or
+/// `UNASSIGNED`, the end reason, the next and the last firing, the last
+/// result, and the counts. A schedule of another Mac shows `on another Mac`
+/// with the one call that moves it here, and a schedule of this Mac shows the
+/// display name of this Mac, never its id. A schedule file that did not load
+/// stays in `list schedules` with its reason, and `list diagnostics` gives
+/// each finding.
+///
+/// The noun has its own alias table, ``SchedulesAliases``, the catalog table
+/// of Extras with the Trash. Each call goes to `operationTool`, the
+/// `OperationTool` of the `Operations` runtime: it resolves the payload,
+/// dispatches the operation, gives the first page of `list schedules` for a
+/// `show schedule` with no id, and keeps the retry cap. A call with no `op`
+/// runs no operation.
+public struct SchedulesTool: Tool {
+    /// The raw payload: an `op` and the fields of one operation.
+    public typealias Arguments = GeneratedContent
+
+    /// The answer of the operation, or a corrective message.
+    public typealias Output = String
+
+    /// The model-facing name of the tool.
+    static let toolName = "schedules"
+
+    /// The fixed description of the tool.
+    static let toolDescription =
+        "Manage the scheduled agents: each schedule starts an agent with a prompt on its schedule, on one Mac. "
+        + "List, show and search the schedules, add and edit them, enable and disable them, tag them, start one "
+        + "now, and move them to the Trash. Each schedule shows its state on this Mac."
+
+    /// The tool that resolves and dispatches each call.
+    public let operationTool: OperationTool<SchedulesToolContext>
+
+    /// The fused schema of the operations.
+    public let parameters: GenerationSchema
+
+    /// The model-facing name of the tool: `schedules`.
+    public var name: String {
+        operationTool.name
+    }
+
+    /// The description that the model reads.
+    public var description: String {
+        operationTool.description
+    }
+
+    /// Whether FoundationModels puts `parameters` into the prompt. The same
+    /// value as `operationTool`.
+    public var includesSchemaInInstructions: Bool {
+        operationTool.includesSchemaInInstructions
+    }
+
+    /// Wraps `operationTool` and builds the schema of its operations.
+    ///
+    /// - Parameter operationTool: The tool that resolves and dispatches each
+    ///   call.
+    /// - Throws: The error of `SchemaFusion.fuse`.
+    private init(operationTool: OperationTool<SchedulesToolContext>) throws {
+        self.operationTool = operationTool
+        parameters = try SchemaFusion.fuse(operationTool.operations, name: operationTool.name)
+    }
+
+    /// Makes the `schedules` tool of one session.
+    ///
+    /// The tool reads the registry of `runner` at each call, thus a reload
+    /// shows at once. The id of this Mac is ``ScheduleRunner/machine``: the
+    /// tool writes it in place of the word `this` of `machine`, and of no
+    /// `machine` in `add schedule`.
+    ///
+    /// - Parameters:
+    ///   - runner: The one scheduler of the process. It gives the registry of
+    ///     the schedules, the id of this Mac, the clock, and the state of each
+    ///     schedule.
+    ///   - machineName: The display name of this Mac, for example its
+    ///     computer name. The answers show it in place of the id.
+    ///   - sessionFolder: The folder of the session that holds the tool, or
+    ///     `nil`. `add schedule` gives it as the `folder` of a new schedule of
+    ///     the user layer.
+    /// - Returns: The tool, ready to register on a session.
+    /// - Throws: The error of `OperationTool.init` or of the schema builder.
+    public static func make(
+        runner: ScheduleRunner, machineName: String, sessionFolder: URL?
+    ) throws -> SchedulesTool {
+        let context = SchedulesToolContext(runner: runner, machineName: machineName, sessionFolder: sessionFolder)
+        return try SchedulesTool(
+            operationTool: OperationTool(
+                name: toolName, description: toolDescription, context: context, operations: operations,
+                resolver: OperationResolver(nouns: [SchedulesAliases.schedule], inferOp: { _ in noProposedOp })))
+    }
+
+    /// The operations of the tool, in tool order.
+    static let operations: [AnyOperation<SchedulesToolContext>] = [
+        AnyOperation(SchedulesList.self),
+        AnyOperation(SchedulesShow.self),
+        AnyOperation(SchedulesSearch.self),
+        AnyOperation(SchedulesListDiagnostics.self),
+        AnyOperation(SchedulesAdd.self),
+        AnyOperation(SchedulesEdit.self),
+        AnyOperation(SchedulesTrash.self),
+        AnyOperation(SchedulesRestore.self),
+        AnyOperation(SchedulesEmptyTrash.self),
+        AnyOperation(SchedulesEnable.self),
+        AnyOperation(SchedulesDisable.self),
+        AnyOperation(SchedulesTag.self),
+        AnyOperation(SchedulesUntag.self),
+        AnyOperation(SchedulesStart.self)
+    ]
+
+    /// The op that the inference hook of the resolver proposes for a call
+    /// with no `op`. It names no operation, thus the resolver gives the
+    /// corrective of an unknown op: a call with no op must not write a
+    /// schedule or start a run.
+    static let noProposedOp = ""
+
+    /// Resolves `arguments` to one operation and dispatches it through
+    /// `operationTool`.
+    ///
+    /// Each operation gives plain text, and `OperationTool` encodes it as a
+    /// JSON string. This call decodes that string, thus the model reads the
+    /// text itself. A corrective of the resolver is plain text already, and
+    /// the call gives it as it is.
+    ///
+    /// - Parameter arguments: The payload of the model.
+    /// - Returns: The plain-text answer of the operation, or a corrective
+    ///   message.
+    /// - Throws: The error of `OperationTool.call(arguments:)`.
+    public func call(arguments: GeneratedContent) async throws -> String {
+        let answer = try await operationTool.call(arguments: arguments)
+        return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
+    }
+}
