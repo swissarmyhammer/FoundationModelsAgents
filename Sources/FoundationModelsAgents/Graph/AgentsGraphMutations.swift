@@ -427,7 +427,8 @@ extension AgentsGraphResolver {
                     message: "The frontmatter of the AGENT.md of \"\(id)\" cannot change line by line, thus no file "
                         + "changed: \(reason) Use updateAgent with content to correct the file.")
             case .invalidID, .reservedID, .unsafeDocument, .contentWithFields, .pathWithoutContent,
-                .missingDescription, .invalidFile, .cannotRemoveDefault, .layerUnavailable:
+                .missingDescription, .invalidFile, .cannotRemoveDefault, .layerUnavailable, .notInTrash,
+                .restoreBlocked, .noTrashIDs:
                 throw AgentsGraphWriteError.invalidAgent(message: error.message)
             }
         }
