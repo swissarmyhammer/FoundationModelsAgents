@@ -104,7 +104,9 @@ extension AgentWriter {
     ///
     /// When the file already has the state that ``AgentFileFields/enabled``
     /// asks for, the key does not change. An absent key is on. A value that is
-    /// not `true` or `false` is not a state, thus the write corrects it.
+    /// not `true` or `false` is not a state, thus the write corrects it. A file
+    /// with no frontmatter does not load, thus it has no state: the line edit
+    /// adds the fences and the keys, as for each other field.
     ///
     /// - Parameters:
     ///   - id: The id of the agent.
@@ -113,7 +115,7 @@ extension AgentWriter {
     /// - Returns: The URL of the document, or an empty list when there is
     ///   nothing to change. The call then writes no file.
     /// - Throws: `unreadableFrontmatter` when `enabled` changes and the
-    ///   frontmatter does not decode, `uneditableFrontmatter` when the line
+    ///   frontmatter is not a YAML mapping, `uneditableFrontmatter` when the line
     ///   edit refuses the change, `invalidFile` when the change breaks the
     ///   file, or an error of
     ///   ``documentText(of:in:)`` or of ``edit(id:document:content:layer:)``.
@@ -126,8 +128,8 @@ extension AgentWriter {
         let current = try documentText(of: id, in: layer)
         let document = FrontmatterDocument.split(text: current)
         var changes = fields
-        if let enabled = fields.enabled {
-            guard let frontmatter = document.frontmatter.flatMap(AgentFrontmatter.decode) else {
+        if let enabled = fields.enabled, let block = document.frontmatter {
+            guard let frontmatter = AgentFrontmatter.decode(block) else {
                 throw .unreadableFrontmatter(id)
             }
             let state: FrontmatterEnablement = enabled ? .enabled : .disabled
@@ -154,6 +156,11 @@ extension AgentWriter {
     /// the same finding. Thus a change does not break a valid agent, and a
     /// finding that the file had before does not stop a different change.
     ///
+    /// A current file with no frontmatter has the findings of an empty
+    /// frontmatter, because the line edit reads it so. Thus a write that adds
+    /// the frontmatter is not refused for a key that the file did not have
+    /// before, for example `name` or `description`.
+    ///
     /// The finding of an agent that is off is an advisory, thus it does not
     /// stop a change of the `enabled` key. The check of the body does not
     /// depend on that key, thus an agent with a broken body can be turned on
@@ -171,19 +178,23 @@ extension AgentWriter {
     ) throws(AgentWriterError) {
         try checkWritable(id)
         let isDefault = id == AgentCatalog.defaultAgentID
-        let findings = { (text: String) -> [AgentFinding]? in
-            let document = FrontmatterDocument.split(text: text)
-            return document.frontmatter.flatMap(AgentFrontmatter.decode).map { frontmatter in
+        let findings = { (frontmatter: String?, body: String) -> [AgentFinding]? in
+            frontmatter.flatMap(AgentFrontmatter.decode).map { frontmatter in
                 AgentDefinitionRules.findings(
-                    id: id, frontmatter: frontmatter, body: document.body, in: layer, checksName: !isDefault
+                    id: id, frontmatter: frontmatter, body: body, in: layer, checksName: !isDefault
                 )
                 .filter { $0.severity != .advisory }
             }
         }
-        guard let new = findings(text) else {
+        let newDocument = FrontmatterDocument.split(text: text)
+        guard let new = findings(newDocument.frontmatter, newDocument.body) else {
             throw .invalidFile(id: id, findings: ["the frontmatter of the new AGENT.md cannot be read"])
         }
-        let old = Set((current.flatMap(findings) ?? []).map(\.code))
+        let oldFindings = current.flatMap { current in
+            let document = FrontmatterDocument.split(text: current)
+            return findings(document.frontmatter ?? "", document.body)
+        }
+        let old = Set((oldFindings ?? []).map(\.code))
         let added = new.filter { !old.contains($0.code) }
         guard added.isEmpty else {
             throw .invalidFile(id: id, findings: added.map(\.message))

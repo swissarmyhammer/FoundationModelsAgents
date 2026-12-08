@@ -420,8 +420,8 @@ extension AgentsGraphResolver {
                 throw GraphQLToolkitError.internalFailure(detail: error.message)
             case .unreadableFrontmatter(let id):
                 throw AgentsGraphWriteError.invalidAgent(
-                    message: "The frontmatter of the AGENT.md of \"\(id)\" is absent or is not a YAML mapping, thus a "
-                        + "key cannot change. Use updateAgent with content to correct the file.")
+                    message: "The frontmatter of the AGENT.md of \"\(id)\" is not a YAML mapping, thus a key cannot "
+                        + "change. Use updateAgent with content to correct the file.")
             case .uneditableFrontmatter(let id, let reason):
                 throw AgentsGraphWriteError.invalidAgent(
                     message: "The frontmatter of the AGENT.md of \"\(id)\" cannot change line by line, thus no file "

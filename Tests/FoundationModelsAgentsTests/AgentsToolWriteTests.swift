@@ -411,6 +411,17 @@ struct AgentsToolWriteTests {
                 == Self.commentedText.replacingOccurrences(of: "color: blue", with: "color: \(Self.color)"))
     }
 
+    @Test("an edit of a file with no frontmatter adds the fences and the key, and the text stays as the body")
+    func editOfAFileWithNoFrontmatterAddsTheFences() async throws {
+        let path = AgentFolderFixture.documentPath(of: Self.id)
+        let fixture = try await WriteFixture.make(user: [path: Self.noFrontmatterText])
+        defer { fixture.delete() }
+
+        _ = try await fixture.call("edit agent", ["id": Self.id, "color": Self.color])
+
+        #expect(try fixture.user.text(at: path) == "---\ncolor: \(Self.color)\n---\n\(Self.noFrontmatterText)")
+    }
+
     @Test("edit agent with the body changes it, and the description stays")
     func editWithTheBodyChangesOnlyTheBody() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)

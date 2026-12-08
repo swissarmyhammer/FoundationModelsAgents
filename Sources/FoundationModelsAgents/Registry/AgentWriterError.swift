@@ -39,8 +39,9 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
     /// The call makes an agent, and gives no full text and no description.
     case missingDescription
 
-    /// The frontmatter of the `AGENT.md` of the agent is absent or is not a
-    /// YAML mapping, thus a key of it cannot change.
+    /// The frontmatter of the `AGENT.md` of the agent is not a YAML mapping,
+    /// thus a key of it cannot change. A file with no frontmatter is not this
+    /// error: the line edit adds the fences.
     case unreadableFrontmatter(String)
 
     /// The line edit of the frontmatter of the `AGENT.md` refused the change
@@ -117,7 +118,7 @@ enum AgentWriterError: CoordinatedWriteError, Equatable {
             "A new agent must have a 'description', or 'content' with the full text of its "
                 + "\(MarketplaceLayer.agentDocumentName)."
         case .unreadableFrontmatter(let id):
-            "The frontmatter of the AGENT.md of '\(id)' is absent or is not a YAML mapping, thus a key cannot change. "
+            "The frontmatter of the AGENT.md of '\(id)' is not a YAML mapping, thus a key cannot change. "
                 + "Use 'edit agent' with 'content' to correct the file."
         case .uneditableFrontmatter(let id, let reason):
             "The frontmatter of the AGENT.md of '\(id)' cannot change line by line, thus no file changed: \(reason) "

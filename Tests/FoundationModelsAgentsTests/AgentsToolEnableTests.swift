@@ -161,16 +161,18 @@ struct AgentsToolEnableTests {
         #expect(try fixture.snapshot() == before)
     }
 
-    @Test("a file with no frontmatter gives the corrective, and does not change", arguments: ["enable agent", "disable agent"])
-    func aFileWithNoFrontmatterIsRefused(op: String) async throws {
-        let fixture = try await Fixture.make(user: [Self.path: "No frontmatter here."])
+    // MARK: - A file with no frontmatter
+
+    @Test(
+        "a file with no frontmatter gets the fences and the key, as an edit does",
+        arguments: [("enable agent", true), ("disable agent", false)])
+    func aFileWithNoFrontmatterGetsTheFences(op: String, state: Bool) async throws {
+        let fixture = try await Fixture.make(user: [Self.path: Self.body])
         defer { fixture.delete() }
-        let before = try fixture.snapshot()
 
-        let answer = try await fixture.harness.call(op, ["id": Self.id])
+        _ = try await fixture.harness.call(op, ["id": Self.id])
 
-        #expect(answer == AgentWriterError.unreadableFrontmatter(Self.id).message)
-        #expect(try fixture.snapshot() == before)
+        #expect(try fixture.user.text(at: Self.path) == "---\nenabled: \(state)\n---\n\(Self.body)")
     }
 }
 
