@@ -142,9 +142,14 @@ public struct ScheduleState: Sendable, Equatable {
     /// call that moves the schedule to this Mac: `edit schedule` with
     /// `machine: "this"`. The id of a machine is opaque, thus the text never
     /// shows it.
-    static let unassignedReason =
-        "No machine is set, thus no Mac fires it. To fire it on this Mac, call edit schedule with this id and "
-        + "machine: \"\(ScheduleDefinitionRules.thisMachineWord)\"."
+    static let unassignedReason = "No machine is set, thus no Mac fires it. " + moveToThisMacSentence
+
+    /// The one call that moves a schedule to this Mac, as a model reads it.
+    /// ``unassignedReason`` and the tool line of a schedule of another Mac
+    /// (`SchedulesToolText.moveToThisMac`) use it.
+    static let moveToThisMacSentence =
+        "To fire it on this Mac, call edit schedule with this id and machine: "
+        + "\"\(ScheduleDefinitionRules.thisMachineWord)\"."
 
     /// Why this Mac does not fire a schedule that names another machine, as
     /// a person reads it. A user interface shows it, thus it holds no hint

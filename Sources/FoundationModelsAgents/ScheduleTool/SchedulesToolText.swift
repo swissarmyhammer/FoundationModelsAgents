@@ -111,9 +111,7 @@ enum SchedulesToolText {
     /// The sentence after the Mac of a schedule of another Mac: the one call
     /// that moves the schedule to this Mac. It is for the model only, thus
     /// the `machine` field of the endpoint does not hold it.
-    static let moveToThisMac =
-        "To fire it on this Mac, call edit schedule with this id and machine: "
-        + "\"\(ScheduleDefinitionRules.thisMachineWord)\"."
+    static let moveToThisMac = ScheduleState.moveToThisMacSentence
 
     /// Gives the Mac of a schedule as the model reads it: the Mac of the
     /// view, and for a schedule of another Mac, the one call that moves it
