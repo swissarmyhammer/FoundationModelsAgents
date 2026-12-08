@@ -1,6 +1,4 @@
-import Foundation
 import Synchronization
-import ULID
 
 /// The runners of one ``AgentRegistry``: the agent search of the `agents`
 /// endpoint (``AgentsGraph``) reads the search of the first runner.
@@ -11,9 +9,15 @@ import ULID
 /// still releases a runner and the registry.
 ///
 /// A runner leaves the directory when the host stops it or releases it.
-final class AgentScheduleDirectory: Sendable {
-    /// The weak reference to each registered runner, oldest first.
-    private let references = Mutex<[AgentRunnerReference]>([])
+final class AgentRunnerDirectory: Sendable {
+    /// A weak box of one registered runner.
+    private struct WeakRunner {
+        /// The runner, or `nil` after the host released it.
+        weak var runner: AgentRunner?
+    }
+
+    /// The weak box of each registered runner, oldest first.
+    private let references = Mutex<[WeakRunner]>([])
 
     /// Each registered runner that the host still holds, oldest first.
     var runners: [AgentRunner] {
@@ -22,30 +26,20 @@ final class AgentScheduleDirectory: Sendable {
 
     /// Registers a runner, and forgets each runner that was released.
     ///
-    /// - Parameter reference: The weak reference to the runner, which is set.
-    func register(_ reference: AgentRunnerReference) {
+    /// - Parameter runner: The runner.
+    func register(_ runner: AgentRunner) {
         references.withLock { references in
             references.removeAll { $0.runner == nil }
-            references.append(reference)
+            references.append(WeakRunner(runner: runner))
         }
     }
 
-    /// Forgets a runner that stops.
+    /// Forgets a runner that stops, and each runner that was released.
     ///
-    /// - Parameter reference: The reference that ``register(_:)`` got.
-    func unregister(_ reference: AgentRunnerReference) {
+    /// - Parameter runner: The runner that ``register(_:)`` got.
+    func unregister(_ runner: AgentRunner) {
         references.withLock { references in
-            references.removeAll { $0 === reference }
+            references.removeAll { $0.runner == nil || $0.runner === runner }
         }
-    }
-}
-
-extension ULID {
-    /// Reads an id that a model or a client wrote.
-    ///
-    /// - Parameter text: The text. White space at the start or the end, and
-    ///   the case of the letters, do not matter.
-    init?(writtenAs text: String) {
-        self.init(ulidString: text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
     }
 }

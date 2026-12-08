@@ -41,8 +41,7 @@ The package has four parts:
   and the `schedules` tool and the ``SchedulesGraph`` endpoint list, add,
   edit and start them. The `agents` tool and endpoint have no schedule
   operation; an op on a schedule gets a corrective that names the `schedules`
-  tool. The old scheduler of each session (``AgentScheduledTask`` and the
-  schedule methods of ``AgentRunner``) is deprecated.
+  tool.
 
 The host makes the dependencies: the `DotfolderStack`, the `MarketplaceStore`,
 the `Router` and its resolved `LanguageModelProfile`, and the `SkillsRegistry`.

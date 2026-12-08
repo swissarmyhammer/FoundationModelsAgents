@@ -10,7 +10,7 @@ extension AgentCatalog {
     /// Gives the agent of a firing of a schedule.
     ///
     /// This is the one lookup of the agent of a firing, for the scheduler of
-    /// a session and for the scheduler of the process. The caller reads the
+    /// the process (``ScheduleRunner``). The caller reads the
     /// current catalog at each firing, thus a reload changes the next firing.
     /// The default agent can fire, though the `agents` tool never starts it.
     ///

@@ -292,11 +292,7 @@ The `agents` endpoint has no schedule fields. `schedules`, `schedule`,
 to another endpoint is not an alias, thus the `agents` endpoint gives
 `GRAPHQL_VALIDATION_FAILED`, the error of an unknown field, for each of them.
 
-The Swift API of the old scheduler of each session is deprecated:
-`AgentScheduledTask`, `AgentScheduleRequest`, `AgentScheduleStore`,
-`AgentScheduleWorkSite`, and the methods `schedule`, `scheduledTask`,
-`scheduledTasks`, `cancelSchedule`, `pauseSchedule`, `resumeSchedule`,
-`useScheduleStore` and `restoreSchedules` of `AgentRunner`. Use
+The Swift API of `AgentRunner` has no schedule method. Use
 `ScheduleRunner`, `SchedulesTool` and `SchedulesGraph`.
 
 ### The schedules tool

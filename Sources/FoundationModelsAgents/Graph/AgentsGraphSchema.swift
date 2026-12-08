@@ -80,7 +80,7 @@ struct AgentsGraphResolver: Sendable {
 
     /// The runners over the registry. `searchAgents` reads the agent search
     /// of the first runner.
-    let directory: AgentScheduleDirectory
+    let directory: AgentRunnerDirectory
 
     /// The registry that a mutation writes and reloads.
     let registryReference: AgentsGraphRegistryReference
@@ -205,7 +205,7 @@ struct AgentsGraphAPI: API {
     ///   - registryReference: The registry that a mutation writes.
     /// - Throws: An error of the schema builder.
     init(
-        changeLog: ChangeLog<ChangedIDs>, runners: AgentScheduleDirectory,
+        changeLog: ChangeLog<ChangedIDs>, runners: AgentRunnerDirectory,
         registryReference: AgentsGraphRegistryReference
     ) throws {
         resolver = AgentsGraphResolver(

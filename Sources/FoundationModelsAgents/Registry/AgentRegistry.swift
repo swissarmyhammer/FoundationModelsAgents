@@ -78,7 +78,7 @@ public final class AgentRegistry: Sendable {
 
     /// The runners over the registry. The agent search of the `agents`
     /// endpoint of the registry reads the search of the first runner here.
-    let schedules = AgentScheduleDirectory()
+    let runners = AgentRunnerDirectory()
 
     /// The one `agents` endpoint of the registry (EXTRAS-9 rule 1).
     private let graphPort: AgentsGraphPort

@@ -80,9 +80,6 @@ public actor AgentRunner {
     /// Sends the state changes of the runs to the subscribers of ``runChanges()``.
     let changeHub = RunChangeHub()
 
-    /// Fires the scheduled agents of the runner.
-    let scheduler: AgentScheduler
-
     /// Makes a runner. It stores its inputs and does no I/O.
     ///
     /// The init registers the runner with `registry`, thus the agent search
@@ -99,27 +96,13 @@ public actor AgentRunner {
     ///     its `load()` before the first run.
     ///   - environment: The dependencies and the limits of the runs.
     public init(registry: AgentRegistry, environment: AgentEnvironment) {
-        self.init(registry: registry, environment: environment, scheduleClock: SystemScheduleClock())
-    }
-
-    /// Makes a runner with the time source of its scheduled agents.
-    ///
-    /// - Parameters:
-    ///   - registry: The registry that gives the definitions.
-    ///   - environment: The dependencies and the limits of the runs.
-    ///   - scheduleClock: The time source of the scheduled agents.
-    init(registry: AgentRegistry, environment: AgentEnvironment, scheduleClock: any AgentScheduleClock) {
-        let reference = AgentRunnerReference()
-        self.scheduler = AgentScheduler(
-            clock: scheduleClock, runnerReference: reference, directory: registry.schedules)
         self.registry = registry
         self.environment = environment
         self.renderer = AgentBodyRenderer(registry: registry)
         self.agentSearch = AgentSearch(
             registry: registry, selectionModel: environment.selectionModel,
             embedder: ProfileEmbedding(model: environment.profile.embedding))
-        reference.set(self)
-        registry.schedules.register(reference)
+        registry.runners.register(self)
     }
 
     /// The runs whose turn is in operation, sorted by id.
@@ -413,7 +396,7 @@ public actor AgentRunner {
 
     /// Starts the run of `request`, unless the host stopped the runner.
     ///
-    /// `start agent` and the firing of a scheduled agent call it.
+    /// `start agent` calls it.
     ///
     /// - Parameter request: The inputs of the run.
     /// - Returns: The run, or `nil` after ``stop()``.
@@ -512,12 +495,12 @@ public actor AgentRunner {
     /// call waits until the setup of each such start ends, then cancels the
     /// run. After this call, the runner starts no run:
     /// ``start(_:prompt:)`` throws ``AgentRunnerError/stopped``, and
-    /// `start agent` gives a corrective. The `agents` endpoint of the registry
-    /// does not give the scheduled agents of the runner any more. Their saved
-    /// copies stay.
+    /// `start agent` gives a corrective. The runner also leaves the runners of
+    /// its registry, thus the `agents` endpoint does not read its agent search
+    /// any more.
     public func stop() async {
         isStopped = true
-        await scheduler.stop()
+        registry.runners.unregister(self)
         await cancelRuns(forShutdown: true, where: { _ in true })
         changeHub.finish()
     }
@@ -535,18 +518,12 @@ public actor AgentRunner {
     /// operation when the host closes the session. The runs of each other
     /// caller stay as they are.
     ///
-    /// The call also ends each scheduled agent of the caller: a task belongs
-    /// to its session, thus the close of the session ends it and removes its
-    /// saved copy. A shutdown (``stop()``) keeps the saved tasks.
-    ///
     /// - Parameter caller: The id of the session of the caller.
     public func cancelRuns(caller: ULID) async {
-        await scheduler.endTasks(owner: caller)
         await cancelActiveRuns(caller: caller)
     }
 
-    /// Cancels each run of one caller at once, and keeps its scheduled
-    /// agents.
+    /// Cancels each run of one caller at once.
     ///
     /// This is the cancel of a session that goes on: a host calls it with
     /// `cancelAll()` of the session, for example for an ACP
@@ -555,9 +532,7 @@ public actor AgentRunner {
     /// ``cancelRuns(caller:)``, and the cancel goes down the tree: a run
     /// stops its session with `cancelAll()`, thus the background tool work
     /// of that session (a long shell command) gets a cancel, and each run
-    /// that it started is cancelled in the same way. A run of a firing of a
-    /// scheduled agent of the caller is cancelled too, but the scheduled
-    /// agent stays, with its saved copy, and fires again at its next time.
+    /// that it started is cancelled in the same way.
     ///
     /// The call returns when each such run reached its final state. A
     /// cancelled run does not wait for its work to end on its own, thus the

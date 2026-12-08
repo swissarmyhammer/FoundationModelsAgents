@@ -1,9 +1,8 @@
 /// Stores the record of each schedule that this machine fires.
 ///
-/// The host implements it, as for ``AgentScheduleStore``: this package reads
-/// and writes no state file. The records are a fact of this machine. Thus
-/// the host keeps them out of each synced folder, for example in the app
-/// container.
+/// The host implements it: this package reads and writes no state file.
+/// The records are a fact of this machine. Thus the host keeps them out of
+/// each synced folder, for example in the app container.
 ///
 /// ``ScheduleRunner`` reads each record one time, in `start()`, and then
 /// saves each record that changes, in full. A later save of a record

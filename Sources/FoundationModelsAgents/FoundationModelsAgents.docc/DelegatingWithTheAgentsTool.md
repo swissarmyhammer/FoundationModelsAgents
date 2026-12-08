@@ -984,11 +984,5 @@ An op on a schedule that the `schedules` tool does not have, for example
 `check schedule`, gets the corrective with no operation: "The agents tool has
 no schedule operations. Use the tool schedules."
 
-The Swift API of the old scheduler of each session is deprecated:
-``AgentScheduledTask``, ``AgentScheduleRequest``, ``AgentScheduleStore``,
-``AgentScheduleWorkSite``, and ``AgentRunner/schedule(_:workSite:)``,
-``AgentRunner/scheduledTask(id:)``, ``AgentRunner/scheduledTasks(owner:)``,
-``AgentRunner/cancelSchedule(id:)``, ``AgentRunner/pauseSchedule(id:)``,
-``AgentRunner/resumeSchedule(id:)``, ``AgentRunner/useScheduleStore(_:)`` and
-``AgentRunner/restoreSchedules(of:workSite:)``. A later version removes them.
-Use ``ScheduleRunner``, ``SchedulesTool`` and ``SchedulesGraph``.
+The Swift API of the runner has no schedule method. Use ``ScheduleRunner``,
+``SchedulesTool`` and ``SchedulesGraph``.

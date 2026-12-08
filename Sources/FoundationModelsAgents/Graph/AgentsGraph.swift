@@ -142,7 +142,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     init(build: AgentRegistry.CurrentBuild, registry: AgentRegistry) throws {
         self.build = build
         api = try AgentsGraphAPI(
-            changeLog: build.changeLog, runners: registry.schedules,
+            changeLog: build.changeLog, runners: registry.runners,
             registryReference: AgentsGraphRegistryReference(registry))
     }
 
