@@ -11,7 +11,7 @@ operations on agents and on runs. The schedule operations are in
 
 | Operation | Parameters | Answer |
 |---|---|---|
-| `list agents` | `filter?`, `limit?`, `cursor?` | One page of the agents: one `- name: description` line for each agent, or for each match of the query `filter`, then the cursor of the next page. The list has the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. See "The pages of a list" below. |
+| `list agents` | `filter?`, `limit?`, `cursor?` | One page of the agents: one `- name: description` line for each agent, or for each match of the query `filter`, then the cursor of the next page. The list has the agents that the model can start, and the agents that are off, marked with ` (enabled: false)` after the name. The filter `is:trashed` lists the agents in the Trash. See "The pages of a list" and "The Trash" below. |
 | `show agent` | `id` | The fields of one agent of the catalog. See "Show an agent" below. |
 | `search agents` | `query`, `limit?`, `cursor?` | One page of the agents that match the query, best first, and the `nextCursor` of the next page. |
 | `start agent` | `name`, `prompt`, `workingDirectory?` | In a Router session: the final message when the run ends in the settle period of the session, else the pending envelope of the Router. Outside one, at once: "Agent `name` started with the id `id`." |
@@ -19,7 +19,9 @@ operations on agents and on runs. The schedule operations are in
 | `cancel agent` | `id` | What the cancel did. |
 | `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | The file that the add wrote and its layer, then the diagnostics of the agent. See "Writing agents" below. |
 | `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `path?`, `layer?` | The file that the edit wrote and its layer. After an edit of `AGENT.md`, also the diagnostics of the agent. |
-| `remove agent` | `id`, `layer?` | Each folder that the remove deleted, and its layer. |
+| `trash agent` | `id`, `layer?` | Each folder in the Trash and its layer, the trash id, and the copy of a lower layer that applies now. See "The Trash" below. |
+| `restore agent` | `id`, `trashID?`, `layer?` | The folder in its layer again, then the diagnostics of the agent. |
+| `empty trash` | `ids?`, `layer?` | The count and each agent that the call deleted for good. |
 | `enable agent` | `id` | The file that the call changed and its layer, then the diagnostics of the agent. When the agent is already on, a sentence that says so. |
 | `disable agent` | `id` | The same for an agent that goes off. The agent stays in `list agents`, but it cannot start. |
 | `list diagnostics` | `limit?`, `cursor?` | One page of the diagnostics of the catalog, one line for each, then the cursor of the next page. See "List the diagnostics" below. |
@@ -28,24 +30,26 @@ operations on agents and on runs. The schedule operations are in
 
 The verb aliases are `stop` for `cancel`, `run` for `start`, `status` for
 `check`, `all` for `list`, `find` for `search`, `get`, `read` and `fetch` for `show`, `create` and
-`new` for `add`, `update` and `change` for `edit`, and `delete`, `rm` and `del`
-for `remove`. The noun alias is `parent` for `caller`.
+`new` for `add`, `update` and `change` for `edit`, `remove`, `delete`, `rm`
+and `del` for `trash`, and `untrash` and `putBack` for `restore`. The noun
+alias is `parent` for `caller`.
 `send parent` is the same call as `send caller`.
 
 Each operation takes the singular and the plural of its noun: `list agent` is
 the same call as `list agents`, and `remove agents` is the same call as
-`remove agent`. `show` is different: `show agents` with no `id` is
+`trash agent`. `show` is different: `show agents` with no `id` is
 `list agents`, and with an `id` it is `show agent`. `show schedules` follows the
 same rule, and with the plural a blank `id` is no `id`. `show agent` with no
 `id` gives the first page of `list agents`, and `show schedule` with no `id`
 gives the first page of `list schedules`. A blank `id` of `show agent` or
 `show schedule` is a given `id`, and it gives the corrective of the missing
 `id`. `show diagnostics` is `list diagnostics`. The `name` of `start agent` and the `id` of `show agent`,
-`add agent`, `edit agent`, `remove agent`, `enable agent` and `disable agent`
-have the aliases `agent`, `agentName`, `agentId`, `agentID`, `agentType`,
+`add agent`, `edit agent`, `trash agent`, `restore agent`, `enable agent` and
+`disable agent` have the aliases `agent`, `agentName`, `agentId`, `agentID`, `agentType`,
 `subagent` and `subagentType`.
-The `id` of `show agent`, `remove agent`, `enable agent` and `disable agent`
-also has the alias `name`. In `add agent` and `edit agent`, and in the inputs
+The `id` of `show agent`, `trash agent`, `restore agent`, `enable agent` and
+`disable agent` also has the alias `name`. The `ids` of `empty trash` has the
+alias `id`. In `add agent` and `edit agent`, and in the inputs
 of `addAgent` and `updateAgent`, `name` is the display name, not the `id`.
 `layer` has the aliases `source` and `target`, `content` has `text`, and
 `path` has `document` and `file`. The `agents` endpoint takes the same aliases
@@ -302,8 +306,9 @@ to call `check agent` for a run in the background.
 The final message comes to the calling session as mail. The session injects
 it as a new message, and that message starts the model again (see
 <doc:TheFinalMessage>). `list agents`, `show agent`, `search agents`, `check agent`,
-`cancel agent`, `add agent`, `edit agent`, `remove agent`, `enable agent`,
-`disable agent`, `list diagnostics`, `send agent`, and `send caller` are synchronous: each
+`cancel agent`, `add agent`, `edit agent`, `trash agent`, `restore agent`,
+`empty trash`, `enable agent`, `disable agent`, `list diagnostics`,
+`send agent`, and `send caller` are synchronous: each
 call gives its real answer in the same answer of the model.
 
 ### The work of a run in the calling session
@@ -514,8 +519,8 @@ the host, a cursor that is too old for the log, or a cursor after the newest
 change gives `RESYNC_REQUIRED`. `agentChanges` and `agentsChanges` name
 `changes`, and `since` names `after`.
 
-`addAgent`, `updateAgent` and `removeAgent` change the agent files (see
-"Writing agents" below). The operations that run work, for example
+`addAgent`, `updateAgent`, `trashAgent`, `restoreAgent` and `emptyTrash`
+change the agent files (see "Writing agents" and "The Trash" below). The operations that run work, for example
 `start agent`, are only in the tool.
 
 The fields have these aliases:
@@ -528,15 +533,16 @@ The fields have these aliases:
 | `diagnostics` | `listDiagnostics` |
 | `addAgent` | `createAgent` |
 | `updateAgent` | `editAgent` |
-| `removeAgent` | `deleteAgent` |
+| `trashAgent` | `removeAgent`, `deleteAgent` |
+| `restoreAgent` | `untrashAgent`, `putBackAgent` |
 
 The errors of the agents:
 
 | Code | Cause |
 |---|---|
 | `CATALOG_NOT_LOADED` | The host did not load the registry yet. |
-| `NOT_FOUND` | No layer holds the agent of `updateAgent` or `removeAgent`. |
-| `AGENT_EXISTS` | The layer already holds the agent of `addAgent`. |
+| `NOT_FOUND` | No layer holds the agent of `updateAgent` or `trashAgent`, or the Trash holds no copy for `restoreAgent` or `emptyTrash`. |
+| `AGENT_EXISTS` | The layer already holds the agent of `addAgent`, or of the copy of `restoreAgent`. |
 | `AGENT_READ_ONLY` | Only a read-only layer holds the agent, or the input names a read-only layer. |
 | `INVALID_AGENT` | The input or the new file is not valid. |
 | `INVALID_QUERY` | The query of `searchAgents` does not parse. The message has the place of the error. The `filter` of `agents` or `schedules` does not parse. |
@@ -619,8 +625,8 @@ of the tool of a run:
 | No `Agent` entry, and a caller | `send agent` and `send caller` |
 | Each other case, for example a host-started run with no `Agent` entry | No `agents` tool |
 
-Each operation includes `add agent`, `edit agent`, `remove agent`,
-`enable agent`, and `disable agent`. Thus a
+Each operation includes `add agent`, `edit agent`, `trash agent`,
+`restore agent`, `empty trash`, `enable agent`, and `disable agent`. Thus a
 run with an `Agent` entry under the depth limit can write agents too. No gate
 stands in front of a write (D87).
 
@@ -666,7 +672,7 @@ of a run" in <doc:RunningAnAgent>.
 
 ## Writing agents
 
-The tool also makes, changes, and removes agents (AG-9, D87, D175). The
+The tool also makes, changes, and trashes agents (AG-9, D87, D175). The
 writes go to `AgentWriter` over the local layers of the registry of the
 runner. After each write that the writer does, the registry reloads. Thus a
 `start agent` call in the same session starts the new agent, and the next
@@ -676,7 +682,9 @@ runner. After each write that the writer does, the registry reloads. Thus a
 |---|---|---|
 | `add agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `layer?` | Writes a new agent: `<layer root>/<id>/AGENT.md`, from the separate fields, or with `content` as its full text. |
 | `edit agent` | `id`, `name?`, `description?`, `model?`, `color?`, `background?`, `enabled?`, `body?`, `content?`, `path?`, `layer?` | Changes the given fields of the `AGENT.md`, or replaces the full text of one file of the agent with `content`. |
-| `remove agent` | `id`, `layer?` | Deletes the agent folders of the agent in the layer. |
+| `trash agent` | `id`, `layer?` | Moves the agent folders of the agent in the layer to the Trash of the layer. |
+| `restore agent` | `id`, `trashID?`, `layer?` | Puts a copy from the Trash back in its layer. |
+| `empty trash` | `ids?`, `layer?` | Deletes copies in the Trash for good. |
 | `enable agent` | `id` | Turns the agent on: writes `enabled: true` into its `AGENT.md`. |
 | `disable agent` | `id` | Turns the agent off: writes `enabled: false` into its `AGENT.md`. |
 
@@ -685,7 +693,9 @@ runner. After each write that the writer does, the registry reloads. Thus a
 {"op": "edit agent", "id": "reviewer", "color": "green"}
 {"op": "add agent", "id": "tester", "content": "---\nname: tester\ndescription: Writes tests.\n---\n\nYou write tests."}
 {"op": "edit agent", "id": "reviewer", "path": "checklist.md", "content": "- Check the error paths."}
-{"op": "remove agent", "id": "reviewer", "layer": "project"}
+{"op": "trash agent", "id": "reviewer", "layer": "project"}
+{"op": "restore agent", "id": "reviewer"}
+{"op": "empty trash", "ids": ["reviewer"]}
 {"op": "disable agent", "id": "reviewer"}
 ```
 
@@ -693,8 +703,8 @@ The fields:
 
 - `id` is the id of the agent: the name of its folder. The other names of the
   `name` field of `start agent`, for example `agent`, are aliases. `name` is an
-  alias only where it is not the display name: in `remove agent`,
-  `enable agent` and `disable agent`. A call that gives two different ids
+  alias only where it is not the display name: in `trash agent`,
+  `restore agent`, `enable agent` and `disable agent`. A call that gives two different ids
   changes no file.
 - `name`, `description`, `model`, `color`, `background` and `body` are the
   separate fields of the `AGENT.md`. `name` is the display name. With no
@@ -745,12 +755,12 @@ findings of an empty frontmatter, for example no `name` and no `description`,
 thus these findings do not stop a write that adds the frontmatter.
 
 With no `layer`, `add agent` writes the user layer. `edit agent` and
-`remove agent` write the writable layer of the highest precedence that holds
+`trash agent` write the writable layer of the highest precedence that holds
 the agent. Thus they change the project copy of an agent that the project
 layer holds, also when the user layer holds a copy too. They change the user
 copy when only the user layer holds the agent. When only a read-only layer
 holds the agent, the corrective tells the model to add an override. The
-`addAgent`, `updateAgent` and `removeAgent` mutations of the endpoint use the
+`addAgent`, `updateAgent` and `trashAgent` mutations of the endpoint use the
 same rule, and give `AGENT_READ_ONLY` for a read-only layer.
 
 ``AgentWriteLayer`` gives the two layers. The target of a write is the
@@ -778,13 +788,13 @@ The rules of a write:
 - `add agent` refuses an agent that exists in the target layer, in either
   form. The corrective tells the model to use `edit agent`. A copy of the
   same id in a lower layer is not an error: the new agent overrides it.
-- `edit agent` and `remove agent` refuse an agent that does not exist in the
+- `edit agent` and `trash agent` refuse an agent that does not exist in the
   target layer. The corrective names each local layer where the agent exists,
   thus the model can select the correct layer, or add an override.
 - When the layer holds both forms of the agent, `<root>/<id>/` and
   `<root>/agents/<id>/`, `edit agent` writes the form that the catalog reads:
   `<root>/<id>/`.
-- `remove agent` deletes both forms of the agent in its layer:
+- `trash agent` moves both forms of the agent in its layer to the Trash:
   `<root>/<id>/` and `<root>/agents/<id>/`. Thus no copy of that layer stays
   in the catalog. A copy in a different layer stays, and it can win the id
   after the reload.
@@ -793,6 +803,45 @@ The rules of a write:
 
 Each write and each delete is a coordinated access (`NSFileCoordinator`),
 thus a sync service sees the change.
+
+### The Trash
+
+A decision of the user (2026-12-07): `trash agent` deletes nothing. It moves
+each folder of the agent in its layer to the Trash of that layer by one rename,
+byte for byte: `<layer root>/.trash/agents/<trash id>/<the path of the folder>`
+(`LayerTrash` of FoundationModelsExtras). The trash id is a ULID: it gives the
+time of the trash, and it keeps two trashes of one id apart. No walk of the
+catalog reads the Trash. In a project layer, git sees the rename; add
+`.trash/` to `.gitignore` to keep the Trash out of git.
+
+- `trash agent` (aliases `remove`, `delete`, `rm`, `del`) answers with the
+  trash id, and names the copy of a lower layer that applies now. An agent
+  that only a read-only layer holds cannot go to the Trash: the corrective
+  is "reviewer is read-only, so it cannot go to the Trash. To hide it, use
+  disable agent." Its fact is `change`.
+- `restore agent` (aliases `untrash`, `putBack`) puts the newest copy of the
+  id back, from the Trash of any writable layer. `trashID` selects one copy,
+  in any case, and `layer` one layer. Only a live agent with the id in the
+  layer of the copy refuses the restore, and nothing changes. Its fact is
+  `change`.
+- `empty trash` deletes copies for good. It is the only operation that deletes
+  an agent, and its fact is `delete`. The id of an agent selects each copy of
+  it, and a trash id one copy. With no `ids`, it deletes each copy, also a
+  folder of the Trash that is not readable. A call with no `op` never runs it.
+- `list agents` with the filter `is:trashed` is the one way to see the Trash.
+  A line of a copy names its layer and its trash id. The list is newest first:
+  the trash id descending. A plain list and a search never show the Trash.
+  The search index holds only the live agents, and `search agents` with a
+  query that names `trashed` gives the corrective "The Trash is a list: use
+  list agents with is:trashed."
+
+The endpoint has the same parts: `trashAgent(input: TrashAgentInput!)`
+(aliases `removeAgent`, `deleteAgent`) and `restoreAgent(input:
+RestoreAgentInput!)` give the `Agent`; `emptyTrash(input: EmptyTrashInput)`
+gives `EmptyTrashPayload` with `count` and `ids`. The `Agent` has `trashID`,
+`trashedAt` (ISO 8601, UTC) and `uncovered`, the live agent of a lower layer
+that a trash uncovered; each is null for a live agent.
+`agents(filter: "is:trashed")` lists the Trash.
 
 ### Enable and disable an agent
 
@@ -822,7 +871,7 @@ input of `updateAgent` changes it with the same rules.
 
 The agent `default` is the root `AGENT.md` of the layer, and its folder is
 the layer root. `add agent` with the id `default` writes
-`<layer root>/AGENT.md`, and `edit agent` changes it. `remove agent` refuses
+`<layer root>/AGENT.md`, and `edit agent` changes it. `trash agent` refuses
 it: the corrective tells the model to use `edit agent`. A document of the
 agent `default` cannot go into the folder of a different item: the folder of
 an agent, `agents/`, `skills/`, `profiles/`, `_skills/`, `_rules/`, or `_partials/`.
@@ -839,7 +888,8 @@ the model can correct the file with `edit agent`.
 
 The reload gives one change event in the `changes(after:)` subscription of
 the `agents` endpoint (see "The GraphQL endpoint" above): `add agent` puts
-the id in `added`, `remove agent` puts it in `removed`, and an edit of the
+the id in `added`, `trash agent` puts it in `removed`, `restore agent` puts it
+in `added`, and an edit of the
 winning `AGENT.md`, an enable or a disable puts it in `changed`. A write that does not change the
 catalog content of the id gives no change event:
 

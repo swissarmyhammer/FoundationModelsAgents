@@ -38,6 +38,35 @@ extension AgentWriter {
         }
     }
 
+    /// The live agent of an id that a trash in a layer uncovered: the copy of
+    /// a lower layer that applies now. A live copy of a higher layer covered
+    /// the trashed copy already, thus it is not uncovered.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The write layer of the trashed copy.
+    ///   - catalog: The catalog after the trash.
+    /// - Returns: The agent, or `nil` when no copy of a lower layer applies.
+    func uncovered(_ id: String, below layer: AgentWriteLayer, in catalog: AgentCatalog) -> AgentDefinition? {
+        guard let live = catalog.definition(named: id),
+            let trashed = localLayers.lastIndex(where: { $0.source == layer.source })
+        else {
+            return nil
+        }
+        // A marketplace layer is not a local layer, and it is lower than each local layer.
+        let liveIndex = localLayers.lastIndex { $0.root.standardizedFileURL == live.layer.root.standardizedFileURL }
+        return liveIndex.map { $0 < trashed } ?? true ? live : nil
+    }
+
+    /// The list entry of each agent copy in the Trash of the write layers,
+    /// for a list with the Trash in it.
+    ///
+    /// - Returns: The entries, newest first.
+    /// - Throws: `writeFailed` when a Trash folder cannot be read.
+    func trashEntries() throws(AgentWriterError) -> [AgentSearchEntry] {
+        try trashedCopies(in: nil).map(AgentSearchEntry.init(trashed:))
+    }
+
     /// Each agent copy in the Trash of the write layers, newest first.
     ///
     /// - Parameter layer: The one write layer to read, or `nil` for each.

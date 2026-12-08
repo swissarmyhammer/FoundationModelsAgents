@@ -16,6 +16,23 @@ enum AgentsToolGuides {
         + "gives each run that you started. For an operation on a schedule: the id of the scheduled "
         + "agent. Else: the id of the agent, the name of its folder."
 
+    /// The guide of `layer`: the write operations and the operations of the
+    /// Trash.
+    static let layer =
+        "Optional. The layer: user (the user folder, for all projects) or project (the .agents folder of this "
+        + "project). Leave it out and add agent writes user, edit agent and trash agent write the highest layer "
+        + "that holds the agent, project before user, and restore agent and empty trash read the Trash of each layer."
+
+    /// The guide of `trashID`.
+    static let trashID =
+        "Optional, for restore agent. The trash id of one copy in the Trash, from list agents with the filter "
+        + "is:trashed. Leave it out for the newest copy."
+
+    /// The guide of `ids`.
+    static let ids =
+        "Optional, for empty trash. The agents to delete for good: the id of an agent deletes each of its copies "
+        + "in the Trash, and a trash id one copy. Leave it out to delete each agent in the Trash."
+
     /// The guide of `name`.
     static let name =
         "For start agent: the name of the agent to start. For add agent and edit agent, optional: "

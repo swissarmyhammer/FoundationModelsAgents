@@ -154,11 +154,19 @@ enum AgentsToolText {
         guard !page.items.isEmpty else {
             return AgentsToolPage.noMoreItems
         }
-        let fitted = try await page.fitted(in: budget, render: { entries in agentLines(entries.map(\.definition)) }) { _ in
+        let fitted = try await page.fitted(
+            in: budget, render: { entries in AgentsToolDescription.lines(for: entries.map(\.listEntry)) }
+        ) { _ in
             readingCutAgent
         }
-        return fitted.text + agentsPageEnd(nextPage: fitted.nextCursor.map(pages.nextPage(after:)))
+        let restore = page.items.contains { $0.trashed != nil } ? blockSeparator + restoreSentence : ""
+        return fitted.text + restore + agentsPageEnd(nextPage: fitted.nextCursor.map(pages.nextPage(after:)))
     }
+
+    /// The sentence after the lines of a page with a copy in the Trash.
+    static let restoreSentence =
+        "To put an agent back, use 'restore agent' with its id, and with its trash id when the Trash has more than "
+        + "one copy of it. 'empty trash' deletes an agent in the Trash for good."
 
     /// The corrective of a search with a query that holds no text.
     static let blankQuery = refusal(

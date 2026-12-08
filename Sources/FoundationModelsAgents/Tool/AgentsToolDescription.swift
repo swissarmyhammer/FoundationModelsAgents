@@ -103,10 +103,11 @@ enum AgentsToolDescription {
     /// the `skills` tool. The sentence does not hold the word "default": the
     /// description never names the default agent.
     private static let writeSentence = """
-        To make, change or remove an agent, use the op "add agent", "edit agent" or "remove agent", with \
-        the optional "layer" user (for all projects) or project (for this project only). With no "layer", \
-        "add agent" writes user, and "edit agent" and "remove agent" write the highest layer that holds the \
-        agent: project before user.
+        To make or change an agent, use the op "add agent" or "edit agent". "trash agent" (or "remove agent") \
+        moves an agent to the Trash, "restore agent" puts it back, and only "empty trash" deletes it for good. \
+        Each takes the optional "layer" user (for all projects) or project (for this project only). With no \
+        "layer", "add agent" writes user, and "edit agent" and "trash agent" write the highest layer that holds \
+        the agent: project before user.
         """
 
     /// The fixed sentences: what an agent is, which work to give to which

@@ -2,7 +2,8 @@ import Foundation
 import FoundationModelsExtras
 
 /// The answers of the write operations of the `agents` tool: `add agent`,
-/// `edit agent`, `remove agent`, `enable agent` and `disable agent`.
+/// `edit agent`, `enable agent` and `disable agent`, and the operations of the
+/// Trash: `trash agent`, `restore agent` and `empty trash`.
 ///
 /// The words of the first sentence of an add, an edit and a remove are the
 /// same as the write operations of the `skills` tool (SK-6), with `agent` in
@@ -17,8 +18,11 @@ enum AgentsToolWriteText {
         /// The sentence of `edit agent`.
         static let edited = Sentence(action: "Edited", preposition: "in")
 
-        /// The sentence of `remove agent`.
-        static let removed = Sentence(action: "Removed", preposition: "from")
+        /// The sentence of `trash agent`.
+        static let trashed = Sentence(action: "Moved", preposition: "from", place: " to the Trash")
+
+        /// The sentence of `restore agent`.
+        static let restored = Sentence(action: "Restored", preposition: "to")
 
         /// The sentence of `enable agent`.
         static let enabled = Sentence(action: "Enabled", preposition: "in")
@@ -32,6 +36,9 @@ enum AgentsToolWriteText {
         /// The word between the agent and the layer.
         let preposition: String
 
+        /// The words after the layer, or none.
+        var place = ""
+
         /// Gives the sentence.
         ///
         /// - Parameters:
@@ -41,7 +48,7 @@ enum AgentsToolWriteText {
         /// - Returns: For example ``Added the agent `reviewer` to the user layer: `/path/reviewer/AGENT.md`.``
         func text(id: String, layer: AgentWriteLayer, changed: [URL]) -> String {
             let paths = changed.map { "`\($0.path)`" }.joined(separator: pathSeparator)
-            return "\(action) the agent `\(id)` \(preposition) the \(layer.rawValue) layer: \(paths)."
+            return "\(action) the agent `\(id)` \(preposition) the \(layer.rawValue) layer\(place): \(paths)."
         }
     }
 
@@ -54,6 +61,59 @@ enum AgentsToolWriteText {
     /// The answer part of a write that does not change the catalog content
     /// of the agent.
     static let catalogUnchanged = "The catalog did not change."
+
+    /// The answer part of a trash that tells how to restore the agent, and
+    /// what deletes it.
+    static let trashNext =
+        "Use 'restore agent' to put it back. Only 'empty trash' deletes it for good."
+
+    /// Gives the answer part with the trash ids of a trash.
+    ///
+    /// - Parameter copies: The copies in the Trash.
+    /// - Returns: The text.
+    static func trashIDs(of copies: [TrashedCopy]) -> String {
+        let ids = copies.map { "`\($0.trashID)`" }.joined(separator: pathSeparator)
+        return copies.count == 1 ? "The trash id is \(ids)." : "The trash ids are \(ids)."
+    }
+
+    /// Gives the answer of `empty trash`.
+    ///
+    /// - Parameter result: What the empty deleted.
+    /// - Returns: The count and each deleted copy, then each id that selects
+    ///   no copy.
+    static func emptied(_ result: TrashEmptyResult) -> String {
+        let noun = result.count == 1 ? "item" : "items"
+        let copies = result.deleted.map { "`\($0.id)` (trash id `\($0.trashID)`)" }.joined(separator: pathSeparator)
+        var parts = ["Deleted \(result.count) \(noun) of the Trash for good" + (copies.isEmpty ? "." : ": \(copies).")]
+        if !result.missingIDs.isEmpty {
+            let missing = result.missingIDs.map { "`\($0)`" }.joined(separator: pathSeparator)
+            parts.append("No copy in the Trash has the id or the trash id \(missing).")
+        }
+        return joined(parts)
+    }
+
+    /// Gives the corrective of a refused trash: a read-only agent cannot go
+    /// to the Trash (`Trash.readOnlyCorrective(id:noun:)`).
+    ///
+    /// - Parameter error: The error of the writer.
+    /// - Returns: The corrective.
+    static func trashRefusal(of error: AgentWriterError) -> String {
+        guard case .readOnly(let id) = error else {
+            return refusal(of: error)
+        }
+        return Trash.readOnlyCorrective(id: id, noun: AgentsAliases.agent.singular)
+    }
+
+    /// Gives the answer part of a trash that uncovered the copy of a lower
+    /// layer.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The source of the layer of the copy that applies now.
+    /// - Returns: The text.
+    static func uncovered(id: String, layer: DotfolderStack.Source) -> String {
+        "The copy of `\(id)` in the \(layer) layer applies now."
+    }
 
     /// Gives the answer of `enable agent` or `disable agent` for an agent
     /// that already has the state. The call wrote no file.

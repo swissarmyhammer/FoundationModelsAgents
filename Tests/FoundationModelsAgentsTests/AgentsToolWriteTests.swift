@@ -110,9 +110,9 @@ struct AgentsToolWriteTests {
     /// Each verb alias of a write operation, with the first word of the
     /// answer of the operation that it names.
     private static let verbAliases: [(op: String, action: String)] = [
-        ("delete agent", "Removed"),
-        ("rm agent", "Removed"),
-        ("del agent", "Removed"),
+        ("delete agent", "Moved"),
+        ("rm agent", "Moved"),
+        ("del agent", "Moved"),
         ("create agent", "Added"),
         ("new agent", "Added"),
         ("update agent", "Edited"),
@@ -544,7 +544,7 @@ struct AgentsToolWriteTests {
 
     // MARK: - remove agent
 
-    @Test("remove agent deletes the agent folder, and the catalog does not hold the agent")
+    @Test("remove agent moves the agent folder away, and the catalog does not hold the agent")
     func removeDeletesTheAgent() async throws {
         let fixture = try await WriteFixture.make(user: [AgentFolderFixture.documentPath(of: Self.id): Self.agentText])
         defer { fixture.delete() }
@@ -555,18 +555,17 @@ struct AgentsToolWriteTests {
         #expect(fixture.registry.catalog().definition(named: Self.id) == nil)
     }
 
-    @Test("the answer of remove agent names the folder and the layer")
-    func removeAnswerNamesTheFolderAndTheLayer() async throws {
+    @Test("the answer of remove agent names the layer and the Trash")
+    func removeAnswerNamesTheLayerAndTheTrash() async throws {
         let fixture = try await WriteFixture.make(user: [AgentFolderFixture.documentPath(of: Self.id): Self.agentText])
         defer { fixture.delete() }
-        let folder = fixture.user.root.appendingPathComponent(Self.id, isDirectory: true).path
 
         let answer = try await fixture.call("remove agent", ["name": Self.id])
 
-        #expect(answer.hasPrefix("Removed the agent `\(Self.id)` from the user layer: `\(folder)"))
+        #expect(answer.hasPrefix("Moved the agent `\(Self.id)` from the user layer to the Trash"), "\(answer)")
     }
 
-    @Test("remove agent with the layer project deletes the project folder, keeps the user copy, and names the project layer")
+    @Test("remove agent with the layer project moves the project folder, keeps the user copy, and names the project layer")
     func removeOfTheProjectLayerDeletesOnlyTheProjectCopy() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles, project: Self.agentFiles)
         defer { fixture.delete() }
@@ -576,7 +575,7 @@ struct AgentsToolWriteTests {
 
         #expect(!FileManager.default.fileExists(atPath: folder))
         #expect(try fixture.user.text(at: AgentFolderFixture.documentPath(of: Self.id)) == Self.agentText)
-        #expect(answer.hasPrefix("Removed the agent `\(Self.id)` from the project layer: `\(folder)"))
+        #expect(answer.hasPrefix("Moved the agent `\(Self.id)` from the project layer to the Trash"), "\(answer)")
     }
 
     @Test("remove agent with the layer project leaves the user copy in the catalog")
@@ -607,7 +606,7 @@ struct AgentsToolWriteTests {
 
         #expect(added.hasPrefix("Added the agent `\(Self.id)` to the \(layer) layer"), "\(added)")
         #expect(edited.hasPrefix("Edited the agent `\(Self.id)` in the \(layer) layer"), "\(edited)")
-        #expect(removed.hasPrefix("Removed the agent `\(Self.id)` from the \(layer) layer"), "\(removed)")
+        #expect(removed.hasPrefix("Moved the agent `\(Self.id)` from the \(layer) layer to the Trash"), "\(removed)")
     }
 
     @Test(
@@ -628,7 +627,7 @@ struct AgentsToolWriteTests {
     }
 
     @Test(
-        "remove agent with no layer deletes the project copy, and a user copy stays",
+        "remove agent with no layer moves the project copy to the Trash, and a user copy stays",
         arguments: [[:], agentFiles])
     func removeWithNoLayerDeletesTheProjectCopy(user: [String: String]) async throws {
         let fixture = try await WriteFixture.make(user: user, project: Self.agentFiles)
@@ -638,7 +637,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call("remove agent", ["id": Self.id])
 
-        #expect(answer.hasPrefix("Removed the agent `\(Self.id)` from the project layer"), "\(answer)")
+        #expect(answer.hasPrefix("Moved the agent `\(Self.id)` from the project layer to the Trash"), "\(answer)")
         #expect(fixture.registry.catalog().definition(named: Self.id)?.layer.source == remaining)
     }
 
@@ -657,7 +656,10 @@ struct AgentsToolWriteTests {
 
         let answer = try await harness.call(op, ["id": Self.id, "content": Self.editedText])
 
-        #expect(answer == Self.answer(of: op, AgentWriterError.readOnly(Self.id).message))
+        let message =
+            op == "remove agent"
+            ? Trash.readOnlyCorrective(id: Self.id, noun: "agent") : AgentWriterError.readOnly(Self.id).message
+        #expect(answer == Self.answer(of: op, message))
         #expect(try TemporaryLayer.snapshot(of: [defaults, user]) == before)
     }
 
@@ -844,7 +846,7 @@ struct AgentsToolWriteTests {
 
 /// An `agents` tool over a `user < project` stack in temporary folders, with
 /// the calls that the write tests make.
-private struct WriteFixture {
+struct WriteFixture {
     /// The user layer.
     let user: TemporaryLayer
 

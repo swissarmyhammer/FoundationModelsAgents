@@ -12,8 +12,8 @@ enum AgentsAliases {
     static let idParameter = "id"
 
     /// The parameter of `start agent` that holds the id of the agent.
-    /// `show agent`, `remove agent`, `enable agent` and `disable agent` take
-    /// it as an alias of their `id`.
+    /// `show agent`, `trash agent`, `restore agent`, `enable agent` and
+    /// `disable agent` take it as an alias of their `id`.
     ///
     /// In `add agent` and `edit agent` of the tool, and in the inputs
     /// `AddAgentInput` and `UpdateAgentInput` of the endpoint, `name` is the
@@ -21,9 +21,10 @@ enum AgentsAliases {
     static let nameParameter = "name"
 
     /// The aliases of the `id` of an agent where no display name is: `name`.
-    /// `show agent`, `remove agent`, `enable agent` and `disable agent` of the
-    /// tool declare them on their `id`. In the endpoint, the `id` of
-    /// `Query.agent` and of `Mutation.removeAgent` takes them.
+    /// `show agent`, `trash agent`, `restore agent`, `enable agent` and
+    /// `disable agent` of the tool declare them on their `id`. In the
+    /// endpoint, the `id` of `Query.agent`, `Mutation.trashAgent` and
+    /// `Mutation.restoreAgent` takes them.
     static let idNamesWithNoDisplayName = [nameParameter]
 
     /// The parameter of `schedule agent` and of `edit schedule` that holds the
@@ -91,13 +92,17 @@ enum AgentsAliases {
     ///
     /// The `id` takes the names of other agent tools too, for example
     /// `subagentType`. `name` is an alias of `id` only where no display name
-    /// is: in `Query.agent` and `Mutation.removeAgent`.
+    /// is: in `Query.agent`, `Mutation.trashAgent` and `Mutation.restoreAgent`.
+    ///
+    /// The noun has the Trash (`trash: true`): the table of Extras gives
+    /// `trash` (aliases `remove`, `delete`, `rm`, `del`), `restore` (aliases
+    /// `untrash`, `putBack`), `empty trash`, and their root fields.
     static let agent: NounAliasTable = {
-        var table = NounAliasTable.makeCatalog(singular: "agent", plural: "agents")
+        var table = NounAliasTable.makeCatalog(singular: "agent", plural: "agents", trash: true)
             .adding(verbs: sharedVerbs).adding(verbs: agentVerbs)
         let catalogNames = table.parameters[idParameter, default: []].filter { $0 != nameParameter }
         table.parameters[idParameter] = [agentParameter] + catalogNames + otherToolIDNames
-        for coordinate in ["Query.agent", "Mutation.removeAgent"] {
+        for coordinate in ["Query.agent", "Mutation.trashAgent", "Mutation.restoreAgent"] {
             table.arguments[coordinate, default: [:]][idParameter, default: []]
                 .append(contentsOf: idNamesWithNoDisplayName)
         }
@@ -146,12 +151,37 @@ enum AgentsAliases {
         return table
     }()
 
+    /// The verb `trash` of ``agent``.
+    private static let trashVerb = "trash"
+
+    /// Each alias of the verb `trash` of ``agent`` (`remove`, `delete`, `rm`,
+    /// `del`), to `trash`, as the table of Extras gives them.
+    ///
+    /// The resolver of the tool merges the verb aliases of its tables, and a
+    /// later table wins. The table of ``schedule`` has no Trash yet (the
+    /// `schedules` tool, card S5, gives it one), and its verb `remove` has the
+    /// aliases `delete`, `rm` and `del` too. The resolver takes these pairs
+    /// last, thus `delete agent` is `trash agent`. The tool maps each write op
+    /// with the noun `schedule` before the resolver, thus `delete schedule`
+    /// stays `cancel schedule`.
+    static let trashVerbAliases: [String: String] = Dictionary(
+        uniqueKeysWithValues: agent.verbs[trashVerb, default: []].map { ($0, trashVerb) })
+
+    /// The aliases of the `ids` of `empty trash` in the table of ``agent``:
+    /// `id`. The noun of the operation is `trash`, which has no table in the
+    /// resolver, thus the operation declares them.
+    static let emptyTrashIDNames = agent.operationParameters["empty", default: [:]]["ids", default: []]
+
+    /// The aliases of `layer` in the table of ``agent``, for example `source`.
+    /// `empty trash` declares them, as ``emptyTrashIDNames``.
+    static let layerNames = agent.parameters["layer", default: []]
+
     /// The aliases of the `id` of ``agent``. `start agent` declares them on
     /// its `name`.
     static let agentIDAliases = agent.parameters[idParameter, default: []]
 
     /// Each name that `start agent` takes for its agent: `name`, and
-    /// ``agentIDAliases``. `show agent`, `remove agent`, `enable agent` and
+    /// ``agentIDAliases``. `show agent`, `trash agent`, `restore agent`, `enable agent` and
     /// `disable agent` take them as aliases of their `id`.
     static let agentNames = [nameParameter] + agentIDAliases
 
@@ -168,7 +198,7 @@ enum AgentsAliases {
 
     /// The canonical verbs of the operations on an agent whose `id` is the id
     /// of the agent.
-    static let agentIDVerbs = ["show", "add", "edit", "remove", "enable", "disable"]
+    static let agentIDVerbs = ["show", "add", "edit", "trash", "restore", "enable", "disable"]
 
     /// The tables that the endpoint reads.
     static let endpointNouns = [agent, schedule]

@@ -205,6 +205,23 @@ struct AgentsGraphAgent: Equatable, Sendable {
     /// order of the source.
     let conflicts: [AgentsGraphConflict]
 
+    /// The trash id of a copy in the Trash, or `nil` for a live agent.
+    var trashID: ToolkitID?
+
+    /// The time of the trash of a copy in the Trash, in ISO 8601 and UTC, or
+    /// `nil` for a live agent.
+    var trashedAt: String?
+
+    /// The box of ``uncovered``.
+    private var uncoveredBox: AgentsGraphAgentBox?
+
+    /// The live agent of the same id that the trash of this copy uncovered in
+    /// a lower layer, or `nil` for a live agent and when no such copy
+    /// applies.
+    var uncovered: AgentsGraphAgent? {
+        uncoveredBox?.agent
+    }
+
     /// Makes the object of one agent of a catalog.
     ///
     /// - Parameters:
@@ -229,6 +246,61 @@ struct AgentsGraphAgent: Equatable, Sendable {
         marketplaceId = marketplace?.id
         diagnostics = CatalogDiagnostic.naming(definition.id, in: catalog)
         conflicts = catalog.conflicts(of: definition.id).map(AgentsGraphConflict.init)
+    }
+
+    /// Makes the object of an agent copy in the Trash, from its file in the
+    /// Trash as it is.
+    ///
+    /// - Parameters:
+    ///   - copy: The copy in the Trash.
+    ///   - uncovered: The live agent of the same id that the trash uncovered
+    ///     in a lower layer, or `nil`.
+    init(trashed copy: TrashedCopy, uncovered: AgentsGraphAgent?) {
+        let definition = AgentDefinition(trashed: copy)
+        id = ToolkitID(copy.id)
+        name = definition.displayName
+        path = definition.url.path
+        description = definition.description
+        model = definition.model
+        color = definition.color
+        background = definition.background
+        body = definition.body
+        enabled = definition.isEnabled
+        isModelVisible = false
+        isUserInvocable = false
+        isDefault = false
+        layer = CatalogLayer(name: CatalogLayer.Name(copy.layer.source), root: copy.layerRoot.path)
+        marketplace = nil
+        marketplaceId = nil
+        diagnostics = []
+        conflicts = []
+        trashID = ToolkitID(copy.trashID)
+        trashedAt = copy.trashedAt.formatted(.iso8601)
+        uncoveredBox = uncovered.map(AgentsGraphAgentBox.init)
+    }
+}
+
+/// The box of the `uncovered` agent of a copy in the Trash. A struct cannot
+/// hold a value of its own type, thus the field holds this box.
+final class AgentsGraphAgentBox: Equatable, Sendable {
+    /// The agent in the box.
+    let agent: AgentsGraphAgent
+
+    /// Puts an agent in a box.
+    ///
+    /// - Parameter agent: The agent.
+    init(_ agent: AgentsGraphAgent) {
+        self.agent = agent
+    }
+
+    /// Tells if two boxes hold the same agent.
+    ///
+    /// - Parameters:
+    ///   - lhs: A box.
+    ///   - rhs: Another box.
+    /// - Returns: `true` when the agents are equal.
+    static func == (lhs: AgentsGraphAgentBox, rhs: AgentsGraphAgentBox) -> Bool {
+        lhs.agent == rhs.agent
     }
 }
 

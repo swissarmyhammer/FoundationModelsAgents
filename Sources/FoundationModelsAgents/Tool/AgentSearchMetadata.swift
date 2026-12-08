@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModelsExtras
 import FoundationModelsSkills
 
@@ -73,15 +74,24 @@ extension SearchMetadata {
     /// catalog, which win over a frontmatter key of the same name. The dates
     /// of the file apply only when the frontmatter has no such date.
     ///
+    /// The key `trashed` (`Trash.metadataKey`) is true for a copy in the
+    /// Trash and false for a live agent, thus `is:trashed` and `not:trashed`
+    /// know the key also when the Trash is empty. A copy in the Trash gives
+    /// the time of its trash as `updated`.
+    ///
     /// - Parameters:
     ///   - definition: The agent.
     ///   - dates: The dates of the file of the agent, or `nil`.
-    init(_ definition: AgentDefinition, dates: FileDates?) {
-        let facts: [String: MetadataValue] = [
+    ///   - trashedAt: The time of the trash of a copy in the Trash, or `nil`
+    ///     for a live agent.
+    init(_ definition: AgentDefinition, dates: FileDates?, trashedAt: Date?) {
+        var facts: [String: MetadataValue] = [
             Key.name: .text(definition.displayName),
             Self.layerKey: .text(CatalogLayer.Name(definition.layer.source).rawValue),
-            Self.enabledKey: .bool(definition.isEnabled)
+            Self.enabledKey: .bool(definition.isEnabled),
+            Trash.metadataKey: .bool(trashedAt != nil)
         ]
+        facts[Key.updated] = trashedAt.map(MetadataValue.date)
         var values = definition.frontmatter.metadataValues.filter { key, _ in facts[key.lowercased()] == nil }
         values.merge(facts) { _, fact in fact }
         let tags = definition.frontmatter.tags

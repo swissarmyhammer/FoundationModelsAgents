@@ -100,8 +100,8 @@ struct AgentsAliasesTests {
     /// ``AgentsAliases`` on their `id`.
     static let declaredIDAliases: [DeclaredAliases] =
         [
-            AnyOperation(ShowAgent.self), AnyOperation(RemoveAgent.self), AnyOperation(EnableAgent.self),
-            AnyOperation(DisableAgent.self)
+            AnyOperation(ShowAgent.self), AnyOperation(TrashAgent.self), AnyOperation(RestoreAgent.self),
+            AnyOperation(EnableAgent.self), AnyOperation(DisableAgent.self)
         ].map { DeclaredAliases($0, parameter: "id", table: AgentsAliases.idNamesWithNoDisplayName) }
         + [
             AnyOperation(ShowSchedule.self), AnyOperation(CancelSchedule.self), AnyOperation(PauseSchedule.self),
@@ -121,7 +121,7 @@ struct AgentsAliasesTests {
 
         #expect(added.hasPrefix("Added the agent `\(Self.id)`"), "\(added)")
         #expect(edited.hasPrefix("Edited the agent `\(Self.id)`"), "\(edited)")
-        #expect(removed.hasPrefix("Removed the agent `\(Self.id)`"), "\(removed)")
+        #expect(removed.hasPrefix("Moved the agent `\(Self.id)`"), "\(removed)")
     }
 
     @Test("remove agent takes name for the id")
@@ -131,7 +131,7 @@ struct AgentsAliasesTests {
 
         let answer = try await fixture.harness.call("remove agent", ["name": Self.id])
 
-        #expect(answer.hasPrefix("Removed the agent `\(Self.id)`"), "\(answer)")
+        #expect(answer.hasPrefix("Moved the agent `\(Self.id)`"), "\(answer)")
     }
 
     @Test(
@@ -428,7 +428,7 @@ struct AgentsAliasesTests {
 
         #expect(added.hasPrefix("Added"), "\(added)")
         #expect(edited.hasPrefix("Edited"), "\(edited)")
-        #expect(removed.hasPrefix("Removed"), "\(removed)")
+        #expect(removed.hasPrefix("Moved"), "\(removed)")
         #expect([started, scheduled] == [unknownAgent, unknownAgent])
         #expect([checked, cancelled, sent] == [unknownRun, unknownRun, unknownRun])
     }

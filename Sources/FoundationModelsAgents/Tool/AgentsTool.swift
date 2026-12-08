@@ -6,7 +6,7 @@ import FoundationModelsSkills
 import Operations
 
 /// The `agents` tool: the operations that let a model delegate a task to an
-/// agent, add, edit and remove agents, and send messages to a run and to its
+/// agent, add, edit and trash agents, and send messages to a run and to its
 /// caller.
 ///
 /// A model reads the name, the description, and the schema of a tool before
@@ -54,8 +54,9 @@ import Operations
 /// final message comes to the caller as mail when the run ends. The tool
 /// states no `inlineSettleGrace` of its own. `list agents`, `show agent`,
 /// `search agents`, `check agent`, `cancel agent`, `add agent`, `edit agent`,
-/// `remove agent`, `enable agent`, `disable agent`, `list diagnostics`,
-/// `send agent`, and `send caller` are synchronous calls: their real answer
+/// `trash agent`, `restore agent`, `empty trash`, `enable agent`,
+/// `disable agent`, `list diagnostics`, `send agent`, and `send caller` are
+/// synchronous calls: their real answer
 /// comes back in band.
 ///
 /// This tool is not a code-mode surface. A host registers it directly on
@@ -200,7 +201,8 @@ public struct AgentsTool: Tool {
             context: context,
             operations: operations(of: context.grant),
             resolver: OperationResolver(
-                nouns: AgentsAliases.toolNouns, nounAliases: nounAliases, inferOp: resolverProposal(of:))
+                nouns: AgentsAliases.toolNouns, verbAliases: AgentsAliases.trashVerbAliases, nounAliases: nounAliases,
+                inferOp: resolverProposal(of:))
         )
         return try AgentsTool(
             operationTool: operationTool, context: context, notices: notices,
@@ -242,7 +244,9 @@ public struct AgentsTool: Tool {
                 AnyOperation(CancelAgent.self),
                 AnyOperation(AddAgent.self),
                 AnyOperation(EditAgent.self),
-                AnyOperation(RemoveAgent.self),
+                AnyOperation(TrashAgent.self),
+                AnyOperation(RestoreAgent.self),
+                AnyOperation(EmptyTrash.self),
                 AnyOperation(EnableAgent.self),
                 AnyOperation(DisableAgent.self),
                 AnyOperation(ListDiagnostics.self)
@@ -291,15 +295,15 @@ public struct AgentsTool: Tool {
     }
 
     /// The ops of `list agents` and `search agents` with the singular and the
-    /// plural noun, as ``compactOps(ofVerbs:nouns:)`` gives them, also with
+    /// plural noun, as ``compactOps(ofVerbs:nouns:in:)`` gives them, also with
     /// the verb alias `find`. These operations take no agent.
     private static let allAgentsOps = compactOps(
         ofVerbs: [ListAgents.verb, SearchAgents.verb], nouns: AgentsAliases.agent.allNouns)
 
     /// The ops whose `id` is the id of an agent of the catalog:
-    /// `show agent`, `add agent`, `edit agent`, `remove agent`,
-    /// `enable agent` and `disable agent`, as
-    /// ``compactOps(ofVerbs:nouns:)`` gives them. A verb alone is also such
+    /// `show agent`, `add agent`, `edit agent`, `trash agent`,
+    /// `restore agent`, `enable agent` and `disable agent`, as
+    /// ``compactOps(ofVerbs:nouns:in:)`` gives them. A verb alone is also such
     /// an op when the resolver accepts it: when only one operation has the
     /// verb (``agentOnlyVerbs``). `show` and `edit` alone, and their aliases,
     /// are not, because they also name `show schedule` and `edit schedule`,
@@ -309,9 +313,11 @@ public struct AgentsTool: Tool {
     ).union(compactOps(ofVerbs: agentOnlyVerbs, nouns: [""]))
 
     /// The verbs of ``agentIDOps`` that no operation of a different noun has.
-    private static let agentOnlyVerbs = [AddAgent.verb, RemoveAgent.verb, EnableAgent.verb, DisableAgent.verb]
+    private static let agentOnlyVerbs = [
+        AddAgent.verb, TrashAgent.verb, RestoreAgent.verb, EnableAgent.verb, DisableAgent.verb
+    ]
 
-    /// The ops of `schedule agent`, as ``compactOps(ofVerbs:nouns:)`` gives
+    /// The ops of `schedule agent`, as ``compactOps(ofVerbs:nouns:in:)`` gives
     /// them, with the verb alone.
     private static let scheduleAgentOps = compactOps(
         ofVerbs: [ScheduleAgent.verb], nouns: AgentsAliases.agent.allNouns + [""])
@@ -327,17 +333,21 @@ public struct AgentsTool: Tool {
     /// word orders that the resolver accepts.
     ///
     /// - Parameters:
-    ///   - verbs: The canonical verbs. The aliases of each verb in
-    ///     ``AgentsAliases/agent`` are included. ``AgentsAliases/schedule``
-    ///     has the same aliases for the verbs of the catalog contract.
+    ///   - verbs: The canonical verbs. The aliases of each verb in `table`
+    ///     are included.
     ///   - nouns: The nouns.
-    /// - Returns: The ops, for example `removeagent` and `agentremove`.
-    static func compactOps(ofVerbs verbs: [String], nouns: [String]) -> Set<String> {
-        let words = verbs.flatMap { verb in [verb] + AgentsAliases.agent.verbs[verb, default: []] }
+    ///   - table: The table of the aliases of the verbs. The default is
+    ///     ``AgentsAliases/agent``.
+    /// - Returns: The ops, for example `trashagent`, `agenttrash` and
+    ///   `removeagent`.
+    static func compactOps(
+        ofVerbs verbs: [String], nouns: [String], in table: NounAliasTable = AgentsAliases.agent
+    ) -> Set<String> {
+        let words = verbs.flatMap { verb in [verb] + table.verbs[verb, default: []] }
         return Set(words.flatMap { verb in nouns.flatMap { noun in [verb + noun, noun + verb] } })
     }
 
-    /// Gives an op as ``compactOps(ofVerbs:nouns:)`` writes it: in lowercase,
+    /// Gives an op as ``compactOps(ofVerbs:nouns:in:)`` writes it: in lowercase,
     /// with no separator.
     ///
     /// - Parameter op: The op of a payload, for example `Remove_Agent`.
@@ -404,7 +414,7 @@ public struct AgentsTool: Tool {
     }
 
     /// The ops whose `id` is the id of a run: `check agent`, `cancel agent`
-    /// and `send agent`, as ``compactOps(ofVerbs:nouns:)`` gives them, and
+    /// and `send agent`, as ``compactOps(ofVerbs:nouns:in:)`` gives them, and
     /// `check` alone, which no other operation has.
     private static let runIDOps = compactOps(
         ofVerbs: [CheckAgent.verb, CancelAgent.verb, SendAgent.verb], nouns: AgentsAliases.agent.allNouns
@@ -503,9 +513,9 @@ public struct AgentsTool: Tool {
     /// It gives ``inferredOp(of:)``, or ``noProposedOp`` when that gives
     /// none. The hook never gives `nil`, because a `nil` lets the resolver
     /// infer an op from the keys of the payload alone. That inference can
-    /// choose an op that writes: `{"name": "reviewer"}` fits only
-    /// `remove agent`, and a payload with an agent, a prompt and a schedule
-    /// fits only `schedule agent`. A call with no op must not remove an agent
+    /// choose an op that writes: `{"name": "reviewer"}` fits
+    /// `trash agent`, and a payload with an agent, a prompt and a schedule
+    /// fits only `schedule agent`. A call with no op must not trash an agent
     /// or add a scheduled task, thus the tool infers only `start agent`.
     ///
     /// - Parameter arguments: The payload of the model, with no `op`.
@@ -542,8 +552,9 @@ extension AgentsTool: BackgroundTool {
     ///
     /// `start agent` is background, with no timeout, because a run can take
     /// any time. `list agents`, `show agent`, `search agents`, `check agent`,
-    /// `cancel agent`, `add agent`, `edit agent`, `remove agent`,
-    /// `enable agent`, `disable agent`, `list diagnostics`,
+    /// `cancel agent`, `add agent`, `edit agent`, `trash agent`,
+    /// `restore agent`, `empty trash`, `enable agent`, `disable agent`,
+    /// `list diagnostics`,
     /// `send agent`, `send caller`, and an op that names no operation are synchronous.
     ///
     /// - Parameter arguments: The payload of the model.

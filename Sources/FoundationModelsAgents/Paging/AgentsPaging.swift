@@ -1,3 +1,4 @@
+import FoundationModelsExtras
 import FoundationModelsSkills
 
 /// The pages of the lists of the `agents` tool and of the `agents` endpoint:
@@ -64,6 +65,91 @@ enum AgentsPaging {
         try SearchQuery.listPage(
             of: entries, filter: filter, order: PageOrder { entry in .text(entry.id) }, request: request, list: name,
             parts: parts)
+    }
+
+    /// Cuts one page of the list of the agents: the live agents and each
+    /// agent copy in the Trash.
+    ///
+    /// The registry tests each entry with the filter, and its default hides
+    /// a copy in the Trash unless the filter names `trashed` (`is:trashed`).
+    /// A filter that can keep a copy in the Trash (``listsTrash(_:)``) gives
+    /// the one order of the Trash: the trash id descending
+    /// (`Trash.isNewer(_:than:)`), with each live agent that passes after the
+    /// Trash. Each other list is sorted by id.
+    ///
+    /// - Parameters:
+    ///   - entries: The live agents and the copies in the Trash, in any order.
+    ///   - filter: The text of the filter, or `nil`.
+    ///   - request: The size and the cursor of the call.
+    /// - Returns: The page.
+    /// - Throws: `SearchQueryError` (`INVALID_QUERY`) for a filter that does
+    ///   not parse, and `PageError.invalidCursor` for a cursor of another
+    ///   list.
+    static func agentsPage(
+        of entries: [AgentSearchEntry], filter: String?, request: PageRequest
+    ) throws -> Page<AgentSearchEntry> {
+        guard listsTrash(filter) else {
+            return try page(of: entries.sorted { $0.id < $1.id }, filter: filter, request: request, list: agentsList)
+        }
+        return try SearchQuery.listPage(
+            of: entries.sorted { (trashKey(of: $0), $0.id) > (trashKey(of: $1), $1.id) }, filter: filter,
+            order: PageOrder(descending: true) { entry in .text(trashKey(of: entry)) }, request: request,
+            list: agentsList)
+    }
+
+    /// The order value of an entry in a list of the Trash: the trash id of a
+    /// copy in the Trash, in one case (`Trash.trashIDKey(_:)`), so that the
+    /// text order is the order of `Trash.isNewer(_:than:)`; an empty text for
+    /// a live agent, which comes after each copy.
+    ///
+    /// - Parameter entry: The entry.
+    /// - Returns: The order value.
+    private static func trashKey(of entry: AgentSearchEntry) -> String {
+        entry.trashed.map { Trash.trashIDKey($0.trashID) } ?? ""
+    }
+
+    /// Tells if a query names the key of the Trash, `trashed`
+    /// (`Trash.metadataKey`): `is:trashed`, `not:trashed` or `trashed:<value>`.
+    ///
+    /// - Parameter text: The text of the query, or `nil`.
+    /// - Returns: `true` when a term of the query reads the key. `false` for no
+    ///   text and for a text that does not parse.
+    static func namesTrash(_ text: String?) -> Bool {
+        !trashTests(of: text).isEmpty
+    }
+
+    /// Tells if a filter can keep a copy in the Trash: a term `is:trashed` or
+    /// `trashed:true`. Such a list has the one order of the Trash.
+    ///
+    /// - Parameter text: The text of the filter, or `nil`.
+    /// - Returns: `true` when a term of the filter tests that the key is true.
+    static func listsTrash(_ text: String?) -> Bool {
+        trashTests(of: text).contains { test in
+            switch test {
+            case .isTrue: true
+            case .field(_, let value): value.lowercased() == String(true)
+            default: false
+            }
+        }
+    }
+
+    /// Gives each test of a query that reads the key of the Trash.
+    ///
+    /// - Parameter text: The text of the query, or `nil`.
+    /// - Returns: The tests. None for no text and for a text that does not
+    ///   parse.
+    private static func trashTests(of text: String?) -> [SearchQuery.Test] {
+        guard let text, let query = try? SearchQuery(parsing: text, timeZone: .current) else {
+            return []
+        }
+        return query.expression.terms.map(\.test).filter { test in
+            switch test {
+            case .field(let key, _), .dates(let key, _), .isTrue(let key), .isNotTrue(let key):
+                key == Trash.metadataKey
+            case .word, .phrase, .reference:
+                false
+            }
+        }
     }
 
     /// Gives the keys of a filter that no entry has, which tell why no entry

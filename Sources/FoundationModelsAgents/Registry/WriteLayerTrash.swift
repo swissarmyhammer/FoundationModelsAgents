@@ -22,6 +22,9 @@ struct TrashedCopy: Sendable, Hashable {
     /// The entry of the shared store.
     let entry: TrashEntry
 
+    /// The root of the layer whose Trash holds the item.
+    let layerRoot: URL
+
     /// The trash id: the ULID text of the folder of this trash.
     var trashID: String {
         entry.trashID
@@ -42,10 +45,12 @@ struct TrashedCopy: Sendable, Hashable {
     /// - Parameters:
     ///   - entry: The entry of the shared store.
     ///   - layer: The write layer whose Trash holds it.
-    init(entry: TrashEntry, layer: AgentWriteLayer) {
+    ///   - root: The root of that layer.
+    init(entry: TrashEntry, layer: AgentWriteLayer, root: URL) {
         id = entry.originalPath.split(separator: "/").last.map(String.init) ?? entry.originalPath
         self.layer = layer
         self.entry = entry
+        layerRoot = root
     }
 
     /// Tells if an id of `empty trash` selects this copy: the id of the item
@@ -190,7 +195,7 @@ struct WriteLayerTrash: Sendable {
         }
         var copies: [TrashedCopy] = []
         for path in relativePaths {
-            copies.append(TrashedCopy(entry: try store(at: root).trash(path, at: date), layer: layer))
+            copies.append(TrashedCopy(entry: try store(at: root).trash(path, at: date), layer: layer, root: root))
         }
         return copies
     }
@@ -204,7 +209,7 @@ struct WriteLayerTrash: Sendable {
     func copies(in layer: AgentWriteLayer? = nil) throws(TrashError) -> [TrashedCopy] {
         var copies: [TrashedCopy] = []
         for (writeLayer, root) in layers where layer.map({ $0 == writeLayer }) ?? true {
-            copies += try store(at: root).entries().map { TrashedCopy(entry: $0, layer: writeLayer) }
+            copies += try store(at: root).entries().map { TrashedCopy(entry: $0, layer: writeLayer, root: root) }
         }
         return copies.sorted { Trash.isNewer($0.trashID, than: $1.trashID) }
     }
@@ -310,7 +315,7 @@ struct WriteLayerTrash: Sendable {
             let entries = chosen.map { $0.filter { $0.layer == writeLayer }.map(\.entry) }
             guard entries.map({ !$0.isEmpty }) ?? true else { continue }
             let emptied = try store(at: root).empty(entries)
-            deleted += emptied.entries.map { TrashedCopy(entry: $0, layer: writeLayer) }
+            deleted += emptied.entries.map { TrashedCopy(entry: $0, layer: writeLayer, root: root) }
             unreadable += emptied.unreadable
         }
         let missing = ids?.filter { id in !(chosen ?? []).contains { $0.isSelected(by: id) } } ?? []

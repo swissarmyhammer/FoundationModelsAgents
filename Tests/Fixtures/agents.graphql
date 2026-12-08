@@ -113,6 +113,21 @@ type Agent {
   Each unresolved conflict version of the file of the agent, for example a synced version from a different device. Empty when the file has no conflict.
   """
   conflicts: [AgentConflict!]!
+
+  """
+  The trash id of a copy in the Trash, for restoreAgent. Null for a live agent.
+  """
+  trashID: ID
+
+  """
+  The time of the trash of a copy in the Trash, in ISO 8601 and UTC. Null for a live agent.
+  """
+  trashedAt: String
+
+  """
+  For a copy in the Trash: the live agent of the same id that the trash uncovered in a lower layer. Null when no such agent applies, and for a live agent.
+  """
+  uncovered: Agent
 }
 
 """One page of a list of Agent items."""
@@ -191,20 +206,6 @@ type AgentChange {
   The ids of the agents that the reload removed. A removed agent needs no query.
   """
   removed: [ID!]!
-}
-
-"""What removeAgent deleted."""
-type RemoveAgentPayload {
-  """The id of the deleted agent."""
-  id: ID!
-
-  """The layer that the mutation deleted the agent from."""
-  layer: AgentLayerName!
-
-  """
-  The agent that applies to the id after the remove, or null when no agent applies.
-  """
-  agent: Agent
 }
 
 """The fields of addAgent."""
@@ -290,15 +291,53 @@ input UpdateAgentInput {
   layer: AgentLayerName
 }
 
-"""The fields of removeAgent."""
-input RemoveAgentInput {
-  """The id of the agent to delete."""
+"""What emptyTrash deleted for good."""
+type EmptyTrashPayload {
+  """
+  The count of the deleted folders of the Trash, also the ones that were not readable.
+  """
+  count: Int!
+
+  """The id of the agent of each deleted copy, newest first."""
+  ids: [ID!]!
+}
+
+"""The fields of trashAgent."""
+input TrashAgentInput {
+  """The id of the agent to move to the Trash."""
   id: ID!
 
   """
   The layer, USER or PROJECT, which must hold the agent. Omit it for the writable layer of the highest precedence that holds the agent.
   """
-  layer: AgentLayerName
+  layer: String
+}
+
+"""The fields of restoreAgent."""
+input RestoreAgentInput {
+  """The id of the agent to put back."""
+  id: ID!
+
+  """The trash id of one copy in the Trash. Omit it for the newest copy."""
+  trashID: ID
+
+  """
+  The layer whose Trash to read, USER or PROJECT. Omit it for each writable layer.
+  """
+  layer: String
+}
+
+"""The fields of emptyTrash."""
+input EmptyTrashInput {
+  """
+  The agents to delete: the id of an agent deletes each of its copies in the Trash, and a trash id one copy. Omit them to delete each agent in the Trash.
+  """
+  ids: [ID!]
+
+  """
+  The layer whose Trash to empty, USER or PROJECT. Omit it for each writable layer.
+  """
+  layer: String
 }
 
 """How serious a diagnostic is."""
@@ -643,12 +682,28 @@ type Mutation {
   ): Agent
 
   """
-  Deletes an agent and all its files from one layer. A copy in another layer stays. Gives NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY for an agent that cannot be deleted.
+  Moves an agent and all its files to the Trash of its layer, and gives the copy in the Trash, with the copy of a lower layer that applies now in uncovered. Gives NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY for an agent that cannot go to the Trash.
   """
-  removeAgent(
-    """The agent to delete."""
-    input: RemoveAgentInput!
-  ): RemoveAgentPayload
+  trashAgent(
+    """The agent to move to the Trash."""
+    input: TrashAgentInput!
+  ): Agent!
+
+  """
+  Puts an agent from the Trash back in its layer, and gives the agent that wins for the id. Gives NOT_FOUND for a copy that the Trash does not hold, AGENT_EXISTS when the layer of the copy holds the id, or AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
+  """
+  restoreAgent(
+    """The agent to put back."""
+    input: RestoreAgentInput!
+  ): Agent!
+
+  """
+  Deletes agents in the Trash for good, with no way to restore them. Gives NOT_FOUND when the ids select no copy, or AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.
+  """
+  emptyTrash(
+    """The agents in the Trash to delete. Omit it to delete each one."""
+    input: EmptyTrashInput
+  ): EmptyTrashPayload!
 
   """
   Schedules an agent for a session. Gives the schedule, or NOT_FOUND for an unknown session, INVALID_SCHEDULE or EXTERNAL_CLIENT_READ_ONLY.

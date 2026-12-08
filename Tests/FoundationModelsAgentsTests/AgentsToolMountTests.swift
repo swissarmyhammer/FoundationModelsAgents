@@ -49,7 +49,9 @@ struct AgentsToolMountTests {
     private static let startArguments = #"{"op": "start agent", "name": "code-reviewer", "prompt": "\#(childPrompt)"}"#
 
     /// The op strings of the write operations.
-    private static let writeOps = ["add agent", "edit agent", "remove agent", "enable agent", "disable agent"]
+    private static let writeOps = [
+        "add agent", "edit agent", "trash agent", "restore agent", "empty trash", "enable agent", "disable agent"
+    ]
 
     /// A completion token of a `start agent` call.
     private static let completionToken = "01M3N00000000000000000TOKN"
@@ -72,10 +74,14 @@ struct AgentsToolMountTests {
         ("edit agent", .runToCompletion),
         ("update agent", .runToCompletion),
         ("change agent", .runToCompletion),
+        ("trash agent", .runToCompletion),
         ("remove agent", .runToCompletion),
         ("delete agent", .runToCompletion),
         ("rm agent", .runToCompletion),
         ("del agent", .runToCompletion),
+        ("restore agent", .runToCompletion),
+        ("untrash agent", .runToCompletion),
+        ("empty trash", .runToCompletion),
         ("enable agent", .runToCompletion),
         ("disable agent", .runToCompletion)
     ]

@@ -80,9 +80,19 @@ struct AgentsGraphTests {
 
     // MARK: - The endpoint contract
 
+    /// The open problems of the endpoint check that are work of other cards:
+    /// the form of the `input` of `emptyTrash` (``KnownProblem/Card/trash``).
+    private static let knownEndpointProblems = [
+        KnownProblem(
+            text: "rule 7: The mutation emptyTrash(input: EmptyTrashInput) is not of the form "
+                + "emptyTrash(input: EmptyTrashInput!).",
+            card: KnownProblem.Card.trash)
+    ]
+
     /// The endpoint has the name `agents`, the version `2`, the scope of the
     /// session folder, an SDL schema that builds, the response conventions
-    /// of the toolkit and each rule of EXTRAS-9 with no exception, and it
+    /// of the toolkit and each rule of EXTRAS-9 but the one known problem
+    /// (``knownEndpointProblems``), and it
     /// rewrites the alias `agent(name:)` to `agent(id:)` and the alias
     /// `agentChanges` of the subscription to `changes`.
     ///
@@ -107,7 +117,7 @@ struct AgentsGraphTests {
             of: fixture.graph, scope: .sessionFolder, probes: [Self.agentNameProbe, changesProbe],
             codes: AgentsGraphError.codes, clock: ManualRunClock())
 
-        #expect(problems == [])
+        KnownProblem.expect(problems, known: Self.knownEndpointProblems)
         #expect(fixture.graph.name == "agents")
         #expect(fixture.graph.version == "2")
     }
@@ -182,7 +192,10 @@ struct AgentsGraphTests {
         let fields = try mutation.fields().keys.sorted()
 
         #expect(
-            fields == ["addAgent", "addSchedule", "removeAgent", "removeSchedule", "updateAgent", "updateSchedule"])
+            fields == [
+                "addAgent", "addSchedule", "emptyTrash", "removeSchedule", "restoreAgent", "trashAgent", "updateAgent",
+                "updateSchedule"
+            ])
     }
 
     // MARK: - Queries

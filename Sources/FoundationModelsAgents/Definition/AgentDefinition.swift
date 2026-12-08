@@ -302,3 +302,32 @@ public struct AgentDefinition: Sendable {
         return incorrectKeys.contains(.tools) ? frontmatter.tools ?? [] : frontmatter.tools
     }
 }
+
+// MARK: - A copy in the Trash
+
+extension AgentDefinition {
+    /// The position of the one layer of the stack of a copy in the Trash.
+    private static let trashLayerIndex = 0
+
+    /// Makes the definition of an agent copy in the Trash, from its
+    /// `AGENT.md` as it is in the Trash, with no rule table: a list of the
+    /// Trash shows each copy, also a copy whose file does not load, thus it
+    /// can be restored or deleted.
+    ///
+    /// `FrontmatterDocumentStack` of Extras reads the file, over a stack of one
+    /// layer: the renamed agent folder in the Trash.
+    ///
+    /// - Parameter copy: The copy in the Trash.
+    init(trashed copy: TrashedCopy) {
+        let layer = DotfolderStack.Layer(source: copy.layer.source, root: copy.url)
+        let document = FrontmatterDocumentStack(base: DotfolderStack(layers: [layer]), decode: AgentFrontmatter.decode)
+            .item(at: MarketplaceLayer.agentDocumentName)
+        self.init(
+            id: copy.id, frontmatter: document?.value.metadata ?? AgentFrontmatter(),
+            body: document?.value.content ?? "", layer: layer,
+            provenance: AgentDiagnostic.Provenance(
+                layerIndex: Self.trashLayerIndex, layerRoot: copy.url,
+                url: copy.url.appending(path: MarketplaceLayer.agentDocumentName, directoryHint: .notDirectory)),
+            marketplaceLayer: nil, kind: .agentFolder)
+    }
+}

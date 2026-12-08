@@ -67,19 +67,23 @@ extension AgentsToolContext {
     ///   - request: The size and the cursor of the page.
     /// - Returns: The lines, the cursor of the next page and the delegation
     ///   sentence, or the text that there is no agent or no match, with each
-    ///   key of the query that no listed agent has.
+    ///   key of the query that no listed agent has. A filter with
+    ///   `is:trashed` lists the agent copies in the Trash
+    ///   (``AgentsPaging/agentsPage(of:filter:request:)``).
     /// - Throws: A cancellation, the error of the token counter,
-    ///   `SearchQueryError` for a filter that does not parse, or
-    ///   `PageError.invalidCursor` for a cursor of another list.
+    ///   `SearchQueryError` for a filter that does not parse,
+    ///   `PageError.invalidCursor` for a cursor of another list, or
+    ///   ``AgentWriterError`` when a Trash folder cannot be read.
     func listAnswer(filter: String?, request: PageRequest) async throws -> AgentsToolAnswer {
         let hasFilter = filter.map(AgentDefinitionRules.holdsText) ?? false
         if hasFilter {
             try await runner.registry.currentBuild.progress.wait()
         }
         let catalog = runner.registry.catalog()
-        let entries = listedAgents(in: catalog).map { AgentSearchEntry($0, in: catalog) }
-        let page = try AgentsPaging.page(of: entries, filter: filter, request: request, list: AgentsPaging.agentsList)
-        guard !entries.isEmpty else {
+        let live = listedAgents(in: catalog).map { AgentSearchEntry($0, in: catalog) }
+        let entries = live + (try AgentWriter(registry: runner.registry).trashEntries())
+        let page = try AgentsPaging.agentsPage(of: entries, filter: filter, request: request)
+        if !hasFilter, page.items.isEmpty, request.after == nil {
             return .success(AgentsToolText.noAgents)
         }
         if let filter, hasFilter, page.items.isEmpty, request.after == nil {

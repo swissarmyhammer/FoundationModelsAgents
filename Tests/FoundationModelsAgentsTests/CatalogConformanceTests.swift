@@ -27,16 +27,79 @@ struct CatalogConformanceTests {
     private static let knownAgentProblems: [KnownProblem] = []
 
     /// The open problems of the noun `schedule` that are work of other
-    /// cards.
-    private static let knownScheduleProblems: [KnownProblem] = []
+    /// cards: the column `trash` of a schedule. `ScheduleWriter` has the Trash
+    /// of a schedule file; the `schedules` tool (S5), with its own alias
+    /// table, and the `schedules` endpoint (S6) give its operations and
+    /// fields. Until then the `schedule` noun of the `agents` tool and endpoint
+    /// is the scheduled task, and `emptyTrash` and `empty trash` are those of
+    /// the agents.
+    private static let knownScheduleProblems: [KnownProblem] = [
+        KnownProblem(
+            text: "The tool has no operation trash schedule.",
+            card: KnownProblem.Card.schedulesTool),
+        KnownProblem(
+            text: "The tool has no operation restore schedule.",
+            card: KnownProblem.Card.schedulesTool),
+        KnownProblem(
+            text: "The operation empty trash has the parameter layer, which does not apply to the noun schedule.",
+            card: KnownProblem.Card.schedulesTool),
+        KnownProblem(
+            text: "The package states the operation cancel schedule for remove schedule, which is not an operation of the contract.",
+            card: KnownProblem.Card.schedulesTool),
+        KnownProblem(
+            text: "The table of the noun schedule has no alias untrash of the verb restore.",
+            card: KnownProblem.Card.schedulesTool),
+        KnownProblem(
+            text: "The table of the noun schedule has no alias putBack of the verb restore.",
+            card: KnownProblem.Card.schedulesTool),
+        KnownProblem(
+            text: "The table of the noun schedule has no alias remove of the verb trash.",
+            card: KnownProblem.Card.schedulesTool),
+        KnownProblem(
+            text: "The endpoint has no field Mutation.trashSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The endpoint has no field Mutation.restoreSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The field Mutation.emptyTrash has the input field layer, which does not apply to the noun schedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The item type Schedule has no field trashID.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The item type Schedule has no field trashedAt.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The item type Schedule has no field uncovered.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The field Mutation.restoreSchedule has no alias untrashSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The field Mutation.restoreSchedule has no alias putBackSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The field Mutation.trashSchedule has no alias removeSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint),
+        KnownProblem(
+            text: "The field Mutation.trashSchedule has no alias deleteSchedule.",
+            card: KnownProblem.Card.schedulesEndpoint)
+    ]
 
     /// The names that the article on the tool does not name yet, because
     /// they are work of other cards: `findSchedules`, the alias of the
     /// search of the schedules that the endpoint does not have yet.
     private static let knownMissingArticleNames = [
-        KnownProblem(text: "findSchedules", card: KnownProblem.Card.find),
-        KnownProblem(text: "tag", card: KnownProblem.Card.tags),
-        KnownProblem(text: "unlabel", card: KnownProblem.Card.tags)
+        KnownProblem(
+            text: "findSchedules",
+            card: KnownProblem.Card.find),
+        KnownProblem(
+            text: "tag",
+            card: KnownProblem.Card.tags),
+        KnownProblem(
+            text: "unlabel",
+            card: KnownProblem.Card.tags)
     ]
 
     /// Gives the problems of one noun.
@@ -62,14 +125,16 @@ struct CatalogConformanceTests {
     @Test("the noun agent conforms")
     func theAgentConforms() async throws {
         let problems = try await Self.problems(
-            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search])
+            of: AgentsAliases.agent, columns: [.layer, .enabled, .diagnostics, .content, .path, .search, .trash])
 
         KnownProblem.expect(problems, known: Self.knownAgentProblems)
     }
 
     @Test("the noun schedule conforms, with the operation names of the tool")
     func theScheduleConforms() async throws {
-        let problems = try await Self.problems(of: AgentsAliases.schedule, columns: [.enabled], operations: Self.scheduleOperations, hostMakesKey: true)
+        let problems = try await Self.problems(
+            of: AgentsAliases.schedule, columns: [.enabled, .trash], operations: Self.scheduleOperations,
+            hostMakesKey: true)
 
         KnownProblem.expect(problems, known: Self.knownScheduleProblems)
     }
@@ -83,7 +148,8 @@ struct CatalogConformanceTests {
 
         #expect(
             Set(mutations) == [
-                "addAgent", "updateAgent", "removeAgent", "addSchedule", "updateSchedule", "removeSchedule"
+                "addAgent", "updateAgent", "trashAgent", "restoreAgent", "emptyTrash", "addSchedule",
+                "updateSchedule", "removeSchedule"
             ])
     }
 
@@ -163,7 +229,7 @@ struct CatalogConformanceTests {
             fields: ["id": .string(agent), "path": .string("notes.md"), "content": .string("Notes.")]),
         Write(
             op: "edit agent", mutation: "updateAgent", fields: ["id": .string(agent), "enabled": .bool(false)]),
-        Write(op: "remove agent", mutation: "removeAgent", fields: ["id": .string(agent)]),
+        Write(op: "trash agent", mutation: "trashAgent", fields: ["id": .string(agent)]),
         Write(
             op: "enable agent", mutation: "updateAgent", fields: ["id": .string(agent)],
             mutationFields: ["enabled": .bool(true)], isEnabledBefore: false),
@@ -201,6 +267,8 @@ struct CatalogConformanceTests {
         }
 
         /// The text of each file, by the position of its layer and its path.
+        /// The trash id in a path of the Trash, which a trash makes new each
+        /// time, is ``trashIDMark``.
         ///
         /// - Returns: The files.
         /// - Throws: The error of the file system.
@@ -208,11 +276,20 @@ struct CatalogConformanceTests {
             var files: [String: String] = [:]
             for (index, layer) in layers.enumerated() {
                 for path in try FileManager.default.subpathsOfDirectory(atPath: layer.root.path) {
-                    files["\(index)/\(path)"] = (try? layer.text(at: path)) ?? "folder"
+                    let key = path.replacing(Side.trashID, with: Side.trashIDMark)
+                    files["\(index)/\(key)"] = (try? layer.text(at: path)) ?? "folder"
                 }
             }
             return files
         }
+
+        /// A trash id in a path: a ULID, 26 digits of Crockford base 32.
+        private static var trashID: Regex<Substring> {
+            /[0-9A-HJKMNP-TV-Z]{26}/
+        }
+
+        /// The text in place of a trash id in a path.
+        private static let trashIDMark = "<trash id>"
 
         /// Calls the tool with a JSON payload.
         ///

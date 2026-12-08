@@ -3,30 +3,16 @@ import Graphiti
 import GraphQL
 
 // The schema parts of the agent mutations of the `agents` endpoint (D190):
-// the inputs, the payload of `removeAgent`, and the three mutation fields. The resolvers are in
+// the inputs and the two mutation fields. The Trash is in `AgentsGraphTrash.swift`. The resolvers are in
 // `AgentsGraphMutations.swift`.
 
 extension AgentsGraphAPI {
-    /// The text of the description of the `layer` field of an update or a
-    /// remove.
+    /// The text of the description of the `layer` field of an update.
     private static let heldLayerDescription =
         "The layer, USER or PROJECT, which must hold the agent. Omit it for the writable layer of the highest precedence that "
         + "holds the agent."
 
     // MARK: Types
-
-    /// The `RemoveAgentPayload` type.
-    ///
-    /// - Returns: The type.
-    static func removePayloadType() -> SchemaType {
-        Type(RemoveAgentPayload.self) {
-            Field("id", at: \.id).description("The id of the deleted agent.")
-            Field("layer", at: \.layer).description("The layer that the mutation deleted the agent from.")
-            Field("agent", at: \.agent)
-                .description("The agent that applies to the id after the remove, or null when no agent applies.")
-        }
-        .description("What removeAgent deleted.")
-    }
 
     /// The `AddAgentInput` input.
     ///
@@ -77,17 +63,6 @@ extension AgentsGraphAPI {
                 + "frontmatter stays.")
     }
 
-    /// The `RemoveAgentInput` input.
-    ///
-    /// - Returns: The input.
-    static func removeInput() -> SchemaType {
-        Input(RemoveAgentInput.self) {
-            InputField("id", at: \.id).description("The id of the agent to delete.")
-            InputField("layer", at: \.layer).description(heldLayerDescription)
-        }
-        .description("The fields of removeAgent.")
-    }
-
     // MARK: Mutation fields
 
     /// The `Mutation.addAgent` field.
@@ -112,17 +87,5 @@ extension AgentsGraphAPI {
         .description(
             "Writes the given fields into the AGENT.md of an agent, or content into one file of its folder. Gives the "
                 + "agent that wins for the id, or NOT_FOUND, AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY.")
-    }
-
-    /// The `Mutation.removeAgent` field.
-    ///
-    /// - Returns: The field.
-    static func removeAgentField() -> QueryField {
-        Field("removeAgent", at: AgentsGraphResolver.removeAgent) {
-            Argument("input", at: \.input).description("The agent to delete.")
-        }
-        .description(
-            "Deletes an agent and all its files from one layer. A copy in another layer stays. Gives NOT_FOUND, "
-                + "AGENT_READ_ONLY, INVALID_AGENT or EXTERNAL_CLIENT_READ_ONLY for an agent that cannot be deleted.")
     }
 }
