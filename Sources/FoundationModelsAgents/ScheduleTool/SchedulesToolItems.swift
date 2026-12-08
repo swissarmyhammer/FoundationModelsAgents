@@ -76,12 +76,7 @@ struct ScheduleItemView {
     /// - Parameter status: The state.
     /// - Returns: The name, for example `ACTIVE`.
     static func name(of status: ScheduleState.Status) -> String {
-        switch status {
-        case .active: "ACTIVE"
-        case .paused: "PAUSED"
-        case .ended: "ENDED"
-        case .unassigned: "UNASSIGNED"
-        }
+        SchedulesGraphState(status).rawValue
     }
 
     /// Makes the view of one schedule.

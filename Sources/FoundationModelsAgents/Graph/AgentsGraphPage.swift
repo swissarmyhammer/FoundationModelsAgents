@@ -20,9 +20,11 @@ struct AgentsGraphPage<Item: Sendable>: Sendable {
     ///
     /// - Parameters:
     ///   - page: The page of the list.
-    ///   - item: Gives the item of the endpoint of one item of the list.
-    init<Entry: Sendable>(_ page: Page<Entry>, item: (Entry) -> Item) {
-        items = page.items.map(item)
+    ///   - item: Gives the item of the endpoint of one item of the list, or
+    ///     `nil` for an entry that is no item of the endpoint, which the page
+    ///     then leaves out.
+    init<Entry: Sendable>(_ page: Page<Entry>, item: (Entry) -> Item?) {
+        items = page.items.compactMap(item)
         nextCursor = page.nextCursor
     }
 }

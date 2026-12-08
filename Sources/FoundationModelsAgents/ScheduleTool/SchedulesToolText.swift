@@ -39,10 +39,13 @@ enum SchedulesToolText {
     /// The text between two parts of a line.
     private static let partSeparator = "; "
 
+    /// The error of a search with a query that holds no text: the tool and
+    /// the endpoint give it.
+    static let blankQueryError = AgentSearchError.invalidQuery(
+        message: "The query is blank. Put the words of the schedule that you look for in the query.")
+
     /// The corrective of a search with a query that holds no text.
-    static let blankQuery = AgentsToolText.refusal(
-        of: AgentSearchError.invalidQuery(
-            message: "The query is blank. Put the words of the schedule that you look for in the query."))
+    static let blankQuery = AgentsToolText.refusal(of: blankQueryError)
 
     /// The end of a page of `list schedules`.
     ///

@@ -1,0 +1,325 @@
+"""
+A point in time: RFC 3339 text in UTC with milliseconds, like 2026-10-06T14:49:10.690Z.
+"""
+scalar DateTime
+
+"""Any JSON value. The keys of each object are in sorted order."""
+scalar JSON
+
+"""The kind of a layer of the schedules."""
+enum ScheduleLayerName {
+  """The layer of the user, for all projects."""
+  USER
+
+  """The layer of the project, for this project only."""
+  PROJECT
+}
+
+"""The layer that gives an item of the schedules."""
+type ScheduleLayer {
+  """The kind of the layer."""
+  name: ScheduleLayerName!
+
+  """
+  The absolute path of the root folder of the layer, or null for a layer with no folder.
+  """
+  root: String
+}
+
+"""How serious a diagnostic is."""
+enum DiagnosticSeverity {
+  """The item does not load."""
+  ERROR
+
+  """The item loads, with a problem to fix."""
+  WARNING
+
+  """The item loads; the finding is advice."""
+  ADVISORY
+}
+
+"""One finding of the load of the catalog."""
+type Diagnostic {
+  """The code of the finding in UPPER_SNAKE, for example DECODE."""
+  code: String!
+
+  """How serious the finding is."""
+  severity: DiagnosticSeverity!
+
+  """The id of the item of the finding, or null when it names no item."""
+  id: ID
+
+  """
+  The path of the file of the finding, or null when the finding has no file, for example a finding of a built-in rule, of a marketplace whose remote does not answer, or of a setting.
+  """
+  path: String
+
+  """The text of the finding, for a person."""
+  message: String!
+}
+
+"""One page of the findings of the load of the catalog."""
+type DiagnosticPage {
+  """The findings of the page, in the order of the list."""
+  items: [Diagnostic!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+}
+
+"""The state of a schedule on this Mac."""
+enum ScheduleState {
+  """The schedule fires on its schedule."""
+  ACTIVE
+
+  """
+  The enabled key is false: the schedule does not fire until it is enabled.
+  """
+  PAUSED
+
+  """
+  The schedule does not fire again: its until, its count or its one time is past.
+  """
+  ENDED
+
+  """The schedule names no Mac, thus no Mac fires it."""
+  UNASSIGNED
+}
+
+"""
+One schedule: an agent, a prompt and a schedule in a SCHEDULE.md of the user or the project layer, with its state on this Mac. Only one Mac fires it.
+"""
+type Schedule {
+  """The id of the schedule: the name of its folder."""
+  id: ID!
+
+  """The title key: a short name to show, or null."""
+  title: String
+
+  """
+  When the schedule fires, in its normal form: a cron expression, one date and time, or an interval. Null for a copy in the Trash.
+  """
+  schedule: String
+
+  """The words of the person that the schedule comes from, or null."""
+  scheduleText: String
+
+  """The IANA time zone of the schedule. Null for a copy in the Trash."""
+  timeZone: String
+
+  """The id of the agent of each firing. Null for a copy in the Trash."""
+  agent: ID
+
+  """The full task of each firing. Null for a copy in the Trash."""
+  prompt: String
+
+  """The time after which the schedule does not fire, or null."""
+  until: DateTime
+
+  """The most firings of the schedule on its Mac, or null."""
+  count: Int
+
+  """False when the enabled key is false: the schedule is paused."""
+  enabled: Boolean!
+
+  """
+  The tags of the schedule: the tags key of its SCHEDULE.md, then the tags of its entry in the facts file of the user layer, each tag once. For a copy in the Trash, the tags of its file.
+  """
+  tags: [String!]!
+
+  """
+  The folder that each firing of a schedule of the user layer starts in, or null.
+  """
+  folder: String
+
+  """
+  The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac with the one call that moves it here (updateSchedule with machine "this"), or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.
+  """
+  machine: String
+
+  """The session that also gets the result of each firing as mail, or null."""
+  notify: ID
+
+  """The layer of the SCHEDULE.md."""
+  layer: ScheduleLayer!
+
+  """
+  The state on this Mac. Null when this Mac shows no state: a schedule of another Mac, a schedule that the scheduler did not read yet, and a copy in the Trash.
+  """
+  state: ScheduleState
+
+  """Why the schedule ended, or null."""
+  endReason: String
+
+  """
+  The time of the next firing on this Mac, or null when it does not fire.
+  """
+  nextFiring: DateTime
+
+  """The time of the last firing on this Mac, or null."""
+  lastFiring: DateTime
+
+  """
+  The result of the last firing on this Mac, or why it could not start a run, or null.
+  """
+  lastResult: String
+
+  """The run of a firing that works now, or null."""
+  liveRunId: ID
+
+  """
+  The count of the firings on this Mac that started a run. Null with no state.
+  """
+  runCount: Int
+
+  """
+  The count of the firings that were skipped, because the run before still worked. Null with no state.
+  """
+  skippedCount: Int
+
+  """
+  The count of the firings that were missed while the process was down. Null with no state.
+  """
+  missedCount: Int
+
+  """Each finding of the load of the catalog that names this schedule."""
+  diagnostics: [Diagnostic!]!
+
+  """
+  The trash id of a copy in the Trash, for restoreSchedule. Null for a live schedule.
+  """
+  trashID: ID
+
+  """
+  The time of the trash of a copy in the Trash, in ISO 8601 and UTC. Null for a live schedule.
+  """
+  trashedAt: String
+
+  """
+  For a copy in the Trash: the live schedule of the same id that the trash uncovered in a lower layer. Null when no such schedule applies, and for a live schedule.
+  """
+  uncovered: Schedule
+}
+
+"""One page of a list of Schedule items."""
+type SchedulePage {
+  """The items of the page, in the order of the list."""
+  items: [Schedule!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+}
+
+"""One page of a search of the schedules."""
+type ScheduleSearchPage {
+  """The schedules, the best match first."""
+  items: [Schedule!]!
+
+  """The cursor of the next page, for after. Null on the last page."""
+  nextCursor: String
+
+  """
+  The keys of the query that no schedule has. Such a key matches no schedule.
+  """
+  unknownKeys: [String!]!
+}
+
+"""One change of the schedules."""
+type ScheduleChange {
+  """The cursor that resumes after this change."""
+  cursor: String!
+
+  """The time of the change."""
+  at: DateTime!
+
+  """
+  The ids of the new or restored schedules. Query schedule(id:) for each.
+  """
+  added: [ID!]!
+
+  """
+  The ids of the schedules whose file, tags, diagnostics or state on this Mac changed, for example by a firing or its result. Query schedule(id:) for each.
+  """
+  changed: [ID!]!
+
+  """
+  The ids of the schedules that went to the Trash or are gone. They need no query.
+  """
+  removed: [ID!]!
+}
+
+type Query {
+  """
+  Each finding of the load of the catalog, one page at a time, in the order of the list. A finding has no unique id, so the cursor names a position. When the list changed, the call gives INVALID_CURSOR: start again with no cursor.
+  """
+  diagnostics(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): DiagnosticPage!
+
+  """
+  The cursor of the newest change. To follow the changes: Query cursor first, then query the state in a second request, then subscribe to changes(after:) with that cursor. You can get a change that the state already has: read the changed object again.
+  """
+  cursor: String!
+
+  """
+  One page of the schedules of the user layer and the project layers, sorted by id, with the state of each on this Mac. A file that did not load is in diagnostics. filter: "is:trashed" gives the Trash. Gives INVALID_QUERY for a filter that does not parse.
+  """
+  schedules(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+
+    """
+    The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD. In a tag, letter case does not count, and a space, - and _ are the same. The list has only the items that pass each term.
+    """
+    filter: String
+  ): SchedulePage!
+
+  """
+  One schedule with its state on this Mac, or null when no schedule that loaded has the id.
+  """
+  schedule(
+    """The id of the schedule."""
+    id: ID!
+  ): Schedule
+
+  """
+  Searches the schedules that loaded, the best match first. The Trash is not in the search. Gives INVALID_QUERY, INVALID_CURSOR or INVALID_PAGE_SIZE for a wrong argument.
+  """
+  searchSchedules(
+    """
+    The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD. In a tag, letter case does not count, and a space, - and _ are the same.
+    """
+    query: String!
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """
+    The nextCursor of the page before, with the same query. Omit it for the first page.
+    """
+    after: String
+  ): ScheduleSearchPage!
+}
+
+type Subscription {
+  """
+  One change for each change of the schedules: a file, its tags, its diagnostics, or its state on this Mac. A change can come that you already have: query the schedule again. A cursor that cannot resume gives RESYNC_REQUIRED.
+  """
+  changes(
+    """
+    The cursor to resume after, from cursor or a change. Omit it for the new changes only.
+    """
+    after: String
+  ): ScheduleChange!
+}
