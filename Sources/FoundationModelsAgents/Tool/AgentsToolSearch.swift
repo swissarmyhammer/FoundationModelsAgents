@@ -170,8 +170,7 @@ extension AgentsToolContext {
             }
             return .success(try await AgentsToolText.searchPage(found.agents, next: found.next, in: budget))
         } catch {
-            guard let corrective = AgentSearchRefusal.corrective(of: error) else { throw error }
-            return .corrective(corrective)
+            return try AgentSearchRefusal.answer(of: error)
         }
     }
 

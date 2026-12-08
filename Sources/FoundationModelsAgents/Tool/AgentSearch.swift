@@ -311,6 +311,18 @@ enum AgentSearchRefusal {
         default: nil
         }
     }
+
+    /// Gives the answer of the tool for an error of a search: the corrective
+    /// of a refusal (``corrective(of:)``). The `agents` tool and the
+    /// `schedules` tool use it, thus one rule maps a refusal.
+    ///
+    /// - Parameter error: The error of the search.
+    /// - Returns: The corrective answer.
+    /// - Throws: `error` again when it is not a refusal of the search.
+    static func answer(of error: any Error) throws -> AgentsToolAnswer {
+        guard let corrective = corrective(of: error) else { throw error }
+        return .corrective(corrective)
+    }
 }
 
 /// The text of one search, after the check of its query, its filter and its

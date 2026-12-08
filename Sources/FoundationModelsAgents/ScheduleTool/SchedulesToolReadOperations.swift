@@ -166,8 +166,7 @@ extension SchedulesToolContext {
         do {
             result = try await search(query: query, size: size, cursor: cursor)
         } catch {
-            guard let corrective = AgentSearchRefusal.corrective(of: error) else { throw error }
-            return .corrective(corrective)
+            return try AgentSearchRefusal.answer(of: error)
         }
         guard !result.found.isEmpty else {
             return .success(
