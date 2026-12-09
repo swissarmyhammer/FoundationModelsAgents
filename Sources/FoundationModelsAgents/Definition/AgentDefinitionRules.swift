@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModelsExtras
+import FoundationModelsSkills
 import Marketplace
 
 /// One finding of the rule table before it gets a file: a code, a severity
@@ -33,12 +34,6 @@ enum AgentDefinitionRules {
     /// One rule over a frontmatter. It gets the id (the folder name) and the
     /// frontmatter, and gives its findings in order.
     typealias Rule = @Sendable (String, AgentFrontmatter) -> [AgentFinding]
-
-    /// The one character other than a letter or a digit that an id can hold.
-    static let hyphen: Character = "-"
-
-    /// Two hyphens in sequence, which an id must not hold.
-    static let doubledHyphen = "\(hyphen)\(hyphen)"
 
     /// The text of the advisory for an agent with `enabled: false`.
     static let disabledMessage = "the agent is turned off ('\(FrontmatterEnablement.key): false')"
@@ -93,14 +88,14 @@ enum AgentDefinitionRules {
     /// Tells if `id` is a valid agent id: 1 to 64 of `[a-z0-9-]`, with no
     /// leading, trailing, or doubled hyphen.
     ///
+    /// The rule is the catalog name rule of the registry
+    /// (`CatalogName.isValid(_:)`). Rules and each client use the same rule,
+    /// thus a name that a client accepts is a name that Agents loads.
+    ///
     /// - Parameter id: The name of the agent folder.
     /// - Returns: `true` when the id is valid.
     static func isValidID(_ id: String) -> Bool {
-        (1...AgentDefinition.idCharacterLimit).contains(id.count)
-            && id.allSatisfy(isIDCharacter)
-            && id.first != hyphen
-            && id.last != hyphen
-            && !id.contains(doubledHyphen)
+        CatalogName.isValid(id)
     }
 
     /// The skip for an agent folder name that is not a valid id.
@@ -181,15 +176,6 @@ enum AgentDefinitionRules {
     /// - Returns: `true` when the value holds text.
     static func holdsText(_ text: String?) -> Bool {
         !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    /// Tells if `character` can be in an id.
-    ///
-    /// - Parameter character: One character of an agent folder name.
-    /// - Returns: `true` for an ASCII lowercase letter, an ASCII digit, or a
-    ///   hyphen.
-    private static func isIDCharacter(_ character: Character) -> Bool {
-        character.isASCII && (character.isLowercase || character.isNumber || character == hyphen)
     }
 
     /// The `name` rule: absent, or not equal to the folder name, is a

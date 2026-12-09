@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModelsExtras
 import FoundationModelsRouter
+import FoundationModelsSkills
 import Marketplace
 
 /// One validated agent: the frontmatter of one `AGENT.md` file after the rule
@@ -9,8 +10,9 @@ import Marketplace
 /// The body is the system prompt, as the file writes it. This type does not
 /// render the body; the run renders it at run start.
 public struct AgentDefinition: Sendable {
-    /// The maximum count of characters in an id.
-    static let idCharacterLimit = 64
+    /// The maximum count of characters in an id: the limit of the catalog
+    /// name rule of the registry (`CatalogName.maxCharacters`).
+    static let idCharacterLimit = CatalogName.maxCharacters
 
     /// The count of characters in a `description` above which the file gets
     /// a warning.

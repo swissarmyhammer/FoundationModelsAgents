@@ -2,6 +2,7 @@ import Foundation
 @testable import FoundationModelsAgents
 import FoundationModelsExtras
 import FoundationModelsRouter
+import FoundationModelsSkills
 import Marketplace
 import Testing
 
@@ -104,6 +105,14 @@ struct AgentDefinitionTests {
 
         #expect((attempt.definition != nil) == row.isValid)
         #expect(attempt.severities.contains(.skip) == !row.isValid)
+    }
+
+    @Test(
+        "the id rule is the one catalog name rule of the registry (CatalogName), so a client and Agents cannot differ",
+        arguments: Rows.ids)
+    func idRuleIsTheCatalogNameRule(row: Rows.IDRow) {
+        #expect(AgentDefinitionRules.isValidID(row.id) == CatalogName.isValid(row.id))
+        #expect(AgentDefinition.idCharacterLimit == CatalogName.maxCharacters)
     }
 
     @Test("a skip for a bad folder name gives no agent name")
