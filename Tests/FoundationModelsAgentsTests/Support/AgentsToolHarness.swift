@@ -94,10 +94,21 @@ struct AgentsToolHarness {
     /// - Returns: The answer of the tool.
     /// - Throws: The error of `AgentsTool.call(arguments:)`.
     func call(_ operation: String, _ fields: [String: String] = [:]) async throws -> String {
+        try await tool.call(arguments: Self.payload(operation, fields))
+    }
+
+    /// Makes the payload of an op and its fields, the one form that
+    /// ``call(_:_:)`` and ``perform(_:_:)`` send.
+    ///
+    /// - Parameters:
+    ///   - operation: The `op` of the payload.
+    ///   - fields: The other fields of the payload. An `op` field gives way
+    ///     to `operation`.
+    /// - Returns: The payload.
+    private static func payload(_ operation: String, _ fields: [String: String]) -> GeneratedContent {
         let properties = fields.merging(["op": operation]) { _, operation in operation }
             .lazy.map { field -> (String, any ConvertibleToGeneratedContent) in (field.key, field.value) }
-        return try await tool.call(
-            arguments: GeneratedContent(properties: Array(properties), uniquingKeysWith: { _, last in last }))
+        return GeneratedContent(properties: Array(properties), uniquingKeysWith: { _, last in last })
     }
 
     /// Runs the op `operation` with the fields `fields` through
@@ -115,10 +126,7 @@ struct AgentsToolHarness {
     ///   refusal.
     /// - Throws: The error of the operation.
     func perform(_ operation: String, _ fields: [String: String] = [:]) async throws -> String {
-        let properties = fields.merging(["op": operation]) { _, operation in operation }
-            .lazy.map { field -> (String, any ConvertibleToGeneratedContent) in (field.key, field.value) }
-        return try await perform(
-            arguments: GeneratedContent(properties: Array(properties), uniquingKeysWith: { _, last in last }))
+        try await perform(arguments: Self.payload(operation, fields))
     }
 
     /// Runs a payload through `OperationTool.perform(_:)`, as
