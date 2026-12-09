@@ -262,7 +262,7 @@ struct SearchAgentsTests {
         let setup = try await Self.makeSetup()
         defer { setup.delete() }
 
-        let answer = try await setup.harness.perform("list agents", ["filter": "(tests"])
+        let answer = try await setup.harness.perform("list agents", ["filter": "tests ) code"])
 
         #expect(ToolErrorAnswer(answer)?.code == "INVALID_QUERY", "\(answer)")
     }
@@ -467,7 +467,7 @@ struct SearchAgentsTests {
         let wrongCursor = PageError.invalidCursor.message
         for (query, cursor, code, message) in [
             ("login updated:yesterday", nil, "INVALID_QUERY", "The place in the query is 6.."),
-            ("(login", nil, "INVALID_QUERY", "The place in the query is 0.."),
+            ("login ) screen", nil, "INVALID_QUERY", "The place in the query is 6.."),
             ("login", "no cursor", "INVALID_CURSOR", wrongCursor),
             ("login", otherCursor, "INVALID_CURSOR", wrongCursor)
         ] as [(String, String?, String, String)] {
