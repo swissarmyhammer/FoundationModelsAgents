@@ -109,12 +109,21 @@ struct GroupFieldMarksTests {
             (Group.schedules, "Query.schedules", "list schedules"),
             (Group.schedules, "Query.searchSchedules", "search schedules"),
             (Group.schedules, "Query.diagnostics", "list diagnostics"),
-            (Group.schedules, "Query.machines", "list diagnostics")
+            (Group.schedules, "Query.machines", "list schedules")
         ])
     func contentFieldHasItsReadOperation(group: Group, coordinate: String, op: String) async throws {
         let marks = try await Self.marks(of: group)
 
         #expect(marks[coordinate]?.operation?.op == op)
+    }
+
+    @Test("machines is a second field of list schedules: schedules stays the field of that operation")
+    func machinesIsASecondFieldOfListSchedules() async throws {
+        let marks = try await Self.marks(of: .schedules)
+
+        #expect(marks["Query.machines"]?.isOperationField == false)
+        #expect(marks["Query.schedules"]?.isOperationField == true)
+        #expect(marks["Query.schedules"]?.operation?.op == "list schedules")
     }
 
     @Test(

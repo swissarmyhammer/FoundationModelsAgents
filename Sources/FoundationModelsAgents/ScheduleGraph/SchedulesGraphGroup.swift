@@ -27,16 +27,17 @@ extension SchedulesGraph {
     ///
     /// `machines` is not a verb and a noun, and the tool has no operation of
     /// its own for it (no new tool operation, decided 2026-12-08). It reads
-    /// files of the catalog and changes nothing, thus it gets the read mark
-    /// of `list diagnostics`: a read with no other fact. It does not get
-    /// `list schedules`: the operation check of Extras reads one field for
-    /// each operation, the first coordinate in sorted order, and
-    /// `Query.machines` sorts before `Query.schedules`. The check then reads
-    /// the parameters of `list schedules` against `machines`, and no longer
-    /// against `schedules`. `Query.diagnostics` sorts before
-    /// `Query.machines`, thus the check of `list diagnostics` stays on its
-    /// own field.
-    static let fieldOperations = [machinesField: [SchedulesListDiagnostics.opString]]
+    /// the schedules and the machines files and changes nothing, thus it
+    /// does the work of `list schedules`, a read. It is a SECOND field of
+    /// that operation (``secondOperationFields``): the gate sees
+    /// `list schedules` on it, and the operation check of Extras keeps
+    /// reading `Query.schedules` for the names and the shape.
+    static let fieldOperations = [machinesField: [SchedulesList.opString]]
+
+    /// The root fields that do the work of an operation but are not the
+    /// field of that operation (Extras `GraphQLFieldMark.isOperationField`
+    /// false), by their coordinate.
+    static let secondOperationFields: Set = ["Query.\(machinesField)"]
 
     /// The group of this endpoint.
     ///
@@ -90,7 +91,16 @@ extension SchedulesGraph {
     static func derivedFieldMarks(sdl: String, tool: any OperationDescribing) -> GraphQLFieldMarks {
         CatalogFieldMarks.derived(
             group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
-            marks: { group in group.derivedFieldMarks(tool: tool, operations: fieldOperations) })
+            marks: { group in
+                var marks = group.derivedFieldMarks(tool: tool, operations: fieldOperations)
+                for coordinate in secondOperationFields {
+                    guard let mark = marks[coordinate] else { continue }
+                    marks[coordinate] = GraphQLFieldMark(
+                        externalViewer: mark.externalViewer, operations: mark.operations, parentOnly: mark.parentOnly,
+                        personOnly: mark.personOnly, isOperationField: false)
+                }
+                return marks
+            })
     }
 }
 
