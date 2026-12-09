@@ -116,13 +116,13 @@ struct AgentsToolTrashTests {
         #expect(!answer.contains("- \(Self.id)"), "\(answer)")
     }
 
-    @Test("search agents with a query that names trashed gives the corrective of the Trash")
+    @Test("search agents with a query that names trashed gives the corrective of the Trash, with the list of the group agents")
     func aSearchOfTheTrashGivesTheCorrective() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
 
         let answer = try await fixture.harness.call("search agents", ["query": Self.trashFilter])
 
-        #expect(answer.contains(Trash.searchCorrective(nouns: "agents")), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction == Trash.searchCorrective(group: "agents"), "\(answer)")
     }
 }

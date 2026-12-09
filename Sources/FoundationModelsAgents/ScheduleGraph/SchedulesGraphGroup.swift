@@ -79,7 +79,8 @@ extension SchedulesGraph {
     }
 
     /// Derives the marks of the root fields from the declarations of the
-    /// operations of the `schedules` tool.
+    /// operations of the `schedules` tool. The marks read the field view of
+    /// the tool: each operation whose exposure includes GraphQL.
     ///
     /// The group of the derivation has an endpoint that it never calls
     /// (``CatalogFieldMarks/derivationEndpoint``).
@@ -92,7 +93,8 @@ extension SchedulesGraph {
         CatalogFieldMarks.derived(
             group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
             marks: { group in
-                var marks = group.derivedFieldMarks(tool: tool, operations: fieldOperations)
+                var marks = group.derivedFieldMarks(
+                    toolName: tool.name, descriptors: tool.fieldOperationDescriptors, operations: fieldOperations)
                 for coordinate in secondOperationFields {
                     guard let mark = marks[coordinate] else { continue }
                     marks[coordinate] = GraphQLFieldMark(

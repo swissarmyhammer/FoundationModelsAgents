@@ -73,6 +73,18 @@ struct GroupFieldMarksTests {
         #expect(problems.filter { problem in Self.unmarkedProblemEnds.contains { problem.hasSuffix($0) } } == [])
     }
 
+    @Test("each operation that a mark names is in the field view of the tool", arguments: Group.allCases)
+    func eachMarkedOperationIsInTheFieldView(group: Group) async throws {
+        let notInFieldView = try await Self.read(group) { endpoint, tool in
+            let marked = endpoint.fieldMarks.coordinates.flatMap { coordinate in
+                endpoint.fieldMarks[coordinate]?.operations.map(\.op) ?? []
+            }
+            return Set(marked).subtracting(tool.fieldOperationDescriptors.map(\.opString))
+        }
+
+        #expect(notInFieldView == [])
+    }
+
     @Test(
         "a plain edit (enable, tag, rename) has the fact change and no other fact",
         arguments: [(Group.agents, "Mutation.updateAgent"), (Group.schedules, "Mutation.updateSchedule")])

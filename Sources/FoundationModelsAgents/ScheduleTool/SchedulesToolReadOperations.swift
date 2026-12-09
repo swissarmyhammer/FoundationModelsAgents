@@ -132,7 +132,8 @@ extension SchedulesSearch {
     /// (`MetadataSearcher`, in the keyword rank) over the schedules that
     /// loaded, made from the catalog of the call. The Trash is not in the
     /// search: a query that names `trashed` gives the corrective of the Trash
-    /// (`Trash.searchCorrective(nouns:)`).
+    /// (``AgentSearchRefusal/trashIsAList(group:)``, with the group
+    /// `schedules`).
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The lines of the page, best first, and the cursor of the
@@ -166,7 +167,7 @@ extension SchedulesToolContext {
         do {
             result = try await search(query: query, size: size, cursor: cursor)
         } catch {
-            return try AgentSearchRefusal.answer(of: error)
+            return try AgentSearchRefusal.answer(of: error, group: GroupCorrection.schedules)
         }
         guard !result.found.isEmpty else {
             return .success(

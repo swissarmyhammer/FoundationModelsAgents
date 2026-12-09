@@ -264,13 +264,13 @@ struct SchedulesToolReadTests {
         await harness.tearDown()
     }
 
-    @Test("a search that names the Trash gives the corrective of the Trash")
+    @Test("a search that names the Trash gives the corrective of the Trash, with the list of the group schedules")
     func searchOfTheTrash() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
         let answer = try await harness.perform("search schedules", ["query": "is:trashed"])
 
-        #expect(answer.contains(Trash.searchCorrective(nouns: "schedules")), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction == Trash.searchCorrective(group: "schedules"), "\(answer)")
         await harness.tearDown()
     }
 

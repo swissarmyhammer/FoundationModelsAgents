@@ -102,7 +102,9 @@ extension AgentsGraph {
 
     /// Derives the marks of the root fields from the declarations of the
     /// operations of the full `agents` tool (``AgentsTool/operations(of:)``),
-    /// with no tool and no runner.
+    /// with no tool and no runner. The marks read the field view: each
+    /// operation whose exposure includes GraphQL. `send caller` is in the
+    /// tool only, thus no field has it.
     ///
     /// The group of the derivation has an endpoint that it never calls
     /// (``CatalogFieldMarks/derivationEndpoint``).
@@ -111,7 +113,8 @@ extension AgentsGraph {
     /// - Returns: The marks.
     static func derivedFieldMarks(sdl: String) -> GraphQLFieldMarks {
         let descriptors = OperationDescriptor.descriptors(
-            of: AgentsTool.operations(of: .full), resolver: AgentsTool.operationResolver)
+            of: AgentsTool.operations(of: .full), resolver: AgentsTool.operationResolver
+        ).filter(\.exposure.includesGraphQL)
         return CatalogFieldMarks.derived(
             group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
             marks: { group in

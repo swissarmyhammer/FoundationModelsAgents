@@ -296,15 +296,39 @@ enum AgentSearchRefusal {
     /// Each code of a refusal of a search, for rule 8 of EXTRAS-9.
     static let codes = [SearchQueryError.code, PageError.invalidCursor.code]
 
+    /// Gives the refusal of a search that asks for the Trash: the Trash is a
+    /// list, and the list of the noun is in GraphQL only, thus the
+    /// correction names the `list` field of the group
+    /// (`Trash.searchCorrective(group:)` of Extras). The person text names no
+    /// operation and no field (`Trash.searchMessage`).
+    ///
+    /// - Parameter group: The GraphQL group of the noun, for example
+    ///   `agents`.
+    /// - Returns: The refusal, with the code `INVALID_QUERY` of a search.
+    static func trashIsAList(group: String) -> AgentsToolRefusal {
+        AgentsToolRefusal(
+            code: SearchQueryError.code,
+            texts: TwoPartText(message: Trash.searchMessage, correction: Trash.searchCorrective(group: group)))
+    }
+
     /// Gives the corrective of the tool for an error of a search.
     ///
-    /// - Parameter error: The error of the search.
+    /// - Parameters:
+    ///   - error: The error of the search.
+    ///   - group: The GraphQL group of the noun of the search, for the
+    ///     refusal of a search that asks for the Trash
+    ///     (``trashIsAList(group:)``).
     /// - Returns: The `toolAnswer` of a refusal of the search, or `nil` for
     ///   an error that is not a refusal. `SearchCursorMismatch` of a search
     ///   with no page form gives the answer of `PageError.invalidCursor`.
-    static func corrective(of error: any Error) -> String? {
+    static func corrective(of error: any Error, group: String) -> String? {
         switch error {
-        case let error as SearchQueryError: error.toolAnswer
+        case let error as SearchQueryError:
+            if case .trashIsAList = error.problem {
+                trashIsAList(group: group).toolAnswer
+            } else {
+                error.toolAnswer
+            }
         case let error as PageError: error.toolAnswer
         case is SearchCursorMismatch: PageError.invalidCursor.toolAnswer
         default: nil
@@ -312,14 +336,16 @@ enum AgentSearchRefusal {
     }
 
     /// Gives the answer of the tool for an error of a search: the corrective
-    /// of a refusal (``corrective(of:)``). The `agents` tool and the
+    /// of a refusal (``corrective(of:group:)``). The `agents` tool and the
     /// `schedules` tool use it, thus one rule maps a refusal.
     ///
-    /// - Parameter error: The error of the search.
+    /// - Parameters:
+    ///   - error: The error of the search.
+    ///   - group: The GraphQL group of the noun of the search.
     /// - Returns: The corrective answer.
     /// - Throws: `error` again when it is not a refusal of the search.
-    static func answer(of error: any Error) throws -> AgentsToolAnswer {
-        guard let corrective = corrective(of: error) else { throw error }
+    static func answer(of error: any Error, group: String) throws -> AgentsToolAnswer {
+        guard let corrective = corrective(of: error, group: group) else { throw error }
         return .corrective(corrective)
     }
 }

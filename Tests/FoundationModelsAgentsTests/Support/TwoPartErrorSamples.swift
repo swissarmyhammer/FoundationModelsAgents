@@ -154,6 +154,7 @@ enum TwoPartErrorSamples {
         "AgentsToolRefusal.agentNotFound": AgentsToolText.agentNotFound(id, ids: [otherID]),
         "AgentsToolRefusal.blankQuery.agents": AgentsToolText.blankQuery,
         "AgentsToolRefusal.blankQuery.schedules": SchedulesToolText.blankQuery,
+        "AgentSearchRefusal.trashIsAList": AgentSearchRefusal.trashIsAList(group: GroupCorrection.agents),
         "ScheduleInputRefusal.unknownMachine": ScheduleInputRefusal.unknownMachine("Studio"),
         "ScheduleInputRefusal.invalidLayer": ScheduleInputRefusal.invalidLayer("global"),
         "ScheduleInputRefusal.notLoaded": ScheduleInputRefusal.notLoaded(

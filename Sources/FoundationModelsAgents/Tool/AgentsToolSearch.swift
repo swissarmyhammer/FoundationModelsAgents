@@ -170,7 +170,7 @@ extension AgentsToolContext {
             }
             return .success(try await AgentsToolText.searchPage(found.agents, next: found.next, in: budget))
         } catch {
-            return try AgentSearchRefusal.answer(of: error)
+            return try AgentSearchRefusal.answer(of: error, group: GroupCorrection.agents)
         }
     }
 
