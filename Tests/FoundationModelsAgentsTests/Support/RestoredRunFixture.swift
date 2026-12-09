@@ -107,18 +107,22 @@ struct RestoredRunFixture {
     ///   - sessionEnding: The mark closure, or `nil` for none.
     ///   - instructionsPreamble: The preamble of the instructions of each run, or `nil` for none.
     ///   - runTemplateContext: The run template context of each run, or `nil` for none.
+    ///   - recordingRoot: The recording root of the runs, or `nil` for the default root of the
+    ///     Router. A copy of the harness (``AgentRunHarness/withStandardModel(_:recorder:)``)
+    ///     gives the sessions folder of the harness that recorded the child.
     /// - Returns: The runner and the record of the claim calls.
     static func makeRunner(
         _ harness: AgentRunHarness, maxDepth: Int = AgentEnvironment.defaultMaxDepth, claimResult: Bool? = true,
         claimDetails: CallRecord<String>? = nil, callerMail: AgentEnvironment.CallerMail? = nil,
         sessionEnding: AgentEnvironment.SessionEnding? = { _, _ in }, instructionsPreamble: String? = nil,
-        runTemplateContext: AgentEnvironment.RunTemplateContext? = nil
+        runTemplateContext: AgentEnvironment.RunTemplateContext? = nil, recordingRoot: URL? = nil
     ) -> (runner: AgentRunner, claims: CallRecord<ClaimCall>) {
         let claims = CallRecord<ClaimCall>()
         var environment = harness.environment(
             maxDepth: maxDepth, callerMail: callerMail,
             sessionEnding: sessionEnding, instructionsPreamble: instructionsPreamble,
-            runTemplateContext: runTemplateContext)
+            runTemplateContext: runTemplateContext
+        ).withRecordingRoot(recordingRoot)
         if let claimResult {
             environment = environment.withClaimCompletion { caller, key, outcome, detail in
                 claims.add(ClaimCall(caller: caller, key: key, outcome: outcome))

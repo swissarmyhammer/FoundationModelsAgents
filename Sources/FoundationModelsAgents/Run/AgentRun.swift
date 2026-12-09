@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 import FoundationModelsRouter
 import Synchronization
 import Tracing
@@ -479,8 +480,11 @@ public final class AgentRun: Sendable {
     ///   - environment: The dependencies and the limits of the runs.
     ///   - renderer: Renders the body of the agent.
     /// - Returns: The run, in ``AgentRunState/running``.
-    /// - Throws: ``AgentRunRestoreError/setupFailed(_:)`` or
-    ///   ``AgentRunRestoreError/sessionRestoreFailed(_:)``.
+    /// - Throws: ``AgentRunRestoreError/setupFailed(_:)``;
+    ///   ``AgentRunRestoreError/sessionInTrash`` when the Router refuses the restore because a
+    ///   Move to Trash of the session runs now; ``AgentRunRestoreError/sessionRestoreInProgress``
+    ///   when it refuses the restore because a different restore of the session runs now; or
+    ///   ``AgentRunRestoreError/sessionRestoreFailed(_:)`` for each other error of the Router.
     internal static func restore(
         _ request: AgentRunRequest, sessionID: ULID, claiming claims: Set<RunKey>, environment: AgentEnvironment,
         renderer: AgentBodyRenderer
@@ -499,6 +503,10 @@ public final class AgentRun: Sendable {
                 id: sessionID, recordingRoot: environment.recordingRoot, instructions: setup.instructions, tools: setup.tools,
                 userPresence: environment.runUserPresence, claimingRuns: claims,
                 transcriptReader: environment.transcriptReader, acceptingResidentModel: true)
+        } catch SessionDirectoryError.trashedSession(let id) where id == sessionID {
+            throw .sessionInTrash
+        } catch SessionDirectoryError.liveSession(let id) where id == sessionID {
+            throw .sessionRestoreInProgress
         } catch {
             throw .sessionRestoreFailed(String(describing: error))
         }

@@ -90,6 +90,16 @@ public enum AgentRunRestoreError: Error, Sendable, Equatable {
     /// The Router could not restore the session.
     case sessionRestoreFailed(String)
 
+    /// The Router refused the restore, because a Move to Trash of the session runs now
+    /// (`SessionDirectoryError.trashedSession`). The user discards the session, thus the child
+    /// cannot work again.
+    case sessionInTrash
+
+    /// The Router refused the restore, because a different restore of the same session runs now
+    /// (`SessionDirectoryError.liveSession`). That restore owns the session and the claim of the
+    /// child.
+    case sessionRestoreInProgress
+
     /// The environment has no mark closure (``AgentEnvironment/withSessionEnding(_:)``). A
     /// restored run must mark its session as ended at its real end, else the host restores
     /// it again.
@@ -102,10 +112,13 @@ public enum AgentRunRestoreError: Error, Sendable, Equatable {
 extension AgentRunRestoreError {
     /// `true` for an error that can pass: the host can restore the child later, thus its claim
     /// stays open. The other errors are permanent.
+    ///
+    /// ``sessionRestoreInProgress`` is transient: the restore that runs now completes the claim,
+    /// thus this restore must not end it as lost.
     public var isTransient: Bool {
         switch self {
-        case .stopped, .sessionEndingMissing, .catalogNotLoaded: true
-        case .unknownAgent, .tooDeep, .setupFailed, .sessionRestoreFailed, .callerMismatch: false
+        case .stopped, .sessionEndingMissing, .catalogNotLoaded, .sessionRestoreInProgress: true
+        case .unknownAgent, .tooDeep, .setupFailed, .sessionRestoreFailed, .sessionInTrash, .callerMismatch: false
         }
     }
 }

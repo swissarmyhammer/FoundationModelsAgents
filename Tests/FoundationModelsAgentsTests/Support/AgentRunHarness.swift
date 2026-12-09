@@ -80,7 +80,7 @@ struct AgentRunHarness {
     let scratch: TemporaryLayer
 
     /// The clock of the run plane of each session of the router. A copy of
-    /// the harness (``withStandardModel(_:)``) gives it to its own router.
+    /// the harness (``withStandardModel(_:recorder:)``) gives it to its own router.
     let runClock: any RunClock
 
     /// The working directory of each run. It holds `AGENTS.md`.
@@ -249,7 +249,8 @@ struct AgentRunHarness {
     ///     default) for the recorder of the Router over the recordings folder
     ///     of the harness. A test that holds a session at a record gives its
     ///     recorder here. A copy of the harness
-    ///     (``withStandardModel(_:)``) uses the recorder of the Router.
+    ///     (``withStandardModel(_:recorder:)``) uses the recorder of the Router,
+    ///     unless the copy gets its own recorder.
     /// - Returns: The harness.
     /// - Throws: The error of the file system, of the profile, or of
     ///   `registry.load()`.
@@ -288,13 +289,20 @@ struct AgentRunHarness {
     /// recordings root and plays the same script. Thus a test restores a
     /// session of this harness while another model is resident in its slot.
     ///
-    /// - Parameter standard: The model of the `standard` slot of the copy.
+    /// - Parameters:
+    ///   - standard: The model of the `standard` slot of the copy.
+    ///   - recorder: The transcript recorder of the router of the copy, or
+    ///     `nil` (the default) for the recorder of the Router over the
+    ///     recordings root. A test that holds a restore at a record gives its
+    ///     recorder here.
     /// - Returns: The copy.
     /// - Throws: Whatever `Router.resolve(profile:reporting:)` throws.
-    func withStandardModel(_ standard: ModelRef) async throws -> AgentRunHarness {
+    func withStandardModel(
+        _ standard: ModelRef, recorder: (any TranscriptRecorder)? = nil
+    ) async throws -> AgentRunHarness {
         let (router, profile) = try await ScriptedProfile.make(
-            script: script, recordingsDir: recordingsDirectory, standard: standard, tracer: tracer,
-            runClock: runClock)
+            script: script, recordingsDir: recordingsDirectory, recorder: recorder, standard: standard,
+            tracer: tracer, runClock: runClock)
         return AgentRunHarness(
             router: router, profile: profile, script: script, registry: registry, skills: skills,
             skillsTool: skillsTool, budget: budget, tools: tools, tracer: tracer, logger: logger,

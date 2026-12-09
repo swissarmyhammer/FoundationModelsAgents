@@ -140,7 +140,11 @@ extension AgentRunner {
     /// 3. Restore the child with `deferStart`, with its claims, as a child of its caller run.
     ///    Then do the same for its children.
     /// 4. A child that cannot be restored is in ``RestoreReport/failed``, and its claim on the
-    ///    live caller ends as lost. Each unrestored descendant of it is in the list too.
+    ///    live caller ends as lost, unless the error is transient
+    ///    (``AgentRunRestoreError/isTransient``). Each unrestored descendant of it is in the list
+    ///    too. A child whose Move to Trash runs now fails with
+    ///    ``AgentRunRestoreError/sessionInTrash``, and a child that a different restore holds now
+    ///    fails with ``AgentRunRestoreError/sessionRestoreInProgress``.
     ///
     /// The runs are not started. The host calls ``RestoreReport/resumeAll()`` after it answered
     /// its own client. A child that the runner holds already is skipped, thus a second call for

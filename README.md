@@ -445,7 +445,7 @@ the status of their calls, restores each child with `deferStart` as a child of i
 - `restored`: the runs, each run before its children.
 - `failed`: each child that was not restored, with a short reason. A child whose ancestor was
   not restored is in the list with `isDescendantOfFailed`. The claim of a failed child on its
-  live caller ends as lost.
+  live caller ends as lost, unless the error is transient (`isTransient`).
 - `unreadable`: the sessions whose recorded children could not be read, with the reason. The
   call never throws, thus the resume of the host session goes on.
 - `resumeAll()`: starts the runs, the children first and the callers last.
@@ -507,6 +507,13 @@ Rules that the host must know:
   chain, checks `maxDepth`, and adds the child to the family of the caller. A `caller:` that is
   not the caller session of the child throws `callerMismatch`.
 - `restore` checks `maxDepth` for each restored run.
+- The Router refuses a restore of a session whose Move to Trash runs now: `restore` throws
+  `sessionInTrash`. The user discards that run, thus the claim of its call ends as lost. The
+  Router also refuses a restore of a session that a different restore holds now: `restore`
+  throws `sessionRestoreInProgress`. That restore owns the claim, thus the claim stays open.
+  `restoreInterrupted` lists both children in `failed`, with the error as the reason. While a
+  restore holds the id of a session, the Router refuses a tag, a Move to Trash, a Put Back and
+  each other change of its record with `liveSession`, and the restore completes.
 - When the claim of the original call is completed, the caller gets a short wake-up mail and the
   result is in the transcript as the result of the call. When there is no claim, the mail holds
   the result. For a caller that is not a run, give `withClaimCompletion` to the environment: a
