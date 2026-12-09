@@ -123,6 +123,13 @@ enum TwoPartErrorSamples {
         "AgentWorkRefusal.ownAgent": AgentWorkRefusal.invalid(AgentsToolText.ownAgent(id, available: available)),
         "AgentWorkRefusal.ownRun": AgentWorkRefusal.invalid(AgentsToolText.ownRun("01RUN")),
         "AgentWorkRefusal.runEnded": AgentWorkRefusal.invalid(AgentsToolText.runEnded(id: "01RUN", state: .running)),
+        "AgentWorkRefusal.unknownRun": AgentWorkRefusal.notFound(AgentsToolText.unknownRun("01RUN", ids: [])),
+        "AgentWorkRefusal.unknownRun.ids": AgentWorkRefusal.notFound(
+            AgentsToolText.unknownRun("01RUN", ids: ["01OTHER"])),
+        "AgentWorkRefusal.pendingCallOfAnotherTool": AgentWorkRefusal.notFound(
+            AgentsToolText.pendingCallOfAnotherTool("01CALL", tool: "code")),
+        "AgentWorkRefusal.noCaller": AgentWorkRefusal.invalid(AgentsToolText.noCaller),
+        "AgentWorkRefusal.callerNotReachable": AgentWorkRefusal.invalid(AgentsToolText.callerNotReachable),
         "SessionAgentRefusal.notUserInvocable": SessionAgentRefusal(
             id: id, cause: .notUserInvocable, texts: AgentsToolText.notUserInvocableAgent(id, available: available)),
     ]
@@ -141,6 +148,8 @@ enum TwoPartErrorSamples {
         "AgentsToolRefusal.blankQuery.schedules": SchedulesToolText.blankQuery,
         "ScheduleInputRefusal.unknownMachine": ScheduleInputRefusal.unknownMachine("Studio"),
         "ScheduleInputRefusal.invalidLayer": ScheduleInputRefusal.invalidLayer("global"),
+        "ScheduleInputRefusal.notLoaded": ScheduleInputRefusal.notLoaded(
+            id: id, reason: "the file has no schedule key", file: "/tmp/layer/reviewer/SCHEDULE.md"),
         "ScheduleStartRefusal.running": ScheduleStartRefusal.running(id: id, runID: "01RUN"),
         "ScheduleStartRefusal.ended": ScheduleStartRefusal.ended(id: id, reason: "its schedule has no next firing"),
         "ScheduleStartRefusal.notRead": ScheduleStartRefusal.notRead(id: id),

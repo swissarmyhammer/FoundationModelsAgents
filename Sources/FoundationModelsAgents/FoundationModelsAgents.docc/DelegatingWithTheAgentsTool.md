@@ -256,8 +256,8 @@ the Router holds that mail and starts no answer for it, the run pauses: it
 waits until each run that it started ended, then it fails with
 ``AgentRunFailure/mailDeliveryPaused(_:)`` and the held results (see
 <doc:TheFinalMessage>). A message from its caller ends the hold. A session that has no caller, for
-example a host session or a host-started run, gets the corrective "You have
-no caller."
+example a host session or a host-started run, gets a corrective with the code
+`INVALID_AGENT`, whose correction starts "You have no caller".
 
 A `send agent` call to a run of the caller, and a `send caller` call with a
 message, write one `agent.message.sent` log record and span event. The record

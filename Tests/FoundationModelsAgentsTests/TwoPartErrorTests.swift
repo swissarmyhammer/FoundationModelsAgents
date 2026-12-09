@@ -28,6 +28,16 @@ struct TwoPartErrorTests {
     /// The name of the tool that runs a GraphQL document.
     private static let graphQLToolName = "graphql"
 
+    /// An id that no run has.
+    private static let unknownRunID = "no-such-run"
+
+    /// The message of a `send caller` call.
+    private static let message = "The parser has a second entry point."
+
+    /// The frontmatter of a schedule file that does not load: it has no
+    /// `schedule` key.
+    private static let scheduleWithNoSchedule = "title: no schedule key"
+
     // MARK: - The answer of a tool
 
     @Test("a refusal of the agents tool answers the code, the message and the correction")
@@ -51,6 +61,36 @@ struct TwoPartErrorTests {
             "add schedule", ["id": Self.invalidID, "schedule": ScheduleFixture.cron, "prompt": "Review."])
 
         #expect(try Self.keys(of: answer) == Self.answerKeys, "\(answer)")
+        await harness.tearDown()
+    }
+
+    @Test("check agent with an id that no run has answers NOT_FOUND")
+    func unknownRunIsNotFound() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let answer = try await harness.call("check agent", ["id": Self.unknownRunID])
+
+        #expect(ToolAnswerFields.code(of: answer) == ToolkitCode.notFound, "\(answer)")
+    }
+
+    @Test("send caller in a session with no caller answers INVALID_AGENT")
+    func noCallerIsInvalid() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let answer = try await harness.call("send caller", ["message": Self.message])
+
+        #expect(ToolAnswerFields.code(of: answer) == AgentsAliases.agent.errorCodes.invalid, "\(answer)")
+    }
+
+    @Test("show schedule of a file that did not load answers INVALID_SCHEDULE")
+    func notLoadedScheduleIsInvalid() async throws {
+        let harness = try await SchedulesToolHarness.make(holding: [Self.scheduleWithNoSchedule])
+
+        let answer = try await harness.call("show schedule", ["id": ScheduleFixture.id])
+
+        #expect(ToolAnswerFields.code(of: answer) == SchedulesAliases.schedule.errorCodes.invalid, "\(answer)")
         await harness.tearDown()
     }
 

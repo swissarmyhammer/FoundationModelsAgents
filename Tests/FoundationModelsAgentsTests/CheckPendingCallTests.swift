@@ -42,9 +42,8 @@ struct CheckPendingCallTests {
         await root.close()
         let checked = try #require(probe.checked.withLock { $0 })
 
-        #expect(
-            checked.answer
-                == AgentsToolText.pendingCallOfAnotherTool(checked.token, tool: PendingCallProbe.toolName))
+        let texts = AgentsToolText.pendingCallOfAnotherTool(checked.token, tool: PendingCallProbe.toolName)
+        #expect(checked.answer == AgentWorkRefusal.notFound(texts).toolAnswer)
     }
 
     @Test("check agent with a token that no call has keeps the no-run answer")
@@ -54,7 +53,7 @@ struct CheckPendingCallTests {
 
         let answer = try await harness.call("check agent", ["id": "no-such-call"])
 
-        #expect(answer == "No run has the id no-such-call. You have no runs.")
+        #expect(answer == AgentWorkRefusal.notFound(AgentsToolText.unknownRun("no-such-call", ids: [])).toolAnswer)
     }
 }
 

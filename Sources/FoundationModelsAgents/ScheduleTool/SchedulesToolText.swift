@@ -161,7 +161,18 @@ enum SchedulesToolText {
     /// - Parameter failure: The file and its first skip.
     /// - Returns: The sentence, with the file and how to correct it.
     static func didNotLoad(_ failure: ScheduleLoadFailure) -> String {
-        "this file did not load, because \(failure.skip.message). File `\(failure.skip.provenance.url.path)`. "
+        didNotLoad(reason: failure.skip.message, file: failure.skip.provenance.url.path)
+    }
+
+    /// Gives the sentence of a schedule file that did not load, from its
+    /// parts.
+    ///
+    /// - Parameters:
+    ///   - reason: The text of the first skip of the file.
+    ///   - file: The path of the file.
+    /// - Returns: The sentence, with the file and how to correct it.
+    static func didNotLoad(reason: String, file: String) -> String {
+        "this file did not load, because \(reason). File `\(file)`. "
             + "Correct it with edit schedule; list diagnostics gives each finding."
     }
 

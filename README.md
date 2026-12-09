@@ -381,8 +381,9 @@ prompt. A run that ended gets no
 message, and the call gives a corrective: "The run `id` ended (`state`), and
 it gets no more messages. Start a new run." A run with a caller sends a
 message to that caller with `send caller`. The message comes to the caller as
-mail, and the run continues to work. A run that has no caller gets the
-corrective "You have no caller." Each message through the `agents` tool gives
+mail, and the run continues to work. A run that has no caller gets a
+corrective with the code `INVALID_AGENT`, whose correction starts "You have
+no caller". Each message through the `agents` tool gives
 one `agent.message.sent` log record and span event. The record never holds
 the text of the message.
 

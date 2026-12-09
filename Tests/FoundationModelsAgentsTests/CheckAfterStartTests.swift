@@ -125,7 +125,7 @@ struct CheckAfterStartTests {
         await root.close()
 
         let token = try #require(outputs.first.flatMap(ScriptedTranscriptText.completionToken(in:)))
-        #expect(outputs.last == "No run has the id \(token). You have no runs.")
+        #expect(outputs.last == AgentWorkRefusal.notFound(AgentsToolText.unknownRun(token, ids: [])).toolAnswer)
         #expect(runs.isEmpty)
     }
 

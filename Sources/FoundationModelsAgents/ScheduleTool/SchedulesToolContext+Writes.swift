@@ -38,14 +38,16 @@ extension SchedulesToolContext {
     }
 
     /// Gives the corrective for an id that names no schedule that loaded: the
-    /// reason of a file that did not load, or the not-found text of the
-    /// writer.
+    /// `toolAnswer` of ``ScheduleInputRefusal/notLoaded(id:reason:file:)``
+    /// for a file that did not load, or of the not-found error of the writer.
     ///
     /// - Parameter id: The id of the call.
     /// - Returns: The corrective.
     func missing(_ id: String) -> AgentsToolAnswer {
         if let failure = ScheduleLoadFailure.of(id, in: catalog) {
-            return .corrective("The schedule `\(id)`: " + SchedulesToolText.didNotLoad(failure))
+            let refusal = ScheduleInputRefusal.notLoaded(
+                id: id, reason: failure.skip.message, file: failure.skip.provenance.url.path)
+            return .corrective(refusal.toolAnswer)
         }
         return .corrective(ScheduleWriterError.notFound(id: id, layer: nil, existsIn: []).toolAnswer)
     }
@@ -147,15 +149,19 @@ struct ScheduleWriteOutcome {
 
 /// A value of a call that the `schedules` tool and the `schedules` endpoint
 /// refuse before a write: a `machine` that names no known Mac, or a `layer`
-/// that names no write layer. It is one two-part error (Extras
-/// `docs/SHARED-SURFACES.md`, "The two-part error") with the code
-/// `INVALID_SCHEDULE`.
+/// that names no write layer. The tool also refuses an `id` whose file did
+/// not load. It is one two-part error (Extras `docs/SHARED-SURFACES.md`, "The
+/// two-part error") with the code `INVALID_SCHEDULE`.
 enum ScheduleInputRefusal: CodedError, Equatable {
     /// The `machine` value names no known Mac.
     case unknownMachine(String)
 
     /// The `layer` value names no write layer.
     case invalidLayer(String)
+
+    /// The `id` value names a schedule file that did not load. `reason` is
+    /// the text of the first skip of the file, and `file` is its path.
+    case notLoaded(id: String, reason: String, file: String)
 
     /// The code of the refusal: `INVALID_SCHEDULE`.
     var code: String {
@@ -167,6 +173,7 @@ enum ScheduleInputRefusal: CodedError, Equatable {
         switch self {
         case .unknownMachine(let value): "“\(value)” isn’t a known Mac."
         case .invalidLayer(let name): "“\(name)” isn’t a layer that can be changed."
+        case .notLoaded(let id, _, _): "The schedule “\(id)” couldn’t be loaded."
         }
     }
 
@@ -175,6 +182,8 @@ enum ScheduleInputRefusal: CodedError, Equatable {
         switch self {
         case .unknownMachine(let value): SchedulesToolText.unknownMachine(value)
         case .invalidLayer(let name): AgentsToolWriteText.invalidLayer(name)
+        case .notLoaded(let id, let reason, let file):
+            "The schedule `\(id)`: " + SchedulesToolText.didNotLoad(reason: reason, file: file)
         }
     }
 }

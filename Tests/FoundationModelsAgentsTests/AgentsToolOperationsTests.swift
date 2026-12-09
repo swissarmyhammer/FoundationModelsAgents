@@ -396,8 +396,12 @@ struct AgentsToolOperationsTests {
         let checked = try await harness.call("check agent", ["id": Self.unknownID])
         let cancelled = try await harness.call("cancel agent", ["id": Self.unknownID])
 
-        #expect(before == "No run has the id no-such-run. You have no runs.")
-        #expect(checked == "No run has the id no-such-run. The ids of your runs are: \(run.id).")
+        #expect(before == AgentWorkRefusal.notFound(AgentsToolText.unknownRun(Self.unknownID, ids: [])).toolAnswer)
+        #expect(
+            checked
+                == AgentWorkRefusal.notFound(
+                    AgentsToolText.unknownRun(Self.unknownID, ids: [run.id.description])
+                ).toolAnswer)
         #expect(cancelled == checked)
     }
 

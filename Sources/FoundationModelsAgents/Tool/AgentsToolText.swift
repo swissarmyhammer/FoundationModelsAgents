@@ -344,9 +344,12 @@ enum AgentsToolText {
         message: "The message is empty.",
         correction: "The message is blank. Put the full text for the run in the message.")
 
-    /// The corrective of `send caller` in a session that has no caller: a
+    /// The two texts of `send caller` in a session that has no caller: a
     /// host session, or a run that a host started.
-    static let noCaller = "You have no caller."
+    static let noCaller = TwoPartText(
+        message: "This message has no one to go to.",
+        correction: "You have no caller, thus send caller sends nothing. Go on with your work: your final message is "
+            + "your answer.")
 
     /// The mail that wakes a caller when the result of its restored child is already in its
     /// transcript as the result of the original call.
@@ -359,12 +362,12 @@ enum AgentsToolText {
         from the last step.
         """
 
-    /// The corrective of `send caller` when the mail to the caller did not go
+    /// The two texts of `send caller` when the mail to the caller did not go
     /// out: the session that started the run cannot get mail now.
-    static let callerNotReachable = """
-        The message was not sent: the session that started you cannot get mail now. \
-        Go on with your work.
-        """
+    static let callerNotReachable = TwoPartText(
+        message: "The message couldn’t be delivered.",
+        correction: "The message was not sent: the session that started you cannot get mail now. Do not call "
+            + "send caller again for this message. Go on with your work.")
 
     /// The answer of `send caller`, and of `send agent` with the id of the
     /// caller, when the message was sent to the caller.
@@ -585,15 +588,17 @@ enum AgentsToolText {
             correction: "The id \(id) is the id of your own run. You cannot send a message to your own run.")
     }
 
-    /// Gives the corrective of `check agent`, `cancel agent`, or
+    /// Gives the two texts of `check agent`, `cancel agent`, or
     /// `send agent` with an id that no run of the caller has.
     ///
     /// - Parameters:
     ///   - id: The id that the model gave.
     ///   - ids: The ids of the runs of the caller.
-    /// - Returns: The corrective, with the ids of the caller.
-    static func unknownRun(_ id: String, ids: [String]) -> String {
-        "\(noRun(id)) " + idsOfYourRuns(ids)
+    /// - Returns: The two texts. The correction has the ids of the caller.
+    static func unknownRun(_ id: String, ids: [String]) -> TwoPartText {
+        TwoPartText(
+            message: "There’s no run with the ID “\(id)”.",
+            correction: "\(noRun(id)) \(idsOfYourRuns(ids)) Call check agent with no id to see each of your runs.")
     }
 
     /// Gives the corrective of `check agent`, `cancel agent`, or `send agent`
@@ -621,7 +626,7 @@ enum AgentsToolText {
         sentence(listing: ids, after: "The ids of your runs are:", whenEmpty: noRuns)
     }
 
-    /// Gives the corrective of `check agent`, `cancel agent`, or
+    /// Gives the two texts of `check agent`, `cancel agent`, or
     /// `send agent` with the completion token of a pending call of another
     /// tool of the session, for example a code snippet.
     ///
@@ -632,13 +637,15 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - id: The id that the model gave: the completion token of the call.
     ///   - tool: The name of the tool that owns the call.
-    /// - Returns: The corrective.
-    static func pendingCallOfAnotherTool(_ id: String, tool: String) -> String {
-        """
-        The id \(id) is the completionToken of a pending call of the tool "\(tool)", not of an agent run. \
-        The result of that call comes to you as a message when the call ends. Do not call a tool to wait \
-        for it or to check it.
-        """
+    /// - Returns: The two texts.
+    static func pendingCallOfAnotherTool(_ id: String, tool: String) -> TwoPartText {
+        TwoPartText(
+            message: "That ID isn’t a run. It belongs to a request that’s still in progress.",
+            correction: """
+                The id \(id) is the completionToken of a pending call of the tool "\(tool)", not of an agent run. \
+                The result of that call comes to you as a message when the call ends. Do not call a tool to wait \
+                for it or to check it. Give check agent only the id of one of your runs.
+                """)
     }
 
     /// Gives the sentence that no run has `id`.

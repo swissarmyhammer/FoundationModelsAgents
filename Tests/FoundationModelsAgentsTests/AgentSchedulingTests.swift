@@ -184,7 +184,7 @@ struct AgentSchedulingTests {
         await rootA.close()
         await rootB.close()
 
-        let corrective = "No run has the id \(run.id). You have no runs."
+        let corrective = AgentWorkRefusal.notFound(AgentsToolText.unknownRun(run.id.description, ids: [])).toolAnswer
         #expect(answersOfB == [corrective, corrective])
         #expect(stateAfterB == .running)
         #expect(result == Self.childText)

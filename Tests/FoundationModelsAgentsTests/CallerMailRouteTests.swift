@@ -140,6 +140,6 @@ struct CallerMailRouteTests {
         let answer = await Self.mailRouteContext(runner: runner, caller: ULID())
             .messageCaller(Self.message, from: ULID())
 
-        #expect(answer == .corrective(AgentsToolText.callerNotReachable))
+        #expect(answer == .corrective(AgentWorkRefusal.invalid(AgentsToolText.callerNotReachable).toolAnswer))
     }
 }

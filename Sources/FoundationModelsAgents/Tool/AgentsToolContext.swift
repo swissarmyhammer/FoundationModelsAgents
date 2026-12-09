@@ -309,9 +309,10 @@ public struct AgentsToolContext: Sendable {
     ///   - body: Gives the answer for the run. It can wait, and it can throw,
     ///     for example the error of ``AgentRun/deliver(_:from:)``.
     /// - Returns: The answer of `body`. When no run of the caller has the id
-    ///   `id`: a corrective that names the tool of the pending call when `id`
-    ///   is the completion token of a pending call of another tool, else a
-    ///   corrective with the ids of the runs of the caller.
+    ///   `id`: the `toolAnswer` of a `NOT_FOUND` refusal, whose correction
+    ///   names the tool of the pending call when `id` is the completion token
+    ///   of a pending call of another tool, else gives the ids of the runs of
+    ///   the caller.
     /// - Throws: The error of `body`.
     func answer(
         forRun id: String, _ body: (AgentRun) async throws -> AgentsToolAnswer
@@ -319,10 +320,12 @@ public struct AgentsToolContext: Sendable {
         let visibility = AgentRunVisibility.caller(ToolContext.current?.sessionID)
         guard let run = await visibleRun(named: id, to: visibility) else {
             if let tool = await toolOfPendingCall(id) {
-                return .corrective(AgentsToolText.pendingCallOfAnotherTool(id, tool: tool))
+                let texts = AgentsToolText.pendingCallOfAnotherTool(id, tool: tool)
+                return .corrective(AgentWorkRefusal.notFound(texts).toolAnswer)
             }
             let callerRuns = await visibleRuns(to: visibility)
-            return .corrective(AgentsToolText.unknownRun(id, ids: callerRuns.map(\.id.description)))
+            let ids = callerRuns.map(\.id.description)
+            return .corrective(AgentWorkRefusal.notFound(AgentsToolText.unknownRun(id, ids: ids)).toolAnswer)
         }
         return try await body(run)
     }
@@ -372,15 +375,16 @@ public struct AgentsToolContext: Sendable {
     ///     is the session of the current tool call. A `call` route does not
     ///     use it.
     /// - Returns: ``AgentsToolText/messageSentToCaller`` when the message was
-    ///   sent. A corrective for a run with no caller, for a message that
-    ///   holds no text, or for a mail route whose caller cannot get the mail
+    ///   sent. The `toolAnswer` of an `INVALID_AGENT` refusal for a run with
+    ///   no caller (``AgentsToolText/noCaller``), for a message that holds no
+    ///   text, or for a mail route whose caller cannot get the mail
     ///   (``AgentsToolText/callerNotReachable``).
     func messageCaller(
         _ message: String, from sender: ULID? = ToolContext.current?.sessionID
     ) async -> AgentsToolAnswer {
         guard let callerLink else {
             await recordMessageToCaller(message, outcome: .noCaller)
-            return .corrective(AgentsToolText.noCaller)
+            return .corrective(AgentWorkRefusal.invalid(AgentsToolText.noCaller).toolAnswer)
         }
         if let corrective = Self.blankMessageCorrective(message) {
             return corrective
@@ -391,7 +395,7 @@ public struct AgentsToolContext: Sendable {
         case .mail:
             guard let sender, let mailID = await runner.mailCaller(message, from: sender, to: callerLink.sessionID) else {
                 await recordMessageToCaller(message, outcome: .notDelivered)
-                return .corrective(AgentsToolText.callerNotReachable)
+                return .corrective(AgentWorkRefusal.invalid(AgentsToolText.callerNotReachable).toolAnswer)
             }
             AgentMessageSent.attach(
                 mailID: mailID, direction: .toCaller, receiverRunID: nil, receiverSession: callerLink.sessionID,

@@ -40,9 +40,9 @@ struct SendCallerTests {
     /// A message that holds no text, in the escaped form of a JSON string.
     private static let blankMessageJSON = #" \n\t "#
 
-    /// The corrective of `send caller` for a run with no caller, word for
-    /// word from the task.
-    private static let noCallerText = "You have no caller."
+    /// The corrective of `send caller` for a run with no caller: the
+    /// `toolAnswer` of its refusal.
+    private static let noCallerText = AgentWorkRefusal.invalid(AgentsToolText.noCaller).toolAnswer
 
     /// The answer of `send caller` when the message was sent, word for word
     /// from the user. It names no turn: the run goes on, and its last message
@@ -175,7 +175,8 @@ struct SendCallerTests {
         }
 
         #expect(Self.isMailAnswer(firstEvent, holding: run.report))
-        #expect(toolOutputs.contains("No run has the id \(rootID). You have no runs."), "\(toolOutputs)")
+        let unknownRun = AgentWorkRefusal.notFound(AgentsToolText.unknownRun(rootID.description, ids: [])).toolAnswer
+        #expect(toolOutputs.contains(unknownRun), "\(toolOutputs)")
     }
 
     @Test("send parent resolves to send caller")

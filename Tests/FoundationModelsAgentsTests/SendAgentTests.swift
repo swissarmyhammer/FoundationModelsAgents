@@ -286,7 +286,8 @@ struct SendAgentTests {
         await rootA.close()
         await rootB.close()
 
-        #expect(answerOfB == "No run has the id \(run.id). You have no runs.")
+        let unknownRun = AgentsToolText.unknownRun(run.id.description, ids: [])
+        #expect(answerOfB == AgentWorkRefusal.notFound(unknownRun).toolAnswer)
         #expect(result == Self.taskReply)
         #expect(!harness.runHarness.script.prompts.contains(where: Self.isCallerMessage))
         #expect(!harness.runHarness.script.prompts.contains(Self.sessionMessage(from: rootB.id)))

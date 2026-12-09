@@ -21,6 +21,12 @@ struct AgentsAliasesTests {
     /// A name that no agent and no run has.
     private static let unknownName = "nobody"
 
+    /// The answer of a call on a run with the id ``unknownName``, for a
+    /// caller with no run.
+    private static let unknownRunAnswer = AgentWorkRefusal.notFound(
+        AgentsToolText.unknownRun(unknownName, ids: [])
+    ).toolAnswer
+
     /// A second name that no agent has.
     private static let otherName = "somebody"
 
@@ -367,7 +373,7 @@ struct AgentsAliasesTests {
     func agentOperationsTakeThePlural() async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
-        let unknownRun = AgentsToolText.unknownRun(Self.unknownName, ids: [])
+        let unknownRun = Self.unknownRunAnswer
         let unknownAgent = AgentWorkRefusal.notFound(AgentsToolText.unknownAgent(Self.unknownName, available: [])).toolAnswer
         let harness = fixture.harness
 
@@ -437,7 +443,7 @@ struct AgentsAliasesTests {
     func anAgentNameGivesTheUnknownRunCorrective(_ key: String) async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
-        let corrective = AgentsToolText.unknownRun(Self.unknownName, ids: [])
+        let corrective = Self.unknownRunAnswer
 
         let checked = try await fixture.harness.call("check agent", [key: Self.unknownName])
         let cancelled = try await fixture.harness.call("cancel agent", [key: Self.unknownName])
@@ -472,7 +478,7 @@ struct AgentsAliasesTests {
     func theRunIDWinsOverAnAgentName(_ key: String, value: String) async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
-        let corrective = AgentsToolText.unknownRun(Self.unknownName, ids: [])
+        let corrective = Self.unknownRunAnswer
         let fields = ["id": Self.unknownName, key: value]
         // An alias of the id of a run with the same value is the id; any other key is ignored.
         let ignored = Self.runIDAliases.contains(key) ? [] : [key]

@@ -191,6 +191,7 @@ struct AgentsToolShowTests {
 
         #expect(
             answer == IgnoredKeys.text(
-                AgentsToolText.unknownRun(Self.unknownID, ids: []), ignoring: ["name"], has: ["id"]))
+                AgentWorkRefusal.notFound(AgentsToolText.unknownRun(Self.unknownID, ids: [])).toolAnswer,
+                ignoring: ["name"], has: ["id"]))
     }
 }
