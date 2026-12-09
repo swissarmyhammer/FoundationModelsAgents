@@ -26,29 +26,48 @@ extension SchedulesGraph {
     /// The endpoint has the scope of the server: the group gives this one
     /// endpoint for each session, and for no session.
     public var catalogGroup: GraphQLCatalogGroup {
-        group(fieldMarks: fieldMarks)
+        Self.catalogGroup(sdl: schema, fieldMarks: fieldMarks) { [self] _ in self }
     }
 
-    /// The group of this endpoint with the given marks.
+    /// The group of the endpoint, with the given SDL, marks and endpoint.
     ///
-    /// ``fieldMarks`` derives the marks from this group with no marks, thus
-    /// the two use one form of the group.
+    /// ``catalogGroup`` and the derivation of ``fieldMarks`` use this one
+    /// form of the group.
     ///
-    /// - Parameter fieldMarks: The marks of the root fields.
+    /// - Parameters:
+    ///   - sdl: The schema of the endpoint in SDL.
+    ///   - fieldMarks: The marks of the root fields.
+    ///   - endpoint: Gives the endpoint for the id of a session, or for `nil`.
     /// - Returns: The group.
-    func group(fieldMarks: GraphQLFieldMarks) -> GraphQLCatalogGroup {
+    static func catalogGroup(
+        sdl: String, fieldMarks: GraphQLFieldMarks, endpoint: @escaping @Sendable (String?) -> any GraphQLEndpoint
+    ) -> GraphQLCatalogGroup {
         GraphQLCatalogGroup(
-            name: Self.endpointName,
+            name: endpointName,
             owner: AgentsGraph.groupOwner,
             noun: SchedulesAliases.schedule,
-            scope: scope,
-            sdl: schema,
-            standardFields: GraphQLCatalogGroup.standardFields(
-                of: SchedulesAliases.schedule, columns: Self.catalogColumns),
-            declaredExtraFields: Self.declaredExtraFields,
-            feeds: GraphQLCatalogGroup.feeds(ofGroup: Self.endpointName),
+            scope: endpointScope,
+            sdl: sdl,
+            standardFields: GraphQLCatalogGroup.standardFields(of: SchedulesAliases.schedule, columns: catalogColumns),
+            declaredExtraFields: declaredExtraFields,
+            feeds: GraphQLCatalogGroup.feeds(ofGroup: endpointName),
             fieldMarks: fieldMarks,
-            endpoint: { [self] _ in self })
+            endpoint: endpoint)
+    }
+
+    /// Derives the marks of the root fields from the declarations of the
+    /// operations of the `schedules` tool.
+    ///
+    /// The group of the derivation has an endpoint that it never calls
+    /// (``CatalogFieldMarks/derivationEndpoint``).
+    ///
+    /// - Parameters:
+    ///   - sdl: The schema of the endpoint in SDL.
+    ///   - tool: The `schedules` tool, whose declarations give the facts.
+    /// - Returns: The marks.
+    static func derivedFieldMarks(sdl: String, tool: any OperationDescribing) -> GraphQLFieldMarks {
+        let group = catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: CatalogFieldMarks.derivationEndpoint)
+        return GraphQLFieldMarks(group.derivedFieldMarks(tool: tool))
     }
 }
 

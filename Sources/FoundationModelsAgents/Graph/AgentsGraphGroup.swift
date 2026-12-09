@@ -100,28 +100,22 @@ extension AgentsGraph {
         "cancel": [CancelAgent.opString]
     ]
 
-    /// The coordinate of the cursor of the changes: a read that runs no
-    /// operation of the tool, and that the group derives no mark for.
-    static let cursorField = "Query.cursor"
-
     /// Derives the marks of the root fields from the declarations of the
     /// operations of the full `agents` tool (``AgentsTool/operations(of:)``),
     /// with no tool and no runner.
     ///
-    /// The derivation reads only the fields of the group, thus its group has
-    /// an endpoint that it never calls.
+    /// The group of the derivation has an endpoint that it never calls
+    /// (``CatalogFieldMarks/derivationEndpoint``).
     ///
     /// - Parameter sdl: The schema of the endpoint in SDL.
     /// - Returns: The marks.
     static func derivedFieldMarks(sdl: String) -> GraphQLFieldMarks {
         let descriptors = OperationDescriptor.descriptors(
             of: AgentsTool.operations(of: .full), resolver: AgentsTool.operationResolver)
-        let group = catalogGroup(sdl: sdl, fieldMarks: .none) { _ in
-            preconditionFailure("The derivation of the field marks calls no endpoint.")
-        }
-        let derived = group.derivedFieldMarks(
-            toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations)
-        return GraphQLFieldMarks(derived.merging([cursorField: GraphQLFieldMark(operations: [])]) { own, _ in own })
+        let group = catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: CatalogFieldMarks.derivationEndpoint)
+        return GraphQLFieldMarks(
+            group.derivedFieldMarks(
+                toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations))
     }
 }
 

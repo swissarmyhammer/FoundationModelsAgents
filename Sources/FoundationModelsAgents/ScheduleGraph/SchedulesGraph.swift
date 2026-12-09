@@ -67,7 +67,11 @@ public final class SchedulesGraph: GraphQLEndpoint {
 
     /// The scope of the endpoint: the server, because the scheduler is one
     /// for each process.
-    public let scope = GraphQLEndpointScope.server
+    static let endpointScope = GraphQLEndpointScope.server
+
+    /// The scope of the endpoint: the server, because the scheduler is one
+    /// for each process.
+    public let scope = endpointScope
 
     /// The name rules of the endpoint (``rules``), so that the gate of a call
     /// sees the canonical names.
@@ -78,26 +82,15 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// The marks of the root fields: the operations of the `schedules` tool
     /// that do the work of each one (Extras
     /// `GraphQLCatalogGroup.derivedFieldMarks(tool:operations:)`), thus each
-    /// mark has the facts that its operations declare.
+    /// mark has the facts that its operations declare. The init derives them
+    /// one time (``derivedFieldMarks(sdl:tool:)``).
     ///
     /// `updateSchedule` has `edit`, `enable`, `disable`, `tag` and
     /// `untag schedule`, each with the fact `change`. `startSchedule` has
     /// `start schedule` (`delegate`), and `emptyTrash` has `empty trash`
     /// (`delete`). The feed `changes` and the `cursor` read and run no
     /// operation, and have a mark with no operation.
-    public var fieldMarks: GraphQLFieldMarks {
-        let derived = group(fieldMarks: .none).derivedFieldMarks(tool: operations)
-        let cursor = [Self.cursorField: GraphQLFieldMark(operations: [])]
-        return GraphQLFieldMarks(derived.merging(cursor) { own, _ in own })
-    }
-
-    /// The coordinate of the cursor of the changes: a read that runs no
-    /// operation of the tool, and that the group derives no mark for.
-    private static let cursorField = "Query.cursor"
-
-    /// The operations of the `schedules` tool, whose declarations give the
-    /// marks of the root fields.
-    private let operations: any OperationDescribing
+    public let fieldMarks: GraphQLFieldMarks
 
     /// The feed of the change log.
     private let feed: SchedulesGraphFeed
@@ -124,7 +117,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
         self.feed = feed
         api = try SchedulesGraphAPI(feed: feed)
         let tool = try SchedulesTool.make(runner: runner, machineName: machineName, sessionFolder: nil)
-        operations = tool.operationTool
+        fieldMarks = Self.derivedFieldMarks(sdl: api.sdl, tool: tool.operationTool)
         let registry = runner.registry
         follow = Task {
             await withDiscardingTaskGroup { group in

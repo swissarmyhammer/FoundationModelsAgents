@@ -172,6 +172,22 @@ struct GroupFieldMarksTests {
         }
     }
 
+    @Test(
+        "a person's plain edit passes the gate: it is not an unmarked mutation",
+        arguments: [
+            (Group.agents, #"mutation { updateAgent(input: { id: "reviewer", enabled: false }) { id } }"#),
+            (Group.schedules, #"mutation { updateSchedule(input: { id: "nightly", enabled: false }) { id } }"#)
+        ])
+    func plainEditPassesTheGate(group: Group, document: String) async throws {
+        let endpoint = try await Self.read(group) { endpoint, _ in endpoint }
+
+        let denial = await GraphQLGate.check(
+            query: document, variables: [:], operationName: nil, endpoint: endpoint,
+            viewer: GraphQLViewer(clientId: "phone"), checks: [])
+
+        #expect(denial == nil)
+    }
+
     @Test("the gate gives a person's plain edit of an agent to the check with its operations, not as unresolved")
     func gateGivesPlainEditItsOperations() async throws {
         let check = RecordingCheck()
