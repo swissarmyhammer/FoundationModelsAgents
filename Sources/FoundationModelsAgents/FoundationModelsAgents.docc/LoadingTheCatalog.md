@@ -261,7 +261,7 @@ An agent whose winning copy has `enabled: false` is off. It is in
 ``AgentCatalog/definitions`` with ``AgentDefinition/isEnabled`` `false`, and
 `list agents` shows it with `(enabled: false)`. A search with `enabled:true`
 does not give it, and it is not in the slash commands, and `start agent` and a firing of a schedule give an error
-that tells the model to turn it on with `update(input: { id, enabled: true })` in the group `agents`. ``AgentCatalog/defaultAgent`` is `nil` when the default
+whose correction tells the model to turn it on with `update(input: {id: "<name>", enabled: true})` in the group `agents`. ``AgentCatalog/defaultAgent`` is `nil` when the default
 agent is off. One `advisory` diagnostic tells that the agent is turned off.
 `FrontmatterEnablement` of FoundationModelsExtras reads the key: a value that is
 not `true` or `false` also turns the agent off, and a `warning` gives the

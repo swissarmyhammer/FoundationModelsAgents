@@ -881,8 +881,11 @@ catalog reads the Trash. In a project layer, git sees the rename; add
   A line of a copy names its layer and its trash id. The list is newest first:
   the trash id descending. A plain list and a search never show the Trash.
   The search index holds only the live agents, and `search agents` with a
-  query that names `trashed` gives the corrective "The Trash is a list: use
-  list agents with is:trashed."
+  query that names `trashed` gives the error `INVALID_QUERY` whose message is
+  "Search doesn’t include the Trash." and whose correction is
+  `Trash.searchCorrective(group:)` of Extras: "The Trash is a list: use
+  list(filter: "is:trashed") in the group `agents`, through the `graphql`
+  tool."
 
 The endpoint has the same parts: `trashAgent(input: TrashAgentInput!)`
 (aliases `removeAgent`, `deleteAgent`) and `restoreAgent(input:
@@ -1049,9 +1052,10 @@ files of the layers, and ``ScheduleRunner`` fires them. See
 The old schedule operations of the `agents` tool are gone: `schedule agent`,
 `list schedules`, `show schedule`, `edit schedule`, `pause schedule`,
 `resume schedule`, `start schedule` and `cancel schedule`. An op with the noun
-`schedule` or `schedules`, and `schedule agent`, runs no operation. Each
-schedule operation is in GraphQL only, thus the op gets the GraphQL-only text
-of Extras for the schedule operation that does the work:
+`schedule` or `schedules`, and `schedule agent`, runs no operation. It gets
+the error `UNKNOWN_OPERATION` whose message is "Schedules aren’t managed with
+agents." Each schedule operation is in GraphQL only, thus the correction is
+the GraphQL-only text of Extras for the schedule operation that does the work:
 
 > The operation `add schedule` is in GraphQL only, in the group `schedules`. Use the `graphql` tool.
 
@@ -1067,7 +1071,7 @@ of Extras for the schedule operation that does the work:
 | `start schedule`, `run schedule` | `start schedule` |
 
 An op on a schedule that no schedule operation does, for example
-`check schedule`, gets the corrective with no operation: "The agents tool has
+`check schedule`, gets the correction with no operation: "The agents tool has
 no schedule operations."
 
 The Swift API of the runner has no schedule method. Use ``ScheduleRunner``,
