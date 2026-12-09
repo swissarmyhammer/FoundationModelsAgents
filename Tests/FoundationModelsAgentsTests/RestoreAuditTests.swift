@@ -104,10 +104,9 @@ struct RestoreAuditTests {
             let harness = try await AgentRunHarness.make(script: ScriptedAgentScript([]), logger: context.logger)
             defer { try? harness.delete() }
             let runner = harness.makeRunner()
-            var source = RestoreSource(directory: RouterSessionDirectory(), recordingRoot: nil)
-            source.recordedChildren = { _ in [Self.child()] }
-            source.runStatuses = { _ in throw MarkFailed() }
-            let claims = await runner.claims(of: ULID(), source: source)
+            let child = Self.child()
+            let source = Self.source(of: child, status: nil, statusesFail: true)
+            let claims = await runner.claims(of: child.parentSessionId, source: source)
             return (claims, context.logRecords)
         }
 
@@ -121,7 +120,8 @@ struct RestoreAuditTests {
     private static func source(
         of child: RecordedChild, status: RunStatus?, statusesFail: Bool = false
     ) -> RestoreSource {
-        var source = RestoreSource(directory: RouterSessionDirectory(), recordingRoot: nil)
+        var source = RestoreSource(
+            directory: RouterSessionDirectory(folderWatcher: TestFolderWatcher.shared), recordingRoot: nil)
         source.recordedChildren = { session in session == child.parentSessionId ? [child] : [] }
         source.runStatuses = { _ in
             if statusesFail { throw MarkFailed() }

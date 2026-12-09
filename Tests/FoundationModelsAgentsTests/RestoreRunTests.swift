@@ -209,7 +209,7 @@ struct RestoreRunTests {
     func restoreInterruptedOfUnrecordedSessionRestoresNothing() async throws {
         let harness = try await AgentRunHarness.make(script: ScriptedAgentScript([]))
         defer { try? harness.delete() }
-        let directory = RouterSessionDirectory()
+        let directory = RouterSessionDirectory(folderWatcher: TestFolderWatcher.shared)
         await directory.useRecordingRoots { [harness.sessionsDirectory] }
 
         let report = await harness.makeRunner().restoreInterrupted(of: ULID(), caller: nil, directory: directory)

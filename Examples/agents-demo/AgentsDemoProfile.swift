@@ -1,3 +1,4 @@
+import FolderWatch
 import Foundation
 import FoundationModelsRouter
 
@@ -38,8 +39,13 @@ enum AgentsDemoProfile {
     static func makeRouter() -> Router {
         Router(
             recordingsDir: recordingsDirectory,
-            loader: LiveModelLoader())
+            loader: LiveModelLoader(),
+            folderWatcher: folderWatcher)
     }
+
+    /// The one folder watcher of the process. The router watches the inbox
+    /// of each live session through it.
+    static let folderWatcher = FolderWatcher()
 
     /// Resolves ``definition`` with `router`.
     ///

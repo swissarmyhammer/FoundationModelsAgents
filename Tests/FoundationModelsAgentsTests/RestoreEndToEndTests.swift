@@ -217,7 +217,7 @@ struct RestoreEndToEndTests {
             await harness.runner.stop()
             await root.close()
         }
-        let directory = RouterSessionDirectory()
+        let directory = RouterSessionDirectory(folderWatcher: TestFolderWatcher.shared)
         await directory.useRecordingRoots { [folder] }
         return Cut(
             harness: harness, rootID: root.id, directory: directory, layer: layer, leafGate: leafGate, restoredLeafGate: restoredLeafGate,
