@@ -28,7 +28,7 @@ public struct SchedulesToolContext: Sendable {
 
     /// This Mac, with the display name that the host gives.
     var thisMac: ScheduleMachine {
-        .thisMac(id: machine, name: machineName)
+        .makeThisMac(id: machine, name: machineName)
     }
 
     /// The current time of the clock of the scheduler.

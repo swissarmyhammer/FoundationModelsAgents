@@ -24,7 +24,7 @@ struct ScheduleMachine: Equatable, Sendable {
     ///   - name: The display name that the host gives.
     ///   - lastSeen: The modification time of its machines file, or `nil`.
     /// - Returns: The Mac.
-    static func thisMac(id: String, name: String, lastSeen: Date? = nil) -> ScheduleMachine {
+    static func makeThisMac(id: String, name: String, lastSeen: Date? = nil) -> ScheduleMachine {
         ScheduleMachine(id: id, name: name, isThisMac: true, lastSeen: lastSeen)
     }
 }
@@ -56,7 +56,7 @@ struct ScheduleMachineList: Equatable, Sendable {
         let filesByID = Dictionary(files.entries.map { ($0.id, $0) }) { first, _ in first }
         let scheduleNames = Self.newestNames(of: definitions)
         let otherIDs = Set(filesByID.keys).union(definitions.compactMap(\.machine)).subtracting([id])
-        let thisMac = ScheduleMachine.thisMac(id: id, name: name, lastSeen: filesByID[id]?.modified)
+        let thisMac = ScheduleMachine.makeThisMac(id: id, name: name, lastSeen: filesByID[id]?.modified)
         let others = otherIDs.map { other in
             ScheduleMachine(
                 id: other, name: filesByID[other]?.name ?? scheduleNames[other], isThisMac: false,
@@ -101,7 +101,7 @@ struct ScheduleMachineList: Equatable, Sendable {
     /// - Returns: `true` when `first` comes first.
     private static func isOrderedBefore(_ first: ScheduleMachine, _ second: ScheduleMachine) -> Bool {
         switch (first.name, second.name) {
-        case let (firstName?, secondName?) where firstName.localizedStandardCompare(secondName) != .orderedSame:
+        case (let firstName?, let secondName?) where firstName.localizedStandardCompare(secondName) != .orderedSame:
             firstName.localizedStandardCompare(secondName) == .orderedAscending
         case (.some, .none):
             true
