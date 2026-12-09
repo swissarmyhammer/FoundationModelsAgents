@@ -27,6 +27,18 @@ struct AgentsAliasesTests {
         AgentsToolText.unknownRun(unknownName, ids: [])
     ).toolAnswer
 
+    /// The answer of a start of the agent ``unknownName``, for a caller that
+    /// can start no agent.
+    private static let unknownAgentAnswer = AgentWorkRefusal.notFound(
+        AgentsToolText.unknownAgent(unknownName, available: [])
+    ).toolAnswer
+
+    /// The answer of a call that gives ``id`` and ``otherName`` as two names
+    /// of the `id` field.
+    private static let conflictingAnswer = AgentsToolRefusal.invalid(
+        AgentsToolText.conflictingAgentNames(id, otherName, field: "id")
+    ).toolAnswer
+
     /// A second name that no agent has.
     private static let otherName = "somebody"
 
@@ -201,7 +213,7 @@ struct AgentsAliasesTests {
         let answer = try await fixture.harness.call(
             op, ["id": Self.id, "agent": Self.otherName, "content": Self.agentText])
 
-        #expect(answer == AgentsToolRefusal.invalid(AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id")).toolAnswer)
+        #expect(answer == Self.conflictingAnswer)
     }
 
     @Test("start agent declares the aliases of the table")
@@ -243,7 +255,7 @@ struct AgentsAliasesTests {
     func startTakesEachIDName() async throws {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
-        let corrective = AgentWorkRefusal.notFound(AgentsToolText.unknownAgent(Self.unknownName, available: [])).toolAnswer
+        let corrective = Self.unknownAgentAnswer
 
         for key in ["name"] + Self.agentIDAliases {
             let started = try await fixture.harness.call("start agent", [key: Self.unknownName, "prompt": Self.prompt])
@@ -354,7 +366,7 @@ struct AgentsAliasesTests {
 
         let answer = try await fixture.harness.call(op, ["id": Self.id, "name": Self.otherName])
 
-        #expect(answer == AgentsToolRefusal.invalid(AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id")).toolAnswer)
+        #expect(answer == Self.conflictingAnswer)
     }
 
     @Test(
@@ -374,7 +386,7 @@ struct AgentsAliasesTests {
         let fixture = try await ToolFixture.make()
         defer { fixture.delete() }
         let unknownRun = Self.unknownRunAnswer
-        let unknownAgent = AgentWorkRefusal.notFound(AgentsToolText.unknownAgent(Self.unknownName, available: [])).toolAnswer
+        let unknownAgent = Self.unknownAgentAnswer
         let harness = fixture.harness
 
         let added = try await harness.call("add agents", ["id": Self.id, "content": Self.agentText])
@@ -406,7 +418,7 @@ struct AgentsAliasesTests {
 
         let answer = try await fixture.harness.call(op, ["id": Self.id, key: Self.otherName])
 
-        #expect(answer == AgentsToolRefusal.invalid(AgentsToolText.conflictingAgentNames(Self.id, Self.otherName, field: "id")).toolAnswer)
+        #expect(answer == Self.conflictingAnswer)
         #expect(try TemporaryLayer.snapshot(of: [fixture.user, fixture.project]) == before)
     }
 

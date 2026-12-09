@@ -262,7 +262,7 @@ struct AgentsToolWrite {
         do throws(AgentWriterError) {
             if let layerName {
                 guard let named = Self.layer(named: layerName) else {
-                    return .corrective(AgentWriterError.invalidLayer(layerName).toolAnswer)
+                    return Self.invalidLayerAnswer(layerName)
                 }
                 layer = named
             } else if addsAgent || readOnlyChange != nil {
@@ -355,7 +355,7 @@ struct AgentsToolWrite {
         case .layer(let named):
             layer = named
         case .invalid(let invalidName):
-            return .corrective(AgentWriterError.invalidLayer(invalidName).toolAnswer)
+            return invalidLayerAnswer(invalidName)
         }
         let value: Value
         do {
@@ -375,6 +375,15 @@ struct AgentsToolWrite {
     static func layer(named name: String) -> AgentWriteLayer? {
         CatalogLayer.Name(toolValue: name, among: AgentWriteLayer.allCases.map(\.catalogName))
             .flatMap(AgentWriteLayer.init)
+    }
+
+    /// Gives the corrective of a `layer` value that is not a write layer
+    /// (``layer(named:)`` gives `nil` for it).
+    ///
+    /// - Parameter name: The value.
+    /// - Returns: The `toolAnswer` of ``AgentWriterError/invalidLayer(_:)``.
+    static func invalidLayerAnswer(_ name: String) -> AgentsToolAnswer {
+        .corrective(AgentWriterError.invalidLayer(name).toolAnswer)
     }
 
     /// Tells whether the catalog content of `id` changed between two

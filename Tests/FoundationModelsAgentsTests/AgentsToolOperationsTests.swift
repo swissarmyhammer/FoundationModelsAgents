@@ -89,6 +89,20 @@ struct AgentsToolOperationsTests {
         ["id": run.id.description]
     }
 
+    /// Gives the answer of a call that names the run `run`, a run of
+    /// ``reviewer``, and the agent ``otherAgent``. The run is the one run of
+    /// the caller.
+    ///
+    /// - Parameter run: The run.
+    /// - Returns: The `toolAnswer` of the refusal of
+    ///   ``AgentsToolText/otherAgentOfRun(_:of:named:ids:)``.
+    private static func otherAgentAnswer(of run: AgentRun) -> String {
+        AgentsToolRefusal.invalid(
+            AgentsToolText.otherAgentOfRun(
+                run.id.description, of: reviewer, named: otherAgent, ids: [run.id.description])
+        ).toolAnswer
+    }
+
     /// Gives the text of a model failure.
     ///
     /// - Parameter state: The state of a run.
@@ -232,12 +246,7 @@ struct AgentsToolOperationsTests {
 
         let answer = try await harness.call("cancel agent", ["id": run.id.description, key: Self.otherAgent])
 
-        #expect(
-            answer
-                == AgentsToolRefusal.invalid(
-                    AgentsToolText.otherAgentOfRun(
-                        run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description])
-                ).toolAnswer)
+        #expect(answer == Self.otherAgentAnswer(of: run))
         #expect(run.state == .running)
         gate.open()
     }
@@ -249,10 +258,7 @@ struct AgentsToolOperationsTests {
         defer { try? harness.delete() }
         let (_, run) = try await Self.startGatedRun(in: harness, gate: gate)
         let fields = ["id": run.id.description, "agentName": Self.otherAgent]
-        let corrective = AgentsToolRefusal.invalid(
-            AgentsToolText.otherAgentOfRun(
-                run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description])
-        ).toolAnswer
+        let corrective = Self.otherAgentAnswer(of: run)
 
         let checked = try await harness.call("check agent", fields)
         let sent = try await harness.call("send agent", fields.merging(["message": Self.prompt]) { given, _ in given })

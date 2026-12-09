@@ -419,10 +419,11 @@ private struct ChangesFixture {
     /// a cursor.
     ///
     /// - Parameter cursor: The cursor to resume after.
-    /// - Returns: The `extensions.code` of each error of the first response.
+    /// - Returns: The `extensions.code` of each error of the first response,
+    ///   or `nil` for an error with no code.
     /// - Throws: The fault of the endpoint, or a failed requirement when the
     ///   stream ends with no response.
-    func codes(after cursor: String) async throws -> [String] {
+    func codes(after cursor: String) async throws -> [String?] {
         var responses = try await subscribe(to: "subscription { changes(after: \"\(cursor)\") { cursor } }")
         return try GraphQLReply(try #require(try await responses.next())).codes
     }

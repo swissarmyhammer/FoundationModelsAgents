@@ -71,7 +71,7 @@ struct TwoPartErrorTests {
 
         let answer = try await harness.call("check agent", ["id": Self.unknownRunID])
 
-        #expect(ToolAnswerFields.code(of: answer) == ToolkitCode.notFound, "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == ToolkitCode.notFound, "\(answer)")
     }
 
     @Test("send caller in a session with no caller answers INVALID_AGENT")
@@ -81,7 +81,7 @@ struct TwoPartErrorTests {
 
         let answer = try await harness.call("send caller", ["message": Self.message])
 
-        #expect(ToolAnswerFields.code(of: answer) == AgentsAliases.agent.errorCodes.invalid, "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == AgentsAliases.agent.errorCodes.invalid, "\(answer)")
     }
 
     @Test("show schedule of a file that did not load answers INVALID_SCHEDULE")
@@ -90,7 +90,7 @@ struct TwoPartErrorTests {
 
         let answer = try await harness.call("show schedule", ["id": ScheduleFixture.id])
 
-        #expect(ToolAnswerFields.code(of: answer) == SchedulesAliases.schedule.errorCodes.invalid, "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == SchedulesAliases.schedule.errorCodes.invalid, "\(answer)")
         await harness.tearDown()
     }
 

@@ -22,8 +22,16 @@ enum TwoPartErrorSamples {
     /// The file in each sample that names a file.
     private static let file = "/tmp/layer/reviewer/AGENT.md"
 
+    /// The seconds from 1970 to the time of each sample that holds a time:
+    /// a fixed time in January 2027, thus each run gives the same texts.
+    private static let secondsSince1970: TimeInterval = 1_800_000_000
+
     /// The time of each sample that holds a time.
-    private static let time = Date(timeIntervalSince1970: 1_800_000_000)
+    private static let time = Date(timeIntervalSince1970: secondsSince1970)
+
+    /// The text of a time in the past, for each sample of a time that a
+    /// schedule refuses.
+    private static let pastTime = "2020-01-01T00:00:00Z"
 
     /// The count of the sample of a count that a schedule reached.
     private static let firingCount = 3
@@ -74,8 +82,8 @@ enum TwoPartErrorSamples {
         "ScheduleWriterError.notLocal": .notLocal(id),
         "ScheduleWriterError.uneditableFrontmatter": .uneditableFrontmatter(id: id, reason: reason),
         "ScheduleWriterError.invalidFile": .invalidFile(id: id, findings: ["the prompt is empty"]),
-        "ScheduleWriterError.refusedSchedule": .refusedSchedule(value: "2020-01-01T00:00:00Z", reason: "It is past."),
-        "ScheduleWriterError.untilNotLater": .untilNotLater("2020-01-01T00:00:00Z"),
+        "ScheduleWriterError.refusedSchedule": .refusedSchedule(value: pastTime, reason: "It is past."),
+        "ScheduleWriterError.untilNotLater": .untilNotLater(pastTime),
         "ScheduleWriterError.ended.oneTime": .ended(id: id, end: .oneTimePassed(time), timeZone: .gmt),
         "ScheduleWriterError.ended.until": .ended(id: id, end: .untilPassed(time), timeZone: .gmt),
         "ScheduleWriterError.ended.count": .ended(id: id, end: .countReached(firingCount), timeZone: .gmt),

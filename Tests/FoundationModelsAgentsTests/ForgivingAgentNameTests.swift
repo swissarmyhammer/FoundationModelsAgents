@@ -25,6 +25,12 @@ struct ForgivingAgentNameTests {
     /// The prompt of each call.
     private static let prompt = "forgiving-name: review the change"
 
+    /// The answer of a start that gives ``agent`` and ``otherAgent`` as two
+    /// names of the agent.
+    private static let conflictingAnswer = AgentsToolRefusal.invalid(
+        AgentsToolText.conflictingAgentNames(agent, otherAgent)
+    ).toolAnswer
+
     /// Makes a harness whose runs end at once.
     ///
     /// - Returns: The harness.
@@ -72,7 +78,7 @@ struct ForgivingAgentNameTests {
         let answer = try await harness.call(
             "start agent", ["name": Self.agent, "agent": Self.otherAgent, "prompt": Self.prompt])
 
-        #expect(answer == AgentsToolRefusal.invalid(AgentsToolText.conflictingAgentNames(Self.agent, Self.otherAgent)).toolAnswer)
+        #expect(answer == Self.conflictingAnswer)
         #expect(await harness.runner.runs.isEmpty)
     }
 
@@ -117,7 +123,7 @@ struct ForgivingAgentNameTests {
         let answer = try await harness.callWithNoOp(
             ["name": Self.agent, "agent": Self.otherAgent, "prompt": Self.prompt])
 
-        #expect(answer == AgentsToolRefusal.invalid(AgentsToolText.conflictingAgentNames(Self.agent, Self.otherAgent)).toolAnswer)
+        #expect(answer == Self.conflictingAnswer)
         #expect(await harness.runner.runs.isEmpty)
     }
 

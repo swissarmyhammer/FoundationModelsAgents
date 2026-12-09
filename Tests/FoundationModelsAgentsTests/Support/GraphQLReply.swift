@@ -9,8 +9,10 @@ struct GraphQLReply {
     /// The `data` object, or `nil` when the response has none.
     let data: [String: Any]?
 
-    /// The `extensions.code` of each error, in order.
-    let codes: [String]
+    /// The `extensions.code` of each error, in order: one entry for each
+    /// error, thus the codes stay in line with ``corrections``. An error
+    /// with no code gives `nil`.
+    let codes: [String?]
 
     /// The `extensions.correction` of each error, in order: the text for a
     /// model, or `nil` for an error with no correction.
@@ -29,7 +31,7 @@ struct GraphQLReply {
         let object = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
         data = object["data"] as? [String: Any]
         let errors = object["errors"] as? [[String: Any]] ?? []
-        codes = errors.compactMap { error in (error["extensions"] as? [String: Any])?["code"] as? String }
+        codes = errors.map { error in (error["extensions"] as? [String: Any])?["code"] as? String }
         corrections = errors.map { error in (error["extensions"] as? [String: Any])?["correction"] as? String }
         let rewriteList = (object["extensions"] as? [String: Any])?["rewrites"] as? [[String: Any]] ?? []
         rewrites = rewriteList.compactMap { rewrite in
