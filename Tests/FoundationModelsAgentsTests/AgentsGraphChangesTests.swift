@@ -330,8 +330,8 @@ private struct ChangesFixture {
     ) async throws -> ChangesFixture {
         let layer = try AgentsGraphTests.makeLayer(ids: ids)
         let registry =
-            marketplaces.map { AgentRegistry(marketplaces: $0, stack: DotfolderStack(layers: [layer.layer])) }
-            ?? AgentRegistry(layers: [layer.layer])
+            marketplaces.map { AgentRegistry(marketplaces: $0, stack: DotfolderStack(layers: [layer.layer]), watchService: nil) }
+            ?? AgentRegistry(layers: [layer.layer], watchService: nil)
         do {
             try await registry.load()
             return ChangesFixture(layer: layer, registry: registry, graph: try registry.agentsGraph())

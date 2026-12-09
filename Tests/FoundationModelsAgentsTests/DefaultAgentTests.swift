@@ -75,7 +75,7 @@ struct DefaultAgentTests {
     func theDefaultAgentIsHidden() async throws {
         let layer = try Self.makeLayer(defaultText: Self.defaultAgentText(body: Self.projectBody))
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
 
         let catalog = registry.catalog()
@@ -95,7 +95,7 @@ struct DefaultAgentTests {
             AgentFolderFixture.documentPath(of: Self.helperID): AgentFolderFixture.agentText(name: Self.helperID)
         ])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
 
         let definition = try #require(registry.catalog().defaultAgent)
@@ -108,7 +108,7 @@ struct DefaultAgentTests {
     func theAgentsToolNeverOffersTheDefaultAgent() async throws {
         let layer = try Self.makeLayer(defaultText: Self.defaultAgentText(body: Self.projectBody))
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let listed = try await harness.perform("list agents")
@@ -133,10 +133,10 @@ struct DefaultAgentTests {
         defer { try? layer.delete() }
 
         let on = try await Fixture.makeRunner(
-            registry: AgentRegistry(layers: [layer.layer], templateContext: Self.kanbanOn))
+            registry: AgentRegistry(layers: [layer.layer], templateContext: Self.kanbanOn, watchService: nil))
         defer { try? on.harness.delete() }
         let off = try await Fixture.makeRunner(
-            registry: AgentRegistry(layers: [layer.layer], templateContext: Self.kanbanOff))
+            registry: AgentRegistry(layers: [layer.layer], templateContext: Self.kanbanOff, watchService: nil))
         defer { try? off.harness.delete() }
 
         let onBody = try #require(try await on.runner.defaultAgentInstructions()).body
@@ -154,7 +154,7 @@ struct DefaultAgentTests {
             AgentFolderFixture.documentPath(of: Self.helperID): AgentFolderFixture.agentText(name: Self.helperID)
         ])
         defer { try? layer.delete() }
-        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer]))
+        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? made.harness.delete() }
 
         #expect(try await made.runner.defaultAgentInstructions() == nil)
@@ -170,7 +170,7 @@ struct DefaultAgentTests {
         let project = try Self.makeLayer(defaultText: Self.defaultAgentText(body: Self.projectBody))
         defer { try? project.delete() }
         let made = try await Fixture.makeRunner(
-            registry: AgentRegistry(layers: [user.layer(source: .user), project.layer(source: .project)]))
+            registry: AgentRegistry(layers: [user.layer(source: .user), project.layer(source: .project)], watchService: nil))
         defer { try? made.harness.delete() }
 
         let instructions = try #require(try await made.runner.defaultAgentInstructions())
@@ -187,7 +187,7 @@ struct DefaultAgentTests {
                 body: Self.projectBody, skills: [Fixture.doTask, Self.unknownSkill, Fixture.deploy, Fixture.checklist]))
         defer { try? layer.delete() }
         let skills = try Fixture.makeSkills(in: layer)
-        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer]), skills: skills)
+        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer], watchService: nil), skills: skills)
         defer { try? made.harness.delete() }
 
         let instructions = try #require(try await made.runner.defaultAgentInstructions())

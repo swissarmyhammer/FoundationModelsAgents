@@ -170,6 +170,11 @@ public final class SchedulesGraph: GraphQLEndpoint {
 
     /// Runs one GraphQL document.
     ///
+    /// The gate of Extras runs first, with `refusesUnknownCaller`: a mutation
+    /// of a call with no viewer and no `ToolContext` gets `UNKNOWN_CALLER`,
+    /// and its resolver does no work. A host that calls this endpoint
+    /// directly, outside the composed endpoint, thus gets the same refusal.
+    ///
     /// - Parameters:
     ///   - query: The GraphQL document.
     ///   - variables: The values of the variables of the document.
@@ -180,6 +185,14 @@ public final class SchedulesGraph: GraphQLEndpoint {
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
+        // A group resolver does not see the viewer, thus the gate makes the refusal of a mutation of a call
+        // whose origin is not known: no viewer, and no `ToolContext`.
+        if let denial = await GraphQLGate.check(
+            query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
+            checks: [], refusesUnknownCaller: true)
+        {
+            return try denial.responseJSON()
+        }
         let context = await SchedulesGraphContext(feed: feed)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,

@@ -122,7 +122,7 @@ struct RunTemplateContextTests {
         let skills = Self.skills(in: layer)
         let harness = try await AgentRunHarness.make(
             script: ScriptedAgentScript([]),
-            registry: AgentRegistry(layers: [layer.layer], templateContext: ShellGroupFixture.context(enabled: true)),
+            registry: AgentRegistry(layers: [layer.layer], templateContext: ShellGroupFixture.context(enabled: true), watchService: nil),
             skills: skills)
         defer { try? harness.delete() }
         let environment = harness.environment(
@@ -215,7 +215,7 @@ struct RunTemplateContextTests {
         let calls = CallRecord<Call>()
         let setup = try await RestoredRunFixture.make(
             deferStart: true, runTemplateContext: Self.recording(enabled: true, into: calls),
-            registry: AgentRegistry(layers: [layer.layer]))
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? setup.harness.delete() }
         let session = try #require(setup.run.heldSession)
 
@@ -238,7 +238,7 @@ struct RunTemplateContextTests {
         let skills = Self.skills(in: layer)
         let setup = try await RestoredRunFixture.make(
             deferStart: true, runTemplateContext: Self.recording(enabled: false, into: calls),
-            registry: AgentRegistry(layers: [layer.layer]), skills: skills,
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil), skills: skills,
             restoredSteps: [
                 .toolCall(name: SkillsToolSharingTests.skillsToolName, argumentsJSON: Self.useGatedSkill),
                 .finalText("restored text")

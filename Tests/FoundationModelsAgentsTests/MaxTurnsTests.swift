@@ -151,7 +151,7 @@ struct MaxTurnsTests {
         let layer = try makeLayer()
         defer { try? layer.delete() }
         let harness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript(plays), registry: AgentRegistry(layers: [layer.layer]))
+            script: ScriptedAgentScript(plays), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let run = try await harness.makeRunner().start(agent, prompt: prompt)
         return (run, await run.finalState())
@@ -219,7 +219,7 @@ struct MaxTurnsTests {
         defer { try? layer.delete() }
         let recorder = AnswerEndHoldingRecorder(holdingAfterResponse: mailReplyNumber)
         let harness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript(leadPlays), registry: AgentRegistry(layers: [layer.layer]),
+            script: ScriptedAgentScript(leadPlays), registry: AgentRegistry(layers: [layer.layer], watchService: nil),
             recorder: recorder)
         defer { try? harness.delete() }
         let request = try harness.request(
@@ -349,7 +349,7 @@ struct MaxTurnsTests {
                     ]),
                 ScriptedAgentPlay(key: Self.helperKey, steps: [.wait(gate), .finalText(Self.helperText)])
             ]),
-            registry: AgentRegistry(layers: [layer.layer]))
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let root = harness.makeRootSession(instructions: NestedRunTests.rootKey)
         let rootEvents = await root.streamSessionEvents()

@@ -46,7 +46,7 @@ struct AgentsGraphFixture {
     /// - Returns: The fixture.
     /// - Throws: The error of the load, or of the schema build.
     static func make(layers: [DotfolderStack.Layer]) async throws -> AgentsGraphFixture {
-        try await make(registry: AgentRegistry(layers: layers))
+        try await make(registry: AgentRegistry(layers: layers, watchService: nil))
     }
 
     /// Loads `registry`, and makes the endpoint over it.
@@ -61,7 +61,8 @@ struct AgentsGraphFixture {
 
     // MARK: - Calls
 
-    /// Runs one document against the endpoint with no viewer.
+    /// Runs one document against the endpoint as the person of the test
+    /// (`GraphQLViewer.testPerson`).
     ///
     /// - Parameters:
     ///   - document: The GraphQL document.
@@ -88,12 +89,15 @@ struct AgentsGraphFixture {
     ///   - document: The GraphQL document.
     ///   - variables: The values of its variables.
     ///   - graph: The endpoint.
-    ///   - viewer: The client, or `nil` for the agent.
+    ///   - viewer: The client, or `nil` for a model. The default is the
+    ///     person of the test (`GraphQLViewer.testPerson`). A call with `nil`
+    ///     runs in a `ToolContext`, or the gate refuses each mutation.
     /// - Returns: The parsed response.
     /// - Throws: The fault of the endpoint, or a failed requirement when the
     ///   response is not a JSON object.
     static func run(
-        _ document: String, variables: [String: Map] = [:], on graph: AgentsGraph, viewer: GraphQLViewer? = nil
+        _ document: String, variables: [String: Map] = [:], on graph: AgentsGraph,
+        viewer: GraphQLViewer? = .testPerson
     ) async throws -> GraphQLReply {
         try GraphQLReply(
             await graph.execute(query: document, variables: variables, operationName: nil, viewer: viewer))

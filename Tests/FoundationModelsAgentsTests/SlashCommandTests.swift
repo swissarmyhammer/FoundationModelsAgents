@@ -145,7 +145,7 @@ struct SlashCommandTests {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
         let harness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer]))
+            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let runner = harness.makeRunner()
         let updates = try #require(runner.commandUpdates)

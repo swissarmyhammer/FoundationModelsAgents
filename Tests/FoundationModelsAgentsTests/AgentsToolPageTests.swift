@@ -29,7 +29,7 @@ struct AgentsToolPageTests {
             holding: Dictionary(uniqueKeysWithValues: agentIDs.map { id in
                 (AgentFolderFixture.documentPath(of: id), AgentFolderFixture.agentText(name: id))
             }))
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         return (harness, layer)
     }
 

@@ -35,7 +35,7 @@ struct AgentFolderRenderTests {
         ])
         defer { try? folder.delete() }
 
-        let rendered = try await Self.render(id, in: AgentRegistry(layers: [folder.userLayer]))
+        let rendered = try await Self.render(id, in: AgentRegistry(layers: [folder.userLayer], watchService: nil))
 
         #expect(rendered.contains(Self.folderRules))
         #expect(!rendered.contains(Self.rootRules))
@@ -49,7 +49,7 @@ struct AgentFolderRenderTests {
         ])
         defer { try? folder.delete() }
 
-        let registry = AgentRegistry(layers: [folder.userLayer])
+        let registry = AgentRegistry(layers: [folder.userLayer], watchService: nil)
         let rendered = try await Self.render(AgentFolderFixture.defaultAgentID, in: registry)
 
         #expect(rendered.contains(Self.rootRules))
@@ -64,7 +64,7 @@ struct AgentFolderRenderTests {
             AgentFolderFixture.documentPath(of: id): AgentFolderFixture.includingAgentText(name: id)
         ])
         defer { try? folder.delete() }
-        let registry = AgentRegistry(layers: [folder.userLayer, project.layer])
+        let registry = AgentRegistry(layers: [folder.userLayer, project.layer], watchService: nil)
 
         await #expect(throws: AgentRunFailure.self) {
             _ = try await Self.render(id, in: registry)
@@ -80,7 +80,7 @@ struct AgentFolderRenderTests {
         defer { try? project.delete() }
         let folder = try TemporaryLayer.make(holding: [AgentFolderFixture.partialPath(in: nil): Self.rootRules])
         defer { try? folder.delete() }
-        let registry = AgentRegistry(layers: [folder.userLayer, project.layer])
+        let registry = AgentRegistry(layers: [folder.userLayer, project.layer], watchService: nil)
 
         let rendered = try await Self.render(id, in: registry)
 

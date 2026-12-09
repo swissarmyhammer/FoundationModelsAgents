@@ -48,7 +48,7 @@ struct AgentsToolHarness {
     /// - Throws: The error of the run harness, or of `AgentsTool.make`.
     static func make(
         script: ScriptedAgentScript = ScriptedAgentScript([]),
-        registry: AgentRegistry = AgentRegistry(stack: FixtureLibrary.stack()),
+        registry: AgentRegistry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil),
         allowedNames: [String]? = nil,
         catalogCharacterLimit: Int? = nil,
         grant: AgentsToolContext.Grant = .full,
@@ -78,7 +78,7 @@ struct AgentsToolHarness {
     static func makeEmpty() async throws -> (harness: AgentsToolHarness, layer: TemporaryLayer) {
         let layer = try TemporaryLayer.makeEmpty()
         do {
-            return (try await make(registry: AgentRegistry(layers: [layer.layer])), layer)
+            return (try await make(registry: AgentRegistry(layers: [layer.layer], watchService: nil)), layer)
         } catch {
             try? layer.delete()
             throw error

@@ -592,7 +592,7 @@ struct AgentsGraphMutationTests {
         func registry() -> AgentRegistry {
             AgentRegistry(layers: [
                 DotfolderStack.Layer(source: .defaults, root: defaults.root), user.userLayer, project.layer,
-            ])
+            ], watchService: nil)
         }
 
         /// The loaded registry over the three layers and its endpoint.

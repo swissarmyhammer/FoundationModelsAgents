@@ -72,7 +72,7 @@ struct RootSettingsFolderTests {
         let project = try TemporaryLayer.makeEmpty()
         defer { try? project.delete() }
 
-        let registry = AgentRegistry(stack: DotfolderStack(layers: [root.userLayer, project.layer]))
+        let registry = AgentRegistry(stack: DotfolderStack(layers: [root.userLayer, project.layer]), watchService: nil)
         let catalog = try await registry.loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.rootID))
 
@@ -95,7 +95,7 @@ struct RootSettingsFolderTests {
         ])
         defer { try? project.delete() }
 
-        let catalog = try await AgentRegistry(layers: [root.userLayer, project.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [root.userLayer, project.layer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.sharedID))
         let expected = AgentDiagnostic(
             code: .hiddenCopy, severity: .advisory, agent: Self.sharedID, provenance: definition.provenance,
@@ -116,7 +116,7 @@ struct RootSettingsFolderTests {
         let project = try TemporaryLayer.makeEmpty()
         defer { try? project.delete() }
 
-        let catalog = try await AgentRegistry(layers: [root.userLayer, project.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [root.userLayer, project.layer], watchService: nil).loadedCatalog()
         let defaultAgent = try #require(catalog.defaultAgent)
 
         #expect(defaultAgent.id == AgentFolderFixture.defaultAgentID)
@@ -137,7 +137,7 @@ struct RootSettingsFolderTests {
         ])
         defer { try? root.delete() }
 
-        let catalog = try await AgentRegistry(layers: [root.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [root.userLayer], watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == [Self.rootID])
         #expect(catalog.diagnostics.isEmpty)
@@ -152,7 +152,7 @@ struct RootSettingsFolderTests {
         ])
         defer { try? root.delete() }
 
-        let catalog = try await AgentRegistry(layers: [root.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [root.userLayer], watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == ["reviewer"])
         #expect(catalog.diagnostics.isEmpty)
@@ -164,7 +164,7 @@ struct RootSettingsFolderTests {
         let root = try TemporaryLayer.make(holding: [placeholderPath: ""])
         defer { try? root.delete() }
 
-        let catalog = try await AgentRegistry(layers: [root.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [root.userLayer], watchService: nil).loadedCatalog()
         let diagnostic = try #require(catalog.diagnostics.first)
 
         #expect(catalog.definitions.isEmpty)
@@ -184,7 +184,7 @@ struct RootSettingsFolderTests {
         ])
         defer { try? root.delete() }
 
-        let catalog = try await AgentRegistry(layers: [root.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [root.userLayer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.rootID))
 
         #expect(catalog.definitions.map(\.id) == [Self.rootID])
@@ -202,7 +202,7 @@ struct RootSettingsFolderTests {
         ])
         defer { try? root.delete() }
 
-        let catalog = try await AgentRegistry(layers: [root.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [root.userLayer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.rootID))
         let expected = AgentDiagnostic(
             code: .hiddenCopy, severity: .advisory, agent: Self.rootID, provenance: definition.provenance,
@@ -228,7 +228,7 @@ struct RootSettingsFolderTests {
             name: Self.cliDotfolderName, workingDirectory: workingDirectory.root, userDirectory: user.root,
             environment: [:])
 
-        let registry = AgentRegistry(stack: stack)
+        let registry = AgentRegistry(stack: stack, watchService: nil)
         let catalog = try await registry.loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == [Self.rootID, Self.projectID])

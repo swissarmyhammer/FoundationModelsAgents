@@ -50,7 +50,7 @@ struct AgentsDemoProfileModeTests {
             profile: LanguageModelProfile, workingDirectory: URL, input: AgentsDemoInput,
             output: @escaping AgentsDemoOutput
         ) async throws {
-            let registry = AgentRegistry(stack: FixtureLibrary.stack())
+            let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
             // The cases read the mail flow, thus each run goes to the background at once.
             switch self {
             case .chat:

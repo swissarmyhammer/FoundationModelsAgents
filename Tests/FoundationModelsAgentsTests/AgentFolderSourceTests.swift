@@ -43,7 +43,7 @@ struct AgentFolderSourceTests {
     func registryLayersAreTheStackLayers() async throws {
         let stack = FixtureLibrary.stack()
 
-        let registry = AgentRegistry(stack: stack)
+        let registry = AgentRegistry(stack: stack, watchService: nil)
         _ = try await registry.loadedCatalog()
 
         #expect(registry.layers.map(\.root) == stack.layers.map(\.root))
@@ -57,7 +57,7 @@ struct AgentFolderSourceTests {
         ])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: id))
 
         #expect(catalog.definitions.map(\.id) == [id])
@@ -74,7 +74,7 @@ struct AgentFolderSourceTests {
         ])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let defaultAgent = try #require(catalog.defaultAgent)
 
         #expect(defaultAgent.id == AgentFolderFixture.defaultAgentID)
@@ -92,7 +92,7 @@ struct AgentFolderSourceTests {
         ])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
 
         #expect(catalog.defaultAgent == nil)
     }
@@ -106,7 +106,7 @@ struct AgentFolderSourceTests {
         ])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let defaultAgent = try #require(catalog.defaultAgent)
         let warning = try #require(catalog.diagnostics.first)
 
@@ -131,7 +131,7 @@ struct AgentFolderSourceTests {
         defer { try? folder.delete() }
         let hiddenURL = folder.root.appendingPathComponent(AgentDocumentPath.documentName)
 
-        let registry = AgentRegistry(layers: [folder.userLayer, project.layer])
+        let registry = AgentRegistry(layers: [folder.userLayer, project.layer], watchService: nil)
         let catalog = try await registry.loadedCatalog()
         let defaultAgent = try #require(catalog.defaultAgent)
         let expected = AgentDiagnostic(
@@ -161,7 +161,7 @@ struct AgentFolderSourceTests {
         ])
         defer { try? project.delete() }
 
-        let registry = AgentRegistry(layers: [user.userLayer, folder.userLayer, project.layer])
+        let registry = AgentRegistry(layers: [user.userLayer, folder.userLayer, project.layer], watchService: nil)
         let catalog = try await registry.loadedCatalog()
         let shared = try #require(catalog.definition(named: Self.sharedID))
         let userAndFolder = try #require(catalog.definition(named: Self.userAndFolderID))
@@ -184,7 +184,7 @@ struct AgentFolderSourceTests {
         defer { try? folder.delete() }
         let hiddenURL = user.root.appendingPathComponent(AgentDocumentPath.of(id))
 
-        let catalog = try await AgentRegistry(layers: [user.userLayer, folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [user.userLayer, folder.userLayer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: id))
         let expected = AgentDiagnostic(
             code: .hiddenCopy, severity: .advisory, agent: id, provenance: definition.provenance,
@@ -205,7 +205,7 @@ struct AgentFolderSourceTests {
         defer { try? second.delete() }
         let hiddenURL = first.root.appendingPathComponent(AgentDocumentPath.documentName)
 
-        let catalog = try await AgentRegistry(layers: [first.userLayer, second.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [first.userLayer, second.userLayer], watchService: nil).loadedCatalog()
         let defaultAgent = try #require(catalog.defaultAgent)
         let expected = AgentDiagnostic(
             code: .hiddenCopy, severity: .advisory, agent: AgentFolderFixture.defaultAgentID,
@@ -223,7 +223,7 @@ struct AgentFolderSourceTests {
         defer { try? container.delete() }
         let missing = container.container.appendingPathComponent(Self.missingFolderName, isDirectory: true)
 
-        let catalog = try await AgentRegistry(layers: [DotfolderStack.Layer(source: .user, root: missing)])
+        let catalog = try await AgentRegistry(layers: [DotfolderStack.Layer(source: .user, root: missing)], watchService: nil)
             .loadedCatalog()
 
         #expect(catalog.definitions.isEmpty)

@@ -193,7 +193,7 @@ struct RestoreEndToEndTests {
             ])
         }
         let harness = try await AgentsToolHarness.make(
-            script: script, registry: AgentRegistry(layers: [layer.layer]), telemetry: HarnessTelemetry(logger: logger))
+            script: script, registry: AgentRegistry(layers: [layer.layer], watchService: nil), telemetry: HarnessTelemetry(logger: logger))
         let source = harness.makeRootSession(instructions: NestedRunTests.rootKey)
         let root = try await chainRoot(of: source, in: harness, forking: forkingRoot)
         let rootEvents = await root.streamSessionEvents()

@@ -25,7 +25,7 @@ struct AgentReloadReportTests {
     func countsMatchTheFixtureLibrary() async throws {
         let provider = try await FixtureMarketplaceProvider.make()
         defer { try? provider.delete() }
-        let registry = AgentRegistry(marketplaces: provider, stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(marketplaces: provider, stack: FixtureLibrary.stack(), watchService: nil)
         let catalog = try await registry.loadedCatalog()
 
         let report = AgentReloadReport(catalog: catalog, marketplaceLayers: registry.marketplaceLayers)
@@ -53,7 +53,7 @@ struct AgentReloadReportTests {
     func linesNameEachCount() async throws {
         let provider = try await FixtureMarketplaceProvider.make()
         defer { try? provider.delete() }
-        let registry = AgentRegistry(marketplaces: provider, stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(marketplaces: provider, stack: FixtureLibrary.stack(), watchService: nil)
         let catalog = try await registry.loadedCatalog()
 
         let report = AgentReloadReport(catalog: catalog, marketplaceLayers: registry.marketplaceLayers)

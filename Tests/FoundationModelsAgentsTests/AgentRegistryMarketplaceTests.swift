@@ -65,7 +65,7 @@ struct AgentRegistryMarketplaceTests {
         defer { try? provider.delete() }
         let marketplace = try #require(provider.marketplaceLayers().first)
 
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []), watchService: nil)
         let catalog = try await registry.loadedCatalog()
 
         #expect(marketplace.provenance.id == FixtureMarketplaceProvider.marketplaceID)
@@ -89,7 +89,7 @@ struct AgentRegistryMarketplaceTests {
         defer { try? project.delete() }
         let marketplace = try #require(provider.marketplaceLayers().first)
 
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [project.layer]))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [project.layer]), watchService: nil)
         try await registry.load()
 
         #expect(registry.layers.map(\.root) == [marketplace.layer.root, project.root])
@@ -106,7 +106,7 @@ struct AgentRegistryMarketplaceTests {
         try project.write(Self.agentText(named: Self.sharedAgent), at: AgentDocumentPath.of(Self.sharedAgent))
         let marketplace = try #require(provider.marketplaceLayers().first)
 
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [project.layer]))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [project.layer]), watchService: nil)
         let catalog = try await registry.loadedCatalog()
 
         let definition = try #require(catalog.definition(named: Self.sharedAgent))
@@ -130,7 +130,7 @@ struct AgentRegistryMarketplaceTests {
         try folder.write(Self.skillText, at: Self.skillPath)
         let fixture = try MarketplaceStoreFixture(sources: [MarketplaceSource(Self.url(ofFolder: folder.root))])
 
-        let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []))
+        let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []), watchService: nil)
         let catalog = try await registry.loadedCatalog()
 
         #expect(registry.marketplaceLayers.count == Self.oneSourceLayerCount)
@@ -144,7 +144,7 @@ struct AgentRegistryMarketplaceTests {
         defer { try? provider.delete() }
         let counting = CountingMarketplaceProvider(wrapping: provider)
 
-        let registry = AgentRegistry(marketplaces: counting, stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(marketplaces: counting, stack: FixtureLibrary.stack(), watchService: nil)
 
         #expect(counting.callCount == .zero)
         #expect(registry.marketplaceLayers.isEmpty)
@@ -162,7 +162,7 @@ struct AgentRegistryMarketplaceTests {
         let market = try FixtureMarketplaceProvider.makeUnstarted()
         let provider = market.provider
         defer { try? provider.delete() }
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []), watchService: nil)
 
         await market.start()
         let catalog = try await registry.loadedCatalog()
@@ -183,7 +183,7 @@ struct AgentRegistryMarketplaceTests {
             sources: [MarketplaceSource(Self.url(ofFolder: folder.root), path: Self.libraryFolderName)])
         let libraryRoot = folder.root.appendingPathComponent(Self.libraryFolderName, isDirectory: true)
 
-        let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []))
+        let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []), watchService: nil)
         let catalog = try await registry.loadedCatalog()
 
         let definition = try #require(catalog.definition(named: Self.libraryAgent))

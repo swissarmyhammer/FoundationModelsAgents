@@ -68,7 +68,7 @@ struct RestoredRunFixture {
                 ScriptedAgentPlay(
                     key: originalKey,
                     steps: [.finalText("first")] + gateSteps + restoredSteps + [.finalTextOfLastPrompt])
-            ]), registry: registry ?? AgentRegistry(stack: FixtureLibrary.stack()),
+            ]), registry: registry ?? AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil),
             skills: skills ?? SkillsRegistry.makeEmpty(), tools: tools, logger: logger)
         let original = try await harness.makeRunner().start(AgentRunTests.testWriter, prompt: originalKey)
         _ = try await original.result()

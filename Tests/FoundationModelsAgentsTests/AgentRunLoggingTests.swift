@@ -184,7 +184,7 @@ struct AgentRunLoggingTests {
                 script: ScriptedAgentScript([
                     ScriptedAgentPlay(key: Self.limitedKey, steps: [.listAgents, .finalText(Self.partialText)])
                 ]),
-                registry: AgentRegistry(layers: [layer.layer]), logger: context.logger)
+                registry: AgentRegistry(layers: [layer.layer], watchService: nil), logger: context.logger)
             defer { try? harness.delete() }
             let run = try await harness.makeRunner().start(Self.limited, prompt: Self.limitedKey)
             #expect(await run.finalState() == .failed(.hitMaxTurns(partial: Self.partialText)))
@@ -252,7 +252,7 @@ struct AgentRunLoggingTests {
             let harness = try await AgentRunHarness.make(script: ScriptedAgentScript([]), logger: context.logger)
             defer { try? harness.delete() }
             let runner = AgentRunner(
-                registry: AgentRegistry(stack: FixtureLibrary.stack()), environment: harness.environment)
+                registry: AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil), environment: harness.environment)
             await #expect(throws: AgentRunnerError.catalogNotLoaded) {
                 try await runner.start(AgentRunTests.reviewer, prompt: AgentRunTests.prompt)
             }

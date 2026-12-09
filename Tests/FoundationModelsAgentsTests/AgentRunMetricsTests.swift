@@ -169,7 +169,7 @@ struct AgentRunMetricsTests {
                 script: ScriptedAgentScript([]), metricsFactory: context.metricsFactory)
             defer { try? harness.delete() }
             let runner = AgentRunner(
-                registry: AgentRegistry(stack: FixtureLibrary.stack()), environment: harness.environment)
+                registry: AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil), environment: harness.environment)
             await #expect(throws: AgentRunnerError.catalogNotLoaded) {
                 try await runner.start(AgentRunTests.reviewer, prompt: AgentRunTests.prompt)
             }

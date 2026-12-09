@@ -109,7 +109,7 @@ struct ReloadDuringRunTests {
         let gate = ScriptedGate()
         let harness = try await AgentRunHarness.make(
             script: Self.script([.wait(gate), .finalText(Self.finalText)]),
-            registry: AgentRegistry(layers: [layer.layer]))
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let run = try await harness.start(Self.changedAgent, prompt: Self.prompt)
@@ -135,7 +135,7 @@ struct ReloadDuringRunTests {
         defer { try? layer.delete() }
         try Self.writeFirstVersions(of: [Self.changedAgent], in: layer)
         let harness = try await AgentsToolHarness.make(
-            script: Self.script([.finalText(Self.finalText)]), registry: AgentRegistry(layers: [layer.layer]))
+            script: Self.script([.finalText(Self.finalText)]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         try Self.writeSecondVersion(of: Self.changedAgent, in: layer)
@@ -155,7 +155,7 @@ struct ReloadDuringRunTests {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
         try Self.writeFirstVersions(of: [Self.changedAgent, Self.removedAgent], in: layer)
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         try layer.remove(Self.agentPath(Self.removedAgent))
@@ -176,7 +176,7 @@ struct ReloadDuringRunTests {
         defer { try? layer.delete() }
         try Self.writeFirstVersions(of: [Self.changedAgent], in: layer)
         let harness = try await AgentsToolHarness.make(
-            script: Self.script([.finalText(Self.finalText)]), registry: AgentRegistry(layers: [layer.layer]))
+            script: Self.script([.finalText(Self.finalText)]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let descriptionBefore = harness.tool.description
 

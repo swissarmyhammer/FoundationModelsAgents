@@ -50,7 +50,7 @@ enum AgentsDemoMain {
             let store = AgentsDemoLibrary.marketplaceStore(
                 libraryRoot: AgentsDemoLibrary.root, cacheDirectory: AgentsDemoLibrary.cacheDirectory)
             let registry = AgentRegistry(
-                marketplaces: store, stack: AgentsDemoLibrary.stack(libraryRoot: AgentsDemoLibrary.root))
+                marketplaces: store, stack: AgentsDemoLibrary.stack(libraryRoot: AgentsDemoLibrary.root), watchService: nil)
             try await AgentsDemoModes.marketplace(registry: registry, output: standardOutput)
         case .chat:
             try await withResolvedProfile {
@@ -82,7 +82,7 @@ enum AgentsDemoMain {
     ) async throws {
         let router = AgentsDemoProfile.makeRouter()
         let profile = try await AgentsDemoProfile.resolve(with: router)
-        let registry = AgentRegistry(stack: AgentsDemoLibrary.stack(libraryRoot: AgentsDemoLibrary.root))
+        let registry = AgentRegistry(stack: AgentsDemoLibrary.stack(libraryRoot: AgentsDemoLibrary.root), watchService: nil)
         try await mode(
             profile, registry, AgentsDemoLibrary.projectDirectory(libraryRoot: AgentsDemoLibrary.root),
             makeStandardInput(), standardOutput)

@@ -137,7 +137,7 @@ struct AgentsDemoTests {
         defer { try? cache.delete() }
         let store = AgentsDemoLibrary.marketplaceStore(libraryRoot: FixtureLibrary.root, cacheDirectory: cache.root)
         let registry = AgentRegistry(
-            marketplaces: store, stack: AgentsDemoLibrary.stack(libraryRoot: FixtureLibrary.root))
+            marketplaces: store, stack: AgentsDemoLibrary.stack(libraryRoot: FixtureLibrary.root), watchService: nil)
         let (lines, continuation) = AsyncStream.makeStream(of: String.self)
 
         try await AgentsDemoModes.marketplace(registry: registry) { continuation.yield($0) }

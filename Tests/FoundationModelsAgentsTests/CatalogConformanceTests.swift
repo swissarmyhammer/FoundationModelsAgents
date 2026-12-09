@@ -175,7 +175,7 @@ struct CatalogConformanceTests {
             }
             let user = try TemporaryLayer.make(holding: files ?? [:])
             let project = try TemporaryLayer.make(holding: [:])
-            let registry = AgentRegistry(layers: [user.userLayer, project.layer])
+            let registry = AgentRegistry(layers: [user.userLayer, project.layer], watchService: nil)
             return Side(layers: [user, project], harness: try await AgentsToolHarness.make(registry: registry))
         }
 

@@ -111,7 +111,8 @@ public final class AgentRegistry: Sendable {
     ///     The default is no values.
     ///   - watchService: The dotfolder watch service of the host, to rebuild
     ///     the catalog when a layer root changes, or `nil` for no watch. The
-    ///     default is `nil`. See
+    ///     parameter has no default: a host that does not watch writes `nil`
+    ///     on purpose. See
     ///     `init(layers:variables:templateContext:watchService:conflictVersions:)`.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates, for example `tools.<group>.enabled`. The
@@ -122,7 +123,7 @@ public final class AgentRegistry: Sendable {
     ///     the source.
     public convenience init(
         stack: DotfolderStack, variables: [String: String] = [:],
-        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService? = nil,
+        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService?,
         conflictVersions: any AgentConflictVersionSource = FileVersionConflictSource()
     ) {
         self.init(
@@ -146,9 +147,11 @@ public final class AgentRegistry: Sendable {
     ///   - variables: The values that the render of each body interpolates.
     ///     The default is no values.
     ///   - watchService: The dotfolder watch service of the host: the service
-    ///     over the one `FolderWatcher` of the process. The default is `nil`,
-    ///     for no watch. With a service, the first `load()` watches each layer
-    ///     root through it. Each change calls `reload()`.
+    ///     over the one `FolderWatcher` of the process, or `nil` for no
+    ///     watch. The parameter has no default: a host that forgets it does
+    ///     not get a registry that silently does not watch. With a service,
+    ///     the first `load()` watches each layer root through it. Each change
+    ///     calls `reload()`.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates, for example `tools.<group>.enabled`. The
     ///     default is no values.
@@ -158,7 +161,7 @@ public final class AgentRegistry: Sendable {
     ///     the source.
     public convenience init(
         layers: [DotfolderStack.Layer], variables: [String: String] = [:],
-        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService? = nil,
+        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService?,
         conflictVersions: any AgentConflictVersionSource = FileVersionConflictSource()
     ) {
         self.init(
@@ -187,10 +190,12 @@ public final class AgentRegistry: Sendable {
     ///   - variables: The values that the render of each body interpolates.
     ///     The default is no values.
     ///   - watchService: The dotfolder watch service of the host: the service
-    ///     over the one `FolderWatcher` of the process. The default is `nil`,
-    ///     for no watch. With a service, the first `load()` watches each local
-    ///     layer root, and the folders of the agents of each marketplace layer
-    ///     that `isWatchable` marks. Each change calls `reload()`.
+    ///     over the one `FolderWatcher` of the process, or `nil` for no
+    ///     watch. The parameter has no default: a host that forgets it does
+    ///     not get a registry that silently does not watch. With a service,
+    ///     the first `load()` watches each local layer root, and the folders
+    ///     of the agents of each marketplace layer that `isWatchable` marks.
+    ///     Each change calls `reload()`.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates, for example `tools.<group>.enabled`. The
     ///     default is no values.
@@ -200,7 +205,7 @@ public final class AgentRegistry: Sendable {
     ///     the source.
     public convenience init(
         marketplaces: any MarketplaceLayerProviding, stack: DotfolderStack, variables: [String: String] = [:],
-        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService? = nil,
+        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService?,
         conflictVersions: any AgentConflictVersionSource = FileVersionConflictSource()
     ) {
         self.init(

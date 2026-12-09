@@ -256,7 +256,7 @@ struct AgentRunHarness {
     ///   `registry.load()`.
     static func make(
         script: ScriptedAgentScript,
-        registry: AgentRegistry = AgentRegistry(stack: FixtureLibrary.stack()),
+        registry: AgentRegistry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil),
         skills: SkillsRegistry = SkillsRegistry.makeEmpty(),
         budget: @escaping AgentEnvironment.BudgetFactory = AgentEnvironment.defaultBudget,
         tools: ToolCatalog = ToolCatalog(),
@@ -334,7 +334,7 @@ struct AgentRunHarness {
         let layer = try TemporaryLayer.make(holding: agentFiles)
         defer { try? layer.delete() }
         let harness = try await make(
-            script: ScriptedAgentScript(plays), registry: AgentRegistry(layers: [layer.layer]), tools: tools,
+            script: ScriptedAgentScript(plays), registry: AgentRegistry(layers: [layer.layer], watchService: nil), tools: tools,
             runEventObserver: runEventObserver)
         defer { try? harness.delete() }
         return try await body(harness)

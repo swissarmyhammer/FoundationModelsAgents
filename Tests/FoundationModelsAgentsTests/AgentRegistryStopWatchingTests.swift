@@ -88,7 +88,7 @@ struct AgentRegistryStopWatchingTests {
         let id = AgentFolderFixture.helperID
         let folder = try TemporaryLayer.makeEmpty()
         defer { try? folder.delete() }
-        let registry = AgentRegistry(layers: [folder.userLayer])
+        let registry = AgentRegistry(layers: [folder.userLayer], watchService: nil)
         try await registry.load()
         #expect(!registry.reloads.isWatching)
 

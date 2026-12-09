@@ -39,7 +39,7 @@ struct AgentTagsCatalogTests {
             try? userLayer.delete()
             try? projectLayer.delete()
         }
-        let registry = AgentRegistry(layers: [userLayer.userLayer, projectLayer.layer])
+        let registry = AgentRegistry(layers: [userLayer.userLayer, projectLayer.layer], watchService: nil)
         try await registry.load()
         return registry.catalog()
     }
@@ -135,7 +135,7 @@ struct AgentTagsCatalogTests {
             Self.factsPath: "\(Self.id):\n  tags: [b]\n"
         ])
         defer { try? user.delete() }
-        let registry = AgentRegistry(layers: [user.userLayer])
+        let registry = AgentRegistry(layers: [user.userLayer], watchService: nil)
         try await registry.load()
         let before = registry.catalog()
 

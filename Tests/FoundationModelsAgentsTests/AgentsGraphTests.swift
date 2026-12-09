@@ -86,7 +86,7 @@ struct AgentsGraphTests {
     @Test func theEndpointConforms() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
         defer { try? layer.delete() }
-        let fixture = try await AgentsGraphFixture.make(registry: AgentRegistry(layers: [layer.layer]))
+        let fixture = try await AgentsGraphFixture.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
 
         let problems = await GraphQLEndpointConformance.problems(
             of: fixture.graph, scope: .sessionFolder, codes: AgentsGraphError.codes, clock: ManualRunClock())
@@ -101,7 +101,7 @@ struct AgentsGraphTests {
     @Test func aCursorBeforeOneChangeStatesOneStoredResponse() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         let fixture = try await AgentsGraphFixture.make(registry: registry)
         let cursor = try await Self.cursorBeforeOneChange(of: fixture, registry: registry, layer: layer)
 
@@ -325,7 +325,7 @@ struct AgentsGraphTests {
         let provider = try await FixtureMarketplaceProvider.make()
         defer { try? provider.delete() }
         let fixture = try await AgentsGraphFixture.make(
-            registry: AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [])))
+            registry: AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []), watchService: nil))
         let id = try #require(FixtureMarketplaceProvider.agentIDs.first)
 
         let agent = try await fixture.agent(id).object("agent")
@@ -377,7 +377,7 @@ struct AgentsGraphTests {
         let provider = try await FixtureMarketplaceProvider.make()
         defer { try? provider.delete() }
         let fixture = try await AgentsGraphFixture.make(
-            registry: AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [])))
+            registry: AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []), watchService: nil))
         let id = try #require(FixtureMarketplaceProvider.agentIDs.first)
 
         let agent = try await fixture.agent(id).object("agent")
@@ -397,7 +397,7 @@ struct AgentsGraphTests {
     @Test func aQueryBeforeTheFirstLoadIsRefused() async throws {
         let layer = try Self.makeLayer(ids: [AgentFolderFixture.helperID])
         defer { try? layer.delete() }
-        let graph = try AgentsGraph(registry: AgentRegistry(layers: [layer.layer]))
+        let graph = try AgentsGraph(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
 
         let reply = try await AgentsGraphFixture.run(AgentsGraphFixture.agentsQuery, on: graph)
 
@@ -452,7 +452,7 @@ struct AgentsGraphTests {
     @Test func listAgentsAndTheEndpointReadOneRegistry() async throws {
         let layer = try Self.makeLayer(ids: [AgentFolderFixture.helperID])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         let harness = try await AgentsToolHarness.make(registry: registry)
         defer { try? harness.delete() }
         let graph = try AgentsGraph(registry: registry)

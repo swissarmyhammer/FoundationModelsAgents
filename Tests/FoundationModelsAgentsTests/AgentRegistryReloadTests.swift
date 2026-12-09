@@ -99,7 +99,7 @@ struct AgentRegistryReloadTests {
         defer { try? market.delete() }
         let provider = SignalingMarketplaceProvider(layers: [Self.marketplaceLayer(at: market.root)])
 
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []), watchService: nil)
 
         #expect(provider.subscriptionCount == .zero)
         try await registry.load()
@@ -112,7 +112,7 @@ struct AgentRegistryReloadTests {
         let market = try TemporaryLayer.makeEmpty()
         defer { try? market.delete() }
         let provider = SignalingMarketplaceProvider(layers: [Self.marketplaceLayer(at: market.root)])
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []), watchService: nil)
         try await registry.load()
         let reloads = registry.onReload
 

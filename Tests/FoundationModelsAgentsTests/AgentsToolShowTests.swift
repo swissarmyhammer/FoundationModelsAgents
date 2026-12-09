@@ -49,7 +49,7 @@ struct AgentsToolShowTests {
         let layer = try TemporaryLayer.make(holding: files)
         defer { try? layer.delete() }
         let harness = try await AgentsToolHarness.make(
-            registry: AgentRegistry(layers: [layer.layer]), allowedNames: allowedNames)
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil), allowedNames: allowedNames)
         defer { try? harness.delete() }
 
         let answer = try await harness.perform(operation, fields)

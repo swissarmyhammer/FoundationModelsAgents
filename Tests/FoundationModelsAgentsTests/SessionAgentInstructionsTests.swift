@@ -56,7 +56,7 @@ struct SessionAgentInstructionsTests {
         let layer = try makeLayer()
         defer { try? layer.delete() }
         let made = try await Fixture.makeRunner(
-            registry: AgentRegistry(layers: [layer.layer]), skills: Fixture.makeSkills(in: layer))
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil), skills: Fixture.makeSkills(in: layer))
         defer { try? made.harness.delete() }
         let reviewer = try #require(made.harness.registry.catalog().definition(named: reviewerID))
         return try await made.runner.sessionAgentInstructions(for: reviewer)
@@ -73,7 +73,7 @@ struct SessionAgentInstructionsTests {
         defer { try? folder.delete() }
         let layer = try makeLayer()
         defer { try? layer.delete() }
-        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer]))
+        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? made.harness.delete() }
         let definition = try #require(AgentRegistry.rootAgent(in: folder.root, id: reviewerID).definition)
         return try await made.runner.sessionAgentInstructions(for: definition)
@@ -127,7 +127,7 @@ struct SessionAgentInstructionsTests {
     func theDefaultAgentInstructionsAreUnchanged() async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer]))
+        let made = try await Fixture.makeRunner(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? made.harness.delete() }
 
         let instructions: SessionAgentInstructions? = try await made.runner.defaultAgentInstructions()

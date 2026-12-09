@@ -58,7 +58,7 @@ struct EnabledAgentTests {
     /// - Returns: The loaded catalog.
     /// - Throws: The error of the load.
     private static func catalog(of layers: [TemporaryLayer]) async throws -> AgentCatalog {
-        let registry = AgentRegistry(layers: layers.map(\.layer))
+        let registry = AgentRegistry(layers: layers.map(\.layer), watchService: nil)
         try await registry.load()
         return registry.catalog()
     }
@@ -183,7 +183,7 @@ struct EnabledAgentTests {
         defer { try? layer.delete() }
         try Self.write(Self.onAgent, in: layer)
         try Self.write(Self.offAgent, in: layer, enabled: "false")
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let listed = try await harness.perform("list agents")
@@ -202,7 +202,7 @@ struct EnabledAgentTests {
         defer { try? layer.delete() }
         try Self.write(Self.onAgent, in: layer)
         try Self.write(Self.offAgent, in: layer, enabled: "false")
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let refusal = AgentWorkRefusal.invalid(AgentsToolText.disabledAgent(Self.offAgent, available: [Self.onAgent]))
 
@@ -223,7 +223,7 @@ struct EnabledAgentTests {
         try Self.write(Self.onAgent, in: layer)
         try Self.write(Self.offAgent, in: layer, enabled: "false")
         let harness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer]))
+            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let names = await harness.makeRunner().commands(workingDirectory: harness.workingDirectory).map(\.name)

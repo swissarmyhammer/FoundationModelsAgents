@@ -16,7 +16,7 @@ struct AgentsGraphHostTests {
     func hostReadsTheCatalogThroughTheEndpoint() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: Self.coder)
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
 
         let endpoint: any GraphQLEndpoint = try registry.agentsGraph()
@@ -30,7 +30,7 @@ struct AgentsGraphHostTests {
     func eachCallGivesTheOneEndpoint() throws {
         let layer = try TemporaryLayer.make(holdingAgent: Self.coder)
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
 
         #expect(try registry.agentsGraph() === registry.agentsGraph())
     }

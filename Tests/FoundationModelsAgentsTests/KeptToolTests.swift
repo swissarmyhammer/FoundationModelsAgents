@@ -166,7 +166,7 @@ struct KeptToolTests {
         ])
         defer { try? layer.delete() }
         let harness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer]),
+            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer], watchService: nil),
             tools: Self.catalog(recordingIn: CallRecord()))
         defer { try? harness.delete() }
 

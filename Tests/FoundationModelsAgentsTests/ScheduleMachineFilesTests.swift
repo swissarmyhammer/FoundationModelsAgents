@@ -53,7 +53,7 @@ struct ScheduleMachineFilesTests {
     /// - Returns: The runner. It is not started.
     /// - Throws: The error of the load.
     private static func runner(over layer: TemporaryLayer, id: String, name: String) async throws -> ScheduleRunner {
-        let registry = AgentRegistry(layers: [layer.userLayer])
+        let registry = AgentRegistry(layers: [layer.userLayer], watchService: nil)
         try await registry.load()
         return ScheduleRunner(
             registry: registry, machine: id, machineName: name, store: InMemoryScheduleStateStore(),

@@ -231,7 +231,7 @@ private struct Fixture {
                     layers: [
                         DotfolderStack.Layer(source: .defaults, root: defaultsLayer.root), userLayer.userLayer,
                         projectLayer.layer
-                    ]))
+                    ], watchService: nil))
             return Fixture(defaults: defaultsLayer, user: userLayer, project: projectLayer, harness: harness)
         } catch {
             for layer in [defaultsLayer, userLayer, projectLayer] {

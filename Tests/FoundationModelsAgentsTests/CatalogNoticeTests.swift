@@ -107,7 +107,7 @@ struct CatalogNoticeTests {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
         try Self.write(Self.firstAgent, in: layer)
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let (sink, registry) = try Self.mount(harness.tool)
         defer { registry.close() }
@@ -128,7 +128,7 @@ struct CatalogNoticeTests {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
         try Self.write(Self.firstAgent, in: layer)
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let (sink, registry) = try Self.mount(harness.tool)
         defer { registry.close() }
@@ -149,7 +149,7 @@ struct CatalogNoticeTests {
         defer { try? layer.delete() }
         try Self.write(Self.firstAgent, in: layer)
         try Self.write(Self.addedAgent, in: layer)
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let (sink, registry) = try Self.mount(harness.tool)
         defer { registry.close() }
@@ -191,7 +191,7 @@ struct CatalogNoticeTests {
         defer { try? layer.delete() }
         try Self.write(Self.firstAgent, in: layer)
         let harness = try await AgentsToolHarness.make(
-            registry: AgentRegistry(layers: [layer.layer]), allowedNames: [Self.firstAgent, allowedAgent])
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil), allowedNames: [Self.firstAgent, allowedAgent])
         defer { try? harness.delete() }
         let (sink, registry) = try Self.mount(harness.tool)
         defer { registry.close() }

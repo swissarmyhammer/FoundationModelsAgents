@@ -230,7 +230,7 @@ struct AgentRunQuestionTests {
             AskingTool(name: askToolName, answers: answers)
         }
         let harness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript(plays), registry: AgentRegistry(layers: [layer.layer]), tools: tools,
+            script: ScriptedAgentScript(plays), registry: AgentRegistry(layers: [layer.layer], watchService: nil), tools: tools,
             runEventObserver: { _, output in questionEvents.observe(output) })
         defer { try? harness.delete() }
         try await body(Parts(harness: harness, answers: answers, questionEvents: questionEvents))

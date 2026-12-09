@@ -31,7 +31,7 @@ struct SessionAgentTemplateContextTests {
         let layer = try TemporaryLayer.make(holding: files)
         defer { try? layer.delete() }
         let made = try await Fixture.makeRunner(
-            registry: AgentRegistry(layers: [layer.layer], templateContext: ShellGroupFixture.context(enabled: true)))
+            registry: AgentRegistry(layers: [layer.layer], templateContext: ShellGroupFixture.context(enabled: true), watchService: nil))
         defer { try? made.harness.delete() }
         let definition = try #require(made.harness.registry.catalog().definition(named: agentID))
         guard let context else {

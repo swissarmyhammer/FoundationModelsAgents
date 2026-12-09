@@ -20,7 +20,7 @@ struct AgentsToolDiagnosticsTests {
         let path = AgentFolderFixture.documentPath(of: AgentFolderFixture.helperID)
         let layer = try TemporaryLayer.make(holding: [path: Self.noFrontmatterText])
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let answer = try await harness.perform(Self.operation)
@@ -129,7 +129,7 @@ struct AgentsToolDiagnosticsTests {
     private static func setup(frontmatter: String, body: String) async throws -> Setup {
         let path = AgentFolderFixture.documentPath(of: AgentFolderFixture.helperID)
         let layer = try TemporaryLayer.make(holding: [path: text(frontmatter: frontmatter, body: body)])
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         return Setup(harness: harness, layer: layer, path: path)
     }
 
@@ -137,7 +137,7 @@ struct AgentsToolDiagnosticsTests {
     func aDiagnosticWithNoAgentGivesOnlyTheFile() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentsGraphDiagnosticTests.invalidID)
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let file = layer.root.appendingPathComponent(AgentDocumentPath.of(AgentsGraphDiagnosticTests.invalidID)).path
 
@@ -157,7 +157,7 @@ struct AgentsToolDiagnosticsTests {
         ])
         defer { try? higher.delete() }
         let harness = try await AgentsToolHarness.make(
-            registry: AgentRegistry(layers: [lower.userLayer, higher.layer]))
+            registry: AgentRegistry(layers: [lower.userLayer, higher.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let lines = try await harness.perform(Self.operation).split(separator: "\n")
@@ -197,7 +197,7 @@ struct AgentsToolDiagnosticsTests {
             (AgentFolderFixture.documentPath(of: "helper-\(number)"), noFrontmatterText)
         })
         let layer = try TemporaryLayer.make(holding: files)
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         return (harness, layer)
     }
 

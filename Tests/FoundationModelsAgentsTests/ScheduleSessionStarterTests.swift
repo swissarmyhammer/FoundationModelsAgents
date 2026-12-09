@@ -94,7 +94,7 @@ struct ScheduleSessionStarterTests {
             AgentDocumentPath.of(hiddenAgent): AgentFolderFixture.agentText(name: hiddenAgent, adding: ["user-invocable: false"]),
             ScheduleFixture.documentPath(): ScheduleFixture.text(lines),
         ])
-        let registry = AgentRegistry(layers: [layer.userLayer])
+        let registry = AgentRegistry(layers: [layer.userLayer], watchService: nil)
         try await registry.load()
         let definition = try #require(registry.scheduleCatalog().definition(named: ScheduleFixture.id))
         let starter = ScheduleSessionStarter(registry: registry, host: host)

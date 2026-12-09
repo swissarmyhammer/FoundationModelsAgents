@@ -428,7 +428,7 @@ struct WriterStack {
         let outside = try TemporaryLayer.makeEmpty()
         let registry = AgentRegistry(layers: [
             defaultsLayer.layer(source: .defaults), userLayer.userLayer, projectLayer.layer
-        ])
+        ], watchService: nil)
         return WriterStack(
             defaults: defaultsLayer, user: userLayer, project: projectLayer, outside: outside,
             registry: registry, writer: AgentWriter(registry: registry))

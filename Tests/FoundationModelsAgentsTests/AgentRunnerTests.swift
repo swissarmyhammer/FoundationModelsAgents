@@ -84,7 +84,7 @@ struct AgentRunnerTests {
         AgentRegistry(layers: [
             DotfolderStack.Layer(
                 source: .project, root: FixtureLibrary.brokenAgentsDirectory.deletingLastPathComponent())
-        ])
+        ], watchService: nil)
     }
 
     /// Gives the warnings of `catalog` about the agent `agent`.
@@ -133,7 +133,7 @@ struct AgentRunnerTests {
         let harness = try await AgentRunHarness.make(script: ScriptedAgentScript([]))
         defer { try? harness.delete() }
         let runner = AgentRunner(
-            registry: AgentRegistry(stack: FixtureLibrary.stack()), environment: harness.environment)
+            registry: AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil), environment: harness.environment)
 
         await #expect(throws: AgentRunnerError.catalogNotLoaded) {
             try await runner.start(Self.reviewer, prompt: Self.firstPrompt)
@@ -146,7 +146,7 @@ struct AgentRunnerTests {
         let harness = try await AgentRunHarness.make(
             script: Self.script(first: [.finalText(Self.firstText)], second: []))
         defer { try? harness.delete() }
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
         let runner = AgentRunner(registry: registry, environment: harness.environment)
         await #expect(throws: AgentRunnerError.catalogNotLoaded) {
             try await runner.start(Self.reviewer, prompt: Self.firstPrompt)

@@ -135,7 +135,7 @@ struct FindAgentsTests {
     @Test("the skills selection model picks the agents of find agents")
     func theSkillsSelectionModelPicksTheAgents() async throws {
         let calls = SelectionProbeCalls()
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
         try await registry.load()
         let environment = try await AgentEnvironment.make(
             profile: try await AgentEnvironmentTests.makeProfile(), skills: SkillsRegistry.makeEmpty(),
@@ -154,7 +154,7 @@ struct FindAgentsTests {
 
     @Test("the search gives each agent that the caller can see and no other")
     func theSearchGivesOnlyVisibleAgents() async throws {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
         try await registry.load()
         let search = AgentSearch(registry: registry, selectionModel: nil, embedder: ScriptedEmbeddingContainer())
 
@@ -192,7 +192,7 @@ struct FindAgentsTests {
             AgentDocumentPath.of(Self.firstName): AgentFolderFixture.agentText(name: Self.firstName)
         ])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
         let embedder = SignalingEmbedder()
         let search = AgentSearch(registry: registry, selectionModel: nil, embedder: embedder)
@@ -214,7 +214,7 @@ struct FindAgentsTests {
             AgentDocumentPath.of(Self.firstName): AgentFolderFixture.agentText(name: Self.firstName)
         ])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
         let gate = ScriptedGate()
         defer { gate.open() }
@@ -251,7 +251,7 @@ struct FindAgentsTests {
     /// - Returns: The search.
     /// - Throws: The error of `AgentRegistry.load()`.
     private static func fixtureSearch(selectionModel: any LanguageModel) async throws -> AgentSearch {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
         try await registry.load()
         return AgentSearch(registry: registry, selectionModel: selectionModel, embedder: ScriptedEmbeddingContainer())
     }

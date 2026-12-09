@@ -341,7 +341,7 @@ struct AgentsToolMountTests {
         ])
         defer { try? layer.delete() }
         let harness = try await AgentsToolHarness.make(
-            script: Self.leadScript(rootSteps: [Self.probeStep]), registry: AgentRegistry(layers: [layer.layer]))
+            script: Self.leadScript(rootSteps: [Self.probeStep]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let child = try await Self.calledRun(of: Self.denier, in: harness, runner: harness.runner)

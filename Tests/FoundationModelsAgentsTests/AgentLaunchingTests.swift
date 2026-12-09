@@ -105,7 +105,7 @@ struct AgentLaunchingTests {
     func fullGrantGivesEachAgent() async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         let entries = try await Self.launchable(harness.tool)
@@ -118,7 +118,7 @@ struct AgentLaunchingTests {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
         let harness = try await AgentsToolHarness.make(
-            registry: AgentRegistry(layers: [layer.layer]), allowedNames: [Self.reviewer])
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil), allowedNames: [Self.reviewer])
         defer { try? harness.delete() }
 
         let entries = try await Self.launchable(harness.tool)
@@ -131,7 +131,7 @@ struct AgentLaunchingTests {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
         let runHarness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer]))
+            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? runHarness.delete() }
         let parent = ParentRun(
             depth: AgentRunner.hostDepth, slot: .standard, agentID: Self.coder, family: ParentRun.Family(),
@@ -150,7 +150,7 @@ struct AgentLaunchingTests {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
         let harness = try await AgentsToolHarness.make(
-            registry: AgentRegistry(layers: [layer.layer]), grant: .messagingOnly)
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil), grant: .messagingOnly)
         defer { try? harness.delete() }
 
         let entries = try await Self.launchable(harness.tool)
@@ -175,7 +175,7 @@ struct AgentLaunchingTests {
     func listFollowsReloads() async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
 
         try Self.write(Self.extra, in: layer)

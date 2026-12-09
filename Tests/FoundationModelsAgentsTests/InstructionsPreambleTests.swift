@@ -63,7 +63,7 @@ struct InstructionsPreambleTests {
                 name: agentID, body: agentBody, skills: [Fixture.doTask, Fixture.checklist])
         ])
         let made = try await Fixture.makeRunner(
-            registry: AgentRegistry(layers: [layer.layer]), skills: Fixture.makeSkills(in: layer))
+            registry: AgentRegistry(layers: [layer.layer], watchService: nil), skills: Fixture.makeSkills(in: layer))
         return Library(layer: layer, harness: made.harness)
     }
 

@@ -81,7 +81,7 @@ struct AgentRegistryTests {
 
     @Test("the fixture stack gives the local ids, and each folder name is the id")
     func fixtureStackGivesTheLocalIDs() async throws {
-        let catalog = try await AgentRegistry(stack: FixtureLibrary.stack()).loadedCatalog()
+        let catalog = try await AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == FixtureLibrary.localAgentIDs.sorted())
         #expect(catalog.definitions.allSatisfy { $0.url.lastPathComponent == AgentDocumentPath.documentName })
@@ -94,7 +94,7 @@ struct AgentRegistryTests {
         let layer = try TemporaryLayer.make(holding: [Self.validAgentPath: Self.validAgentText])
         defer { try? layer.delete() }
 
-        let catalog = try await AgentRegistry(layers: [layer.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [layer.layer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.validAgentID))
 
         #expect(catalog.definitions.map(\.id) == [Self.validAgentID])
@@ -111,7 +111,7 @@ struct AgentRegistryTests {
         ])
         defer { try? higher.delete() }
 
-        let catalog = try await AgentRegistry(layers: [lower.layer, higher.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [lower.layer, higher.layer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.validAgentID))
         let resource = definition.folderURL.appendingPathComponent(Self.resourceName)
 
@@ -124,7 +124,7 @@ struct AgentRegistryTests {
         let layer = try TemporaryLayer.make(holding: [Self.oldFormatAgentPath: Self.validAgentText])
         defer { try? layer.delete() }
 
-        let catalog = try await AgentRegistry(layers: [layer.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [layer.layer], watchService: nil).loadedCatalog()
         let diagnostic = try #require(catalog.diagnostics.first)
 
         #expect(catalog.definitions.isEmpty)
@@ -142,7 +142,7 @@ struct AgentRegistryTests {
         ])
         defer { try? layer.delete() }
 
-        let catalog = try await AgentRegistry(layers: [layer.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [layer.layer], watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == [Self.validAgentID])
         #expect(catalog.diagnostics.map(\.severity) == [.warning])
@@ -151,7 +151,7 @@ struct AgentRegistryTests {
     @Test("each definition keeps its URL, its layer, and its layer index")
     func definitionKeepsItsProvenance() async throws {
         let stack = FixtureLibrary.stack()
-        let catalog = try await AgentRegistry(stack: stack).loadedCatalog()
+        let catalog = try await AgentRegistry(stack: stack, watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.sharedAgent))
         let projectLayer = stack.layers[Self.projectLayerIndex]
 
@@ -165,7 +165,7 @@ struct AgentRegistryTests {
     @Test("the user code-reviewer folder wins over the defaults copy, with one advisory")
     func userCopyWinsWithOneAdvisory() async throws {
         let layers = Array(FixtureLibrary.stack().layers.prefix(Self.layersBelowProject))
-        let catalog = try await AgentRegistry(layers: layers).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: layers, watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.sharedAgent))
         let hiddenURL = layers[Self.defaultsLayerIndex].root.appendingPathComponent(
             AgentDocumentPath.of(Self.sharedAgent))
@@ -180,7 +180,7 @@ struct AgentRegistryTests {
 
     @Test("the project copy hides the user copy and the defaults copy, with one advisory each")
     func projectCopyHidesEachLowerCopy() async throws {
-        let catalog = try await AgentRegistry(stack: FixtureLibrary.stack()).loadedCatalog()
+        let catalog = try await AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil).loadedCatalog()
         let advisories = catalog.diagnostics.filter { $0.agent == Self.sharedAgent && $0.severity == .advisory }
 
         #expect(advisories.count == Self.layersBelowProject)
@@ -193,7 +193,7 @@ struct AgentRegistryTests {
         defer { try? layer.delete() }
         try layer.write(Self.validAgentText, at: Self.nestedAgentPath)
 
-        let catalog = try await AgentRegistry(layers: [layer.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [layer.layer], watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == Self.defaultsAgentIDs)
         #expect(catalog.diagnostics.allSatisfy { !$0.provenance.url.path.contains("/nested/") })
@@ -232,7 +232,7 @@ struct AgentRegistryTests {
         defer { try? layer.delete() }
         try layer.write(Self.listFrontmatterText, at: AgentDocumentPath.of(Self.listFrontmatterID))
 
-        let catalog = try await AgentRegistry(layers: [layer.layer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [layer.layer], watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.isEmpty)
         #expect(catalog.diagnostics.map(\.severity) == [.advisory, .skip])
@@ -241,7 +241,7 @@ struct AgentRegistryTests {
 
     @Test("no init reads a file: catalog() right after init is empty")
     func catalogIsEmptyBeforeLoad() {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
 
         #expect(registry.catalog().definitions.isEmpty)
         #expect(registry.catalog().diagnostics.isEmpty)
@@ -250,7 +250,7 @@ struct AgentRegistryTests {
 
     @Test("isLoaded is false after init, and true after the first load()")
     func isLoadedAfterTheFirstLoad() async throws {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
         #expect(!registry.isLoaded)
 
         try await registry.load()
@@ -260,7 +260,7 @@ struct AgentRegistryTests {
 
     @Test("isLoaded is true after a reload() with no load() before it")
     func isLoadedAfterTheFirstReload() async throws {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
 
         try await registry.reload()
 
@@ -269,7 +269,7 @@ struct AgentRegistryTests {
 
     @Test("after load(), catalog() holds the agents of the files")
     func loadFillsTheCatalog() async throws {
-        let registry = AgentRegistry(layers: [FixtureLibrary.stack().layers[Self.defaultsLayerIndex]])
+        let registry = AgentRegistry(layers: [FixtureLibrary.stack().layers[Self.defaultsLayerIndex]], watchService: nil)
 
         try await registry.load()
 
@@ -280,7 +280,7 @@ struct AgentRegistryTests {
     func catalogDoesNoIOAfterTheBuild() async throws {
         let layer = try TemporaryLayer.copy(of: FixtureLibrary.defaultsDirectory)
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
         let before = registry.catalog()
 
@@ -301,7 +301,7 @@ struct AgentRegistryTests {
     func newFileShowsOnlyAfterReload() async throws {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
 
         try layer.write(Self.validAgentText, at: Self.validAgentPath)
@@ -315,7 +315,7 @@ struct AgentRegistryTests {
 
     @Test("a load() in a cancelled task throws, and the catalog stays empty")
     func cancelledLoadKeepsTheCatalog() async throws {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
         let load = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             try await registry.load()
@@ -328,7 +328,7 @@ struct AgentRegistryTests {
 
     @Test("modelVisible holds only the model-visible definitions")
     func modelVisibleHoldsOnlyVisibleDefinitions() async throws {
-        let catalog = try await AgentRegistry(stack: FixtureLibrary.stack()).loadedCatalog()
+        let catalog = try await AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil).loadedCatalog()
 
         #expect(catalog.modelVisible.map(\.id) == catalog.definitions.filter(\.isModelVisible).map(\.id))
         #expect(!catalog.modelVisible.contains { $0.id == "release-manager" })
@@ -338,7 +338,7 @@ struct AgentRegistryTests {
     func registryKeepsLayersAndVariables() {
         let stack = FixtureLibrary.stack()
         let variables = ["project": "acme"]
-        let registry = AgentRegistry(stack: stack, variables: variables)
+        let registry = AgentRegistry(stack: stack, variables: variables, watchService: nil)
 
         #expect(registry.layers.map(\.root) == stack.layers.map(\.root))
         #expect(registry.variables == variables)
@@ -352,6 +352,6 @@ struct AgentRegistryTests {
     private static func brokenCatalog() async throws -> AgentCatalog {
         let layer = DotfolderStack.Layer(
             source: .project, root: FixtureLibrary.brokenAgentsDirectory.deletingLastPathComponent())
-        return try await AgentRegistry(layers: [layer]).loadedCatalog()
+        return try await AgentRegistry(layers: [layer], watchService: nil).loadedCatalog()
     }
 }

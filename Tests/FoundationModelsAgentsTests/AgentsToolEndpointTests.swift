@@ -63,7 +63,7 @@ struct AgentsToolEndpointTests {
     func toolGivesTheEndpoint(grant: AgentsToolContext.Grant) async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]), grant: grant)
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil), grant: grant)
         defer { try? harness.delete() }
 
         let endpoint = try Self.endpoint(of: harness.tool)
@@ -77,7 +77,7 @@ struct AgentsToolEndpointTests {
     func madeToolCastsToGraphQLEndpointTool() async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let tool: any Tool = harness.tool
 
@@ -88,7 +88,7 @@ struct AgentsToolEndpointTests {
     func twoToolsGiveOneEndpoint() async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         let first = try await AgentsToolHarness.make(registry: registry)
         defer { try? first.delete() }
         let second = try await AgentsToolHarness.make(registry: registry, grant: .messagingOnly)
@@ -104,7 +104,7 @@ struct AgentsToolEndpointTests {
     func endpointAndListAgentsFollowOneReload() async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         defer { try? harness.delete() }
         let endpoint = try Self.endpoint(of: harness.tool)
 
@@ -119,7 +119,7 @@ struct AgentsToolEndpointTests {
     func endpointDoesNotKeepTheRegistry() async throws {
         let layer = try Self.makeLayer()
         defer { try? layer.delete() }
-        var registry: AgentRegistry? = AgentRegistry(layers: [layer.layer])
+        var registry: AgentRegistry? = AgentRegistry(layers: [layer.layer], watchService: nil)
         weak let released = registry
         try await registry?.load()
         let endpoint = try #require(try registry?.agentsGraph())

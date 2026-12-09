@@ -61,7 +61,7 @@ struct AgentToolTemplateTests {
         ])
         defer { try? layer.delete() }
         let made = try await Fixture.makeRunner(
-            registry: AgentRegistry(layers: [layer.layer], templateContext: context))
+            registry: AgentRegistry(layers: [layer.layer], templateContext: context, watchService: nil))
         defer { try? made.harness.delete() }
         let definition = try #require(made.harness.registry.catalog().definition(named: agentID))
         return try await made.runner.sessionAgentInstructions(for: definition).body

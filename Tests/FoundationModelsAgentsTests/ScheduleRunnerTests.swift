@@ -105,7 +105,7 @@ struct ScheduleRunnerTests {
     ) async throws -> Setup {
         let files = lines.map { [ScheduleFixture.documentPath(): ScheduleFixture.text($0)] } ?? [:]
         let layer = try TemporaryLayer.make(holding: files)
-        let registry = AgentRegistry(layers: [layer.layer(source: .user)])
+        let registry = AgentRegistry(layers: [layer.layer(source: .user)], watchService: nil)
         try await registry.load()
         let store = InMemoryScheduleStateStore(records: records)
         let clock = ManualScheduleClock(start: start)

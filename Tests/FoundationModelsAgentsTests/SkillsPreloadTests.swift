@@ -146,7 +146,7 @@ struct SkillsPreloadTests {
             DotfolderStack.Layer(
                 source: .project, root: layer.root.appendingPathComponent(skillsFolderName, isDirectory: true))
         ], mode: .open)
-        return Library(layer: layer, agents: AgentRegistry(layers: [layer.layer]), skills: skills)
+        return Library(layer: layer, agents: AgentRegistry(layers: [layer.layer], watchService: nil), skills: skills)
     }
 
     /// Makes a run harness over `library`.

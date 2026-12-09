@@ -282,7 +282,7 @@ struct AgentsToolSchemaTests {
         let runHarness = try await AgentRunHarness.make(script: ScriptedAgentScript([]))
         defer { try? runHarness.delete() }
         let runner = AgentRunner(
-            registry: AgentRegistry(stack: FixtureLibrary.stack()), environment: runHarness.environment)
+            registry: AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil), environment: runHarness.environment)
         let context = AgentsToolContext(
             runner: runner, allowedNames: nil, parent: nil, callerLink: nil, grant: .messagingOnly)
 

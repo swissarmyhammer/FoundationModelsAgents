@@ -223,7 +223,7 @@ private struct Fixture {
         let userLayer = try TemporaryLayer.make(holding: user)
         let projectLayer = try TemporaryLayer.make(holding: project)
         let registry = AgentRegistry(
-            layers: [defaultsLayer.layer(source: .defaults), userLayer.userLayer, projectLayer.layer])
+            layers: [defaultsLayer.layer(source: .defaults), userLayer.userLayer, projectLayer.layer], watchService: nil)
         return Fixture(
             defaults: defaultsLayer, user: userLayer, project: projectLayer,
             harness: try await AgentsToolHarness.make(registry: registry))

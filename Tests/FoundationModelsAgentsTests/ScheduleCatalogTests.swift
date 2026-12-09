@@ -307,7 +307,7 @@ struct ScheduleCatalogTests {
     func registryGivesTheSchedulesAfterLoad() async throws {
         let layer = try TemporaryLayer.make(holding: [ScheduleFixture.documentPath(): ScheduleFixture.text()])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.userLayer])
+        let registry = AgentRegistry(layers: [layer.userLayer], watchService: nil)
         let before = registry.scheduleCatalog()
 
         try await registry.load()

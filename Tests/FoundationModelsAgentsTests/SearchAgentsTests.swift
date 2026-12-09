@@ -135,7 +135,7 @@ struct SearchAgentsTests {
             (AgentDocumentPath.of(id), "---\nname: \(id)\n\(lines)\n---\nDo the work.\n")
         }
         let layer = try TemporaryLayer.make(holding: Dictionary(uniqueKeysWithValues: files))
-        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
+        let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil))
         return Setup(harness: harness, layer: layer)
     }
 
@@ -288,7 +288,7 @@ struct SearchAgentsTests {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
         try FileManager.default.setAttributes(
             [.creationDate: date, .modificationDate: date], ofItemAtPath: url.path)
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
 
         let entry = try #require(AgentSearchEntry.entries(of: registry.catalog()).first)
@@ -303,7 +303,7 @@ struct SearchAgentsTests {
             AgentDocumentPath.of("plain"): AgentFolderFixture.agentText(name: "plain", description: "Reads the maps.")
         ])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
 
         let text = try await registry.agentsGraph().execute(
@@ -322,7 +322,7 @@ struct SearchAgentsTests {
                 name: "plain", description: "Reads the maps.", body: "Hold the compass.\nThen walk north.")
         ])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil)
         try await registry.load()
 
         let text = try await registry.agentsGraph().execute(
@@ -336,7 +336,7 @@ struct SearchAgentsTests {
     func aMarketplaceAgentRefersToItsMarketplace() async throws {
         let provider = try await FixtureMarketplaceProvider.make()
         defer { try? provider.delete() }
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: []), watchService: nil)
         try await registry.load()
         let search = AgentSearch(build: registry.currentBuild)
 
@@ -383,7 +383,7 @@ struct SearchAgentsTests {
                 (AgentDocumentPath.of(id), AgentFolderFixture.agentText(name: id))
             }))
         let setup = Setup(
-            harness: try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer])), layer: layer)
+            harness: try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer], watchService: nil)), layer: layer)
         defer { setup.delete() }
 
         let answer = try await setup.search("layer:project")
@@ -433,7 +433,7 @@ struct SearchAgentsTests {
             AgentDocumentPath.of("first"): AgentFolderFixture.agentText(name: "first")
         ])
         let gate = ReloadGate()
-        let registry = AgentRegistry(layers: [layer.layer], conflictVersions: gate)
+        let registry = AgentRegistry(layers: [layer.layer], watchService: nil, conflictVersions: gate)
         let setup = Setup(harness: try await AgentsToolHarness.make(registry: registry), layer: layer)
         defer { setup.delete() }
         try layer.write(AgentFolderFixture.agentText(name: "later"), at: AgentDocumentPath.of("later"))

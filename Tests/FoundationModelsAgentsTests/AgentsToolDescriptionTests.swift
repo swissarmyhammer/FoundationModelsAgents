@@ -346,7 +346,7 @@ struct AgentsToolDescriptionTests {
     @Test func makeBeforeTheFirstLoadThrowsCatalogNotLoaded() async throws {
         let runHarness = try await AgentRunHarness.make(script: ScriptedAgentScript([]))
         defer { try? runHarness.delete() }
-        let registry = AgentRegistry(stack: FixtureLibrary.stack())
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), watchService: nil)
         let context = AgentsToolContext(
             runner: AgentRunner(registry: registry, environment: runHarness.environment))
 

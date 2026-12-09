@@ -131,17 +131,16 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// The hints of the `input` fields: the names that the tool takes for
     /// `content` (`text`), for `layer` (`source` and `target`) and for `path`
     /// (`document` and `file`).
-    static let inputHints: [String: String] = {
-        var hints: [String: String] = [:]
-        for input in ["AddAgentInput", "UpdateAgentInput"] {
-            hints["\(input).text"] = "content"
-            hints["\(input).source"] = "layer"
-            hints["\(input).target"] = "layer"
-        }
-        hints["UpdateAgentInput.document"] = "path"
-        hints["UpdateAgentInput.file"] = "path"
-        return hints
-    }()
+    static let inputHints: [String: String] = [
+        "AddAgentInput.text": "content",
+        "AddAgentInput.source": "layer",
+        "AddAgentInput.target": "layer",
+        "UpdateAgentInput.text": "content",
+        "UpdateAgentInput.source": "layer",
+        "UpdateAgentInput.target": "layer",
+        "UpdateAgentInput.document": "path",
+        "UpdateAgentInput.file": "path"
+    ]
 
     /// The name of the endpoint.
     public let name = endpointName
@@ -221,6 +220,11 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// Each field of the document reads one catalog and the cursor of its
     /// newest change (`AgentsGraphContext`).
     ///
+    /// The gate of Extras runs first, with `refusesUnknownCaller`: a mutation
+    /// of a call with no viewer and no `ToolContext` gets `UNKNOWN_CALLER`,
+    /// and its resolver does no work. A host that calls this endpoint
+    /// directly, outside the composed endpoint, thus gets the same refusal.
+    ///
     /// - Parameters:
     ///   - query: The GraphQL document.
     ///   - variables: The values of the variables of the document.
@@ -233,6 +237,14 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
+        // A group resolver does not see the viewer, thus the gate makes the refusal of a mutation of a call
+        // whose origin is not known: no viewer, and no `ToolContext`.
+        if let denial = await GraphQLGate.check(
+            query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
+            checks: [], refusesUnknownCaller: true)
+        {
+            return try denial.responseJSON()
+        }
         let context = await AgentsGraphContext(reading: build)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,

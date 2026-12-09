@@ -159,7 +159,7 @@ extension NestedRunTests {
             let harness = try await AgentsToolHarness.make(
                 script: Self.siblingScript(
                     secondSibling: secondSiblingGate, firstChild: firstChildGate, secondChild: secondChildGate),
-                registry: AgentRegistry(layers: [layer.layer]))
+                registry: AgentRegistry(layers: [layer.layer], watchService: nil))
             defer { try? harness.delete() }
             let root = harness.makeRootSession(instructions: NestedRunTests.rootKey)
 
@@ -202,7 +202,7 @@ extension NestedRunTests {
                         NestedRunTests.leadKey, children: [(Self.flashLead, Self.childPlannerKey)]),
                     ScriptedAgentPlay(key: Self.childPlannerKey, steps: [.finalText(Self.childPlannerText)])
                 ]),
-                registry: AgentRegistry(layers: [layer.layer]))
+                registry: AgentRegistry(layers: [layer.layer], watchService: nil))
             defer { try? harness.delete() }
             let runner = harness.makeRunner(maxDepth: Self.depthLimit)
 
@@ -226,7 +226,7 @@ extension NestedRunTests {
                     NestedRunTests.parentPlay(NestedRunTests.leadKey, children: [(Self.helper, Self.helperKey)]),
                     ScriptedAgentPlay(key: Self.helperKey, steps: [.finalText(Self.helperText)])
                 ]),
-                registry: AgentRegistry(layers: [layer.layer]))
+                registry: AgentRegistry(layers: [layer.layer], watchService: nil))
             defer { try? harness.delete() }
             let runner = harness.makeRunner()
 
@@ -245,7 +245,7 @@ extension NestedRunTests {
             let layer = try Self.makeLayer()
             defer { try? layer.delete() }
             let runHarness = try await AgentRunHarness.make(
-                script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer]))
+                script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
             defer { try? runHarness.delete() }
             let runner = runHarness.makeRunner(maxDepth: Self.depthLimit)
             let atLimit = ParentRun(
@@ -271,7 +271,7 @@ extension NestedRunTests {
                     NestedRunTests.parentPlay(NestedRunTests.leadKey, children: [(Self.helper, Self.helperKey)]),
                     ScriptedAgentPlay(key: Self.helperKey, steps: [.finalText(Self.helperText)])
                 ]),
-                registry: AgentRegistry(layers: [layer.layer]))
+                registry: AgentRegistry(layers: [layer.layer], watchService: nil))
             defer { try? harness.delete() }
             let runner = harness.makeRunner()
 
@@ -293,7 +293,7 @@ extension NestedRunTests {
                     NestedRunTests.rootPlay(starting: Self.helper, prompt: Self.helperKey),
                     ScriptedAgentPlay(key: Self.helperKey, steps: [.finalText(Self.helperText)])
                 ]),
-                registry: AgentRegistry(layers: [layer.layer]))
+                registry: AgentRegistry(layers: [layer.layer], watchService: nil))
             defer { try? harness.delete() }
             let root = harness.makeRootSession(instructions: NestedRunTests.rootKey, slot: \.flash)
             let events = await root.streamSessionEvents()

@@ -132,7 +132,7 @@ struct AgentBodyRendererTests {
         let layer = try TemporaryLayer.makeEmpty()
         try layer.write(agentFile(body: body), at: writtenAgentPath)
         let registry = AgentRegistry(
-            layers: [DotfolderStack.Layer(source: source, root: layer.root)], variables: variables)
+            layers: [DotfolderStack.Layer(source: source, root: layer.root)], variables: variables, watchService: nil)
         return (layer, registry)
     }
 
@@ -154,7 +154,7 @@ struct AgentBodyRendererTests {
 
     @Test("the $ARGUMENTS of a fixture body becomes the prompt")
     func fixtureArgumentsBecomeThePrompt() async throws {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack(), variables: Self.variables)
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), variables: Self.variables, watchService: nil)
         let definition = try await Self.definition(Self.argumentsAgent, in: registry)
 
         let rendered = try AgentBodyRenderer(registry: registry).render(definition, prompt: Self.prompt)
@@ -166,7 +166,7 @@ struct AgentBodyRendererTests {
 
     @Test("a prompt with template tags lands as text")
     func promptTagsLandAsText() async throws {
-        let registry = AgentRegistry(stack: FixtureLibrary.stack(), variables: Self.variables)
+        let registry = AgentRegistry(stack: FixtureLibrary.stack(), variables: Self.variables, watchService: nil)
         let definition = try await Self.definition(Self.argumentsAgent, in: registry)
 
         let rendered = try AgentBodyRenderer(registry: registry)
@@ -196,7 +196,7 @@ struct AgentBodyRendererTests {
     @Test("an include from agents/ resolves to the _partials/ of the layer root")
     func includeResolvesToLayerRootPartials() async throws {
         let registry = AgentRegistry(
-            layers: [DotfolderStack.Layer(source: .defaults, root: FixtureLibrary.defaultsDirectory)])
+            layers: [DotfolderStack.Layer(source: .defaults, root: FixtureLibrary.defaultsDirectory)], watchService: nil)
         let definition = try await Self.definition(Self.includingAgent, in: registry)
 
         let rendered = try AgentBodyRenderer(registry: registry).render(definition, prompt: Self.prompt)
@@ -209,7 +209,7 @@ struct AgentBodyRendererTests {
         let copy = try TemporaryLayer.copy(of: FixtureLibrary.defaultsDirectory)
         defer { try? copy.delete() }
         try copy.write("\(Self.agentsHouseRules)\n", at: Self.agentsPartialPath)
-        let registry = AgentRegistry(layers: [DotfolderStack.Layer(source: .defaults, root: copy.root)])
+        let registry = AgentRegistry(layers: [DotfolderStack.Layer(source: .defaults, root: copy.root)], watchService: nil)
         let definition = try await Self.definition(Self.includingAgent, in: registry)
 
         let rendered = try AgentBodyRenderer(registry: registry).render(definition, prompt: Self.prompt)
@@ -224,7 +224,7 @@ struct AgentBodyRendererTests {
         defer { try? copy.delete() }
         try copy.write("\(Self.agentsHouseRules)\n", at: Self.agentsPartialPath)
         try copy.write("\(Self.folderHouseRules)\n", at: Self.folderPartialPath)
-        let registry = AgentRegistry(layers: [DotfolderStack.Layer(source: .defaults, root: copy.root)])
+        let registry = AgentRegistry(layers: [DotfolderStack.Layer(source: .defaults, root: copy.root)], watchService: nil)
         let definition = try await Self.definition(Self.includingAgent, in: registry)
 
         let rendered = try AgentBodyRenderer(registry: registry).render(definition, prompt: Self.prompt)
@@ -242,7 +242,7 @@ struct AgentBodyRendererTests {
         defer { try? local.delete() }
         try local.write(
             Self.agentFile(body: "{% include \"\(Self.houseRulesPartial)\" %}\n"), at: Self.writtenAgentPath)
-        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [local.layer]))
+        let registry = AgentRegistry(marketplaces: provider, stack: DotfolderStack(layers: [local.layer]), watchService: nil)
         let renderer = AgentBodyRenderer(registry: registry)
         let marketplaceDefinition = try await Self.definition(Self.marketplaceAgent, in: registry)
         let localDefinition = try #require(registry.catalog().definition(named: Self.writtenAgent))

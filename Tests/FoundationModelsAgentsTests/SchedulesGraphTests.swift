@@ -194,7 +194,7 @@ struct SchedulesGraphTests {
     func queryBeforeTheLoadIsRefused() async throws {
         let layer = try TemporaryLayer.make(holding: [:])
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.userLayer])
+        let registry = AgentRegistry(layers: [layer.userLayer], watchService: nil)
         let runner = ScheduleRunner(
             registry: registry, machine: SchedulesToolHarness.machine, machineName: SchedulesToolHarness.machineName,
             store: InMemoryScheduleStateStore(records: []), starter: RecordingFiringStarter(),

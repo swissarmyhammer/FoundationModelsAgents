@@ -48,7 +48,7 @@ extension LiveSuites {
         func localFileBecomesALiveSubAgent() async throws {
             let layerRoot = try LiveSourceTree.writeTemporaryFolder(holding: LiveSourceTree.localLayerFiles)
             defer { try? FileManager.default.removeItem(at: layerRoot) }
-            let registry = AgentRegistry(stack: DotfolderStack(layers: [.init(source: .project, root: layerRoot)]))
+            let registry = AgentRegistry(stack: DotfolderStack(layers: [.init(source: .project, root: layerRoot)]), watchService: nil)
 
             let answer = try await Self.liveAnswer(of: LiveSourceTree.localAgentID, registry: registry)
 
@@ -62,7 +62,7 @@ extension LiveSuites {
             _ = try repository.commit(files: LiveSourceTree.marketplaceFiles.mapValues { .file($0) })
             let fixture = try MarketplaceStoreFixture(sources: [MarketplaceSource(repository.url)])
             await fixture.store.start()
-            let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []))
+            let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []), watchService: nil)
 
             let answer = try await Self.liveAnswer(of: LiveSourceTree.pluginAgentID, registry: registry)
 
@@ -79,7 +79,7 @@ extension LiveSuites {
                 marketplaceRoot.absoluteString, path: LiveSourceTree.pluginPath, alias: LiveSourceTree.pluginName)
             let fixture = try MarketplaceStoreFixture(sources: [source])
             await fixture.store.start()
-            let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []))
+            let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []), watchService: nil)
 
             let answer = try await Self.liveAnswer(of: LiveSourceTree.pluginAgentID, registry: registry)
 
@@ -92,7 +92,7 @@ extension LiveSuites {
         func skillsMarketplaceLoadsItsAgents() async throws {
             let fixture = try MarketplaceStoreFixture(sources: [MarketplaceSource(Self.skillsMarketplaceURL)])
             await fixture.store.start()
-            let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []))
+            let registry = AgentRegistry(marketplaces: fixture.store, stack: DotfolderStack(layers: []), watchService: nil)
             try await registry.load()
 
             let layer = try #require(fixture.store.marketplaceLayers().first)

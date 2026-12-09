@@ -61,7 +61,7 @@ struct AgentFolderPlaceholderTests {
         ])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let diagnostic = try #require(catalog.diagnostics.first)
 
         #expect(catalog.definitions.map(\.id) == [Self.goodID])
@@ -77,7 +77,7 @@ struct AgentFolderPlaceholderTests {
         let folder = try TemporaryLayer.make(holding: [Self.documentPlaceholderName: ""])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let diagnostic = try #require(catalog.diagnostics.first)
 
         #expect(catalog.defaultAgent == nil)
@@ -93,7 +93,7 @@ struct AgentFolderPlaceholderTests {
         let folder = try TemporaryLayer.make(holding: [name: ""])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.isEmpty)
         #expect(catalog.diagnostics.isEmpty)
@@ -109,7 +109,7 @@ struct AgentFolderPlaceholderTests {
         defer { try? folder.delete() }
         let userLayer = DotfolderStack.Layer(source: .user, root: user.root)
 
-        let catalog = try await AgentRegistry(layers: [userLayer, folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [userLayer, folder.userLayer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: Self.envID))
 
         #expect(catalog.definitions.map(\.id) == [Self.envID])
@@ -124,7 +124,7 @@ struct AgentFolderPlaceholderTests {
         let folder = try TemporaryLayer.make(holding: ["\(AgentFolderFixture.helperID)/\(name)": ""])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
 
         #expect(catalog.definitions.isEmpty)
         #expect(catalog.diagnostics.isEmpty)
@@ -141,7 +141,7 @@ struct AgentFolderPlaceholderTests {
         NSFileCoordinator.addFilePresenter(presenter)
         defer { NSFileCoordinator.removeFilePresenter(presenter) }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let diagnostic = try #require(catalog.diagnostics.first)
 
         #expect(catalog.definitions.isEmpty)
@@ -163,7 +163,7 @@ struct AgentFolderPlaceholderTests {
             at: documentURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Self.unreadableBytes.write(to: documentURL)
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let diagnostic = try #require(catalog.diagnostics.first)
 
         #expect(catalog.definitions.isEmpty)
@@ -184,7 +184,7 @@ struct AgentFolderPlaceholderTests {
         ])
         defer { try? folder.delete() }
 
-        let catalog = try await AgentRegistry(layers: [folder.userLayer]).loadedCatalog()
+        let catalog = try await AgentRegistry(layers: [folder.userLayer], watchService: nil).loadedCatalog()
         let definition = try #require(catalog.definition(named: id))
 
         #expect(catalog.definitions.map(\.id) == [id])

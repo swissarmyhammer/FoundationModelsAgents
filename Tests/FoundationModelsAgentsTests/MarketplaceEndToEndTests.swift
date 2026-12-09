@@ -121,7 +121,7 @@ struct MarketplaceEndToEndTests {
     /// - Parameter provider: The provider of the marketplace layers.
     /// - Returns: The registry. It is not loaded.
     private static func agentRegistry(over provider: some MarketplaceLayerProviding) -> AgentRegistry {
-        AgentRegistry(marketplaces: provider, stack: noLocalLayers)
+        AgentRegistry(marketplaces: provider, stack: noLocalLayers, watchService: nil)
     }
 
     /// Makes a run harness whose agents and skills both come from the one

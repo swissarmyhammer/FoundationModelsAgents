@@ -30,7 +30,7 @@ struct SessionAgentTests {
     /// - Returns: The loaded catalog.
     /// - Throws: The error of the load.
     private static func catalog(of layers: [TemporaryLayer]) async throws -> AgentCatalog {
-        let registry = AgentRegistry(layers: layers.map(\.userLayer))
+        let registry = AgentRegistry(layers: layers.map(\.userLayer), watchService: nil)
         try await registry.load()
         return registry.catalog()
     }

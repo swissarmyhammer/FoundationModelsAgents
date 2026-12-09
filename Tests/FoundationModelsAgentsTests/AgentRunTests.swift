@@ -88,7 +88,7 @@ struct AgentRunTests {
     ) throws -> (layer: TemporaryLayer, registry: AgentRegistry) {
         let layer = try TemporaryLayer.makeEmpty()
         try layer.write(text, at: writtenAgentPath)
-        let registry = AgentRegistry(layers: [DotfolderStack.Layer(source: source, root: layer.root)])
+        let registry = AgentRegistry(layers: [DotfolderStack.Layer(source: source, root: layer.root)], watchService: nil)
         return (layer, registry)
     }
 
