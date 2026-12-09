@@ -173,7 +173,7 @@ struct SchedulesGraphMutationTests {
 
         let denial = await GraphQLGate.check(
             query: document, variables: AgentsGraphMutationTests.input(Self.idInput), operationName: nil,
-            endpoint: fixture.graph, viewer: viewer, checks: [])
+            endpoint: fixture.graph, viewer: viewer, checks: [], refusesUnknownCaller: false)
         let reply = try await fixture.run(
             document, variables: AgentsGraphMutationTests.input(Self.idInput), viewer: viewer)
 

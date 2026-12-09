@@ -1,9 +1,11 @@
 import Foundation
 @testable import FoundationModelsAgents
 import FoundationModelsExtras
+import FoundationModelsRouter
 import GraphQL
 import Synchronization
 import Testing
+import ULID
 
 /// Tests of the field marks of the endpoints `agents` and `schedules`.
 ///
@@ -205,7 +207,7 @@ struct GroupFieldMarksTests {
 
         let denial = await GraphQLGate.check(
             query: document, variables: [:], operationName: nil, endpoint: endpoint,
-            viewer: GraphQLViewer(clientId: "phone"), checks: [])
+            viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false)
 
         #expect(denial == nil)
     }
@@ -216,9 +218,78 @@ struct GroupFieldMarksTests {
 
         let denial = await GraphQLGate.check(
             query: "{ machines { id name isThisMac lastSeen } }", variables: [:], operationName: nil,
-            endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"), checks: [])
+            endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false)
 
         #expect(denial == nil)
+    }
+
+    // MARK: - The origin of a call
+
+    /// The origin of a call through the gate of a host that refuses an
+    /// unknown caller.
+    enum Origin: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        /// A person: the call has a viewer.
+        case person
+
+        /// The model of a root session: the call runs in a `ToolContext`.
+        case rootModel
+
+        /// A child agent run.
+        case childRun
+
+        /// No viewer, no `ToolContext`, and no child run.
+        case unknown
+
+        var testDescription: String {
+            rawValue
+        }
+    }
+
+    /// The trash mutation of a group: a write that the gate must refuse for
+    /// an unknown caller before a resolver runs.
+    ///
+    /// - Parameter group: The group.
+    /// - Returns: The document.
+    private static func trashDocument(of group: Group) -> String {
+        switch group {
+        case .agents: #"mutation { trashAgent(input: { id: "reviewer" }) { id } }"#
+        case .schedules: #"mutation { trashSchedule(input: { id: "nightly" }) { id } }"#
+        }
+    }
+
+    /// Makes the context of a tool call of the model of a root session.
+    ///
+    /// - Returns: The context.
+    private static func rootModelCall() -> ToolContext {
+        let session = ULID()
+        return ToolContext(
+            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
+            sink: DroppingSink(), tool: "graphql", op: "query",
+            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false })
+    }
+
+    @Test(
+        "the gate of a host refuses a mutation of an unknown caller with UNKNOWN_CALLER, and only that origin",
+        arguments: Group.allCases, Origin.allCases)
+    func unknownCallerIsRefused(group: Group, origin: Origin) async throws {
+        let endpoint = try await Self.read(group) { endpoint, _ in endpoint }
+        let document = Self.trashDocument(of: group)
+        let check = { (viewer: GraphQLViewer?, isChildRun: Bool) in
+            await GraphQLGate.check(
+                query: document, variables: [:], operationName: nil, endpoint: endpoint, viewer: viewer,
+                checks: [], isChildRun: isChildRun, refusesUnknownCaller: true)
+        }
+
+        let denial: GraphQLFieldDenial? =
+            switch origin {
+            case .person: await check(GraphQLViewer(clientId: "phone"), false)
+            case .rootModel: await ToolContext.$current.withValue(Self.rootModelCall()) { await check(nil, false) }
+            case .childRun: await check(nil, true)
+            case .unknown: await check(nil, false)
+            }
+
+        let isUnknownCaller = denial?.code == GraphQLFieldDenial.unknownCallerCode
+        #expect(isUnknownCaller == (origin == .unknown), "\(String(describing: denial))")
     }
 
     @Test("the gate gives a person's plain edit of an agent to the check with its operations, not as unresolved")
@@ -229,7 +300,7 @@ struct GroupFieldMarksTests {
 
         _ = await GraphQLGate.check(
             query: document, variables: [:], operationName: nil, endpoint: endpoint,
-            viewer: GraphQLViewer(clientId: "phone"), checks: [check])
+            viewer: GraphQLViewer(clientId: "phone"), checks: [check], refusesUnknownCaller: false)
 
         #expect(check.events.withLock { $0 } == [.withOperations])
     }
