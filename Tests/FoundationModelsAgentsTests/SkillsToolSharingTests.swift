@@ -23,8 +23,10 @@ struct SkillsToolSharingTests {
     /// that the visibility rule of the test hides.
     static let laterSkill = "triage"
 
-    /// The arguments of a `list skill` call.
-    static let listCall = #"{"op": "list skill"}"#
+    /// The arguments of a `search skill` call that matches ``laterSkill``.
+    /// `list skill` is GraphQL only, thus a model call reads the catalog with
+    /// `search skill`.
+    static let laterSearchCall = #"{"op": "search skill", "query": "triage"}"#
 
     /// The arguments of a `search skill` call that matches ``firstSkill``.
     static let searchCall = #"{"op": "search skill", "query": "checklist"}"#
@@ -102,8 +104,8 @@ struct SkillsToolSharingTests {
         await skills.stopWatching()
         let catalogTool = try #require(environment.tools.makeTool(named: Self.skillsToolName))
 
-        #expect(try await Self.call(catalogTool, with: Self.listCall).contains(Self.laterSkill))
-        #expect(try await Self.call(environment.skillsTool, with: Self.listCall).contains(Self.laterSkill))
+        #expect(try await Self.call(catalogTool, with: Self.laterSearchCall).contains(Self.laterSkill))
+        #expect(try await Self.call(environment.skillsTool, with: Self.laterSearchCall).contains(Self.laterSkill))
         #expect(environment.skillsPreload.selection(of: [Self.laterSkill]).loaded == [Self.laterSkill])
     }
 
