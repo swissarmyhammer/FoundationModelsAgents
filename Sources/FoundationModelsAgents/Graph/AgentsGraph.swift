@@ -238,10 +238,12 @@ public final class AgentsGraph: GraphQLEndpoint {
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
         // A group resolver does not see the viewer, thus the gate makes the refusal of a mutation of a call
-        // whose origin is not known: no viewer, and no `ToolContext`.
+        // whose origin is not known: no viewer, and no `ToolContext`. A document that the gate cannot examine
+        // cannot run either, thus `respond` gives its own error (`GRAPHQL_PARSE_FAILED`, for example).
         if let denial = await GraphQLGate.check(
             query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
-            checks: [], refusesUnknownCaller: true)
+            checks: [], refusesUnknownCaller: true, nameHints: Self.nameHints),
+            denial.code != GraphQLFieldDenial.cannotCheckCode
         {
             return try denial.responseJSON()
         }
