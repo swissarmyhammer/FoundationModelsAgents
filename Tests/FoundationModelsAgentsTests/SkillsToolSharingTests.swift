@@ -121,6 +121,21 @@ struct SkillsToolSharingTests {
         #expect(catalogTool.skillIDs == [Self.firstSkill])
     }
 
+    /// The tool catalog of the environment holds the skills tool that the
+    /// host gave, not a second tool. Each made tool has its own
+    /// catalog-notice board, thus the same board tells the same tool.
+    @Test("the skills tool of the catalog is the skills tool that the host gave")
+    func catalogHoldsTheGivenSkillsTool() async throws {
+        let skills = SkillsRegistry.makeEmpty()
+        let given = try await AgentEnvironment.makeSkillsTool(skills: skills)
+
+        let environment = try await AgentEnvironment.make(
+            profile: try await AgentEnvironmentTests.makeProfile(), skills: skills, skillsTool: given)
+
+        let catalogTool = try #require(environment.tools.makeTool(named: Self.skillsToolName) as? SkillsCatalogTool)
+        #expect(catalogTool.catalogNoticeBoard === given.catalogNoticeBoard)
+    }
+
     @Test("a skill that the tool hides is not preloaded, and gives the hidden-skill warning")
     func hiddenSkillIsNotPreloaded() async throws {
         let root = try Self.makeSkillsRoot(holding: [Self.firstSkill, Self.laterSkill])

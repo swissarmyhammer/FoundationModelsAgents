@@ -18,7 +18,11 @@ import ULID
 /// makes the `skills` tool from it, and puts that tool in its tool catalog
 /// under the name `skills`. The `skills:` preload of each run reads the same
 /// registry, with the same visibility rule. The host gives its root session
-/// ``skillsTool``, thus the host and the runs see the same skills.
+/// ``skillsTool``, thus the host and the runs see the same skills. A host
+/// that must put the `skills` tool in its own tool registry first makes the
+/// tool with ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``,
+/// and gives it to ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+/// as `skillsTool`.
 ///
 /// ```swift
 /// let env = try await AgentEnvironment.make(profile: profile, skills: skills,
@@ -331,10 +335,24 @@ public struct AgentEnvironment: Sendable {
     /// reach the question guard of the run (``AgentRun/answerQuestion(of:on:)``).
     var runUserPresence = UserPresence.headless
 
-    /// Makes an environment, and makes its `skills` tool from `skills`.
+    /// Makes an environment, and makes its `skills` tool from `skills`, or
+    /// uses the `skills` tool that the host gives.
     ///
     /// The function is `async throws` because `SkillsTool.make` reads the
     /// registry and builds the search index of the tool.
+    ///
+    /// A host that must put the `skills` tool in its own tool registry before
+    /// it makes the environment makes the tool first with
+    /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``,
+    /// and gives that tool as `skillsTool`. Then the host and the runs use one
+    /// tool, thus one endpoint and one change log. Give the same `skills`, the
+    /// same selection model, the same character limit, and the same
+    /// visibility rule to both functions. The environment does not compare
+    /// them. The `skills:` preload and the `search agents` operation read
+    /// `skillsVisibility` and `skillsSelectionModel` of this function, thus a
+    /// different value makes them disagree with the tool. With a given tool,
+    /// this function does not read `skillsCatalogCharacterLimit` or
+    /// `sandboxProbe`, and it does not throw.
     ///
     /// A value out of its range is a programmer error and stops the process.
     /// A `skills` entry in `tools` is a programmer error too: the environment
@@ -357,6 +375,11 @@ public struct AgentEnvironment: Sendable {
     ///   - skillsVisibility: Tells if the `skills` tool shows a skill. The
     ///     `skills:` preload skips each skill that it hides. The default is
     ///     ``defaultSkillsVisibility``.
+    ///   - skillsTool: The `skills` tool that the host made first with
+    ///     ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``,
+    ///     or `nil` (the default). When you give a tool, the environment uses
+    ///     that tool and makes no second tool. When you give `nil`, the
+    ///     environment makes the tool from `skills`.
     ///   - workingDirectory: The working directory of each run that has no
     ///     other folder (``workingDirectory``). The default is the current
     ///     directory of the process.
@@ -394,8 +417,9 @@ public struct AgentEnvironment: Sendable {
     ///     `SandboxProbe.live`, reads the current process. A test gives
     ///     `SandboxProbe.fixed(_:)`.
     /// - Returns: The environment.
-    /// - Throws: `ToolModeError.openModeInSandbox` when the mode of `skills`
-    ///   is `ToolMode.open` and `sandboxProbe` tells that the process is
+    /// - Throws: Only when `skillsTool` is `nil`:
+    ///   `ToolModeError.openModeInSandbox` when the mode of `skills` is
+    ///   `ToolMode.open` and `sandboxProbe` tells that the process is
     ///   sandboxed. Whatever else `SkillsTool.make` throws.
     public static func make(
         profile: LanguageModelProfile,
@@ -403,6 +427,7 @@ public struct AgentEnvironment: Sendable {
         skillsSelectionModel: (any FoundationModels.LanguageModel)? = nil,
         skillsCatalogCharacterLimit: Int? = nil,
         skillsVisibility: @escaping SkillsVisibility = defaultSkillsVisibility,
+        skillsTool givenSkillsTool: SkillsCatalogTool? = nil,
         workingDirectory: URL = URL.currentDirectory(),
         tools: ToolCatalog = ToolCatalog(),
         defaultSlot: ModelSlot = .standard,
@@ -418,10 +443,15 @@ public struct AgentEnvironment: Sendable {
         runTemplateContext: RunTemplateContext? = nil,
         sandboxProbe: SandboxProbe = .live
     ) async throws -> AgentEnvironment {
-        let skillsTool = try await makeSkillsTool(
-            skills: skills, selectionModel: skillsSelectionModel,
-            catalogCharacterLimit: skillsCatalogCharacterLimit, visibility: skillsVisibility,
-            sandboxProbe: sandboxProbe)
+        let skillsTool: SkillsCatalogTool
+        if let givenSkillsTool {
+            skillsTool = givenSkillsTool
+        } else {
+            skillsTool = try await makeSkillsTool(
+                skills: skills, selectionModel: skillsSelectionModel,
+                catalogCharacterLimit: skillsCatalogCharacterLimit, visibility: skillsVisibility,
+                sandboxProbe: sandboxProbe)
+        }
         return AgentEnvironment(
             profile: profile, skills: skills, skillsTool: skillsTool, skillsVisibility: skillsVisibility,
             selectionModel: skillsSelectionModel, workingDirectory: workingDirectory, tools: tools,
@@ -431,26 +461,50 @@ public struct AgentEnvironment: Sendable {
             runTemplateContext: runTemplateContext)
     }
 
-    /// Makes the `skills` tool from `skills`.
+    /// Makes the `skills` tool from `skills`, with the rules of the
+    /// environment.
+    ///
+    /// Use this function when the host must put the `skills` tool in its own
+    /// tool registry before it makes the environment. Make the tool one time,
+    /// put it in the registry of the host, and give the same tool to
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+    /// as `skillsTool`. A second `skills` tool makes a second endpoint with
+    /// its own change log.
+    ///
+    /// ```swift
+    /// let skillsTool = try await AgentEnvironment.makeSkillsTool(skills: skills)
+    /// // Put skillsTool in the tool registry of the host.
+    /// let env = try await AgentEnvironment.make(profile: profile, skills: skills,
+    ///                                           skillsTool: skillsTool)
+    /// ```
+    ///
+    /// Each default is the default of the matching parameter of `make`. Give
+    /// `make` the same `skills`, the same selection model, the same character
+    /// limit, and the same visibility rule, thus the `skills:` preload and the
+    /// `search agents` operation agree with the tool.
     ///
     /// - Parameters:
     ///   - skills: The skills registry of the host.
-    ///   - selectionModel: The model of the selection tier, or `nil` for a
-    ///     keyword search with no model.
-    ///   - catalogCharacterLimit: The most characters of the catalog list of
-    ///     the description.
-    ///   - visibility: Tells if the tool shows a skill.
+    ///   - selectionModel: The model that chooses among the candidate skills
+    ///     of a `search skill` call, or `nil` (the default) for a keyword
+    ///     search with no model.
+    ///   - catalogCharacterLimit: The most characters that the catalog list
+    ///     in the description of the tool can have. The default is `nil`: the
+    ///     full list.
+    ///   - visibility: Tells if the tool shows a skill. The default is
+    ///     ``defaultSkillsVisibility``.
     ///   - sandboxProbe: The probe that tells if the process is sandboxed.
+    ///     The default, `SandboxProbe.live`, reads the current process.
     /// - Returns: The tool.
     /// - Throws: `ToolModeError.openModeInSandbox` when the mode of `skills`
     ///   is `ToolMode.open` and `sandboxProbe` tells that the process is
     ///   sandboxed. Whatever else `SkillsTool.make` throws.
-    static func makeSkillsTool(
+    public static func makeSkillsTool(
         skills: SkillsRegistry,
-        selectionModel: (any FoundationModels.LanguageModel)?,
-        catalogCharacterLimit: Int?,
-        visibility: @escaping SkillsVisibility,
-        sandboxProbe: SandboxProbe
+        selectionModel: (any FoundationModels.LanguageModel)? = nil,
+        catalogCharacterLimit: Int? = nil,
+        visibility: @escaping SkillsVisibility = defaultSkillsVisibility,
+        sandboxProbe: SandboxProbe = .live
     ) async throws -> SkillsCatalogTool {
         let noEmbedder: (any PooledEmbedding)? = nil
         let followsReloads = true
@@ -500,7 +554,7 @@ public struct AgentEnvironment: Sendable {
 
     /// Makes an environment over a `skills` tool that is already made.
     ///
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
     /// tells each parameter. `skillsTool` must be the tool that
     /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
     /// made from `skills` and `skillsVisibility`. The init adds it to `tools`

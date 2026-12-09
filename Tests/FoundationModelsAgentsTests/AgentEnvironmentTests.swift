@@ -129,6 +129,32 @@ struct AgentEnvironmentTests {
         #expect(environment.tools.names == [Self.skillsToolName])
     }
 
+    /// A skills tool that the host made first is the skills tool of the
+    /// environment. Each made tool has its own catalog-notice board, thus the
+    /// same board tells the same tool.
+    @Test("A given skills tool is the skills tool of the environment")
+    func givenSkillsToolIsTheSkillsToolOfTheEnvironment() async throws {
+        let profile = try await Self.makeProfile()
+        let skills = SkillsRegistry.makeEmpty()
+        let given = try await AgentEnvironment.makeSkillsTool(skills: skills)
+
+        let environment = try await AgentEnvironment.make(profile: profile, skills: skills, skillsTool: given)
+
+        #expect(environment.skillsTool.catalogNoticeBoard === given.catalogNoticeBoard)
+    }
+
+    /// With no given skills tool, `make` makes its own tool, as before.
+    @Test("With no given skills tool, make makes a new skills tool")
+    func noGivenSkillsToolMakesANewSkillsTool() async throws {
+        let profile = try await Self.makeProfile()
+        let skills = SkillsRegistry.makeEmpty()
+        let other = try await AgentEnvironment.makeSkillsTool(skills: skills)
+
+        let environment = try await AgentEnvironment.make(profile: profile, skills: skills)
+
+        #expect(environment.skillsTool.catalogNoticeBoard !== other.catalogNoticeBoard)
+    }
+
     /// The `embedding` slot makes no session, thus it is not a default slot.
     @Test("The embedding slot is not a default slot")
     func embeddingDefaultSlotStopsTheProcess() async {

@@ -233,7 +233,11 @@ programmer error, and it stops the process. `AgentEnvironment.make` is
 `async throws` because it builds the search index of the tool. Its
 `skillsSelectionModel`, `skillsCatalogCharacterLimit`, and
 `skillsVisibility` parameters go to `SkillsTool.make`. Each search
-of the `agents` tool chooses with the same `skillsSelectionModel`.
+of the `agents` tool chooses with the same `skillsSelectionModel`. A host that
+must put the `skills` tool in its own tool registry first makes the tool with
+`AgentEnvironment.makeSkillsTool(skills:)` and gives it to `make` as
+`skillsTool`, with the same visibility rule, selection model, and character
+limit: then the environment uses that one tool.
 
 The registry reads the files in `load()`, not in its init. Call `load()` after
 `market.start()`, thus the catalog holds the agents of the marketplace. With

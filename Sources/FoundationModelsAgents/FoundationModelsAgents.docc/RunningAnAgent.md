@@ -25,13 +25,18 @@ let runner = AgentRunner(registry: agents, environment: env)
 ```
 
 The `SkillsRegistry` is the one source of the skills.
-``AgentEnvironment/make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+``AgentEnvironment/make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
 makes the `skills` tool from it, and adds the tool to the ``ToolCatalog``
 under the name `skills`. The `skills:` preload of each run reads the same
 registry, with the visibility rule of the tool. Give
 ``AgentEnvironment/skillsTool`` to the root session of the host, thus the
 host and the runs read one registry. A `skills` entry in the tool catalog of
-the host is a programmer error, and it stops the process.
+the host is a programmer error, and it stops the process. A host that must put
+the `skills` tool in its own tool registry first makes the tool with
+``AgentEnvironment/makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
+and gives it to `make` as `skillsTool`, with the same visibility rule, the
+same selection model, and the same character limit: then the environment
+uses that one tool.
 
 The init of ``AgentRunner`` stores its inputs and does no I/O. The runner reads
 the catalog of the registry at each start, thus call
