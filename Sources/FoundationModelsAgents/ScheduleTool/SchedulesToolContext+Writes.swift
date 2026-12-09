@@ -19,10 +19,26 @@ extension SchedulesToolContext {
     /// - Parameter id: The id of the schedule.
     /// - Returns: The view, or `nil` when no schedule that loaded has the id.
     func view(of id: String) async -> ScheduleItemView? {
+        let catalog = catalog
         guard let definition = catalog.definition(named: id) else {
             return nil
         }
-        return ScheduleItemView(definition, state: await runner.state(of: id), in: self)
+        return ScheduleItemView(
+            definition, state: await runner.state(of: id), machines: machineList(of: catalog), in: self)
+    }
+
+    /// Gives the list of the Macs of the user now: this Mac, the machines
+    /// files of the user layer, and the Macs of the schedule files of a
+    /// catalog.
+    ///
+    /// - Parameter catalog: The catalog whose schedule files give Macs. The
+    ///   default is the catalog of the registry now.
+    /// - Returns: The list, with a problem for each source that did not
+    ///   read.
+    func machineList(of catalog: ScheduleCatalog? = nil) -> ScheduleMachineList {
+        ScheduleMachineList(
+            thisMac: machine, named: machineName, files: ScheduleMachineFiles.read(in: registry.localLayers),
+            definitions: (catalog ?? self.catalog).definitions)
     }
 
     /// Gives the line of one schedule now: the line of a schedule that

@@ -62,6 +62,10 @@ struct ScheduleItemView {
     /// Whether another Mac fires the schedule.
     let isOnAnotherMac: Bool
 
+    /// The Mac that the `machine` key names, from the list of the Macs, or
+    /// `nil` for a schedule that names no Mac.
+    let onMachine: ScheduleMachine?
+
     /// The name of the state, for example `ACTIVE`, or why this Mac shows no
     /// state.
     var stateName: String {
@@ -85,12 +89,17 @@ struct ScheduleItemView {
     /// - Parameters:
     ///   - definition: The schedule.
     ///   - state: The state of the scheduler of this Mac, or `nil`.
+    ///   - machines: The list of the Macs of the user.
     ///   - context: The shared context of the tool: the id and the display
     ///     name of this Mac.
-    init(_ definition: ScheduleDefinition, state: ScheduleState?, in context: SchedulesToolContext) {
+    init(
+        _ definition: ScheduleDefinition, state: ScheduleState?, machines: ScheduleMachineList,
+        in context: SchedulesToolContext
+    ) {
         self.definition = definition
         self.state = state
         isOnAnotherMac = definition.machine.map { $0 != context.machine } ?? false
+        onMachine = definition.machine.flatMap(machines.machine(id:))
         machine = Self.machineText(of: definition, state: state, isOnAnotherMac: isOnAnotherMac, in: context)
     }
 
@@ -123,9 +132,13 @@ extension SchedulesToolContext {
     /// - Returns: The views, by id.
     func views(of catalog: ScheduleCatalog) async -> [String: ScheduleItemView] {
         let states = Dictionary(uniqueKeysWithValues: await runner.states().map { ($0.id, $0) })
+        let machines = machineList(of: catalog)
         return Dictionary(
             uniqueKeysWithValues: catalog.definitions.map { definition in
-                (definition.id, ScheduleItemView(definition, state: states[definition.id], in: self))
+                (
+                    definition.id,
+                    ScheduleItemView(definition, state: states[definition.id], machines: machines, in: self)
+                )
             })
     }
 

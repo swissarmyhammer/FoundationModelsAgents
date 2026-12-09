@@ -162,6 +162,22 @@ struct SchedulesGraphResolver: Sendable {
         }
     }
 
+    /// Resolves `Query.machines`: the list of the Macs of the user
+    /// (``ScheduleMachineList``). Each source that did not read gives a
+    /// warning, and the list comes from the other sources.
+    ///
+    /// - Parameter context: The context of the call.
+    /// - Returns: The Macs: this Mac first.
+    /// - Throws: ``SchedulesGraphError/catalogNotLoaded`` before the first
+    ///   load: the schedule files give Macs too.
+    func machines(context: SchedulesGraphContext, arguments _: NoArguments) async throws -> [SchedulesGraphMachine] {
+        let list = context.tool.machineList(of: try context.loadedCatalog())
+        for problem in list.problems {
+            await context.warnings.add(problem)
+        }
+        return list.machines.map(SchedulesGraphMachine.init)
+    }
+
     /// Resolves `Query.diagnostics`: the findings of `list diagnostics`.
     ///
     /// - Parameter context: The context of the call.
@@ -250,6 +266,7 @@ struct SchedulesGraphAPI: API {
             .addDiagnostics(at: SchedulesGraphResolver.diagnostics)
             .add {
                 Self.stateEnum()
+                Self.machineType()
                 Self.scheduleType()
                 AgentsGraphPage<SchedulesGraphSchedule>.type(itemType: Self.itemType)
                 AgentsGraphSearchPage<SchedulesGraphSchedule>.type(
@@ -268,6 +285,7 @@ struct SchedulesGraphAPI: API {
                 Self.schedulesField()
                 Self.scheduleField()
                 Self.searchSchedulesField()
+                Self.machinesField()
             }
             .addMutation {
                 Self.addScheduleField()
@@ -302,6 +320,29 @@ struct SchedulesGraphAPI: API {
         .description("The state of a schedule on this Mac.")
     }
 
+    /// The `Machine` type.
+    ///
+    /// - Returns: The type.
+    private static func machineType() -> SchemaType {
+        Type(SchedulesGraphMachine.self, as: "Machine") {
+            Field("id", at: \.id)
+                .description(
+                    "The opaque id of the Mac. Give it as machine of updateSchedule to move a schedule to that Mac.")
+            Field("name", at: \.name)
+                .description(
+                    "The display name of the Mac: the name of its machines file, else the machineName of the newest "
+                        + "schedule file that names it. Null when no source names it.")
+            Field("isThisMac", at: \.isThisMac).description("True for this Mac.")
+            Field("lastSeen", at: \.lastSeen)
+                .description(
+                    "The time of the machines file of the Mac: its last start that the sync gave. Null for a Mac that "
+                        + "has no machines file.")
+        }
+        .description(
+            "One Mac of the user: this Mac, a Mac with a machines file in the user layer, or a Mac that a schedule "
+                + "file names.")
+    }
+
     /// The `Schedule` type.
     ///
     /// - Returns: The type.
@@ -332,6 +373,10 @@ struct SchedulesGraphAPI: API {
                 .description(
                     "The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac, "
                         + "or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.")
+            Field("onMachine", at: \.onMachine)
+                .description(
+                    "The Mac that the machine key names, for a picker. Null for a schedule that names no Mac, and for "
+                        + "a copy in the Trash.")
             Field("notify", at: \.notify)
                 .description("The session that also gets the result of each firing as mail, or null.")
             Field("layer", at: \.layer).description("The layer of the SCHEDULE.md.")
@@ -443,6 +488,17 @@ struct SchedulesGraphAPI: API {
         .description(
             "Searches the schedules that loaded, the best match first. The Trash is not in the search. Gives "
                 + "INVALID_QUERY, INVALID_CURSOR or INVALID_PAGE_SIZE for a wrong argument.")
+    }
+
+    /// The `Query.machines` field.
+    ///
+    /// - Returns: The field.
+    private static func machinesField() -> QueryField {
+        Field("machines", at: SchedulesGraphResolver.machines)
+            .description(
+                "The Macs of the user, this Mac first: this Mac, each Mac with a machines file in the user layer, "
+                    + "and each Mac that a schedule file names. Give the id of one as machine of updateSchedule to "
+                    + "move a schedule to that Mac. A machines file that does not read gives a warning.")
     }
 
     // MARK: Subscription fields

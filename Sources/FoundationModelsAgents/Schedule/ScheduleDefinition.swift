@@ -73,6 +73,12 @@ public struct ScheduleDefinition: Sendable {
     /// only.
     public let machine: String?
 
+    /// The `machineName` key: the display name of the Mac of ``machine``
+    /// when the schedule moved there, or `nil` when the key is absent or
+    /// holds no text. It is a display name only: the scheduler reads
+    /// ``machine``, and no rule reads this value but that it is text.
+    public let machineName: String?
+
     /// The `notify` key: the session that also gets the result of each
     /// firing as mail, or `nil`.
     public let notify: ULID?
@@ -141,6 +147,7 @@ public struct ScheduleDefinition: Sendable {
         self.tags = frontmatter.tags ?? []
         self.folder = checked.folder
         self.machine = checked.machine
+        self.machineName = ScheduleDefinitionRules.given(frontmatter.machineName)
         self.notify = checked.notify
         self.prompt = checked.prompt
         self.layer = layer

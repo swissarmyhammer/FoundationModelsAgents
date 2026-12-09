@@ -163,6 +163,29 @@ enum ScheduleState {
 }
 
 """
+One Mac of the user: this Mac, a Mac with a machines file in the user layer, or a Mac that a schedule file names.
+"""
+type Machine {
+  """
+  The opaque id of the Mac. Give it as machine of updateSchedule to move a schedule to that Mac.
+  """
+  id: ID!
+
+  """
+  The display name of the Mac: the name of its machines file, else the machineName of the newest schedule file that names it. Null when no source names it.
+  """
+  name: String
+
+  """True for this Mac."""
+  isThisMac: Boolean!
+
+  """
+  The time of the machines file of the Mac: its last start that the sync gave. Null for a Mac that has no machines file.
+  """
+  lastSeen: DateTime
+}
+
+"""
 One schedule: an agent, a prompt and a schedule in a SCHEDULE.md of the user or the project layer, with its state on this Mac. Only one Mac fires it.
 """
 type Schedule {
@@ -212,6 +235,11 @@ type Schedule {
   The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac, or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.
   """
   machine: String
+
+  """
+  The Mac that the machine key names, for a picker. Null for a schedule that names no Mac, and for a copy in the Trash.
+  """
+  onMachine: Machine
 
   """The session that also gets the result of each firing as mail, or null."""
   notify: ID
@@ -598,6 +626,11 @@ type Query {
     """
     filter: String
   ): ScheduleSearchPage!
+
+  """
+  The Macs of the user, this Mac first: this Mac, each Mac with a machines file in the user layer, and each Mac that a schedule file names. Give the id of one as machine of updateSchedule to move a schedule to that Mac. A machines file that does not read gives a warning.
+  """
+  machines: [Machine!]!
 }
 
 type Mutation {

@@ -89,6 +89,10 @@ struct SchedulesGraphSchedule: Equatable, Sendable {
     /// copy in the Trash.
     var machine: String?
 
+    /// The Mac that the `machine` key names, for a picker, or `nil` for a
+    /// schedule that names no Mac and for a copy in the Trash.
+    var onMachine: SchedulesGraphMachine?
+
     /// The `notify` key: the session that gets each result as mail, or
     /// `nil`.
     var notify: ToolkitID?
@@ -165,6 +169,7 @@ struct SchedulesGraphSchedule: Equatable, Sendable {
         tags = catalog.tags(of: definition.id)
         folder = definition.folder?.path
         machine = view.machine
+        onMachine = view.onMachine.map(SchedulesGraphMachine.init)
         notify = definition.notify.map { ToolkitID($0.description) }
         layer = CatalogLayer(name: CatalogLayer.Name(definition.layer.source), root: definition.provenance.layerRoot.path)
         diagnostics = catalog.diagnostics.filter { $0.schedule == definition.id }.map(CatalogDiagnostic.init(_:))
@@ -199,6 +204,32 @@ struct SchedulesGraphSchedule: Equatable, Sendable {
         trashID = ToolkitID(copy.trashID)
         trashedAt = copy.trashedAt.formatted(.iso8601)
         uncoveredBox = uncovered.map(AgentsGraphBox.init)
+    }
+}
+
+/// The `Machine` object: one Mac of the user (``ScheduleMachine``).
+struct SchedulesGraphMachine: Equatable, Sendable {
+    /// The opaque id of the Mac: the value of `machine` that moves a
+    /// schedule to it.
+    let id: ToolkitID
+
+    /// The display name of the Mac, or `nil` when no source names it.
+    let name: String?
+
+    /// Whether the Mac is this Mac.
+    let isThisMac: Bool
+
+    /// The modification time of the machines file of the Mac, or `nil`.
+    let lastSeen: DateTime?
+
+    /// Makes the object of one Mac.
+    ///
+    /// - Parameter machine: The Mac.
+    init(_ machine: ScheduleMachine) {
+        id = ToolkitID(machine.id)
+        name = machine.name
+        isThisMac = machine.isThisMac
+        lastSeen = machine.lastSeen.map(DateTime.init)
     }
 }
 

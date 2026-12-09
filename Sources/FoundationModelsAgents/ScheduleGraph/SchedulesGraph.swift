@@ -18,6 +18,10 @@ import GraphQL
 ///   `search schedules`. `findSchedules` is its alias.
 /// - `Query.diagnostics(first:after:)` gives one page of the findings of
 ///   `list diagnostics`: also of a file that did not load, which is no item.
+/// - `Query.machines` gives the Macs of the user (``ScheduleMachineList``):
+///   this Mac, the machines files of the user layer, and the Macs of the
+///   schedule files. The endpoint only has it: the tool has no operation for
+///   it. `Schedule.onMachine` gives the Mac of one schedule.
 /// - `Query.cursor` and `Subscription.changes(after:)` give the changes of
 ///   the schedules: one `ScheduleChange` for each change of a file, of the
 ///   tags, of the diagnostics, or of the state on this Mac
@@ -88,8 +92,10 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// `updateSchedule` has `edit`, `enable`, `disable`, `tag` and
     /// `untag schedule`, each with the fact `change`. `startSchedule` has
     /// `start schedule` (`delegate`), and `emptyTrash` has `empty trash`
-    /// (`delete`). The feed `changes` and the `cursor` read and run no
-    /// operation, and have a mark with no operation.
+    /// (`delete`). `machines` has `list diagnostics`, a read
+    /// (``fieldOperations``): the tool has no operation of its own for it. The
+    /// feed `changes` and the `cursor` read and run no operation, and have a
+    /// mark with no operation.
     public let fieldMarks: GraphQLFieldMarks
 
     /// The feed of the change log.

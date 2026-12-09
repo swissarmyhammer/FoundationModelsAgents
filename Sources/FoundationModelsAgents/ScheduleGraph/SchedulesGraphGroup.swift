@@ -9,12 +9,34 @@ extension SchedulesGraph {
     /// The columns of the catalog noun `schedule`.
     static let catalogColumns: Set<GraphQLCatalogColumn> = [.enabled, .diagnostics, .search, .tags, .trash]
 
-    /// The fields of the noun that are not standard, each with its verb and
-    /// its noun: `startSchedule`, which the group names `start`.
+    /// The fields of the noun that are not standard: `startSchedule`, which
+    /// the group names `start` by its verb and its noun, and `machines`,
+    /// which is not a verb and a noun, thus it keeps its package name.
     static let declaredExtraFields: [GraphQLCatalogGroup.ExtraField] = [
         GraphQLCatalogGroup.ExtraField(
-            root: .mutation, packageField: "startSchedule", verb: "start", noun: SchedulesAliases.schedule.singular)
+            root: .mutation, packageField: "startSchedule", verb: "start", noun: SchedulesAliases.schedule.singular),
+        GraphQLCatalogGroup.ExtraField(root: .query, packageField: machinesField)
     ]
+
+    /// The name of the query of the Macs of the user.
+    static let machinesField = "machines"
+
+    /// The operations of the `schedules` tool that do the work of each field
+    /// whose set is not the derived set, by the name of the field in the
+    /// group.
+    ///
+    /// `machines` is not a verb and a noun, and the tool has no operation of
+    /// its own for it (no new tool operation, decided 2026-12-08). It reads
+    /// files of the catalog and changes nothing, thus it gets the read mark
+    /// of `list diagnostics`: a read with no other fact. It does not get
+    /// `list schedules`: the operation check of Extras reads one field for
+    /// each operation, the first coordinate in sorted order, and
+    /// `Query.machines` sorts before `Query.schedules`. The check then reads
+    /// the parameters of `list schedules` against `machines`, and no longer
+    /// against `schedules`. `Query.diagnostics` sorts before
+    /// `Query.machines`, thus the check of `list diagnostics` stays on its
+    /// own field.
+    static let fieldOperations = [machinesField: [SchedulesListDiagnostics.opString]]
 
     /// The group of this endpoint.
     ///
@@ -68,7 +90,7 @@ extension SchedulesGraph {
     static func derivedFieldMarks(sdl: String, tool: any OperationDescribing) -> GraphQLFieldMarks {
         CatalogFieldMarks.derived(
             group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
-            marks: { group in group.derivedFieldMarks(tool: tool) })
+            marks: { group in group.derivedFieldMarks(tool: tool, operations: fieldOperations) })
     }
 }
 

@@ -74,13 +74,16 @@ struct SchedulesGroupTests {
         #expect(fields == [Self.standardFields])
     }
 
-    @Test("startSchedule is the field start of the group, by its declared verb")
+    @Test("startSchedule is the field start of the group, by its declared verb, and machines keeps its name")
     func extraFields() async throws {
         let fixture = try await SchedulesGraphFixture.make()
         let fields = try Self.groups(of: fixture).map(\.extraFields)
         await fixture.tearDown()
 
-        #expect(fields == [GraphQLCatalogGroup.Fields(mutation: ["start": "startSchedule"])])
+        #expect(
+            fields == [
+                GraphQLCatalogGroup.Fields(query: ["machines": "machines"], mutation: ["start": "startSchedule"])
+            ])
     }
 
     @Test("the feed schedulesChanged delegates to changes")

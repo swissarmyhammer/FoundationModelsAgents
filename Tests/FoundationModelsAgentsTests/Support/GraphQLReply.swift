@@ -22,6 +22,9 @@ struct GraphQLReply {
     /// in order.
     let rewrites: [(from: String, to: String)]
 
+    /// The `message` of each warning in `extensions.warnings`, in order.
+    let warnings: [String]
+
     /// Reads a response.
     ///
     /// - Parameter text: The JSON text.
@@ -33,7 +36,10 @@ struct GraphQLReply {
         let errors = object["errors"] as? [[String: Any]] ?? []
         codes = Self.extensionString("code", of: errors)
         corrections = Self.extensionString("correction", of: errors)
-        let rewriteList = (object["extensions"] as? [String: Any])?["rewrites"] as? [[String: Any]] ?? []
+        let extensions = object["extensions"] as? [String: Any]
+        let warningList = extensions?["warnings"] as? [[String: Any]] ?? []
+        warnings = warningList.compactMap { warning in warning["message"] as? String }
+        let rewriteList = extensions?["rewrites"] as? [[String: Any]] ?? []
         rewrites = rewriteList.compactMap { rewrite in
             guard let from = rewrite["from"] as? String, let to = rewrite["to"] as? String else {
                 return nil

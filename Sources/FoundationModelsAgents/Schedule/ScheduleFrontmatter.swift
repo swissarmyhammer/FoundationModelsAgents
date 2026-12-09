@@ -38,6 +38,9 @@ struct ScheduleFrontmatter: Sendable, Equatable {
     /// The `machine` key: the id of the one Mac that fires the schedule.
     var machine: String?
 
+    /// The `machineName` key: the display name of the Mac of `machine`.
+    var machineName: String?
+
     /// The `notify` key: the id of a session.
     var notify: String?
 

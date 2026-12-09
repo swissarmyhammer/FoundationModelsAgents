@@ -108,7 +108,8 @@ struct GroupFieldMarksTests {
             (Group.schedules, "Query.schedule", "show schedule"),
             (Group.schedules, "Query.schedules", "list schedules"),
             (Group.schedules, "Query.searchSchedules", "search schedules"),
-            (Group.schedules, "Query.diagnostics", "list diagnostics")
+            (Group.schedules, "Query.diagnostics", "list diagnostics"),
+            (Group.schedules, "Query.machines", "list diagnostics")
         ])
     func contentFieldHasItsReadOperation(group: Group, coordinate: String, op: String) async throws {
         let marks = try await Self.marks(of: group)
@@ -184,6 +185,17 @@ struct GroupFieldMarksTests {
         let denial = await GraphQLGate.check(
             query: document, variables: [:], operationName: nil, endpoint: endpoint,
             viewer: GraphQLViewer(clientId: "phone"), checks: [])
+
+        #expect(denial == nil)
+    }
+
+    @Test("a person's query of the Macs passes the gate")
+    func machinesQueryPassesTheGate() async throws {
+        let endpoint = try await Self.read(.schedules) { endpoint, _ in endpoint }
+
+        let denial = await GraphQLGate.check(
+            query: "{ machines { id name isThisMac lastSeen } }", variables: [:], operationName: nil,
+            endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"), checks: [])
 
         #expect(denial == nil)
     }
