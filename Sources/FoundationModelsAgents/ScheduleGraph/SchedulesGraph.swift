@@ -213,28 +213,23 @@ public final class SchedulesGraph: GraphQLEndpoint {
     }
 }
 
-/// A call that the `schedules` GraphQL endpoint refuses.
+/// A call that the `schedules` GraphQL endpoint refuses, and that no writer
+/// gives: the endpoint gives the ``ScheduleWriterError``, the
+/// ``ScheduleInputRefusal`` and the ``ScheduleStartRefusal`` of the shared
+/// context itself.
 ///
 /// The endpoint gives each case in the `errors` list of a response, with its
-/// ``code`` in `extensions.code`. The ``message`` tells how to correct the
-/// call. An id that no schedule has is not an error: `schedule(id:)` gives
-/// `null`.
+/// ``code`` in `extensions.code`, its ``message`` for a person, and its
+/// ``correction`` for a model in `extensions.correction`. An id that no
+/// schedule has is not an error: `schedule(id:)` gives `null`.
 enum SchedulesGraphError: CodedError, Equatable {
     /// `CATALOG_NOT_LOADED`: the host did not load the registry yet, thus the
     /// registry read no file.
     case catalogNotLoaded
 
-    /// `SCHEDULE_EXISTS`: an add of an id that the layer holds, or a restore
-    /// into a layer that holds the id live. The message tells what to do.
-    case scheduleExists(message: String)
-
-    /// `INVALID_SCHEDULE`: the input or the new file is not valid, or the
-    /// schedule cannot do the call now. The message tells why.
-    case invalidSchedule(message: String)
-
-    /// A shared code of the tags design (`CatalogTags.Code`):
-    /// `UNEDITABLE_FILE`, `INVALID_TAGS` or `FILE_FAILED`.
-    case shared(code: String, message: String)
+    /// `INVALID_SCHEDULE`: a write put the file of the schedule in place, but
+    /// it does not load.
+    case notLoaded(id: String)
 
     /// The code of ``catalogNotLoaded``.
     static let catalogNotLoadedCode = "CATALOG_NOT_LOADED"
@@ -253,19 +248,26 @@ enum SchedulesGraphError: CodedError, Equatable {
     var code: String {
         switch self {
         case .catalogNotLoaded: Self.catalogNotLoadedCode
-        case .scheduleExists: SchedulesAliases.schedule.errorCodes.exists
-        case .invalidSchedule: SchedulesAliases.schedule.errorCodes.invalid
-        case .shared(let code, _): code
+        case .notLoaded: SchedulesAliases.schedule.errorCodes.invalid
         }
     }
 
-    /// The message of the error: what is wrong, and how to correct the call.
+    /// The text for a person, in Apple's style.
     var message: String {
+        switch self {
+        case .catalogNotLoaded: "Schedules aren’t loaded yet."
+        case .notLoaded(let id): "The schedule “\(id)” was saved, but it couldn’t be loaded."
+        }
+    }
+
+    /// The text for a model: what is wrong, and how to correct the call.
+    var correction: String? {
         switch self {
         case .catalogNotLoaded:
             "The schedules are not loaded yet. Send the query again after the host loads the registry."
-        case .scheduleExists(let message), .invalidSchedule(let message), .shared(_, let message):
-            message
+        case .notLoaded(let id):
+            "The file of the schedule \"\(id)\" is written, but it does not load. Read diagnostics in the group "
+                + "`\(GroupCorrection.schedules)` to see why."
         }
     }
 }

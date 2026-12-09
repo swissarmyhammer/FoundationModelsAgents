@@ -314,8 +314,9 @@ struct ScheduleDefinitionRules {
                 .skip(
                     .invalidValue,
                     "the 'machine' value '\(text)' is the word of the schedules tool, not the id of a Mac; to fire "
-                        + "the schedule on this Mac, call edit schedule with this id and machine: "
-                        + "\"\(Self.thisMachineWord)\", and the tool writes the id of this Mac"))
+                        + "the schedule on this Mac, use update with this id and machine: \"\(Self.thisMachineWord)\" "
+                        + "in the group `\(GroupCorrection.schedules)`, through the `\(GroupCorrection.graphQLToolName)` "
+                        + "tool, which writes the id of this Mac"))
         }
         return text
     }

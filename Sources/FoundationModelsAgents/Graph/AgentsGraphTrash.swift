@@ -85,12 +85,10 @@ extension AgentsGraphResolver {
         let layer: AgentWriteLayer
         do {
             layer = try writableLayer(of: writer, holding: id, requested: requested, in: registry)
-        } catch AgentsGraphWriteError.agentReadOnly(let readOnlyID) {
-            throw AgentsGraphWriteError.trashReadOnly(id: readOnlyID)
+        } catch let error as AgentWriterError {
+            throw error.trashRefusal
         }
-        let copies = try Self.performing { () throws(AgentWriterError) in
-            try writer.trash(id: id, layer: layer, at: Date())
-        }
+        let copies = try writer.trash(id: id, layer: layer, at: Date())
         try await registry.reload()
         let catalog = registry.catalog()
         let uncovered = writer.uncovered(id, below: layer, in: catalog).map { AgentsGraphAgent($0, in: catalog) }
@@ -120,12 +118,9 @@ extension AgentsGraphResolver {
         let input = arguments.input
         let id = input.id.text
         let layer = try Self.writeLayer(ofText: input.layer)
-        _ = try Self.performing { () throws(AgentWriterError) in
-            try AgentWriter(registry: registry).restore(id: id, trashID: input.trashID?.text, layer: layer)
-        }
+        _ = try AgentWriter(registry: registry).restore(id: id, trashID: input.trashID?.text, layer: layer)
         guard let agent = try await reloaded(registry, giving: id) else {
-            throw AgentsGraphWriteError.invalidAgent(
-                message: "The agent \"\(id)\" is back in its layer, but it does not load. Read diagnostics to see why.")
+            throw AgentsGraphWriteError.notLoaded(id: id)
         }
         return agent
     }
@@ -148,9 +143,7 @@ extension AgentsGraphResolver {
         let registry = try writableRegistry(for: context)
         let layer = try Self.writeLayer(ofText: arguments.input.layer)
         let ids = arguments.input.ids?.map(\.text)
-        let result = try Self.performing { () throws(AgentWriterError) in
-            try AgentWriter(registry: registry).emptyTrash(ids: ids, layer: layer)
-        }
+        let result = try AgentWriter(registry: registry).emptyTrash(ids: ids, layer: layer)
         return EmptyTrashPayload(count: result.count, ids: result.deleted.map { ToolkitID($0.id) })
     }
 
@@ -181,7 +174,7 @@ extension AgentsGraphResolver {
         guard let registry = registryReference.registry else {
             return []
         }
-        return try Self.performing { () throws(AgentWriterError) in try AgentWriter(registry: registry).trashEntries() }
+        return try AgentWriter(registry: registry).trashEntries()
     }
 
     /// The write layer that an optional `layer` text of an input of the Trash
@@ -203,8 +196,7 @@ extension AgentsGraphResolver {
     /// - Throws: `INVALID_AGENT` for a text that names no layer of the agents.
     private static func layerName(of text: String) throws -> CatalogLayer.Name {
         guard let name = CatalogLayer.Name(toolValue: text, among: CatalogLayer.Name.ofAgents) else {
-            let names = CatalogLayer.Name.ofAgents.map(\.rawValue).joined(separator: ", ")
-            throw AgentsGraphWriteError.invalidAgent(message: "The layer \"\(text)\" is not valid. Give one of \(names).")
+            throw AgentsGraphWriteError.invalidLayer(text)
         }
         return name
     }

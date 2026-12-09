@@ -3,9 +3,12 @@ import FoundationModelsExtras
 
 /// The reason why `ScheduleWriter` refused or could not do a write.
 ///
-/// Each case has a corrective ``message``: what is wrong, and what to do
-/// next.
-enum ScheduleWriterError: CoordinatedWriteError, Equatable {
+/// Each case is one two-part error (Extras `docs/SHARED-SURFACES.md`, "The
+/// two-part error"): a ``code``, a ``message`` for a person and a
+/// ``correction`` for a model. The `schedules` tool answers its
+/// `toolAnswer`, and the `schedules` endpoint gives the same value as a
+/// GraphQL error.
+enum ScheduleWriterError: CoordinatedWriteError, CodedError, Equatable {
     /// The id is not a valid schedule id: the id rule of an agent folder name
     /// (`AgentDefinitionRules.isValidID`).
     case invalidID(String)
@@ -77,9 +80,10 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     /// description of its error.
     case writeFailed(String)
 
+
     /// The sentence of ``ended(id:end:timeZone:)`` that tells that the
     /// writer reads the file alone, and that `ScheduleRunner` decides the
-    /// end from its record. Thus the corrective and the state of the
+    /// end from its record. Thus the correction and the state of the
     /// scheduler do not disagree in front of a person.
     static let fileView = "The scheduler of each Mac decides the end from its own record of the schedule."
 
@@ -87,80 +91,192 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     /// becomes active again.
     static let reactivation = "An edit of 'until', 'count' or 'schedule' makes an ended schedule active again."
 
-    /// The text for the caller: what is wrong, and what to do.
-    var message: String {
+    /// The group of the fields that a correction names.
+    private static let group = GroupCorrection.schedules
+
+    /// The text between two items of a list.
+    private static let listSeparator = ", "
+
+    /// The code of the error, the same code that the `schedules` endpoint
+    /// gives: `SCHEDULE_EXISTS`, `NOT_FOUND`, `INTERNAL` for a failed file
+    /// access, the shared codes of the tags design (`CatalogTags.Code`), and
+    /// `INVALID_SCHEDULE` for each other error.
+    var code: String {
         switch self {
-        case .invalidID(let id):
-            "The id '\(id)' is not valid. A schedule id has 1 to \(AgentDefinition.idCharacterLimit) characters "
-                + "of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain '--'. "
-                + "Use a different id."
-        case .alreadyExists(let id, let layer):
-            "The schedule '\(id)' exists in the '\(layer.rawValue)' layer. Use 'edit schedule' to change it."
-        case .notFound(let id, let layer, let existsIn):
-            Self.notFoundMessage(id: id, layer: layer, existsIn: existsIn)
-        case .layerUnavailable(let layer):
-            "The '\(layer.rawValue)' layer is not available here. Use a different layer."
-        case .notLocal(let id):
-            "The file of the schedule '\(id)' is not local yet: the sync engine has not downloaded it. "
-                + "Try again when the file is local."
-        case .uneditableFrontmatter(let id, let reason):
-            "The frontmatter of the SCHEDULE.md of '\(id)' cannot change line by line, thus no file changed: "
-                + "\(reason) Correct the file, then try again."
-        case .invalidFile(let id, let findings):
-            "The schedule '\(id)' is not valid: \(findings.joined(separator: "; "))."
-        case .refusedSchedule(let value, let reason):
-            "The 'schedule' value '\(value)' is refused: \(reason) Give a different 'schedule'."
-        case .untilNotLater(let value):
-            "The 'until' value '\(value)' is not later than now, thus the schedule would end at once. "
-                + "Give a later time, or remove 'until'."
-        case .ended(let id, let end, let timeZone):
-            "The schedule '\(id)' cannot be turned on: its file shows that it has ended, because "
-                + "\(end.reason(in: timeZone)). \(Self.fileView) \(Self.reactivation) \(Self.correction(of: end)) Use 'edit schedule' with it, and with "
-                + "'enabled' true when the schedule is off."
-        case .cannotRemove(let key, let reason):
-            "The key '\(key)' cannot be removed: \(reason)."
-        case .invalidTags(let error):
-            error.message
-        case .fileFailed(let message):
-            message
-        case .notInTrash(let ids):
-            "No schedule with the id or the trash id \(ids.map { "'\($0)'" }.joined(separator: ", ")) is in the "
-                + "Trash. Use 'list schedules' with the filter 'is:\(Trash.metadataKey)' to see the Trash."
-        case .restoreBlocked(let id, let layer):
-            "The schedule '\(id)' is already in the '\(layer.rawValue)' layer, thus the restore changed nothing. "
-                + "Move that schedule to the Trash first, and then restore again."
-        case .noTrashIDs:
-            "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids out to "
-                + "delete each schedule in the Trash."
-        case .coordinationFailed(let reason):
-            "The coordinated access to the file failed: \(reason). Try again."
-        case .writeFailed(let reason):
-            "The change to the file failed: \(reason). Make sure that the folder is writable, then try again."
+        case .alreadyExists, .restoreBlocked:
+            SchedulesAliases.schedule.errorCodes.exists
+        case .notFound, .notInTrash:
+            ToolkitCode.notFound
+        case .coordinationFailed, .writeFailed:
+            ToolkitCode.internalFailure
+        case .uneditableFrontmatter:
+            CatalogTags.Code.uneditableFile
+        case .invalidTags:
+            CatalogTags.Code.invalidTags
+        case .fileFailed:
+            CatalogTags.Code.fileFailed
+        case .invalidID, .layerUnavailable, .notLocal, .invalidFile, .refusedSchedule, .untilNotLater, .ended,
+            .cannotRemove, .noTrashIDs:
+            SchedulesAliases.schedule.errorCodes.invalid
         }
     }
 
-    /// The shared code of the tags design (`CatalogTags.Code`) that the
-    /// tool and the endpoint of the schedules give for this error:
-    /// `UNEDITABLE_FILE` for a file that the line edit refuses, never mapped
-    /// to `INVALID_SCHEDULE`; `INVALID_TAGS` for a refused tag change; and
-    /// `FILE_FAILED` for a failed write of the shared write. `nil` for each
-    /// other error.
-    var sharedCode: String? {
+    /// The text for a person, in Apple's style: what is wrong. It names no
+    /// operation, tool, field or argument.
+    var message: String {
+        texts.message
+    }
+
+    /// The text for a model: what is wrong, and what to do next. It names
+    /// the field of the group `schedules`.
+    var correction: String? {
+        texts.correction
+    }
+
+    /// The two texts of the error.
+    private var texts: TwoPartText {
         switch self {
-        case .uneditableFrontmatter: CatalogTags.Code.uneditableFile
-        case .invalidTags: CatalogTags.Code.invalidTags
-        case .fileFailed: CatalogTags.Code.fileFailed
-        case .invalidID, .alreadyExists, .notFound, .layerUnavailable, .notLocal, .invalidFile, .refusedSchedule,
-            .untilNotLater, .ended, .cannotRemove, .notInTrash, .restoreBlocked, .noTrashIDs, .coordinationFailed,
-            .writeFailed:
-            nil
+        case .invalidID, .alreadyExists, .notFound, .layerUnavailable, .notLocal:
+            placeTexts
+        case .uneditableFrontmatter, .invalidFile, .refusedSchedule, .untilNotLater, .ended, .cannotRemove:
+            valueTexts
+        case .invalidTags, .fileFailed, .notInTrash, .restoreBlocked, .noTrashIDs, .coordinationFailed, .writeFailed:
+            trashAndAccessTexts
         }
+    }
+
+    /// The texts of an id, and of a schedule that is, or is not, in a layer.
+    private var placeTexts: TwoPartText {
+        switch self {
+        case .invalidID(let id):
+            TwoPartText(
+                message: "“\(id)” can’t be used as the ID of a schedule.",
+                correction: "The id '\(id)' is not valid. A schedule id has 1 to \(AgentDefinition.idCharacterLimit) "
+                    + "characters of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain "
+                    + "'--'. Use a different id.")
+        case .alreadyExists(let id, let layer):
+            TwoPartText(
+                message: "The schedule “\(id)” already exists in the \(layer.rawValue) layer.",
+                correction: "The schedule '\(id)' exists in the '\(layer.rawValue)' layer. To change it, "
+                    + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id))})", in: Self.group))
+        case .notFound(let id, let layer, let existsIn):
+            TwoPartText(
+                message: layer.map { "The schedule “\(id)” isn’t in the \($0.rawValue) layer." }
+                    ?? "The schedule “\(id)” doesn’t exist.",
+                correction: Self.notFoundCorrection(id: id, layer: layer, existsIn: existsIn))
+        case .layerUnavailable(let layer):
+            TwoPartText(
+                message: "The \(layer.rawValue) layer isn’t available here.",
+                correction: "The '\(layer.rawValue)' layer is not available here. Use a different layer.")
+        default:
+            notLocalTexts
+        }
+    }
+
+    /// The texts of a schedule file that a sync engine did not download.
+    private var notLocalTexts: TwoPartText {
+        let id = if case .notLocal(let id) = self { id } else { "" }
+        return TwoPartText(
+            message: "The file of “\(id)” isn’t downloaded yet. Try again when it’s on this Mac.",
+            correction: "The file of the schedule '\(id)' is not local yet: the sync engine has not downloaded it. "
+                + "Try again when the file is local.")
+    }
+
+    /// The texts of a value or a file that the write cannot take.
+    private var valueTexts: TwoPartText {
+        switch self {
+        case .uneditableFrontmatter(let id, let reason):
+            TwoPartText(
+                message: "The settings at the top of the file of “\(id)” can’t be changed, so nothing changed.",
+                correction: "The frontmatter of the SCHEDULE.md of '\(id)' cannot change line by line, thus no file "
+                    + "changed: \(reason) Correct the file, then try again.")
+        case .invalidFile(let id, let findings):
+            TwoPartText(
+                message: "The schedule “\(id)” isn’t valid: \(findings.joined(separator: "; ")).",
+                correction: "The schedule '\(id)' is not valid: \(findings.joined(separator: "; ")). No file "
+                    + "changed. Correct the values that the findings name, then send the call again.")
+        case .refusedSchedule(let value, let reason):
+            TwoPartText(
+                message: "“\(value)” can’t be used as the time of a schedule. \(reason)",
+                correction: "The 'schedule' value '\(value)' is refused: \(reason) Give a different 'schedule'.")
+        case .untilNotLater(let value):
+            TwoPartText(
+                message: "The end time \(value) has already passed, so the schedule would end right away.",
+                correction: "The 'until' value '\(value)' is not later than now, thus the schedule would end at "
+                    + "once. Give a later time, or remove 'until'.")
+        case .ended(let id, let end, let timeZone):
+            TwoPartText(
+                message: "The schedule “\(id)” has ended, so it can’t be turned on.",
+                correction: Self.endedCorrection(id: id, end: end, timeZone: timeZone))
+        default:
+            cannotRemoveTexts
+        }
+    }
+
+    /// The texts of a key that an edit cannot remove.
+    private var cannotRemoveTexts: TwoPartText {
+        let (key, reason) = if case .cannotRemove(let key, let reason) = self { (key, reason) } else { ("", "") }
+        return TwoPartText(
+            message: "“\(key)” can’t be removed: \(reason).",
+            correction: "The key '\(key)' cannot be removed: \(reason). Leave it out of the keys to remove.")
+    }
+
+    /// The texts of a tag change, of the Trash and of a failed file access.
+    private var trashAndAccessTexts: TwoPartText {
+        switch self {
+        case .invalidTags(let error):
+            TwoPartText(message: AgentWriterError.tagMessage(of: error), correction: error.message)
+        case .fileFailed(let reason):
+            TwoPartText(message: "The change couldn’t be saved.", correction: reason)
+        case .notInTrash(let ids):
+            TwoPartText(
+                message: AgentWriterError.notInTrashMessage(ids: ids, noun: SchedulesAliases.schedule),
+                correction: "No schedule with the id or the trash id "
+                    + ids.map { "'\($0)'" }.joined(separator: Self.listSeparator) + " is in the Trash. "
+                    + Trash.searchCorrective(group: Self.group))
+        case .restoreBlocked(let id, let layer):
+            TwoPartText(
+                message: "The schedule “\(id)” is already in the \(layer.rawValue) layer, so nothing was restored.",
+                correction: "The schedule '\(id)' is already in the '\(layer.rawValue)' layer, thus the restore "
+                    + "changed nothing. Move that schedule to the Trash first, and then restore again. To move it, "
+                    + GroupCorrection.use("trash(input: {id: \(GroupCorrection.quoted(id))})", in: Self.group))
+        case .noTrashIDs:
+            TwoPartText(
+                message: "No schedules were chosen, so nothing was deleted.",
+                correction: "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids "
+                    + "out to delete each schedule in the Trash.")
+        case .coordinationFailed(let reason):
+            AgentWriterError.coordinationTexts(reason: reason)
+        default:
+            writeFailedTexts
+        }
+    }
+
+    /// The texts of a write that the file system refused.
+    private var writeFailedTexts: TwoPartText {
+        let reason = if case .writeFailed(let reason) = self { reason } else { "" }
+        return AgentWriterError.writeTexts(reason: reason)
+    }
+
+    /// Gives the correction of ``ended(id:end:timeZone:)``: why the schedule
+    /// ended, and the change that makes it active again.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the schedule.
+    ///   - end: The end.
+    ///   - timeZone: The time zone of the schedule, for the time in the text.
+    /// - Returns: The text.
+    private static func endedCorrection(id: String, end: ScheduleEnd, timeZone: TimeZone) -> String {
+        "The schedule '\(id)' cannot be turned on: its file shows that it has ended, because "
+            + "\(end.reason(in: timeZone)). \(fileView) \(reactivation) \(correction(of: end)) To make the edit, "
+            + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id)), ...})", in: group)
+            + " Give enabled: true too when the schedule is off."
     }
 
     /// Gives the edit that makes a schedule with this end active again.
     ///
     /// - Parameter end: The end.
-    /// - Returns: The text, for the message of ``ended(id:end:timeZone:)``.
+    /// - Returns: The text, for the correction of ``ended(id:end:timeZone:)``.
     private static func correction(of end: ScheduleEnd) -> String {
         switch end {
         case .oneTimePassed:
@@ -174,7 +290,7 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
         }
     }
 
-    /// Gives the text of `notFound`.
+    /// Gives the correction of `notFound`.
     ///
     /// - Parameters:
     ///   - id: The id of the schedule.
@@ -182,16 +298,18 @@ enum ScheduleWriterError: CoordinatedWriteError, Equatable {
     ///   - existsIn: Each write layer that holds the schedule.
     /// - Returns: The text. It names each layer that holds the schedule, thus
     ///   the caller can select the correct layer.
-    private static func notFoundMessage(id: String, layer: AgentWriteLayer?, existsIn: [AgentWriteLayer]) -> String {
+    private static func notFoundCorrection(id: String, layer: AgentWriteLayer?, existsIn: [AgentWriteLayer]) -> String {
+        let toList = " To see the schedules, or to make it, "
+            + GroupCorrection.use("list, or add(input: {id: \(GroupCorrection.quoted(id)), ...})", in: group)
         guard let layer else {
-            return "The schedule '\(id)' does not exist in the \(AgentWriteLayer.names(quotedWith: "'")) layer. "
-                + "Use 'list schedules' to see the schedules, or use 'add schedule' to make it."
+            return "The schedule '\(id)' does not exist in the \(AgentWriteLayer.names(quotedWith: "'")) layer."
+                + toList
         }
         let missing = "The schedule '\(id)' does not exist in the '\(layer.rawValue)' layer."
         guard !existsIn.isEmpty else {
-            return missing + " Use 'list schedules' to see the schedules, or use 'add schedule' to make it."
+            return missing + toList
         }
-        let layers = existsIn.map { "'\($0.rawValue)'" }.joined(separator: ", ")
+        let layers = existsIn.map { "'\($0.rawValue)'" }.joined(separator: listSeparator)
         return missing + " It exists in these layers: \(layers). Use one of them, or leave out the layer."
     }
 }

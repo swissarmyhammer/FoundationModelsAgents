@@ -76,7 +76,7 @@ public struct ScheduleSessionStarter: ScheduleFiringStarter {
         do {
             agent = try registry.catalog().sessionAgent(named: definition.agent)
         } catch {
-            return .failed(error.reason)
+            return .failed(error.message)
         }
         let request = ScheduleSessionRequest(
             schedule: definition.id, title: definition.displayTitle, agent: agent, prompt: definition.prompt,

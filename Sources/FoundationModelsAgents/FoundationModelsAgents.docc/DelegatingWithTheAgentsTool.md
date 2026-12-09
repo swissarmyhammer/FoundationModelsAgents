@@ -100,8 +100,8 @@ last, and it is as the file has it, not rendered.
 
 The operation reads the catalog. Thus it also gives an agent that the tool
 cannot start: an agent that is off, the default agent, and the agent of the
-run. An id that no agent has gives the corrective "NOT_FOUND: No agent has the
-id `id`." with the ids of the catalog. A call that names two different agents,
+run. An id that no agent has gives a corrective with the code `NOT_FOUND`
+whose correction is "No agent has the id `id`." with the ids of the catalog. A call that names two different agents,
 for example in `id` and `name`, gives a corrective too.
 
 ### The pages of a list
@@ -232,8 +232,8 @@ queue, and mails it at once after the task prompt. Thus the session of the
 run gets the message after the task prompt. The run answers
 each message that it accepted before it ends, and its final message still
 comes to the caller as mail. A run that ended gets no message: the call gives
-the corrective "The run `id` ended (`state`), and it gets no more messages.
-Start a new run." An id of a run of a different caller gives the corrective of
+a corrective whose correction is "The run `id` ended (`state`), and it gets no
+more messages. Start a new run." An id of a run of a different caller gives the corrective of
 an unknown id. The id of the caller session is not the id of a run of the
 caller, thus it gives the corrective of an unknown id too: a run sends to its
 caller with `send caller` only.
@@ -606,8 +606,12 @@ the schema of the tool do not change.
 ### Answers are plain text
 
 Each answer is plain text. A mistake of the model gives a corrective answer in
-the same turn, never a thrown error. The corrective tells the model what was
-wrong and what it can do now:
+the same turn, never a thrown error. A corrective of an error is the shared
+render of Extras, `{"code", "message", "correction"}` (the two-part error of
+Extras `docs/SHARED-SURFACES.md`): `message` is the text for a person, with no
+operation, tool or field name, and `correction` tells the model what was wrong
+and what it can do now. The endpoint gives the same error with its correction
+in `extensions.correction`. The correctives:
 
 - An unknown or removed name, with the names that the model can start.
 - A name outside `Agent(a, b)`.

@@ -58,9 +58,9 @@ extension AgentSchedulingTests {
         private static let childText = "The work is correct."
 
         /// The corrective of `start agent` after `stop()`.
-        private static let stoppedText = """
-            The agent runner is stopped, and it starts no more agents. Do this part of the task yourself.
-            """
+        private static let stoppedText = AgentWorkRefusal(
+            kind: .runnerNotAvailable, texts: AgentsToolText.stopped
+        ).toolAnswer
 
         /// The arguments of the scripted call of the probe tool.
         private static let probeArguments = #"{"text":"start"}"#

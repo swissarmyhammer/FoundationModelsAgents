@@ -180,14 +180,14 @@ public struct AgentsToolContext: Sendable {
         definition.isListedAsDisabled && permits(definition)
     }
 
-    /// Gives the corrective for an agent that is off.
+    /// Gives the refusal texts for an agent that is off.
     ///
     /// - Parameters:
     ///   - name: The name of the agent.
     ///   - startable: The names of the agents that the tool can start now.
-    /// - Returns: The text that tells how to enable the agent, or `nil` when
-    ///   the agent is not off, or the tool does not show it.
-    func disabledCorrective(forAgent name: String, startable: [String]) -> String? {
+    /// - Returns: The texts, whose correction tells how to turn the agent on,
+    ///   or `nil` when the agent is not off, or the tool does not show it.
+    func disabledTexts(forAgent name: String, startable: [String]) -> TwoPartText? {
         guard let definition = runner.registry.catalog().definition(named: name), !definition.isEnabled,
             showsAsDisabled(definition)
         else {
@@ -409,7 +409,7 @@ public struct AgentsToolContext: Sendable {
     /// - Returns: ``AgentsToolText/blankMessage`` as a corrective when
     ///   `message` holds no text, or `nil` when it holds text.
     static func blankMessageCorrective(_ message: String) -> AgentsToolAnswer? {
-        blankMessageRefusal(message).map { refusal in .corrective(refusal.text) }
+        blankMessageRefusal(message).map { refusal in .corrective(refusal.toolAnswer) }
     }
 
     /// Gives the answer of `check agent` with no id: one block for each run

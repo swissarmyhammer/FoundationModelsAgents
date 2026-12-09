@@ -88,7 +88,7 @@ extension AgentsToolWrite {
     ///   - context: The shared context of the tool.
     /// - Returns: The file that the write changed and its layer. When no tag
     ///   changes, a sentence that says so: no file changes, and the registry
-    ///   does not reload. A corrective with the code and the message of
+    ///   does not reload. A corrective with the `toolAnswer` of
     ///   ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     static func changeTags(
@@ -99,7 +99,7 @@ extension AgentsToolWrite {
         do throws(AgentWriterError) {
             tags = try AgentWriter.tagEdit(add: add, remove: remove)
         } catch {
-            return .corrective(AgentsToolWriteText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
         let write = AgentsToolWrite(
             id: id, layerName: nil, addsAgent: false, sentence: adds ? .tagged : .untagged, reportsDiagnostics: false)

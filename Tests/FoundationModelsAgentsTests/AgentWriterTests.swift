@@ -292,7 +292,7 @@ struct AgentWriterTests {
     func notFoundMessageNamesOtherLayer() {
         let error = AgentWriterError.notFound(id: Self.id, layer: .project, existsIn: [.user])
 
-        #expect(error.message.contains("'user'"))
+        #expect(error.correction?.contains("'user'") == true)
     }
 
     // MARK: - layers

@@ -397,7 +397,7 @@ struct AgentsGraphAPI: API {
     /// - Returns: The field.
     private static func agentField() -> QueryField {
         Field("agent", at: AgentsGraphResolver.agent) {
-            Argument("id", at: \.id).description("The id of the agent, as start agent takes it.")
+            Argument("id", at: \.id).description("The id of the agent.")
         }
         .description("One agent of the catalog, or null when no agent has the id.")
     }

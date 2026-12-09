@@ -47,7 +47,7 @@ extension SchedulesToolContext {
         if let failure = ScheduleLoadFailure.of(id, in: catalog) {
             return .corrective("The schedule `\(id)`: " + SchedulesToolText.didNotLoad(failure))
         }
-        return .corrective(SchedulesToolText.refusal(of: .notFound(id: id, layer: nil, existsIn: [])))
+        return .corrective(ScheduleWriterError.notFound(id: id, layer: nil, existsIn: []).toolAnswer)
     }
 
     /// Reads the `machine` value of a call. The word `this` is the id of this
@@ -67,7 +67,7 @@ extension SchedulesToolContext {
         }
         let known = Set(catalog.definitions.compactMap(\.machine)).union([machine])
         guard known.contains(value) else {
-            throw ScheduleInputRefusal(text: SchedulesToolText.unknownMachine(value))
+            throw .unknownMachine(value)
         }
         return value
     }
@@ -101,7 +101,7 @@ extension SchedulesToolContext {
         do {
             outcome = try await perform(request)
         } catch let error as ScheduleWriterError {
-            return .corrective(SchedulesToolText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
         let id = request.id
         if outcome.changed.isEmpty, let unchanged = request.unchanged {
@@ -146,9 +146,35 @@ struct ScheduleWriteOutcome {
 }
 
 /// A value of a call that the `schedules` tool and the `schedules` endpoint
-/// refuse before a write, with its corrective: a `machine` that names no known
-/// Mac, or a `layer` that names no write layer.
-struct ScheduleInputRefusal: Error {
-    /// The corrective.
-    let text: String
+/// refuse before a write: a `machine` that names no known Mac, or a `layer`
+/// that names no write layer. It is one two-part error (Extras
+/// `docs/SHARED-SURFACES.md`, "The two-part error") with the code
+/// `INVALID_SCHEDULE`.
+enum ScheduleInputRefusal: CodedError, Equatable {
+    /// The `machine` value names no known Mac.
+    case unknownMachine(String)
+
+    /// The `layer` value names no write layer.
+    case invalidLayer(String)
+
+    /// The code of the refusal: `INVALID_SCHEDULE`.
+    var code: String {
+        SchedulesAliases.schedule.errorCodes.invalid
+    }
+
+    /// The text for a person: what is wrong.
+    var message: String {
+        switch self {
+        case .unknownMachine(let value): "“\(value)” isn’t a known Mac."
+        case .invalidLayer(let name): "“\(name)” isn’t a layer that can be changed."
+        }
+    }
+
+    /// The text for a model: what is wrong, and how to correct the call.
+    var correction: String? {
+        switch self {
+        case .unknownMachine(let value): SchedulesToolText.unknownMachine(value)
+        case .invalidLayer(let name): AgentsToolWriteText.invalidLayer(name)
+        }
+    }
 }

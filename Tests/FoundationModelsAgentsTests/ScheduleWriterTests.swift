@@ -228,7 +228,7 @@ struct ScheduleWriterTests {
         }
 
         #expect(
-            error?.message
+            error?.correction
                 == "The frontmatter of the SCHEDULE.md of '\(Self.id)' cannot change line by line, thus no file "
                 + "changed: it is one flow mapping, such as '{a: 1}', thus its keys have no lines of their own. "
                 + "Write each key on a line of its own. Correct the file, then try again.")
@@ -245,7 +245,7 @@ struct ScheduleWriterTests {
         }
 
         #expect(
-            error?.message
+            error?.correction
                 == "The frontmatter of the SCHEDULE.md of '\(Self.id)' cannot change line by line, thus no file "
                 + "changed: the line 'title: Report: daily' reads as YAML only with its value in double quotes. "
                 + "Write it as 'title: \"Report: daily\"'. Correct the file, then try again.")
@@ -541,15 +541,17 @@ struct ScheduleWriterTests {
     @Test("the corrective of an ended schedule says why, and that an edit of until, count or schedule makes it active")
     func endedCorrectiveSaysWhatToDo() throws {
         let until = try #require(ISO8601DateFormatter().date(from: Self.pastTime))
-        let message = ScheduleWriterError.ended(id: Self.id, end: .untilPassed(until), timeZone: .gmt).message
+        let message = try #require(
+            ScheduleWriterError.ended(id: Self.id, end: .untilPassed(until), timeZone: .gmt).correction)
 
         #expect(message.contains("'until' time \(Self.pastTime) is past"))
         #expect(message.contains(ScheduleWriterError.reactivation))
     }
 
     @Test("the corrective of an ended schedule says that its file shows the end, and that the scheduler decides")
-    func endedCorrectiveNamesTheFileView() {
-        let message = ScheduleWriterError.ended(id: Self.id, end: .oneTimePassed(Self.now), timeZone: .gmt).message
+    func endedCorrectiveNamesTheFileView() throws {
+        let message = try #require(
+            ScheduleWriterError.ended(id: Self.id, end: .oneTimePassed(Self.now), timeZone: .gmt).correction)
 
         #expect(
             message.hasPrefix(
@@ -722,7 +724,7 @@ struct ScheduleWriterTests {
 
         let error = try stack.expectNoChange { try stack.writer.tag(id: Self.id, with: ["a"]) }
 
-        #expect(error?.sharedCode == CatalogTags.Code.uneditableFile)
+        #expect(error?.code == CatalogTags.Code.uneditableFile)
     }
 
     // MARK: - fixture values

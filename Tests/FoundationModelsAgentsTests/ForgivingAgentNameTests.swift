@@ -72,7 +72,7 @@ struct ForgivingAgentNameTests {
         let answer = try await harness.call(
             "start agent", ["name": Self.agent, "agent": Self.otherAgent, "prompt": Self.prompt])
 
-        #expect(answer == AgentsToolText.conflictingAgentNames(Self.agent, Self.otherAgent))
+        #expect(answer == AgentsToolRefusal.invalid(AgentsToolText.conflictingAgentNames(Self.agent, Self.otherAgent)).toolAnswer)
         #expect(await harness.runner.runs.isEmpty)
     }
 
@@ -117,7 +117,7 @@ struct ForgivingAgentNameTests {
         let answer = try await harness.callWithNoOp(
             ["name": Self.agent, "agent": Self.otherAgent, "prompt": Self.prompt])
 
-        #expect(answer == AgentsToolText.conflictingAgentNames(Self.agent, Self.otherAgent))
+        #expect(answer == AgentsToolRefusal.invalid(AgentsToolText.conflictingAgentNames(Self.agent, Self.otherAgent)).toolAnswer)
         #expect(await harness.runner.runs.isEmpty)
     }
 

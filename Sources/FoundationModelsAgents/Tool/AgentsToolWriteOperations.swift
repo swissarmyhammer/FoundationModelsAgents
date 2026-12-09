@@ -77,7 +77,7 @@ extension AddAgent {
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The file that the add wrote and its layer, then the
     ///   diagnostics of the new catalog for the id. A corrective for a bad layer, or with the
-    ///   message of ``AgentWriterError``.
+    ///   `toolAnswer` of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         try await AgentsToolWrite(id: id, layerName: layer, addsAgent: true, sentence: .added, reportsDiagnostics: true).run(
@@ -171,7 +171,7 @@ extension EditAgent {
     ///   When the catalog content of the id did not change,
     ///   a sentence that says so. The same for a call with no `content` and
     ///   no field, which writes no file. A corrective for a bad layer, or with
-    ///   the message of ``AgentWriterError``.
+    ///   the `toolAnswer` of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         let write = AgentsToolWrite(
@@ -220,9 +220,9 @@ struct AgentsToolWrite {
     /// id: `true` after a write of `AGENT.md`.
     let reportsDiagnostics: Bool
 
-    /// Gives the corrective of a refused write. `trash agent` gives the
-    /// corrective of the Trash for a read-only agent.
-    var refusal: (AgentWriterError) -> String = AgentsToolWriteText.refusal(of:)
+    /// Gives the error of a refused write. `trash agent` gives the error of
+    /// the Trash for a read-only agent (``AgentWriterError/trashRefusal``).
+    var refusal: (AgentWriterError) -> AgentWriterError = { $0 }
 
     /// Reads the layer, runs `write`, reloads the registry, and gives the
     /// answer.
@@ -262,7 +262,7 @@ struct AgentsToolWrite {
         do throws(AgentWriterError) {
             if let layerName {
                 guard let named = Self.layer(named: layerName) else {
-                    return .corrective(AgentsToolWriteText.invalidLayer(layerName))
+                    return .corrective(AgentWriterError.invalidLayer(layerName).toolAnswer)
                 }
                 layer = named
             } else if addsAgent || readOnlyChange != nil {
@@ -276,7 +276,7 @@ struct AgentsToolWrite {
                 changed = try write(writer, layer)
             }
         } catch {
-            return .corrective(refusal(error))
+            return .corrective(refusal(error).toolAnswer)
         }
         return try await answer(changed: changed, layer: layer, before: before, in: context, nothingToWrite)
     }
@@ -341,7 +341,7 @@ struct AgentsToolWrite {
     ///     layer, or `nil` for each writable layer.
     ///   - answer: Gives the answer of the result of the write.
     /// - Returns: The answer, or a corrective for a bad layer or with the
-    ///   message of ``AgentWriterError``.
+    ///   `toolAnswer` of ``AgentWriterError``.
     /// - Throws: The error of `answer`.
     static func runTrashOperation<Value>(
         layer name: String?, in context: AgentsToolContext,
@@ -355,13 +355,13 @@ struct AgentsToolWrite {
         case .layer(let named):
             layer = named
         case .invalid(let invalidName):
-            return .corrective(AgentsToolWriteText.invalidLayer(invalidName))
+            return .corrective(AgentWriterError.invalidLayer(invalidName).toolAnswer)
         }
         let value: Value
         do {
             value = try operation(AgentWriter(registry: context.runner.registry), layer)
         } catch {
-            return .corrective(AgentsToolWriteText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
         return try await answer(value)
     }

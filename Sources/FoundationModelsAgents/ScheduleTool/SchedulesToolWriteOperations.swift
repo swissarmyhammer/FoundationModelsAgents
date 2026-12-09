@@ -89,7 +89,7 @@ extension SchedulesAdd {
         do {
             return try await context.write(context.addRequest(id: id, fields: fields, layer: layer))
         } catch let refusal as ScheduleInputRefusal {
-            return .corrective(refusal.text)
+            return .corrective(refusal.toolAnswer)
         }
     }
 }
@@ -178,7 +178,7 @@ extension SchedulesEdit {
         do {
             return try await context.write(context.editRequest(id: id, fields: fields, removing: removing))
         } catch let refusal as ScheduleInputRefusal {
-            return .corrective(refusal.text)
+            return .corrective(refusal.toolAnswer)
         }
     }
 }

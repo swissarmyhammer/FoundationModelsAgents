@@ -190,7 +190,7 @@ struct ScheduleSessionStarterTests {
 
         let reason = Self.reason(of: await setup.startFirst())
 
-        #expect(reason == AgentsToolText.unknownAgent(Self.unknownAgent, available: available))
+        #expect(reason == AgentsToolText.unknownAgent(Self.unknownAgent, available: available).message)
     }
 
     @Test("an agent that is off starts no run, with the disabled-agent corrective of the agents tool")
@@ -201,7 +201,7 @@ struct ScheduleSessionStarterTests {
 
         let reason = Self.reason(of: await setup.startFirst())
 
-        #expect(reason == AgentsToolText.disabledAgent(Self.offAgent, available: available))
+        #expect(reason == AgentsToolText.disabledAgent(Self.offAgent, available: available).message)
     }
 
     @Test("an agent that is not user-invocable starts no run, with the not-user-invocable corrective")
@@ -212,7 +212,7 @@ struct ScheduleSessionStarterTests {
 
         let reason = Self.reason(of: await setup.startFirst())
 
-        #expect(reason == AgentsToolText.notUserInvocableAgent(Self.hiddenAgent, available: available))
+        #expect(reason == AgentsToolText.notUserInvocableAgent(Self.hiddenAgent, available: available).message)
     }
 
     @Test("an agent that cannot start opens no session")

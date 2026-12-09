@@ -285,7 +285,9 @@ public struct AgentsTool: Tool {
     /// - Throws: The error of `OperationTool.call(arguments:)`.
     public func call(arguments: GeneratedContent) async throws -> String {
         switch try await answer(to: arguments, through: operationTool.call(arguments:)) {
-        case .corrective(let text), .answer(let text):
+        case .corrective(let refusal):
+            refusal.toolAnswer
+        case .answer(let text):
             text
         }
     }
@@ -311,8 +313,8 @@ public struct AgentsTool: Tool {
             }
         }
         switch Self.callStep(of: arguments) {
-        case .corrective(let text):
-            return .corrective(text)
+        case .corrective(let refusal):
+            return .corrective(refusal)
         case .resolved(let resolved):
             if let mismatch = await runAgentMismatch(in: resolved) {
                 return .corrective(mismatch)
@@ -433,7 +435,7 @@ public struct AgentsTool: Tool {
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The corrective, or `nil` when the call names at most one
     ///   agent, or its op does not take an agent.
-    static func agentNameConflict(in arguments: GeneratedContent) -> String? {
+    static func agentNameConflict(in arguments: GeneratedContent) -> AgentsToolRefusal? {
         guard case .structure(let properties, _) = arguments.kind,
             let op = explicitOp(of: properties) ?? inferredOp(of: arguments),
             let keys = agentKeys(ofOp: op)
@@ -445,7 +447,7 @@ public struct AgentsTool: Tool {
             names.append(name)
         }
         guard names.count > 1, let field = keys.first else { return nil }
-        return AgentsToolText.conflictingAgentNames(names[0], names[1], field: field)
+        return .invalid(AgentsToolText.conflictingAgentNames(names[0], names[1], field: field))
     }
 
     /// The ops whose `id` is the id of a run: `check agent`, `cancel agent`
@@ -475,7 +477,7 @@ public struct AgentsTool: Tool {
     ///   ``resolvingOp(in:)``.
     /// - Returns: The corrective, or `nil` when the call is not a call on a run
     ///   of the caller, or it names no agent, or it names the agent of the run.
-    private func runAgentMismatch(in arguments: GeneratedContent) async -> String? {
+    private func runAgentMismatch(in arguments: GeneratedContent) async -> AgentsToolRefusal? {
         guard case .structure(let properties, _) = arguments.kind,
             let op = Self.explicitOp(of: properties), Self.runIDOps.contains(Self.compactOp(op)),
             let id = Self.runIDKeys.lazy.compactMap({ Self.text(of: $0, in: properties) }).first,
@@ -492,7 +494,7 @@ public struct AgentsTool: Tool {
             return nil
         }
         let ids = await context.visibleRuns(to: visibility).map(\.id.description)
-        return AgentsToolText.otherAgentOfRun(id, of: run.agent.id, named: name, ids: ids)
+        return .invalid(AgentsToolText.otherAgentOfRun(id, of: run.agent.id, named: name, ids: ids))
     }
 
     /// Gives the text of a key of a payload, with white space removed, or
@@ -720,8 +722,8 @@ extension AgentsTool: GraphQLEndpointTool {
 
 /// The first step of a call of the `agents` tool (``AgentsTool/callStep(of:)``).
 enum AgentsCallStep {
-    /// The payload alone causes this corrective. The call runs no operation.
-    case corrective(String)
+    /// The payload alone causes this refusal. The call runs no operation.
+    case corrective(AgentsToolRefusal)
 
     /// The payload with the op of ``AgentsTool/resolvingOp(in:)``, for the
     /// resolver of the operations.
@@ -731,8 +733,8 @@ enum AgentsCallStep {
 /// The result of a call of the `agents` tool
 /// (``AgentsTool/answer(to:through:)``).
 enum AgentsCallAnswer {
-    /// The corrective of the tool. The call ran no operation.
-    case corrective(String)
+    /// The refusal of the tool. The call ran no operation.
+    case corrective(AgentsToolRefusal)
 
     /// The plain-text answer of the operation.
     case answer(String)

@@ -24,7 +24,7 @@ struct AgentsToolScheduleCorrectiveTests {
 
         let answer = try await harness.call(op, ["id": "morning", "prompt": "Review.", "schedule": "0 9 * * *"])
 
-        #expect(answer == AgentsToolText.useTheSchedulesTool(op: scheduleOp))
+        #expect(answer == AgentsToolRefusal.unknownOperation(AgentsToolText.useTheSchedulesTool(op: scheduleOp)).toolAnswer)
     }
 
     @Test("an op on a schedule that the schedules tool does not have names the tool only")
@@ -34,6 +34,6 @@ struct AgentsToolScheduleCorrectiveTests {
 
         let answer = try await harness.call("check schedule", ["id": "morning"])
 
-        #expect(answer == AgentsToolText.useTheSchedulesTool(op: nil))
+        #expect(answer == AgentsToolRefusal.unknownOperation(AgentsToolText.useTheSchedulesTool(op: nil)).toolAnswer)
     }
 }

@@ -299,15 +299,14 @@ enum AgentSearchRefusal {
     /// Gives the corrective of the tool for an error of a search.
     ///
     /// - Parameter error: The error of the search.
-    /// - Returns: The code and the message of a refusal of the search, or
-    ///   `nil` for an error that is not a refusal. `SearchCursorMismatch` of
-    ///   a search with no page form gives the text of
-    ///   `PageError.invalidCursor`.
+    /// - Returns: The `toolAnswer` of a refusal of the search, or `nil` for
+    ///   an error that is not a refusal. `SearchCursorMismatch` of a search
+    ///   with no page form gives the answer of `PageError.invalidCursor`.
     static func corrective(of error: any Error) -> String? {
         switch error {
-        case let error as SearchQueryError: AgentsToolText.refusal(of: error)
-        case let error as PageError: AgentsToolText.refusal(of: error)
-        case is SearchCursorMismatch: AgentsToolText.refusal(of: PageError.invalidCursor)
+        case let error as SearchQueryError: error.toolAnswer
+        case let error as PageError: error.toolAnswer
+        case is SearchCursorMismatch: PageError.invalidCursor.toolAnswer
         default: nil
         }
     }

@@ -43,15 +43,15 @@ extension TrashAgent {
     /// - Returns: Each folder in the Trash and its layer, the trash ids, the
     ///   copy of a lower layer that applies now, and how to restore it. A
     ///   corrective for a bad layer, a read-only agent
-    ///   (`Trash.readOnlyCorrective(id:noun:)`), or with the message of
-    ///   ``AgentWriterError``.
+    ///   (``AgentWriterError/readOnlyTrash(_:)``), or with the `toolAnswer`
+    ///   of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         var trashed: [TrashedCopy] = []
         var trashedLayer = AgentWriteLayer.user
         let write = AgentsToolWrite(
             id: id, layerName: layer, addsAgent: false, sentence: .trashed, reportsDiagnostics: false,
-            refusal: AgentsToolWriteText.trashRefusal(of:))
+            refusal: \.trashRefusal)
         let answer = try await write.run(in: context) { writer, layer throws(AgentWriterError) in
             trashed = try writer.trash(id: id, layer: layer, at: Date())
             trashedLayer = layer
@@ -104,7 +104,7 @@ extension RestoreAgent {
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The folder in its layer, then the diagnostics of the new
     ///   catalog for the id. A corrective for a bad layer, or with the
-    ///   message of ``AgentWriterError``.
+    ///   `toolAnswer` of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         let registry = context.runner.registry
@@ -151,7 +151,7 @@ extension EmptyTrash {
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The count and each deleted copy, and each id that selects
-    ///   no copy. A corrective for a bad layer, or with the message of
+    ///   no copy. A corrective for a bad layer, or with the `toolAnswer` of
     ///   ``AgentWriterError``.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         try await AgentsToolWrite.runTrashOperation(layer: layer, in: context) {

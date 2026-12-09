@@ -31,7 +31,7 @@ extension SchedulesTrash {
         do {
             trashed = try await context.trash(id)
         } catch let error as ScheduleWriterError {
-            return .corrective(SchedulesToolText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
         let layer = trashed.first?.layer ?? .user
         let uncovered = context.catalog.definition(named: id).map { definition in
@@ -81,7 +81,7 @@ extension SchedulesRestore {
         do {
             restored = try await context.restore(id, trashID: trashID)
         } catch let error as ScheduleWriterError {
-            return .corrective(SchedulesToolText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
         return .success(
             SchedulesToolText.written(
@@ -119,7 +119,7 @@ extension SchedulesEmptyTrash {
         do {
             return .success(AgentsToolWriteText.emptied(try await context.emptyTrash(ids: ids)))
         } catch {
-            return .corrective(SchedulesToolText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
     }
 }

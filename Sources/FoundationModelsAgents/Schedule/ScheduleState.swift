@@ -138,18 +138,27 @@ public struct ScheduleState: Sendable, Equatable {
         missedCount = 0
     }
 
-    /// Why no Mac fires a schedule that names no machine. It names the one
-    /// call that moves the schedule to this Mac: `edit schedule` with
-    /// `machine: "this"`. The id of a machine is opaque, thus the text never
-    /// shows it.
-    static let unassignedReason = "No machine is set, thus no Mac fires it. " + moveToThisMacSentence
+    /// Why no Mac fires a schedule that names no machine, as a person reads
+    /// it. A user interface shows it, thus it holds no hint for a model: the
+    /// tool line adds ``moveToThisMac(id:)``. The id of a machine is opaque,
+    /// thus the text never shows it.
+    static let unassignedReason = "No Mac is set to run this schedule."
 
-    /// The one call that moves a schedule to this Mac, as a model reads it.
-    /// ``unassignedReason`` and the tool line of a schedule of another Mac
-    /// (`SchedulesToolText.moveToThisMac`) use it.
-    static let moveToThisMacSentence =
-        "To fire it on this Mac, call edit schedule with this id and machine: "
-        + "\"\(ScheduleDefinitionRules.thisMachineWord)\"."
+    /// Gives the one call that moves a schedule to this Mac, as a model reads
+    /// it: the field `update` of the group `schedules` with
+    /// `machine: "this"`. The tool line of a schedule that this Mac does not
+    /// fire (`SchedulesToolText.machine(of:)`) and the refusal of a start
+    /// give it.
+    ///
+    /// - Parameter id: The id of the schedule.
+    /// - Returns: The sentence.
+    static func moveToThisMac(id: String) -> String {
+        "To fire it on this Mac, "
+            + GroupCorrection.use(
+                "update(input: {id: \(GroupCorrection.quoted(id)), machine: "
+                    + "\(GroupCorrection.quoted(ScheduleDefinitionRules.thisMachineWord))})",
+                in: GroupCorrection.schedules)
+    }
 
     /// Why this Mac does not fire a schedule that names another machine, as
     /// a person reads it. A user interface shows it, thus it holds no hint

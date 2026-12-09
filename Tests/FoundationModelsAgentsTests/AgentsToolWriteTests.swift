@@ -77,7 +77,7 @@ struct AgentsToolWriteTests {
     private static let unchangedText = "The catalog did not change."
 
     /// The corrective of a `layer` value that is not a layer.
-    private static let badLayerText = "The layer `global` is not valid. Give `user` or `project`, or leave it out."
+    private static let badLayerText = AgentWriterError.invalidLayer("global").toolAnswer
 
     /// A `layer` value that is not a layer.
     private static let badLayer = "global"
@@ -193,8 +193,8 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call(op, ["id": Self.id, "content": file.text])
 
-        #expect(answer.hasPrefix("INVALID_AGENT: "), "\(answer)")
-        #expect(answer.contains(file.cause), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == "INVALID_AGENT", "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction?.contains(file.cause) == true, "\(answer)")
         #expect(try fixture.snapshot() == before)
     }
 
@@ -232,7 +232,11 @@ struct AgentsToolWriteTests {
         let answer = try await fixture.call(
             "add agent", ["id": Self.id, "agent": AgentFolderFixture.helperID, "content": Self.agentText])
 
-        #expect(answer == AgentsToolText.conflictingAgentNames(Self.id, AgentFolderFixture.helperID, field: "id"))
+        #expect(
+            answer
+                == AgentsToolRefusal.invalid(
+                    AgentsToolText.conflictingAgentNames(Self.id, AgentFolderFixture.helperID, field: "id")
+                ).toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -364,7 +368,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.harness.tool.call(arguments: GeneratedContent(json: payload))
 
-        #expect(answer == "INVALID_AGENT: \(AgentWriterError.contentWithFields.message)")
+        #expect(answer == AgentWriterError.contentWithFields.toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -422,7 +426,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.harness.tool.call(arguments: GeneratedContent(json: payload))
 
-        #expect(answer == "INVALID_AGENT: \(AgentWriterError.contentWithFields.message)")
+        #expect(answer == AgentWriterError.contentWithFields.toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -472,7 +476,8 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call("edit agent", ["id": Self.id, field: value])
 
-        #expect(answer.hasPrefix("INVALID_AGENT: The agent '\(Self.id)' is not valid"), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == "INVALID_AGENT", "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction?.hasPrefix("The agent '\(Self.id)' is not valid") == true, "\(answer)")
         #expect(try fixture.snapshot() == before)
     }
 
@@ -486,7 +491,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call(op, ["id": Self.id, "content": Self.noDescriptionText, field: Self.id])
 
-        #expect(answer == "INVALID_AGENT: \(AgentWriterError.contentWithFields.message)")
+        #expect(answer == AgentWriterError.contentWithFields.toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -501,7 +506,7 @@ struct AgentsToolWriteTests {
         let answer = try await fixture.call(
             "edit agent", ["id": Self.id, "path": Self.notesDocument].merging(fields) { given, _ in given })
 
-        #expect(answer == "INVALID_AGENT: \(AgentWriterError.pathWithoutContent.message)")
+        #expect(answer == AgentWriterError.pathWithoutContent.toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -514,7 +519,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call("edit agent", ["id": Self.id, "path": path, "content": Self.notesText])
 
-        #expect(answer == AgentWriterError.unsafeDocument(path).message)
+        #expect(answer == AgentWriterError.unsafeDocument(path).toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -526,7 +531,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call("add agent", ["id": Self.id, "body": Self.newBody])
 
-        #expect(answer == "INVALID_AGENT: \(AgentWriterError.missingDescription.message)")
+        #expect(answer == AgentWriterError.missingDescription.toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -658,7 +663,7 @@ struct AgentsToolWriteTests {
 
         let message =
             op == "remove agent"
-            ? Trash.readOnlyCorrective(id: Self.id, noun: "agent") : AgentWriterError.readOnly(Self.id).message
+            ? AgentWriterError.readOnlyTrash(Self.id).toolAnswer : AgentWriterError.readOnly(Self.id).toolAnswer
         #expect(answer == Self.answer(of: op, message))
         #expect(try TemporaryLayer.snapshot(of: [defaults, user]) == before)
     }
@@ -729,7 +734,7 @@ struct AgentsToolWriteTests {
 
         let answer = try await fixture.call(op, ["id": name, "content": Self.agentText])
 
-        #expect(answer == Self.answer(of: op, error.message))
+        #expect(answer == Self.answer(of: op, error.toolAnswer))
         #expect(try fixture.snapshot() == before)
     }
 
@@ -745,7 +750,7 @@ struct AgentsToolWriteTests {
         let answer = try await fixture.call(
             op, ["id": Self.id, "content": Self.agentText, "layer": Self.projectLayer])
 
-        #expect(answer == Self.answer(of: op, error.message))
+        #expect(answer == Self.answer(of: op, error.toolAnswer))
         #expect(try fixture.snapshot() == before)
     }
 

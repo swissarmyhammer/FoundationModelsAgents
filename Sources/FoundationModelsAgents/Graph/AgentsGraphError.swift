@@ -3,8 +3,9 @@ import FoundationModelsExtras
 /// A call that the `agents` GraphQL endpoint refuses (AG-8).
 ///
 /// The endpoint gives each case in the `errors` list of a response, with its
-/// ``code`` in `extensions.code`. The ``message`` tells how to correct the
-/// call. An id that no agent has is not an error: `agent(id:)` gives `null`.
+/// ``code`` in `extensions.code`, its ``message`` for a person, and its
+/// ``correction`` for a model in `extensions.correction`. An id that no agent
+/// has is not an error: `agent(id:)` gives `null`.
 public enum AgentsGraphError: CodedError, Equatable, CaseIterable {
     /// `CATALOG_NOT_LOADED`: the host did not load the registry yet, thus the
     /// registry read no file. An empty list would tell that the folder has no
@@ -36,8 +37,16 @@ public enum AgentsGraphError: CodedError, Equatable, CaseIterable {
         }
     }
 
-    /// The message of the error: what is wrong, and how to correct the call.
+    /// The text for a person, in Apple's style: what is wrong.
     public var message: String {
+        switch self {
+        case .catalogNotLoaded: "Agents aren’t loaded yet."
+        case .runnerNotAvailable: AgentsToolText.stopped.message
+        }
+    }
+
+    /// The text for a model: what is wrong, and how to correct the call.
+    public var correction: String? {
         switch self {
         case .catalogNotLoaded:
             "The agent catalog of the session folder is not loaded yet. Send the query again after the host "

@@ -90,23 +90,23 @@ extension AgentsTool {
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The corrective, or `nil` when the op does not name a
     ///   schedule.
-    static func scheduleCorrective(in arguments: GeneratedContent) -> String? {
+    static func scheduleCorrective(in arguments: GeneratedContent) -> AgentsToolRefusal? {
         guard case .structure(let properties, _) = arguments.kind,
             let op = explicitOp(of: properties).map(compactOp)
         else {
             return nil
         }
         if scheduleAgentOps.contains(op) {
-            return AgentsToolText.useTheSchedulesTool(op: SchedulesAdd.opString)
+            return .unknownOperation(AgentsToolText.useTheSchedulesTool(op: SchedulesAdd.opString))
         }
         if let scheduleOp = schedulesToolOps[op] {
-            return AgentsToolText.useTheSchedulesTool(op: scheduleOp)
+            return .unknownOperation(AgentsToolText.useTheSchedulesTool(op: scheduleOp))
         }
         let nouns = SchedulesAliases.schedule.allNouns
         guard nouns.contains(where: { op.hasPrefix($0) || op.hasSuffix($0) }) else {
             return nil
         }
-        return AgentsToolText.useTheSchedulesTool(op: nil)
+        return .unknownOperation(AgentsToolText.useTheSchedulesTool(op: nil))
     }
 
     /// The ops of the verb `show` with the noun `diagnostics`, in the two

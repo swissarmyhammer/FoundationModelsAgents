@@ -114,7 +114,7 @@ struct AgentsToolOperationLookupTests {
             try await harness.tool.perform(Self.twoAgentsCall)
         }
 
-        #expect(refusal?.message == corrective)
+        #expect(refusal?.toolAnswer == corrective)
     }
 
     @Test("the lookup finds the tool as an operation tool")

@@ -418,11 +418,11 @@ extension AgentsGraphResolver {
     ///   - refusal: The refusal.
     ///   - kind: The kind of the id in a `NOT_FOUND` error.
     ///   - id: The id in a `NOT_FOUND` error.
-    /// - Returns: `INVALID_AGENT` with the text of the refusal, `NOT_FOUND`,
+    /// - Returns: The refusal itself for `INVALID_AGENT`, `NOT_FOUND`,
     ///   or `RUNNER_NOT_AVAILABLE`.
     private static func error(of refusal: AgentWorkRefusal, kind: String, id: String) -> any Error {
         switch refusal.kind {
-        case .invalid: AgentsGraphWriteError.invalidAgent(message: refusal.text)
+        case .invalid: refusal
         case .notFound: GraphQLToolkitError.notFound(kind: kind, id: id)
         case .runnerNotAvailable: AgentsGraphError.runnerNotAvailable
         }
@@ -445,8 +445,8 @@ extension AgentsGraphResolver {
         case .unknownAgent(let name, _):
             GraphQLToolkitError.notFound(kind: notFoundKind, id: name)
         case .disabledAgent(let name):
-            AgentsGraphWriteError.invalidAgent(
-                message: AgentsToolText.disabledAgent(name, available: hostContext.startableAgents().map(\.id)))
+            AgentWorkRefusal.invalid(
+                AgentsToolText.disabledAgent(name, available: hostContext.startableAgents().map(\.id)))
         }
     }
 }

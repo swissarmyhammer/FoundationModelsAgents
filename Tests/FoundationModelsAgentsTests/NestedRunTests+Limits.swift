@@ -91,10 +91,7 @@ extension NestedRunTests {
         private static let helperText = "The part is done."
 
         /// The corrective of `start agent` at a depth limit of two.
-        private static let depthLimitText = """
-            You cannot start an agent here: a run that you start would be more than 2 levels deep, \
-            and that is the limit. Do this part of the task yourself.
-            """
+        private static let depthLimitText = AgentWorkRefusal.invalid(AgentsToolText.atDepthLimit(maxDepth: 2)).toolAnswer
 
         /// Makes a temporary layer that holds ``agentFiles``.
         ///

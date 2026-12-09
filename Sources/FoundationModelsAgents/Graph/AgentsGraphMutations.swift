@@ -125,44 +125,26 @@ struct UpdateAgentInput: Codable, Sendable {
 
 // MARK: - Errors
 
-/// The errors of the agent mutations of the `agents` endpoint. A mutation
-/// for an id that no layer holds gives the `NOT_FOUND` of the toolkit, and a
-/// failed file access gives its `INTERNAL`.
+/// The errors of the agent mutations of the `agents` endpoint that the
+/// writer does not give: a layer of the input that a mutation cannot write,
+/// and a restored agent that does not load. Each other refusal of a mutation
+/// is the ``AgentWriterError`` of the writer, with the same code and the same
+/// two texts as the `agents` tool. A mutation for an id that no layer holds
+/// gives the `NOT_FOUND` of the toolkit.
 enum AgentsGraphWriteError: CodedError, Equatable {
-    /// `AGENT_EXISTS`: `addAgent` of an id that the layer already holds.
-    case agentExists(id: String, layer: CatalogLayer.Name)
-
-    /// `AGENT_READ_ONLY`: a change of an agent that only read-only layers
-    /// hold: the defaults layer or a marketplace.
-    case agentReadOnly(id: String)
-
     /// `AGENT_READ_ONLY`: the input names a read-only layer: the defaults
     /// layer or a marketplace.
     case layerReadOnly(CatalogLayer.Name)
 
-    /// `INVALID_AGENT`: the agent or the new file is not valid. The message
-    /// tells why.
-    case invalidAgent(message: String)
+    /// `INVALID_AGENT`: the `layer` text of an input of the Trash names no
+    /// layer of the agents.
+    case invalidLayer(String)
 
-    /// `AGENT_READ_ONLY`: a tag change of an agent that only read-only layers
-    /// hold, in a registry with no user layer for the facts file.
-    case noFactsFile(message: String)
+    /// `INVALID_AGENT`: `restoreAgent` put the agent back, but it does not
+    /// load.
+    case notLoaded(id: String)
 
-    /// A shared code of the tags design (`CatalogTags.Code`):
-    /// `UNEDITABLE_FILE` for a file that the line edit refuses, never mapped
-    /// to `INVALID_AGENT`; `INVALID_TAGS` for a refused tag change; and
-    /// `FILE_FAILED` for a failed write.
-    case shared(code: String, message: String)
-
-    /// `AGENT_READ_ONLY`: `trashAgent` of an agent that only read-only layers
-    /// hold. Only a writable layer has a Trash.
-    case trashReadOnly(id: String)
-
-    /// `AGENT_EXISTS`: `restoreAgent` of an id that the layer of the copy
-    /// holds live. Nothing changed.
-    case restoreBlocked(id: String, layer: CatalogLayer.Name)
-
-    /// Each code of this type, for rule 8 of EXTRAS-9.
+    /// Each code that the agent mutations give, for rule 8 of EXTRAS-9.
     static let codes = AgentsAliases.agent.errorCodes.all + sharedCodes
 
     /// The shared codes of the tags design that the agent mutations give.
@@ -171,31 +153,32 @@ enum AgentsGraphWriteError: CodedError, Equatable {
     /// The code of the error.
     var code: String {
         switch self {
-        case .agentExists, .restoreBlocked: AgentsAliases.agent.errorCodes.exists
-        case .agentReadOnly, .layerReadOnly, .noFactsFile, .trashReadOnly: AgentsAliases.agent.errorCodes.readOnly
-        case .invalidAgent: AgentsAliases.agent.errorCodes.invalid
-        case .shared(let code, _): code
+        case .layerReadOnly: AgentsAliases.agent.errorCodes.readOnly
+        case .invalidLayer, .notLoaded: AgentsAliases.agent.errorCodes.invalid
         }
     }
 
-    /// The message of the error: what is wrong, and how to correct the call.
+    /// The text for a person, in Apple's style. It names no operation,
+    /// field or argument.
     var message: String {
         switch self {
-        case .agentExists(let id, let layer):
-            "The agent \"\(id)\" is already in the \(layer.rawValue) layer. "
-                + "Use updateAgent to change it, or give another id."
-        case .agentReadOnly(let id):
-            "The agent \"\(id)\" is only in a read-only layer. To change it, use addAgent with the id \"\(id)\" "
-                + "and the layer USER or PROJECT: that copy overrides it."
+        case .layerReadOnly(let layer): "The \(layer.toolValue) layer is read-only."
+        case .invalidLayer(let text): "“\(text)” isn’t a layer of agents."
+        case .notLoaded(let id): "The agent “\(id)” is back, but it couldn’t be loaded."
+        }
+    }
+
+    /// The text for a model: what is wrong, and how to correct the call.
+    var correction: String? {
+        switch self {
         case .layerReadOnly(let layer):
             "The \(layer.rawValue) layer is read-only. Give the layer USER or PROJECT, or omit it."
-        case .invalidAgent(let message), .noFactsFile(let message), .shared(_, let message):
-            message
-        case .trashReadOnly(let id):
-            Trash.readOnlyCorrective(id: id, noun: AgentsAliases.agent.singular)
-        case .restoreBlocked(let id, let layer):
-            "The agent \"\(id)\" is already in the \(layer.rawValue) layer, thus the restore changed nothing. "
-                + "Move that agent to the Trash first, or give it another id, and then restore again."
+        case .invalidLayer(let text):
+            "The layer \"\(text)\" is not valid. Give one of "
+                + CatalogLayer.Name.ofAgents.map(\.rawValue).joined(separator: ", ") + "."
+        case .notLoaded(let id):
+            "The agent \"\(id)\" is back in its layer, but it does not load. Read diagnostics in the group "
+                + "`\(GroupCorrection.agents)` to see why."
         }
     }
 }
@@ -257,12 +240,9 @@ extension AgentsGraphResolver {
         let layer = try input.layer.map(Self.writeLayer(named:)) ?? .user
         let writer = AgentWriter(registry: registry)
         if writer.layers(holding: id).contains(layer) {
-            throw AgentsGraphWriteError.agentExists(id: id, layer: layer.catalogName)
+            throw AgentWriterError.alreadyExists(id: id, layer: layer)
         }
-        try Self.perform { () throws(AgentWriterError) in
-            _ = try writer.add(
-                id: id, content: input.content, fields: input.fields, layer: layer)
-        }
+        _ = try writer.add(id: id, content: input.content, fields: input.fields, layer: layer)
         return try await reloaded(registry, giving: id)
     }
 
@@ -290,21 +270,15 @@ extension AgentsGraphResolver {
         let input = arguments.input
         let id = input.id.text
         let writer = AgentWriter(registry: registry)
-        let tags = try Self.performing { () throws(AgentWriterError) in
-            try AgentWriter.tagEdit(add: input.addTags ?? [], remove: input.removeTags ?? [])
-        }
+        let tags = try AgentWriter.tagEdit(add: input.addTags ?? [], remove: input.removeTags ?? [])
         let catalog = registry.catalog()
         let changed: [URL]
         if !tags.isEmpty, input.changesOnlyTags, writer.isReadOnly(id, in: catalog) {
-            changed = try Self.performing { () throws(AgentWriterError) in
-                try writer.writeFacts(id: id, tags: tags, in: catalog)
-            }
+            changed = try writer.writeFacts(id: id, tags: tags, in: catalog)
         } else {
             let layer = try writableLayer(of: writer, holding: id, requested: input.layer, in: registry)
-            changed = try Self.performing { () throws(AgentWriterError) in
-                try writer.edit(
-                    id: id, content: input.content, path: input.path, fields: input.fields, tags: tags, layer: layer)
-            }
+            changed = try writer.edit(
+                id: id, content: input.content, path: input.path, fields: input.fields, tags: tags, layer: layer)
         }
         guard !changed.isEmpty else {
             return Self.agent(id, in: registry.catalog())
@@ -357,9 +331,7 @@ extension AgentsGraphResolver {
         of writer: AgentWriter, holding id: String, requested: CatalogLayer.Name?, in registry: AgentRegistry
     ) throws -> AgentWriteLayer {
         let layer = try requested.map(Self.writeLayer(named:))
-            ?? Self.performing { () throws(AgentWriterError) in
-                try writer.layer(ofChange: id, in: registry.catalog())
-            }
+            ?? writer.layer(ofChange: id, in: registry.catalog())
         guard writer.layers(holding: id).contains(layer) else {
             let place = requested.map { " in the \($0.rawValue) layer" } ?? ""
             throw GraphQLToolkitError.notFound(kind: Self.notFoundKind + place, id: id)
@@ -391,65 +363,5 @@ extension AgentsGraphResolver {
     /// - Returns: The agent, or `nil` when no agent of the catalog has the id.
     private static func agent(_ id: String, in catalog: AgentCatalog) -> AgentsGraphAgent? {
         catalog.definition(named: id).map { AgentsGraphAgent($0, in: catalog) }
-    }
-
-    /// Runs a write of the writer, and gives its refusal as a GraphQL error.
-    ///
-    /// - Parameter write: The write.
-    /// - Throws: The GraphQL error of ``AgentWriterError``.
-    private static func perform(_ write: () throws(AgentWriterError) -> Void) throws {
-        try performing(write)
-    }
-
-    /// Runs a read or a write of the writer, and gives its refusal as a
-    /// GraphQL error.
-    ///
-    /// - Parameter access: The read or the write.
-    /// - Returns: The value of the access.
-    /// - Throws: `AGENT_EXISTS`, `AGENT_READ_ONLY`, `NOT_FOUND`, `INTERNAL`
-    ///   for a failed file access, `UNEDITABLE_FILE` for a file that the line
-    ///   edit refuses, `INVALID_TAGS` for a refused tag change, `FILE_FAILED`
-    ///   for a failed write of the shared write, or `INVALID_AGENT` with the
-    ///   message of the writer.
-    static func performing<Value>(_ access: () throws(AgentWriterError) -> Value) throws -> Value {
-        do {
-            return try access()
-        } catch {
-            switch error {
-            case .alreadyExists(let id, let layer):
-                throw AgentsGraphWriteError.agentExists(id: id, layer: layer.catalogName)
-            case .readOnly(let id):
-                throw AgentsGraphWriteError.agentReadOnly(id: id)
-            case .notFound(let id, _, _):
-                throw GraphQLToolkitError.notFound(kind: notFoundKind, id: id)
-            case .notInTrash(let ids):
-                throw GraphQLToolkitError.notFound(kind: "\(notFoundKind) in the Trash", id: ids.joined(separator: ", "))
-            case .restoreBlocked(let id, let layer):
-                throw AgentsGraphWriteError.restoreBlocked(id: id, layer: layer.catalogName)
-            case .coordinationFailed, .writeFailed:
-                throw GraphQLToolkitError.internalFailure(detail: error.message)
-            case .unreadableFrontmatter(let id):
-                throw AgentsGraphWriteError.invalidAgent(
-                    message: "The frontmatter of the AGENT.md of \"\(id)\" is not a YAML mapping, thus a key cannot "
-                        + "change. Use updateAgent with content to correct the file.")
-            case .uneditableFrontmatter(let id, let reason):
-                throw AgentsGraphWriteError.shared(
-                    code: CatalogTags.Code.uneditableFile,
-                    message: "The frontmatter of the AGENT.md of \"\(id)\" cannot change line by line, thus no file "
-                        + "changed: \(reason) Use updateAgent with content to correct the file.")
-            case .noFactsFile:
-                throw AgentsGraphWriteError.noFactsFile(message: error.message)
-            case .uneditableFactsFile:
-                throw AgentsGraphWriteError.shared(code: CatalogTags.Code.uneditableFile, message: error.message)
-            case .invalidTags:
-                throw AgentsGraphWriteError.shared(code: CatalogTags.Code.invalidTags, message: error.message)
-            case .fileFailed:
-                throw AgentsGraphWriteError.shared(code: CatalogTags.Code.fileFailed, message: error.message)
-            case .invalidID, .reservedID, .unsafeDocument, .contentWithFields, .pathWithoutContent,
-                .missingDescription, .invalidFile, .cannotRemoveDefault, .layerUnavailable, .contentWithTags,
-                .readOnlyFileTag, .nestedTag, .noTrashIDs:
-                throw AgentsGraphWriteError.invalidAgent(message: error.message)
-            }
-        }
     }
 }

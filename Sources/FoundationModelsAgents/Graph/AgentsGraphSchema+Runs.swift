@@ -46,7 +46,7 @@ extension AgentsGraphAPI {
             Field("workingDirectory", at: \.workingDirectory)
                 .description("The absolute path of the working folder of the run, or null when its setup failed.")
             Field("report", at: \.report)
-                .description("The text of the state of the run, as check agent of the agents tool gives it.")
+                .description("The text of the state of the run, as a model reads it.")
         }
         .description("One run of an agent: a task that an agent works on, or did work on.")
     }
@@ -63,7 +63,7 @@ extension AgentsGraphAPI {
                     "The path of an existing folder for the run. Omit it for the folder of the creator of the run. "
                         + "A relative path starts from that folder.")
         }
-        .description("The fields of startAgent: the fields of start agent of the agents tool.")
+        .description("The fields of startAgent.")
     }
 
     /// The `SendAgentInput` input.
@@ -74,7 +74,7 @@ extension AgentsGraphAPI {
             InputField("id", at: \.id).description("The id of the run that gets the message.")
             InputField("message", at: \.message).description(AgentsToolGuides.message)
         }
-        .description("The fields of sendAgent: the fields of send agent of the agents tool.")
+        .description("The fields of sendAgent.")
     }
 
     /// The `CancelAgentInput` input.
@@ -84,7 +84,7 @@ extension AgentsGraphAPI {
         Input(CancelAgentInput.self) {
             InputField("id", at: \.id).description("The id of the run to cancel.")
         }
-        .description("The fields of cancelAgent: the fields of cancel agent of the agents tool.")
+        .description("The fields of cancelAgent.")
     }
 
     // MARK: Query fields
@@ -95,11 +95,11 @@ extension AgentsGraphAPI {
     static func agentRunField() -> QueryField {
         Field("agentRun", at: AgentsGraphResolver.agentRun) {
             Argument("id", at: \.id)
-                .description("The id of the run, or the completion token of the start agent call that started it.")
+                .description("The id of the run, or the completion token of the call that started it.")
         }
         .description(
-            "One run, as check agent with an id gives it, or null for a run that you cannot see. "
-                + "The read never waits, and it does not change what check agent tells as unchanged.")
+            "One run, or null for a run that you cannot see. The read never waits, and it does not change what a "
+                + "later check of the run tells as unchanged.")
     }
 
     /// The `Query.agentRuns(first:after:)` field.
@@ -112,8 +112,8 @@ extension AgentsGraphAPI {
             Argument(GraphQLPage.afterArgument, at: \.after).description(ListPaging.afterText)
         }
         .description(
-            "One page of the runs that you can see, oldest first, as check agent with no id gives them. A model "
-                + "sees the runs of its session. A client of the host sees each run.")
+            "One page of the runs that you can see, oldest first. A model sees the runs of its session. A client "
+                + "of the host sees each run.")
     }
 
     // MARK: Mutation fields

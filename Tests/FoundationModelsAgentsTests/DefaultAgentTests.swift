@@ -118,7 +118,11 @@ struct DefaultAgentTests {
         #expect(listed.contains(Self.helperID))
         #expect(!listed.contains(AgentCatalog.defaultAgentID))
         #expect(!harness.tool.description.contains(AgentCatalog.defaultAgentID))
-        #expect(started == AgentsToolText.unknownAgent(AgentCatalog.defaultAgentID, available: [Self.helperID]))
+        #expect(
+            started
+                == AgentWorkRefusal.notFound(
+                    AgentsToolText.unknownAgent(AgentCatalog.defaultAgentID, available: [Self.helperID])
+                ).toolAnswer)
     }
 
     // MARK: - The template context

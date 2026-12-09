@@ -171,15 +171,14 @@ extension SchedulesGraphResolver {
     ///   - context: The context of the call.
     ///   - arguments: The new schedule.
     /// - Returns: The schedule after the write.
-    /// - Throws: The errors of ``mapping(_:)``, or the error of the reload.
+    /// - Throws: The ``ScheduleWriterError`` or the ``ScheduleInputRefusal``
+    ///   of a refused write, or the error of the reload.
     func addSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<SchedulesGraphAddInput>
     ) async throws -> SchedulesGraphSchedule {
         try context.requireWriteAccess()
         let input = arguments.input
-        let request = try await Self.mapping {
-            try context.tool.addRequest(id: input.id.text, fields: input.fields, layer: input.layer)
-        }
+        let request = try context.tool.addRequest(id: input.id.text, fields: input.fields, layer: input.layer)
         return try await written(request, context: context)
     }
 
@@ -192,7 +191,8 @@ extension SchedulesGraphResolver {
     ///   - context: The context of the call.
     ///   - arguments: The schedule and the changes.
     /// - Returns: The schedule after the write.
-    /// - Throws: The errors of ``mapping(_:)``, or the error of the reload.
+    /// - Throws: The ``ScheduleWriterError`` or the ``ScheduleInputRefusal``
+    ///   of a refused write, or the error of the reload.
     func updateSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<SchedulesGraphUpdateInput>
     ) async throws -> SchedulesGraphSchedule {
@@ -200,14 +200,28 @@ extension SchedulesGraphResolver {
         let input = arguments.input
         let id = input.id.text
         let tool = context.tool
-        let request = try await Self.mapping { () async throws -> ScheduleWriteRequest in
-            if input.changesOnlyEnabled, let enabled = input.enabled {
-                return enabled ? try await tool.enableRequest(id: id) : tool.disableRequest(id: id)
-            }
-            let tags = try ScheduleWriter.tagEdit(add: input.addTags ?? [], remove: input.removeTags ?? [])
-            return try tool.editRequest(id: id, fields: input.fields, removing: input.removing, tags: tags)
+        return try await written(Self.updateRequest(of: input, id: id, tool: tool), context: context)
+    }
+
+    /// Gives the write request of an update: the write of `enable schedule`
+    /// or `disable schedule` for an input with `enabled` alone, and else the
+    /// write of `edit schedule` with the tags to add and to remove.
+    ///
+    /// - Parameters:
+    ///   - input: The input of the update.
+    ///   - id: The id of the schedule.
+    ///   - tool: The shared context of the tool.
+    /// - Returns: The request.
+    /// - Throws: The ``ScheduleWriterError`` or the ``ScheduleInputRefusal``
+    ///   of a refused request.
+    private static func updateRequest(
+        of input: SchedulesGraphUpdateInput, id: String, tool: SchedulesToolContext
+    ) async throws -> ScheduleWriteRequest {
+        if input.changesOnlyEnabled, let enabled = input.enabled {
+            return enabled ? try await tool.enableRequest(id: id) : tool.disableRequest(id: id)
         }
-        return try await written(request, context: context)
+        let tags = try ScheduleWriter.tagEdit(add: input.addTags ?? [], remove: input.removeTags ?? [])
+        return try tool.editRequest(id: id, fields: input.fields, removing: input.removing, tags: tags)
     }
 
     /// Resolves `Mutation.trashSchedule`: the move of `trash schedule`.
@@ -217,14 +231,15 @@ extension SchedulesGraphResolver {
     ///   - arguments: The schedule.
     /// - Returns: The copy in the Trash, with the schedule of a lower layer
     ///   that applies now in `uncovered`.
-    /// - Throws: The errors of ``mapping(_:)``, or the error of the reload.
+    /// - Throws: The ``ScheduleWriterError`` or the ``ScheduleInputRefusal``
+    ///   of a refused write, or the error of the reload.
     func trashSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<SchedulesGraphTrashInput>
     ) async throws -> SchedulesGraphSchedule {
         try context.requireWriteAccess()
         let id = arguments.input.id.text
         let tool = context.tool
-        let copies = try await Self.mapping { try await tool.trash(id) }
+        let copies = try await tool.trash(id)
         await feed.sync()
         guard let copy = copies.last else {
             throw GraphQLToolkitError.notFound(kind: Self.notFoundKind, id: id)
@@ -241,14 +256,15 @@ extension SchedulesGraphResolver {
     ///   - arguments: The schedule, and the trash id of one copy.
     /// - Returns: The schedule after the restore, with a new state on this
     ///   Mac.
-    /// - Throws: The errors of ``mapping(_:)``, or the error of the reload.
+    /// - Throws: The ``ScheduleWriterError`` or the ``ScheduleInputRefusal``
+    ///   of a refused write, or the error of the reload.
     func restoreSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<RestoreAgentInput>
     ) async throws -> SchedulesGraphSchedule {
         try context.requireWriteAccess()
         let input = arguments.input
         let id = input.id.text
-        _ = try await Self.mapping { try await context.tool.restore(id, trashID: input.trashID?.text) }
+        _ = try await context.tool.restore(id, trashID: input.trashID?.text)
         await feed.sync()
         return try await schedule(id, context: context)
     }
@@ -261,13 +277,13 @@ extension SchedulesGraphResolver {
     ///   - arguments: The required input. Its ids are optional: an empty
     ///     input deletes each copy in the Trash.
     /// - Returns: The count and the ids of the deleted copies.
-    /// - Throws: The errors of ``mapping(_:)``.
+    /// - Throws: The ``ScheduleWriterError`` of a refused empty.
     func emptyTrash(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashSchedulesInput>
     ) async throws -> EmptyTrashPayload {
         try context.requireWriteAccess()
         let ids = arguments.input.ids?.map(\.text)
-        let result = try await Self.mapping { try await context.tool.emptyTrash(ids: ids) }
+        let result = try await context.tool.emptyTrash(ids: ids)
         await feed.sync()
         return EmptyTrashPayload(count: result.count, ids: result.deleted.map { ToolkitID($0.id) })
     }
@@ -295,8 +311,8 @@ extension SchedulesGraphResolver {
         }
         let start = await tool.runner.startNow(id)
         await feed.sync()
-        if case .corrective(let text) = SchedulesToolText.started(start, of: view) {
-            throw SchedulesGraphError.invalidSchedule(message: text)
+        if case .failure(let refusal) = SchedulesToolText.startResult(start, of: view) {
+            throw refusal
         }
         return try await schedule(id, context: context)
     }
@@ -310,11 +326,12 @@ extension SchedulesGraphResolver {
     ///   - request: The write.
     ///   - context: The context of the call.
     /// - Returns: The schedule after the write.
-    /// - Throws: The errors of ``mapping(_:)``, or the error of the reload.
+    /// - Throws: The ``ScheduleWriterError`` or the ``ScheduleInputRefusal``
+    ///   of a refused write, or the error of the reload.
     private func written(
         _ request: ScheduleWriteRequest, context: SchedulesGraphContext
     ) async throws -> SchedulesGraphSchedule {
-        _ = try await Self.mapping { try await context.tool.perform(request) }
+        _ = try await context.tool.perform(request)
         await feed.sync()
         return try await schedule(request.id, context: context)
     }
@@ -329,55 +346,9 @@ extension SchedulesGraphResolver {
     private func schedule(_ id: String, context: SchedulesGraphContext) async throws -> SchedulesGraphSchedule {
         let tool = context.tool
         guard let view = await tool.view(of: id) else {
-            throw SchedulesGraphError.invalidSchedule(
-                message: "The file of the schedule \"\(id)\" is written, but it does not load. Read diagnostics to "
-                    + "see why.")
+            throw SchedulesGraphError.notLoaded(id: id)
         }
         return SchedulesGraphSchedule(view, in: tool.catalog)
-    }
-
-    /// Runs a step of the shared context, and gives its refusal as a GraphQL
-    /// error.
-    ///
-    /// - Parameter step: The step.
-    /// - Returns: The value of the step.
-    /// - Throws: `SCHEDULE_EXISTS` for an id that the layer holds, also on a
-    ///   restore; `NOT_FOUND` for a schedule or a copy in the Trash that no
-    ///   layer holds; `UNEDITABLE_FILE`, `INVALID_TAGS` or `FILE_FAILED` of the
-    ///   tags design; `INTERNAL` for a failed file access; and
-    ///   `INVALID_SCHEDULE` with the corrective of the tool for each other
-    ///   refusal. Each other error goes through.
-    static func mapping<Value>(_ step: () async throws -> Value) async throws -> Value {
-        do {
-            return try await step()
-        } catch let refusal as ScheduleInputRefusal {
-            throw SchedulesGraphError.invalidSchedule(message: refusal.text)
-        } catch let error as ScheduleWriterError {
-            throw graphError(of: error)
-        }
-    }
-
-    /// Gives the GraphQL error of a refusal of the writer.
-    ///
-    /// - Parameter error: The refusal.
-    /// - Returns: The GraphQL error.
-    private static func graphError(of error: ScheduleWriterError) -> any Error {
-        if let code = error.sharedCode {
-            return SchedulesGraphError.shared(code: code, message: error.message)
-        }
-        switch error {
-        case .alreadyExists, .restoreBlocked:
-            return SchedulesGraphError.scheduleExists(message: error.message)
-        case .notFound(let id, _, _):
-            return GraphQLToolkitError.notFound(kind: notFoundKind, id: id)
-        case .notInTrash(let ids):
-            return GraphQLToolkitError.notFound(kind: "\(notFoundKind) in the Trash", id: ids.joined(separator: ", "))
-        case .coordinationFailed, .writeFailed:
-            return GraphQLToolkitError.internalFailure(detail: error.message)
-        case .invalidID, .layerUnavailable, .notLocal, .uneditableFrontmatter, .invalidFile, .refusedSchedule,
-            .untilNotLater, .ended, .cannotRemove, .invalidTags, .fileFailed, .noTrashIDs:
-            return SchedulesGraphError.invalidSchedule(message: error.message)
-        }
     }
 }
 

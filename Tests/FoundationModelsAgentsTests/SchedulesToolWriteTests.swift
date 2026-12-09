@@ -70,7 +70,7 @@ struct SchedulesToolWriteTests {
 
         let answer = try await harness.call("add schedule", Self.newFields.merging(["machine": "my laptop"]) { $1 })
 
-        #expect(answer.contains("\"this\" is the only word"), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction?.contains("\"this\" is the only word") == true, "\(answer)")
         #expect(!FileManager.default.fileExists(atPath: harness.user.root.appending(path: "schedules").path))
         await harness.tearDown()
     }
@@ -222,7 +222,7 @@ struct SchedulesToolWriteTests {
         let answer = try await harness.call("start schedule", ["id": ScheduleFixture.id])
 
         #expect(harness.starter.firings.isEmpty)
-        #expect(answer.contains("machine: \"this\""), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction?.contains("machine: \"this\"") == true, "\(answer)")
         await harness.tearDown()
     }
 

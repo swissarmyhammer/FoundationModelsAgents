@@ -110,7 +110,7 @@ struct FindAgentsTests {
 
         let answer = try await Self.find(Self.testQuery, limit: 0, with: harness.tool)
 
-        #expect(answer.hasPrefix("INVALID_PAGE_SIZE: "), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == "INVALID_PAGE_SIZE", "\(answer)")
     }
 
     @Test("a blank query gives a corrective")
@@ -118,7 +118,7 @@ struct FindAgentsTests {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        #expect(try await harness.call(Self.findOp, ["query": "  "]) == AgentsToolText.blankQuery)
+        #expect(try await harness.call(Self.findOp, ["query": "  "]) == AgentsToolText.blankQuery.toolAnswer)
     }
 
     @Test("a tool that can start no agent gives the no-agents answer")

@@ -217,6 +217,6 @@ struct SendCallerTests {
         }
 
         #expect(Self.isMailAnswer(firstEvent, holding: run.report))
-        #expect(toolOutputs.contains(AgentsToolText.blankMessage))
+        #expect(toolOutputs.contains(AgentWorkRefusal.invalid(AgentsToolText.blankMessage).toolAnswer))
     }
 }

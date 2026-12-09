@@ -29,7 +29,7 @@ extension SchedulesToolContext {
         switch AgentsToolWrite.trashLayerScope(named: layer) {
         case .eachWritableLayer: target = .user
         case .layer(let named): target = named
-        case .invalid(let name): throw ScheduleInputRefusal(text: AgentsToolWriteText.invalidLayer(name))
+        case .invalid(let name): throw .invalidLayer(name)
         }
         var fields = fields
         fields.machine = try machine(given: fields.machine) ?? machine

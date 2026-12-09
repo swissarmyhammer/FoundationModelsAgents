@@ -204,12 +204,12 @@ struct EnabledAgentTests {
         try Self.write(Self.offAgent, in: layer, enabled: "false")
         let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
         defer { try? harness.delete() }
-        let refusal = AgentsToolText.disabledAgent(Self.offAgent, available: [Self.onAgent])
+        let refusal = AgentWorkRefusal.invalid(AgentsToolText.disabledAgent(Self.offAgent, available: [Self.onAgent]))
 
         let started = try await harness.call("start agent", ["name": Self.offAgent, "prompt": "check the text"])
 
-        #expect(started == refusal)
-        #expect(refusal.contains("use the op \"enable agent\""))
+        #expect(started == refusal.toolAnswer)
+        #expect(refusal.correction?.contains("update(input: {id: \"\(Self.offAgent)\", enabled: true})") == true)
         await #expect(throws: AgentRunnerError.disabledAgent(name: Self.offAgent)) {
             try await harness.runner.start(Self.offAgent, prompt: "check the text")
         }

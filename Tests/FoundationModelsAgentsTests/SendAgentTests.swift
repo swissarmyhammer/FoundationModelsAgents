@@ -219,7 +219,7 @@ struct SendAgentTests {
         _ = try await run.result()
         let answer = try await harness.call("send agent", Self.sendFields(to: run))
 
-        #expect(answer == Self.endedText(of: run, state: "finished"))
+        #expect(ToolErrorAnswer(answer)?.correction == Self.endedText(of: run, state: "finished"))
         #expect(!harness.runHarness.script.prompts.contains(where: Self.isCallerMessage))
     }
 
@@ -235,7 +235,7 @@ struct SendAgentTests {
         #expect(await run.finalState() == .cancelled)
         let answer = try await harness.call("send agent", Self.sendFields(to: run))
 
-        #expect(answer == Self.endedText(of: run, state: "cancelled"))
+        #expect(ToolErrorAnswer(answer)?.correction == Self.endedText(of: run, state: "cancelled"))
     }
 
     @Test("send agent to a failed run gives the run-ended corrective")
@@ -247,7 +247,7 @@ struct SendAgentTests {
         _ = await run.finalState()
         let answer = try await harness.call("send agent", Self.sendFields(to: run))
 
-        #expect(answer == Self.endedText(of: run, state: "failed"))
+        #expect(ToolErrorAnswer(answer)?.correction == Self.endedText(of: run, state: "failed"))
     }
 
     @Test("send agent to a run of a different caller gives the unknown-run corrective")
@@ -304,7 +304,7 @@ struct SendAgentTests {
         gate.open()
         let result = try await run.result()
 
-        #expect(answer == AgentsToolText.blankMessage)
+        #expect(answer == AgentWorkRefusal.invalid(AgentsToolText.blankMessage).toolAnswer)
         #expect(result == Self.taskReply)
     }
 }

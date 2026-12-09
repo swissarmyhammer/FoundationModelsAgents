@@ -1,7 +1,11 @@
+import FoundationModelsExtras
+
 /// Why a session cannot start an agent.
 ///
-/// ``AgentCatalog/sessionAgent(named:)`` throws it.
-public struct SessionAgentRefusal: Error, Sendable, Equatable {
+/// ``AgentCatalog/sessionAgent(named:)`` throws it. It is one two-part error
+/// (Extras `docs/SHARED-SURFACES.md`, "The two-part error"): a ``code``, a
+/// ``message`` for a person and a ``correction`` for a model.
+public struct SessionAgentRefusal: CodedError, Sendable, Equatable {
     /// The cause of a refusal.
     public enum Cause: Sendable, Equatable {
         /// No agent of the catalog has the id.
@@ -21,9 +25,28 @@ public struct SessionAgentRefusal: Error, Sendable, Equatable {
     /// The cause of the refusal.
     public let cause: Cause
 
-    /// The corrective as a person or a model reads it: the cause, and the
-    /// ids of the agents that a session can start.
-    public let reason: String
+    /// The text for a person and the text for a model.
+    let texts: TwoPartText
+
+    /// The code of the refusal: `NOT_FOUND` for an unknown agent, and
+    /// `INVALID_AGENT` for an agent that is off or not user-invocable.
+    public var code: String {
+        switch cause {
+        case .unknown: ToolkitCode.notFound
+        case .off, .notUserInvocable: AgentsAliases.agent.errorCodes.invalid
+        }
+    }
+
+    /// The text for a person: the cause, in Apple's style.
+    public var message: String {
+        texts.message
+    }
+
+    /// The text for a model: the cause, and the ids of the agents that a
+    /// session can start.
+    public var correction: String? {
+        texts.correction
+    }
 }
 
 extension AgentCatalog {
@@ -58,14 +81,14 @@ extension AgentCatalog {
         let available = userInvocable.map(\.id)
         guard let definition = definition(named: id) else {
             throw SessionAgentRefusal(
-                id: id, cause: .unknown, reason: AgentsToolText.unknownAgent(id, available: available))
+                id: id, cause: .unknown, texts: AgentsToolText.unknownAgent(id, available: available))
         }
         guard definition.isEnabled else {
-            throw SessionAgentRefusal(id: id, cause: .off, reason: AgentsToolText.disabledAgent(id, available: available))
+            throw SessionAgentRefusal(id: id, cause: .off, texts: AgentsToolText.disabledAgent(id, available: available))
         }
         guard definition.isUserInvocable else {
             throw SessionAgentRefusal(
-                id: id, cause: .notUserInvocable, reason: AgentsToolText.notUserInvocableAgent(id, available: available))
+                id: id, cause: .notUserInvocable, texts: AgentsToolText.notUserInvocableAgent(id, available: available))
         }
         return definition
     }

@@ -16,10 +16,10 @@ enum AgentsToolText {
 
     /// The corrective of `show agent` of the `agents` tool and of
     /// `show schedule` and `start schedule` of the `schedules` tool for a
-    /// blank `id`:
-    /// the corrective of the missing `id`. A blank `id` is a given `id`, thus
-    /// the shared tool does not give the first page of the list for it.
-    static let blankID = OperationError.missingRequired([AgentsAliases.idParameter]).description
+    /// blank `id`: the `toolAnswer` of the missing `id` of Extras. A blank
+    /// `id` is a given `id`, thus the shared tool does not give the first
+    /// page of the list for it.
+    static let blankID = OperationError.missingRequired([AgentsAliases.idParameter]).toolAnswer
 
     /// Gives the corrective of `show agent`, and of `show schedule` and
     /// `start schedule` of the `schedules` tool, for an id that holds no text: the one rule of a blank `id` of a show.
@@ -54,26 +54,6 @@ enum AgentsToolText {
     static func naming(_ unknownKeys: [String], noun: String, after text: String) -> String {
         guard !unknownKeys.isEmpty else { return text }
         return text + "\nNo \(noun) has these keys of the query: " + unknownKeys.joined(separator: listSeparator) + "."
-    }
-
-    /// Gives the corrective for a query, a filter or a cursor that is not
-    /// valid.
-    ///
-    /// - Parameter error: The error, for example the `SearchQueryError` of a
-    ///   query or the `PageError` of a cursor.
-    /// - Returns: The code of the endpoint, then the message.
-    static func refusal(of error: some CodedError) -> String {
-        refusal(code: error.code, message: error.message)
-    }
-
-    /// Gives the corrective of a code and a message.
-    ///
-    /// - Parameters:
-    ///   - code: The code of the endpoint, for example `INVALID_QUERY`.
-    ///   - message: What is wrong, and how to correct the call.
-    /// - Returns: The code, then the message.
-    static func refusal(code: String, message: String) -> String {
-        "\(code): \(message)"
     }
 
     /// Gives the text of one page of a search, with no cut.
@@ -180,10 +160,14 @@ enum AgentsToolText {
         "To put an agent back, use 'restore agent' with its id, and with its trash id when the Trash has more than "
         + "one copy of it. 'empty trash' deletes an agent in the Trash for good."
 
-    /// The corrective of a search with a query that holds no text.
-    static let blankQuery = refusal(
+    /// The refusal of a search with a query that holds no text, with the code
+    /// `INVALID_QUERY` of a search.
+    static let blankQuery = AgentsToolRefusal(
         code: SearchQueryError.code,
-        message: "The query is blank. Put the task, or the kind of work, that you want an agent for in the query.")
+        texts: TwoPartText(
+            message: "There’s nothing to look for.",
+            correction: "The query is blank. Put the task, or the kind of work, that you want an agent for in the "
+                + "query."))
 
     /// The answer of `list diagnostics` for a catalog with no diagnostic.
     static let noDiagnostics = "The catalog has no diagnostics."
@@ -275,15 +259,6 @@ enum AgentsToolText {
         return fitted.text + (end ?? "")
     }
 
-    /// Gives the corrective of a page error: the code, then what to do.
-    ///
-    /// - Parameter error: The error of the page request.
-    /// - Returns: The text, for example `INVALID_CURSOR: The cursor is not a
-    ///   cursor of this list. Start again with no cursor.`.
-    static func pageRefusal(_ error: PageError) -> String {
-        "\(error.code): \(error.message)"
-    }
-
     /// Gives the answer of `show agent`: one `field: value` line for each
     /// field of the agent, with the field names of the catalog contract
     /// (D251).
@@ -321,37 +296,41 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - id: The id that the model gave.
     ///   - ids: The id of each agent of the catalog.
-    /// - Returns: The corrective, which starts with the code `NOT_FOUND` of
-    ///   the catalog contract and ends with the ids.
-    static func agentNotFound(_ id: String, ids: [String]) -> String {
-        let code = GraphQLToolkitError.notFound(kind: ShowAgent.noun, id: id).code
-        return "\(code): No agent has the id \(id). "
-            + sentence(listing: ids, after: "The ids of the agents are:", whenEmpty: noAgents)
+    /// - Returns: The refusal, with the code `NOT_FOUND` of the catalog
+    ///   contract. Its correction ends with the ids.
+    static func agentNotFound(_ id: String, ids: [String]) -> AgentsToolRefusal {
+        AgentsToolRefusal(
+            code: ToolkitCode.notFound,
+            texts: TwoPartText(
+                message: "There’s no agent named “\(id)”.",
+                correction: "No agent has the id \(id). "
+                    + sentence(listing: ids, after: "The ids of the agents are:", whenEmpty: noAgents)))
     }
 
     /// The corrective of `start agent` with a prompt that holds no text.
-    static let blankPrompt = """
-        The prompt is blank. An agent sees only its prompt, so put the full task in the prompt.
-        """
+    static let blankPrompt = TwoPartText(
+        message: "The task for the agent is empty.",
+        correction: "The prompt is blank. An agent sees only its prompt, so put the full task in the prompt.")
 
     /// The corrective of `start agent` with a `workingDirectory` whose folder
     /// does not exist.
     ///
     /// - Parameter folder: The folder that the field names, resolved against
     ///   the folder of the creator.
-    /// - Returns: The text, with the path of `folder`.
-    static func missingFolder(_ folder: URL) -> String {
-        """
-        The folder \(folder.path) does not exist, so no agent started. \
-        Leave workingDirectory out to use your own folder.
-        """
+    /// - Returns: The two texts, with the path of `folder`.
+    static func missingFolder(_ folder: URL) -> TwoPartText {
+        TwoPartText(
+            message: "The folder \(folder.path) doesn’t exist.",
+            correction: "The folder \(folder.path) does not exist, so no agent started. Leave workingDirectory out to "
+                + "use your own folder.")
     }
 
-    /// The corrective of `start agent` after ``AgentRunner/stop()``, and the
-    /// error text of `agents agent start` after that call.
-    static let stopped = """
-        The agent runner is stopped, and it starts no more agents. Do this part of the task yourself.
-        """
+    /// The two texts of `start agent` after ``AgentRunner/stop()``. The
+    /// person text is also the message of `RUNNER_NOT_AVAILABLE` of the
+    /// endpoint.
+    static let stopped = TwoPartText(
+        message: "Agents can’t run right now.",
+        correction: "The agent runner is stopped, and it starts no more agents. Do this part of the task yourself.")
 
     /// The error text of `agents agent start` before the first
     /// `AgentRegistry.load()`.
@@ -361,9 +340,9 @@ enum AgentsToolText {
 
     /// The corrective of `send agent` and `send caller` with a message that
     /// holds no text.
-    static let blankMessage = """
-        The message is blank. Put the full text for the run in the message.
-        """
+    static let blankMessage = TwoPartText(
+        message: "The message is empty.",
+        correction: "The message is blank. Put the full text for the run in the message.")
 
     /// The corrective of `send caller` in a session that has no caller: a
     /// host session, or a run that a host started.
@@ -423,12 +402,13 @@ enum AgentsToolText {
     /// than ``AgentEnvironment/maxDepth``.
     ///
     /// - Parameter maxDepth: The depth limit.
-    /// - Returns: The corrective, with what the model can do now.
-    static func atDepthLimit(maxDepth: Int) -> String {
-        """
-        You cannot start an agent here: a run that you start would be more than \(maxDepth) levels deep, \
-        and that is the limit. Do this part of the task yourself.
-        """
+    /// - Returns: The two texts. The correction tells what the model can do
+    ///   now.
+    static func atDepthLimit(maxDepth: Int) -> TwoPartText {
+        TwoPartText(
+            message: "Agents can’t be nested more than \(maxDepth) levels deep.",
+            correction: "You cannot start an agent here: a run that you start would be more than \(maxDepth) levels "
+                + "deep, and that is the limit. Do this part of the task yourself.")
     }
 
     /// Gives the answer of `check agent` with no id: one block for each run
@@ -493,11 +473,14 @@ enum AgentsToolText {
     ///   - second: The second agent that the call names.
     ///   - field: The field to give the agent in: `id` for an operation on one
     ///     agent of the catalog. The default is `name`.
-    /// - Returns: The corrective.
+    /// - Returns: The two texts.
     static func conflictingAgentNames(
         _ first: String, _ second: String, field: String = AgentsAliases.nameParameter
-    ) -> String {
-        "The call names two agents, \(first) and \(second). Give the agent one time, in the \(field) field."
+    ) -> TwoPartText {
+        TwoPartText(
+            message: "The request names two agents, “\(first)” and “\(second)”.",
+            correction: "The call names two agents, \(first) and \(second). Give the agent one time, in the \(field) "
+                + "field.")
     }
 
     /// The first sentence of the corrective of an op on a schedule
@@ -511,12 +494,11 @@ enum AgentsToolText {
     /// - Parameter op: The op of the `schedules` tool that does the work of
     ///   the call, for example `add schedule`, or `nil` when that tool has no
     ///   such operation.
-    /// - Returns: The corrective.
-    static func useTheSchedulesTool(op: String?) -> String {
-        guard let op else {
-            return noScheduleOperations + "."
-        }
-        return noScheduleOperations + ", with the op \"\(op)\"."
+    /// - Returns: The two texts.
+    static func useTheSchedulesTool(op: String?) -> TwoPartText {
+        TwoPartText(
+            message: "Schedules aren’t managed with agents.",
+            correction: noScheduleOperations + (op.map { ", with the op \"\($0)\"." } ?? "."))
     }
 
     /// Gives the corrective of `start agent`, and of the agent of a session
@@ -526,9 +508,11 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - name: The name that the caller gave.
     ///   - available: The names of the agents that the caller can start now.
-    /// - Returns: The corrective, with the available names.
-    static func unknownAgent(_ name: String, available: [String]) -> String {
-        "No agent has the name \(name). \(availability(available))"
+    /// - Returns: The two texts. The correction has the available names.
+    static func unknownAgent(_ name: String, available: [String]) -> TwoPartText {
+        TwoPartText(
+            message: "There’s no agent named “\(name)”.",
+            correction: "No agent has the name \(name). \(availability(available))")
     }
 
     /// Gives the corrective of `start agent`, and of the agent of a session
@@ -538,10 +522,14 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - name: The name that the caller gave.
     ///   - available: The names of the agents that the caller can start now.
-    /// - Returns: The corrective, with the available names.
-    static func disabledAgent(_ name: String, available: [String]) -> String {
-        "The agent \(name) is off, and it cannot start. To enable it, use the op \"enable agent\". "
-            + availability(available)
+    /// - Returns: The two texts. The correction has the available names.
+    static func disabledAgent(_ name: String, available: [String]) -> TwoPartText {
+        TwoPartText(
+            message: "The agent “\(name)” is turned off.",
+            correction: "The agent \(name) is off, and it cannot start. To switch it on, "
+                + GroupCorrection.use(
+                    "update(input: {id: \(GroupCorrection.quoted(name)), enabled: true})", in: GroupCorrection.agents)
+                + " " + availability(available))
     }
 
     /// Gives the corrective of the agent of a session
@@ -551,9 +539,12 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - name: The name that the caller gave.
     ///   - available: The names of the agents that a session can start now.
-    /// - Returns: The corrective, with the available names.
-    static func notUserInvocableAgent(_ name: String, available: [String]) -> String {
-        "The agent \(name) has user-invocable: false, and a session cannot start it. " + availability(available)
+    /// - Returns: The two texts. The correction has the available names.
+    static func notUserInvocableAgent(_ name: String, available: [String]) -> TwoPartText {
+        TwoPartText(
+            message: "The agent “\(name)” can’t be chosen for a session.",
+            correction: "The agent \(name) has user-invocable: false, and a session cannot start it. "
+                + availability(available))
     }
 
     /// Gives the corrective of `start agent` with the name of an agent that
@@ -562,9 +553,11 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - name: The name that the model gave.
     ///   - available: The names of the agents that the tool can start now.
-    /// - Returns: The corrective, with the available names.
-    static func notPermitted(_ name: String, available: [String]) -> String {
-        "You cannot start the agent \(name). \(availability(available))"
+    /// - Returns: The two texts. The correction has the available names.
+    static func notPermitted(_ name: String, available: [String]) -> TwoPartText {
+        TwoPartText(
+            message: "The agent “\(name)” isn’t available here.",
+            correction: "You cannot start the agent \(name). \(availability(available))")
     }
 
     /// Gives the corrective of `start agent` in the tool of a run, with the
@@ -573,19 +566,23 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - name: The name that the model gave: the agent of the run.
     ///   - available: The names of the agents that the tool can start now.
-    /// - Returns: The corrective, with the available names.
-    static func ownAgent(_ name: String, available: [String]) -> String {
-        "You cannot start the agent \(name), because it is your own agent. Do this task yourself. "
-            + availability(available)
+    /// - Returns: The two texts. The correction has the available names.
+    static func ownAgent(_ name: String, available: [String]) -> TwoPartText {
+        TwoPartText(
+            message: "The agent “\(name)” can’t call itself.",
+            correction: "You cannot start the agent \(name), because it is your own agent. Do this task yourself. "
+                + availability(available))
     }
 
     /// Gives the corrective of `send agent` in the tool of a run, with the id
     /// of that run.
     ///
     /// - Parameter id: The id that the model gave: the id of the run.
-    /// - Returns: The corrective.
-    static func ownRun(_ id: String) -> String {
-        "The id \(id) is the id of your own run. You cannot send a message to your own run."
+    /// - Returns: The two texts.
+    static func ownRun(_ id: String) -> TwoPartText {
+        TwoPartText(
+            message: "An agent can’t message itself.",
+            correction: "The id \(id) is the id of your own run. You cannot send a message to your own run.")
     }
 
     /// Gives the corrective of `check agent`, `cancel agent`, or
@@ -608,10 +605,12 @@ enum AgentsToolText {
     ///   - agent: The id of the agent of that run.
     ///   - name: The name of the agent that the model gave.
     ///   - ids: The ids of the runs of the caller.
-    /// - Returns: The corrective, with the ids of the caller.
-    static func otherAgentOfRun(_ id: String, of agent: String, named name: String, ids: [String]) -> String {
-        "The run \(id) is a run of the agent \(agent), not of \(name). Nothing changed. "
-            + "Give only the id of the run that you mean. " + idsOfYourRuns(ids)
+    /// - Returns: The two texts. The correction has the ids of the caller.
+    static func otherAgentOfRun(_ id: String, of agent: String, named name: String, ids: [String]) -> TwoPartText {
+        TwoPartText(
+            message: "That run belongs to the agent “\(agent)”, not “\(name)”, so nothing changed.",
+            correction: "The run \(id) is a run of the agent \(agent), not of \(name). Nothing changed. "
+                + "Give only the id of the run that you mean. " + idsOfYourRuns(ids))
     }
 
     /// Gives the sentence that lists the ids of the runs of the caller.
@@ -688,10 +687,13 @@ enum AgentsToolText {
     /// - Parameters:
     ///   - id: The id of the run.
     ///   - state: The final state of the run.
-    /// - Returns: "The run `id` ended (`state`), and it gets no more
-    ///   messages." and what the model can do now.
-    static func runEnded(id: String, state: AgentRunState) -> String {
-        "The run \(id) ended (\(stateName(state))), and it gets no more messages. Start a new run."
+    /// - Returns: The two texts. The correction is "The run `id` ended
+    ///   (`state`), and it gets no more messages." and what the model can do
+    ///   now.
+    static func runEnded(id: String, state: AgentRunState) -> TwoPartText {
+        TwoPartText(
+            message: "This run has already ended.",
+            correction: "The run \(id) ended (\(stateName(state))), and it gets no more messages. Start a new run.")
     }
 
     /// Gives the one word that names `state`.

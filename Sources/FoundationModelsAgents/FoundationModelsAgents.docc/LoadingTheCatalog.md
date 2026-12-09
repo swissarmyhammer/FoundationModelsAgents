@@ -253,7 +253,9 @@ in <doc:DelegatingWithTheAgentsTool>.
   is never refused: it gives ``AgentCatalog/defaultAgent``, or `nil` for the
   built-in default agent of the host. Another id must name an agent that is
   on and user-invocable. Otherwise the call throws a ``SessionAgentRefusal``
-  with the cause (unknown, off, or not user-invocable) and the corrective.
+  with the cause (unknown, off, or not user-invocable). It is a two-part
+  error: its `message` is the text for a person, and its `correction` is the
+  text for a model, with the agents that a session can start.
 
 An agent whose winning copy has `enabled: false` is off. It is in
 ``AgentCatalog/definitions`` with ``AgentDefinition/isEnabled`` `false`, and

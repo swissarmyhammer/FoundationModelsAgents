@@ -161,6 +161,6 @@ struct AgentsToolPageTests {
 
         let answer = try await Self.call(harness, op, limit: limit, cursor: cursor)
 
-        #expect(answer.hasPrefix("\(code): "), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == code, "\(answer)")
     }
 }

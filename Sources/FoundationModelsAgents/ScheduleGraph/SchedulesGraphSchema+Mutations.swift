@@ -42,7 +42,7 @@ extension SchedulesGraphAPI {
             InputField("notify", at: \.notify).description(SchedulesToolGuides.notify)
             InputField("layer", at: \.layer).description(SchedulesToolGuides.layer)
         }
-        .description("The fields of addSchedule: the parameters of add schedule.")
+        .description("The fields of addSchedule.")
     }
 
     /// The `UpdateScheduleInput` input: the parameters of `edit schedule`,
@@ -62,7 +62,7 @@ extension SchedulesGraphAPI {
             InputField("count", at: \.count).description(SchedulesToolGuides.count)
             InputField("enabled", at: \.enabled)
                 .description(
-                    SchedulesToolGuides.enabled + " With enabled alone, the call is enable schedule or disable "
+                    SchedulesToolGuides.enabled + " With enabled alone, the update only enables or pauses the "
                         + "schedule.")
             InputField("folder", at: \.folder).description(SchedulesToolGuides.folder)
             InputField("machine", at: \.machine)
@@ -70,9 +70,9 @@ extension SchedulesGraphAPI {
                     SchedulesToolGuides.machine + " To move a schedule of another Mac to this Mac, give `this`.")
             InputField("notify", at: \.notify).description(SchedulesToolGuides.notify)
             InputField("removing", at: \.removing).description(SchedulesToolGuides.removing)
-            InputField("addTags", at: \.addTags).description("The tags to add, as tag schedule adds them.")
+            InputField("addTags", at: \.addTags).description("The tags to add.")
             InputField("removeTags", at: \.removeTags)
-                .description("The tags to remove, as untag schedule removes them.")
+                .description("The tags to remove.")
         }
         .description("The fields of updateSchedule. A field that you omit does not change.")
     }
@@ -128,7 +128,7 @@ extension SchedulesGraphAPI {
             Argument("input", at: \.input).description("The new schedule.")
         }
         .description(
-            "Makes a new schedule, as add schedule does: its SCHEDULE.md in the user or the project layer, on this "
+            "Makes a new schedule: its SCHEDULE.md in the user or the project layer, on this "
                 + "Mac. Gives SCHEDULE_EXISTS or INVALID_SCHEDULE for a refused add.")
     }
 
@@ -140,9 +140,8 @@ extension SchedulesGraphAPI {
             Argument("input", at: \.input).description("The schedule and the changes.")
         }
         .description(
-            "Changes the given fields of a schedule and removes the keys of removing, as edit schedule does; "
-                + "enabled alone enables or pauses it, as enable schedule and disable schedule do; addTags and "
-                + "removeTags tag and untag it. Gives NOT_FOUND, INVALID_SCHEDULE, UNEDITABLE_FILE, INVALID_TAGS "
+            "Changes the given fields of a schedule and removes the keys of removing; enabled alone enables or "
+                + "pauses it; addTags and removeTags add and remove tags. Gives NOT_FOUND, INVALID_SCHEDULE, UNEDITABLE_FILE, INVALID_TAGS "
                 + "or FILE_FAILED for a refused change.")
     }
 
@@ -154,7 +153,7 @@ extension SchedulesGraphAPI {
             Argument("input", at: \.input).description("The schedule to move to the Trash.")
         }
         .description(
-            "Moves a schedule folder to the Trash of its layer, as trash schedule does: it does not fire. Gives "
+            "Moves a schedule folder to the Trash of its layer: it does not fire. Gives "
                 + "the copy in the Trash, with the schedule of a lower layer that applies now in uncovered. Gives "
                 + "NOT_FOUND for a refused move.")
     }
@@ -167,8 +166,7 @@ extension SchedulesGraphAPI {
             Argument("input", at: \.input).description("The schedule to put back.")
         }
         .description(
-            "Puts a schedule from the Trash back in its layer, with a new state on this Mac, as restore schedule "
-                + "does. Gives NOT_FOUND for a copy that the Trash does not hold, or SCHEDULE_EXISTS when the layer "
+            "Puts a schedule from the Trash back in its layer, with a new state on this Mac. Gives NOT_FOUND for a copy that the Trash does not hold, or SCHEDULE_EXISTS when the layer "
                 + "of the copy holds the id.")
     }
 
@@ -181,7 +179,7 @@ extension SchedulesGraphAPI {
                 "The schedules in the Trash to delete. Each field is optional: an empty input deletes each.")
         }
         .description(
-            "Deletes schedules in the Trash for good, with their state, as empty trash does: there is no way to "
+            "Deletes schedules in the Trash for good, with their state: there is no way to "
                 + "restore them. Gives NOT_FOUND when the ids select no copy, or "
                 + "INVALID_SCHEDULE.")
     }
@@ -194,7 +192,7 @@ extension SchedulesGraphAPI {
             Argument("input", at: \.input).description("The schedule to fire now.")
         }
         .description(
-            "Starts a run of the agent of a schedule of this Mac now, one time, as start schedule does. The "
+            "Starts a run of the agent of a schedule of this Mac now, one time. The "
                 + "schedule does not move. Gives the schedule: liveRunId names the run, and lastResult tells why a "
                 + "firing could not start a run. Gives NOT_FOUND, or INVALID_SCHEDULE for a schedule that "
                 + "ended, whose run works now or that this Mac does not fire.")

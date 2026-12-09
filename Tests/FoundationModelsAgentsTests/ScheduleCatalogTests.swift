@@ -188,7 +188,9 @@ struct ScheduleCatalogTests {
         let catalog = try ScheduleFixture.catalog(
             holding: ScheduleFixture.text([ScheduleFixture.scheduleLine, "machine: this"]))
 
-        #expect(catalog.diagnostics.first?.message.contains("call edit schedule with this id and machine: \"this\"") == true)
+        #expect(
+            catalog.diagnostics.first?.message.contains(
+                "use update with this id and machine: \"this\" in the group `schedules`") == true)
     }
 
     @Test("a folder name that is not an id gives the invalid-id skip with no schedule id")

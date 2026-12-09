@@ -59,9 +59,9 @@ struct AgentsToolPage {
         do {
             return try await answer(try PageRequest(size: limit, cursor: cursor))
         } catch let error as PageError {
-            return .corrective(AgentsToolText.pageRefusal(error))
+            return .corrective(error.toolAnswer)
         } catch let error as SearchQueryError {
-            return .corrective(AgentsToolText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
     }
 }

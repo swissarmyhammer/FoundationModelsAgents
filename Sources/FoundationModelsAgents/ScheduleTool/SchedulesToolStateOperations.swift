@@ -29,7 +29,7 @@ extension SchedulesEnable {
         do {
             request = try await context.enableRequest(id: id)
         } catch {
-            return .corrective(SchedulesToolText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
         return try await context.write(request)
     }

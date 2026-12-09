@@ -298,6 +298,6 @@ struct AgentsToolDiagnosticsTests {
 
         let answer = try await Self.list(harness, limit: limit, cursor: cursor)
 
-        #expect(answer.hasPrefix("\(code): "), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == code, "\(answer)")
     }
 }

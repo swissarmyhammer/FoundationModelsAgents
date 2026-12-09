@@ -552,9 +552,7 @@ type AgentRun {
   """
   workingDirectory: String
 
-  """
-  The text of the state of the run, as check agent of the agents tool gives it.
-  """
+  """The text of the state of the run, as a model reads it."""
   report: String!
 }
 
@@ -579,9 +577,7 @@ type AgentRunPage {
   total: Int
 }
 
-"""
-The fields of startAgent: the fields of start agent of the agents tool.
-"""
+"""The fields of startAgent."""
 input StartAgentInput {
   """The id of the agent to start, as agent(id:) takes it."""
   name: ID!
@@ -595,7 +591,7 @@ input StartAgentInput {
   workingDirectory: String
 }
 
-"""The fields of sendAgent: the fields of send agent of the agents tool."""
+"""The fields of sendAgent."""
 input SendAgentInput {
   """The id of the run that gets the message."""
   id: ID!
@@ -604,9 +600,7 @@ input SendAgentInput {
   message: String!
 }
 
-"""
-The fields of cancelAgent: the fields of cancel agent of the agents tool.
-"""
+"""The fields of cancelAgent."""
 input CancelAgentInput {
   """The id of the run to cancel."""
   id: ID!
@@ -636,7 +630,7 @@ type Query {
 
   """One agent of the catalog, or null when no agent has the id."""
   agent(
-    """The id of the agent, as start agent takes it."""
+    """The id of the agent."""
     id: ID!
   ): Agent
 
@@ -675,17 +669,17 @@ type Query {
   ): DiagnosticPage!
 
   """
-  One run, as check agent with an id gives it, or null for a run that you cannot see. The read never waits, and it does not change what check agent tells as unchanged.
+  One run, or null for a run that you cannot see. The read never waits, and it does not change what a later check of the run tells as unchanged.
   """
   agentRun(
     """
-    The id of the run, or the completion token of the start agent call that started it.
+    The id of the run, or the completion token of the call that started it.
     """
     id: ID!
   ): AgentRun
 
   """
-  One page of the runs that you can see, oldest first, as check agent with no id gives them. A model sees the runs of its session. A client of the host sees each run.
+  One page of the runs that you can see, oldest first. A model sees the runs of its session. A client of the host sees each run.
   """
   agentRuns(
     """The most items of the page. The default is 10."""

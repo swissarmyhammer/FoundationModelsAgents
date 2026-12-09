@@ -12,6 +12,10 @@ struct GraphQLReply {
     /// The `extensions.code` of each error, in order.
     let codes: [String]
 
+    /// The `extensions.correction` of each error, in order: the text for a
+    /// model, or `nil` for an error with no correction.
+    let corrections: [String?]
+
     /// The `from` and `to` names of each rewrite in `extensions.rewrites`,
     /// in order.
     let rewrites: [(from: String, to: String)]
@@ -26,6 +30,7 @@ struct GraphQLReply {
         data = object["data"] as? [String: Any]
         let errors = object["errors"] as? [[String: Any]] ?? []
         codes = errors.compactMap { error in (error["extensions"] as? [String: Any])?["code"] as? String }
+        corrections = errors.map { error in (error["extensions"] as? [String: Any])?["correction"] as? String }
         let rewriteList = (object["extensions"] as? [String: Any])?["rewrites"] as? [[String: Any]] ?? []
         rewrites = rewriteList.compactMap { rewrite in
             guard let from = rewrite["from"] as? String, let to = rewrite["to"] as? String else {

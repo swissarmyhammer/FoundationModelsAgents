@@ -232,7 +232,12 @@ struct AgentsToolOperationsTests {
 
         let answer = try await harness.call("cancel agent", ["id": run.id.description, key: Self.otherAgent])
 
-        #expect(answer == AgentsToolText.otherAgentOfRun(run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description]))
+        #expect(
+            answer
+                == AgentsToolRefusal.invalid(
+                    AgentsToolText.otherAgentOfRun(
+                        run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description])
+                ).toolAnswer)
         #expect(run.state == .running)
         gate.open()
     }
@@ -244,8 +249,10 @@ struct AgentsToolOperationsTests {
         defer { try? harness.delete() }
         let (_, run) = try await Self.startGatedRun(in: harness, gate: gate)
         let fields = ["id": run.id.description, "agentName": Self.otherAgent]
-        let corrective = AgentsToolText.otherAgentOfRun(
-            run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description])
+        let corrective = AgentsToolRefusal.invalid(
+            AgentsToolText.otherAgentOfRun(
+                run.id.description, of: Self.reviewer, named: Self.otherAgent, ids: [run.id.description])
+        ).toolAnswer
 
         let checked = try await harness.call("check agent", fields)
         let sent = try await harness.call("send agent", fields.merging(["message": Self.prompt]) { given, _ in given })
@@ -346,7 +353,7 @@ struct AgentsToolOperationsTests {
         let answer = try await harness.call("start agent", Self.startFields(Self.unknownName))
 
         #expect(
-            answer == """
+            ToolErrorAnswer(answer)?.correction == """
                 No agent has the name no-such-agent. \
                 The agents that you can start are: code-reviewer, internal-helper, lead, test-writer.
                 """)
@@ -361,7 +368,8 @@ struct AgentsToolOperationsTests {
         let answer = try await harness.call("start agent", Self.startFields(Self.reviewer))
 
         #expect(
-            answer == "You cannot start the agent code-reviewer. The agents that you can start are: test-writer.")
+            ToolErrorAnswer(answer)?.correction
+                == "You cannot start the agent code-reviewer. The agents that you can start are: test-writer.")
         #expect(await harness.runner.runs.isEmpty)
     }
 
@@ -372,7 +380,7 @@ struct AgentsToolOperationsTests {
 
         let answer = try await harness.call("start agent", Self.startFields(Self.reviewer, prompt: " \n "))
 
-        #expect(answer == "The prompt is blank. An agent sees only its prompt, so put the full task in the prompt.")
+        #expect(answer == AgentWorkRefusal.invalid(AgentsToolText.blankPrompt).toolAnswer)
         #expect(await harness.runner.runs.isEmpty)
     }
 

@@ -198,8 +198,7 @@ struct ScheduleRunnerTests {
 
         #expect(
             await setup.runner.state(of: ScheduleFixture.id)?.machineReason
-                == "No machine is set, thus no Mac fires it. To fire it on this Mac, call edit schedule with this "
-                + "id and machine: \"this\".")
+                == ScheduleState.unassignedReason)
         await setup.tearDown()
     }
 

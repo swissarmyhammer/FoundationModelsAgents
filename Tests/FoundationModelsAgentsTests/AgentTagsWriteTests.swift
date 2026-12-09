@@ -88,10 +88,7 @@ struct AgentTagsWriteTests {
 
         let answer = try await fixture.call("untag agent", #""tags": ["core"]"#)
 
-        #expect(
-            answer
-                == "INVALID_AGENT: The tag core is in the read-only file of \(Self.id); it cannot be removed. "
-                + "Copy the item to a writable layer to change its file.")
+        #expect(answer == AgentWriterError.readOnlyFileTag(id: Self.id, tag: "core").toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -103,8 +100,9 @@ struct AgentTagsWriteTests {
 
         let answer = try await fixture.call("untag agent", #""tags": ["old"]"#)
 
-        #expect(answer.hasPrefix("INVALID_AGENT: Move the tags of "), "\(answer)")
-        #expect(answer.hasSuffix(" to the top-level key tags."))
+        #expect(ToolErrorAnswer(answer)?.code == "INVALID_AGENT", "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction?.hasPrefix("Move the tags of ") == true, "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction?.hasSuffix(" to the top-level key tags.") == true)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -115,7 +113,7 @@ struct AgentTagsWriteTests {
 
         let answer = try await fixture.call("tag agent", #""tags": [" "]"#)
 
-        #expect(answer == "\(CatalogTags.Code.invalidTags): \(TagEditError.empty(tag: " ").message)")
+        #expect(answer == AgentWriterError.invalidTags(.empty(tag: " ")).toolAnswer)
     }
 
     @Test("a frontmatter that the line edit refuses gives UNEDITABLE_FILE in the tool", arguments: ["tag agent", "edit agent"])
@@ -125,7 +123,7 @@ struct AgentTagsWriteTests {
 
         let answer = try await fixture.call(op, #""tags": ["a"], "description": "New.""#)
 
-        #expect(answer.hasPrefix("\(CatalogTags.Code.uneditableFile): "), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == CatalogTags.Code.uneditableFile, "\(answer)")
     }
 
     // MARK: - The endpoint

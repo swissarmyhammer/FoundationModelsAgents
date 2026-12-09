@@ -63,7 +63,7 @@ struct AgentsToolTrashTests {
 
         let answer = try await fixture.call("restore agent", ["id": Self.id])
 
-        #expect(answer == AgentWriterError.restoreBlocked(id: Self.id, layer: .user).message)
+        #expect(answer == AgentWriterError.restoreBlocked(id: Self.id, layer: .user).toolAnswer)
     }
 
     // MARK: - empty trash
@@ -77,7 +77,7 @@ struct AgentsToolTrashTests {
         _ = try await fixture.call("empty trash", [:])
         let answer = try await fixture.call("restore agent", ["id": Self.id])
 
-        #expect(answer == AgentWriterError.notInTrash(ids: [Self.id]).message)
+        #expect(answer == AgentWriterError.notInTrash(ids: [Self.id]).toolAnswer)
     }
 
     @Test("empty trash takes id as an alias of ids")

@@ -119,7 +119,7 @@ extension AgentsToolContext {
         query: String, limit: Int?, cursor: String?, among visibleAgents: () -> [AgentDefinition]
     ) async throws -> AgentsToolAnswer {
         guard AgentDefinitionRules.holdsText(query) else {
-            return .corrective(AgentsToolText.blankQuery)
+            return .corrective(AgentsToolText.blankQuery.toolAnswer)
         }
         return try await AgentsToolPage.answer(limit: limit, cursor: nil) { request in
             try await searchPage(query: query, size: request.size, cursor: cursor, among: visibleAgents)

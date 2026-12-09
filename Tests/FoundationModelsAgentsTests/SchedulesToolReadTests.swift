@@ -18,7 +18,7 @@ struct SchedulesToolReadTests {
 
     /// The one call that moves a schedule to this Mac, as the answer writes
     /// it.
-    private static let moveCall = "call edit schedule with this id and machine: \"this\""
+    private static let moveCall = ScheduleState.moveToThisMac(id: ScheduleFixture.id)
 
     // MARK: - list schedules
 
@@ -95,7 +95,7 @@ struct SchedulesToolReadTests {
 
         let answer = try await harness.call("list schedules")
 
-        #expect(answer.contains("No machine is set, thus no Mac fires it."), "\(answer)")
+        #expect(answer.contains(ScheduleState.unassignedReason), "\(answer)")
         await harness.tearDown()
     }
 

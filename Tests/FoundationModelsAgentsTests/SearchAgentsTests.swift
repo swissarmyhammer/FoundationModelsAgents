@@ -205,7 +205,7 @@ struct SearchAgentsTests {
         let response = try await setup.send(query)
 
         for answer in [searched, listed] {
-            #expect(answer.hasPrefix("INVALID_QUERY: ") || answer.hasPrefix("- "), "\(answer.prefix(200))")
+            #expect(ToolErrorAnswer(answer)?.code == "INVALID_QUERY" || answer.hasPrefix("- "), "\(answer.prefix(200))")
         }
         let errors = response["errors"] as? [[String: Any]]
         let data = response["data"] as? [String: Any]
@@ -264,7 +264,7 @@ struct SearchAgentsTests {
 
         let answer = try await setup.harness.call("list agents", ["filter": "(tests"])
 
-        #expect(answer.hasPrefix("INVALID_QUERY: "), "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.code == "INVALID_QUERY", "\(answer)")
     }
 
     @Test("find agents is search agents: it also gives an agent that is off")
@@ -477,13 +477,13 @@ struct SearchAgentsTests {
             // The description of the response escapes a character that is not ASCII, for example the ’ of the text
             // of a person, thus the test reads each message as a string.
             let messages = (reply["errors"] as? [[String: Any]] ?? []).compactMap { $0["message"] as? String }
-            #expect(answer.hasPrefix("\(code): "), "\(query): \(answer)")
-            #expect(answer.contains(message), "\(query): \(answer)")
+            #expect(ToolErrorAnswer(answer)?.code == code, "\(query): \(answer)")
+            #expect(ToolErrorAnswer(answer)?.message.contains(message) == true, "\(query): \(answer)")
             #expect(response.contains(code), "\(query): \(response)")
             #expect(messages.contains { $0.contains(message) }, "\(query): \(response)")
         }
-        #expect(try await setup.search("login", limit: 0).hasPrefix("INVALID_PAGE_SIZE: "))
-        #expect(try await setup.search(" ").hasPrefix("INVALID_QUERY: "))
+        #expect(ToolErrorAnswer(try await setup.search("login", limit: 0))?.code == "INVALID_PAGE_SIZE")
+        #expect(ToolErrorAnswer(try await setup.search(" "))?.code == "INVALID_QUERY")
         #expect("\(try await setup.send(" "))".contains("INVALID_QUERY"))
         #expect("\(try await setup.send("login", first: 0))".contains("INVALID_PAGE_SIZE"))
     }

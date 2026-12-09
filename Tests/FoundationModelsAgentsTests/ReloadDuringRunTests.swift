@@ -162,7 +162,11 @@ struct ReloadDuringRunTests {
         try await harness.runHarness.registry.reload()
         let answer = try await harness.call("start agent", Self.startFields(Self.removedAgent))
 
-        #expect(answer == AgentsToolText.unknownAgent(Self.removedAgent, available: [Self.changedAgent]))
+        #expect(
+            answer
+                == AgentWorkRefusal.notFound(
+                    AgentsToolText.unknownAgent(Self.removedAgent, available: [Self.changedAgent])
+                ).toolAnswer)
         #expect(await harness.runner.runs.isEmpty)
     }
 

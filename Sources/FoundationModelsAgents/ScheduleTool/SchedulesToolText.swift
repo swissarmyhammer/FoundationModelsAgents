@@ -39,10 +39,13 @@ enum SchedulesToolText {
     /// The text between two parts of a line.
     private static let partSeparator = "; "
 
-    /// The corrective of a search with a query that holds no text.
-    static let blankQuery = AgentsToolText.refusal(
+    /// The refusal of a search with a query that holds no text, with the code
+    /// `INVALID_QUERY` of a search.
+    static let blankQuery = AgentsToolRefusal(
         code: SearchQueryError.code,
-        message: "The query is blank. Put the words of the schedule that you look for in the query.")
+        texts: TwoPartText(
+            message: "There’s nothing to look for.",
+            correction: "The query is blank. Put the words of the schedule that you look for in the query."))
 
     /// The end of a page of `list schedules`.
     ///
@@ -105,19 +108,20 @@ enum SchedulesToolText {
         "on \(name) (this Mac)"
     }
 
-    /// The sentence after the Mac of a schedule of another Mac: the one call
-    /// that moves the schedule to this Mac. It is for the model only, thus
-    /// the `machine` field of the endpoint does not hold it.
-    static let moveToThisMac = ScheduleState.moveToThisMacSentence
-
     /// Gives the Mac of a schedule as the model reads it: the Mac of the
-    /// view, and for a schedule of another Mac, the one call that moves it
-    /// to this Mac.
+    /// view, and for a schedule that this Mac does not fire, the one call
+    /// that moves it to this Mac (``ScheduleState/moveToThisMac(id:)``). The
+    /// call is for the model only, thus the `machine` field of the endpoint
+    /// does not hold it.
     ///
     /// - Parameter view: The schedule and its state on this Mac.
     /// - Returns: The text.
     static func machine(of view: ScheduleItemView) -> String {
-        view.isOnAnotherMac ? "\(view.machine). \(moveToThisMac)" : view.machine
+        let move = ScheduleState.moveToThisMac(id: view.definition.id)
+        if view.isOnAnotherMac {
+            return "\(view.machine). \(move)"
+        }
+        return view.definition.machine == nil ? "\(view.machine) \(move)" : view.machine
     }
 
     /// Gives the corrective of a `machine` value that is not the word of the
@@ -129,14 +133,6 @@ enum SchedulesToolText {
         "The machine '\(value)' is not known. \"\(ScheduleDefinitionRules.thisMachineWord)\" is the only word: it "
             + "means this Mac, and the tool writes the id of this Mac. Do not give the name of a Mac. Leave machine "
             + "out to keep the Mac of the schedule."
-    }
-
-    /// Gives the corrective of a refused write.
-    ///
-    /// - Parameter error: The error of the writer.
-    /// - Returns: The shared code when the error has one, then the message.
-    static func refusal(of error: ScheduleWriterError) -> String {
-        error.sharedCode.map { "\($0): \(error.message)" } ?? error.message
     }
 
     /// Gives the line of a schedule that loaded.
@@ -270,9 +266,26 @@ enum SchedulesToolText {
     /// - Parameters:
     ///   - start: What the start did.
     ///   - view: The schedule and its state on this Mac.
-    /// - Returns: The answer, or the corrective of a schedule that cannot
-    ///   start.
+    /// - Returns: The answer, or the `toolAnswer` of the refusal of a
+    ///   schedule that cannot start.
     static func started(_ start: ScheduleStartNow, of view: ScheduleItemView) -> AgentsToolAnswer {
+        switch startResult(start, of: view) {
+        case .success(let text): .success(text)
+        case .failure(let refusal): .corrective(refusal.toolAnswer)
+        }
+    }
+
+    /// Gives the result of a start: the text of a start that started a
+    /// firing, or the refusal of a start that started no run. The tool and
+    /// the endpoint read it.
+    ///
+    /// - Parameters:
+    ///   - start: What the start did.
+    ///   - view: The schedule and its state on this Mac.
+    /// - Returns: The text, or the refusal.
+    static func startResult(
+        _ start: ScheduleStartNow, of view: ScheduleItemView
+    ) -> Result<String, ScheduleStartRefusal> {
         let id = view.definition.id
         switch start {
         case .started(let runID, let firing):
@@ -282,18 +295,15 @@ enum SchedulesToolText {
         case .failed(let firing, let reason):
             return .success("Firing \(firing) of the schedule `\(id)` could not start a run: \(reason)")
         case .running(let runID):
-            return .corrective(
-                "The run `\(runID)` of the schedule `\(id)` works now, thus nothing started. Try again when it ends.")
+            return .failure(.running(id: id, runID: "\(runID)"))
         case .ended(let end):
-            return .corrective(
-                "The schedule `\(id)` has ended, because \(end.reason(in: view.definition.timeZone)), thus nothing "
-                    + "started. \(ScheduleWriterError.reactivation)")
+            return .failure(.ended(id: id, reason: end.reason(in: view.definition.timeZone)))
         case .notOnThisMachine:
             guard view.isOnAnotherMac || view.definition.machine == nil else {
-                return .corrective("The scheduler of this Mac has not read the schedule `\(id)` yet. Try again.")
+                return .failure(.notRead(id: id))
             }
-            let place = view.isOnAnotherMac ? "It is \(machine(of: view))" : view.machine
-            return .corrective("The schedule `\(id)` does not start here. \(place)")
+            let place = view.isOnAnotherMac ? "It is \(machine(of: view))" : machine(of: view)
+            return .failure(.notHere(id: id, place: place))
         }
     }
 }

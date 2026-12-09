@@ -101,7 +101,7 @@ struct AgentsToolSelfRuleTests {
 
         let answer = try await harness.call("start agent", ["name": Self.ownAgent, "prompt": Self.prompt])
 
-        #expect(answer == AgentsToolText.ownAgent(Self.ownAgent, available: Self.startableNames))
+        #expect(answer == AgentWorkRefusal.invalid(AgentsToolText.ownAgent(Self.ownAgent, available: Self.startableNames)).toolAnswer)
         #expect(await harness.runner.runs.isEmpty)
     }
 
@@ -129,6 +129,6 @@ struct AgentsToolSelfRuleTests {
             try await harness.call("send agent", ["id": ownID, "message": Self.message])
         }
 
-        #expect(answer == AgentsToolText.ownRun(ownID))
+        #expect(answer == AgentWorkRefusal.invalid(AgentsToolText.ownRun(ownID)).toolAnswer)
     }
 }

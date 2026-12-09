@@ -127,7 +127,7 @@ struct AgentsToolEnableTests {
 
         let answer = try await fixture.harness.call(op, ["id": Self.id])
 
-        #expect(answer == AgentWriterError.readOnly(Self.id).message)
+        #expect(answer == AgentWriterError.readOnly(Self.id).toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 
@@ -138,7 +138,7 @@ struct AgentsToolEnableTests {
 
         let answer = try await fixture.harness.call(op, ["id": Self.id])
 
-        #expect(answer == AgentWriterError.notFound(id: Self.id, layer: .user, existsIn: []).message)
+        #expect(answer == AgentWriterError.notFound(id: Self.id, layer: .user, existsIn: []).toolAnswer)
     }
 
     @Test(
@@ -152,13 +152,14 @@ struct AgentsToolEnableTests {
 
         let answer = try await fixture.harness.call(op, ["id": Self.id])
 
+        #expect(ToolErrorAnswer(answer)?.code == "UNEDITABLE_FILE", "\(answer)")
         #expect(
-            answer
-                == "UNEDITABLE_FILE: The frontmatter of the AGENT.md of '\(Self.id)' cannot change line by line, "
-                + "thus no file changed: "
-                + "the line 'description: Deploy: run the tests' reads as YAML only with its value in double quotes. "
-                + "Write it as 'description: \"Deploy: run the tests\"'. "
-                + "Use 'edit agent' with 'content' to correct the file.")
+            ToolErrorAnswer(answer)?.correction?.hasPrefix(
+                "The frontmatter of the AGENT.md of '\(Self.id)' cannot change line by line, thus no file changed: "
+                    + "the line 'description: Deploy: run the tests' reads as YAML only with its value in double "
+                    + "quotes. Write it as 'description: \"Deploy: run the tests\"'. To correct the file, use "
+                    + "update(input: {id: \"\(Self.id)\", content: ...})") == true,
+            "\(answer)")
         #expect(try fixture.snapshot() == before)
     }
 
@@ -170,7 +171,7 @@ struct AgentsToolEnableTests {
 
         let answer = try await fixture.harness.call(op, ["id": Self.id])
 
-        #expect(answer == AgentWriterError.unreadableFrontmatter(Self.id).message)
+        #expect(answer == AgentWriterError.unreadableFrontmatter(Self.id).toolAnswer)
         #expect(try fixture.snapshot() == before)
     }
 

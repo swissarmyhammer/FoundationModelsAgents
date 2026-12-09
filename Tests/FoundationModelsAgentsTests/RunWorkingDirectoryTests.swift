@@ -425,7 +425,7 @@ struct RunWorkingDirectoryTests {
 
         let missing = fixture.parentFolder.root.appendingPathComponent("missing", isDirectory: true)
             .standardizedFileURL
-        #expect(answer == AgentsToolText.missingFolder(missing))
+        #expect(answer == AgentWorkRefusal.invalid(AgentsToolText.missingFolder(missing)).toolAnswer)
         #expect(answer.contains(missing.path))
         #expect(await runner.runs(caller: nil).isEmpty)
     }

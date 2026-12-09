@@ -141,14 +141,18 @@ struct AgentsToolShowTests {
             AgentDocumentPath.of("off"): "---\nenabled: false\n---\n"
         ]
         try await Self.show(in: files, ["id": Self.unknownID]) { answer, _, _ in
-            #expect(answer == "NOT_FOUND: No agent has the id nobody. The ids of the agents are: helper, off.")
+            #expect(ToolErrorAnswer(answer)?.code == "NOT_FOUND")
+            #expect(
+                ToolErrorAnswer(answer)?.correction
+                    == "No agent has the id nobody. The ids of the agents are: helper, off.")
         }
     }
 
     @Test("an empty catalog gives NOT_FOUND, and says that there are no agents")
     func anEmptyCatalogIsNotFound() async throws {
         try await Self.show(in: [:], ["id": Self.unknownID]) { answer, _, _ in
-            #expect(answer == "NOT_FOUND: No agent has the id nobody. No agents are available.")
+            #expect(ToolErrorAnswer(answer)?.code == "NOT_FOUND")
+            #expect(ToolErrorAnswer(answer)?.correction == "No agent has the id nobody. No agents are available.")
         }
     }
 
@@ -165,7 +169,12 @@ struct AgentsToolShowTests {
         let idAndName = try await harness.call(operation, ["id": Self.id, "name": Self.unknownID])
         let nameAndAgent = try await harness.call(operation, ["name": Self.id, "agent": Self.unknownID])
 
-        let corrective = "The call names two agents, helper and nobody. Give the agent one time, in the id field."
+        let corrective = AgentsToolRefusal.invalid(
+            AgentsToolText.conflictingAgentNames(Self.id, Self.unknownID, field: "id")
+        ).toolAnswer
+        #expect(
+            ToolErrorAnswer(corrective)?.correction
+                == "The call names two agents, helper and nobody. Give the agent one time, in the id field.")
         #expect(idAndName == corrective)
         #expect(nameAndAgent == corrective)
     }

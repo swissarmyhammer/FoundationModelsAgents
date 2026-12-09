@@ -74,7 +74,7 @@ extension AgentsToolContext {
                 depth: childDepth, parent: parent, agentsTool: AgentRun.agentsTool(of: runner),
                 questionTarget: SubagentQuestionTarget.current, requestedDirectory: folder))
         guard let run = started else {
-            return .failure(AgentWorkRefusal(kind: .runnerNotAvailable, text: AgentsToolText.stopped))
+            return .failure(AgentWorkRefusal(kind: .runnerNotAvailable, texts: AgentsToolText.stopped))
         }
         return .success(run)
     }
@@ -127,8 +127,8 @@ extension AgentsToolContext {
         guard !isOwnAgent(name) else {
             return .invalid(AgentsToolText.ownAgent(name, available: startable))
         }
-        if let corrective = disabledCorrective(forAgent: name, startable: startable) {
-            return .invalid(corrective)
+        if let texts = disabledTexts(forAgent: name, startable: startable) {
+            return .invalid(texts)
         }
         let isVisible = runner.registry.catalog().definition(named: name)?.isModelVisible == true
         return isVisible

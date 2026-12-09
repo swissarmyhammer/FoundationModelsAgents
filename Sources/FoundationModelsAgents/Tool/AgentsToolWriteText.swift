@@ -101,18 +101,6 @@ enum AgentsToolWriteText {
         return joined(parts)
     }
 
-    /// Gives the corrective of a refused trash: a read-only agent cannot go
-    /// to the Trash (`Trash.readOnlyCorrective(id:noun:)`).
-    ///
-    /// - Parameter error: The error of the writer.
-    /// - Returns: The corrective.
-    static func trashRefusal(of error: AgentWriterError) -> String {
-        guard case .readOnly(let id) = error else {
-            return refusal(of: error)
-        }
-        return Trash.readOnlyCorrective(id: id, noun: AgentsAliases.agent.singular)
-    }
-
     /// Gives the answer part of a trash that uncovered the copy of a lower
     /// layer.
     ///
@@ -156,23 +144,9 @@ enum AgentsToolWriteText {
         "The agent `\(id)` \(adds ? "already has each tag" : "has none of the tags"). No file changed."
     }
 
-    /// Gives the corrective for a write that the writer refused.
-    ///
-    /// - Parameter error: The error of the writer.
-    /// - Returns: The message of the error, after the code of the endpoint
-    ///   when the endpoint gives the error a code of its own:
-    ///   `INVALID_AGENT` when the fields of the call do not go together, the
-    ///   new file has a finding, or a tag cannot be removed; and the shared
-    ///   codes of the tags design, `UNEDITABLE_FILE`, `INVALID_TAGS` and
-    ///   `FILE_FAILED`.
-    static func refusal(of error: AgentWriterError) -> String {
-        guard let code = error.endpointCode else {
-            return error.message
-        }
-        return "\(code): \(error.message)"
-    }
-
-    /// Gives the corrective for a `layer` value that is not a write layer.
+    /// Gives the text for a model of a `layer` value that is not a write
+    /// layer: the correction of ``AgentWriterError/invalidLayer(_:)`` and of
+    /// the same refusal of the `schedules` tool.
     ///
     /// - Parameter name: The refused value.
     /// - Returns: The text, which names each write layer.

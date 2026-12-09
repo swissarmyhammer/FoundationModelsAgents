@@ -31,8 +31,8 @@ extension AgentsTool: OperationDescribing {
     ///   whatever `OperationTool.perform(_:)` throws.
     public func perform(_ arguments: GeneratedContent) async throws -> String {
         switch try await answer(to: arguments, through: operationTool.perform) {
-        case .corrective(let text):
-            throw AgentsToolRefusal(message: text)
+        case .corrective(let refusal):
+            throw refusal
         case .answer(let text):
             return text
         }
@@ -62,14 +62,50 @@ extension AgentsTool: OperationDescribing {
     }
 }
 
-/// A corrective of the `agents` tool that ``AgentsTool/perform(_:)`` throws:
-/// the text that `call(arguments:)` gives to the model for the same payload.
-struct AgentsToolRefusal: Error, CustomStringConvertible {
-    /// The text of the corrective.
-    let message: String
+/// A refusal of the `agents` tool or of the `schedules` tool that has no
+/// error type of its own: a payload that alone causes a refusal before an
+/// operation runs (an op on a schedule, a call that names two agents, or a
+/// call on a run of another agent), a blank query, or an id that names no
+/// agent. It is one two-part error (Extras `docs/SHARED-SURFACES.md`, "The
+/// two-part error"): `call(arguments:)` answers its `toolAnswer`, and
+/// ``AgentsTool/perform(_:)`` throws a refusal of the payload.
+struct AgentsToolRefusal: CodedError, Equatable, CustomStringConvertible {
+    /// The code of the refusal, for example `INVALID_AGENT`.
+    let code: String
 
-    /// The text of the corrective.
+    /// The text for a person and the text for a model.
+    let texts: TwoPartText
+
+    /// The text for a person: what is wrong.
+    var message: String {
+        texts.message
+    }
+
+    /// The text for a model: what is wrong, and how to correct the call.
+    var correction: String? {
+        texts.correction
+    }
+
+    /// The answer of the tool for the refusal: its `toolAnswer`.
     var description: String {
-        message
+        toolAnswer
+    }
+
+    /// Makes the refusal of a call whose fields do not go together, with the
+    /// code `INVALID_AGENT`.
+    ///
+    /// - Parameter texts: The two texts.
+    /// - Returns: The refusal.
+    static func invalid(_ texts: TwoPartText) -> AgentsToolRefusal {
+        AgentsToolRefusal(code: AgentsAliases.agent.errorCodes.invalid, texts: texts)
+    }
+
+    /// Makes the refusal of an op that this tool does not have, with the code
+    /// `UNKNOWN_OPERATION` of Extras.
+    ///
+    /// - Parameter texts: The two texts.
+    /// - Returns: The refusal.
+    static func unknownOperation(_ texts: TwoPartText) -> AgentsToolRefusal {
+        AgentsToolRefusal(code: OperationError.unknownOperation(valid: []).code, texts: texts)
     }
 }

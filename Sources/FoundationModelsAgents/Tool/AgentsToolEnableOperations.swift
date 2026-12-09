@@ -70,7 +70,7 @@ extension AgentsToolWrite {
     /// - Returns: The file that the write changed and its layer, then the
     ///   diagnostics of the agent. When the agent already has the state, a
     ///   sentence that says so: no file changes, and the registry does not
-    ///   reload. A corrective with the message of ``AgentWriterError``.
+    ///   reload. A corrective with the `toolAnswer` of ``AgentWriterError``.
     /// - Throws: The error of ``AgentRegistry/reload()``.
     static func setEnabled(
         _ isEnabled: Bool, of id: String, in context: AgentsToolContext

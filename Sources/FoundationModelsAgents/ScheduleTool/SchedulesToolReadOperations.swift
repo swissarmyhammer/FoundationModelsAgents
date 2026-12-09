@@ -62,7 +62,7 @@ extension SchedulesToolContext {
         do {
             entries = try await listEntries(of: catalog)
         } catch {
-            return .corrective(SchedulesToolText.refusal(of: error))
+            return .corrective(error.toolAnswer)
         }
         let page = try AgentsPaging.trashListPage(
             of: entries, filter: filter, request: request, list: AgentsPaging.schedulesList)
@@ -142,7 +142,7 @@ extension SchedulesSearch {
     /// - Throws: A cancellation, or the error of the token counter.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
         guard AgentDefinitionRules.holdsText(query) else {
-            return .corrective(SchedulesToolText.blankQuery)
+            return .corrective(SchedulesToolText.blankQuery.toolAnswer)
         }
         return try await AgentsToolPage.answer(limit: limit, cursor: nil) { request in
             try await context.searchAnswer(query: query, size: request.size, cursor: cursor)

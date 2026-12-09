@@ -97,7 +97,7 @@ extension ShowAgent {
         }
         let catalog = context.runner.registry.catalog()
         guard let definition = catalog.definition(named: id) else {
-            return .corrective(AgentsToolText.agentNotFound(id, ids: catalog.definitions.map(\.id)))
+            return .corrective(AgentsToolText.agentNotFound(id, ids: catalog.definitions.map(\.id)).toolAnswer)
         }
         return .success(AgentsToolText.details(of: definition, in: catalog))
     }
@@ -233,7 +233,7 @@ extension StartAgent {
         let run: AgentRun
         switch await context.startRun(name: name, prompt: prompt, workingDirectory: workingDirectory) {
         case .success(let started): run = started
-        case .failure(let refusal): return .corrective(refusal.text)
+        case .failure(let refusal): return .corrective(refusal.toolAnswer)
         }
         guard !run.isSetupFailure else {
             return .success(run.report)
@@ -351,7 +351,7 @@ extension SendAgent {
     ///   caller.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
         if let refusal = context.sendRefusal(message, toRun: id) {
-            return .corrective(refusal.text)
+            return .corrective(refusal.toolAnswer)
         }
         return try await context.answer(forRun: id) { run in
             try context.deliver(message, to: run).answer(AgentsToolText.messageSent(to:))
