@@ -232,7 +232,12 @@ struct AgentsToolWriteTests {
         let answer = try await fixture.call(
             "add agent", ["id": Self.id, "agent": AgentFolderFixture.helperID, "content": Self.agentText])
 
-        #expect(answer == ConflictingNamesAnswer.of(Self.id, AgentFolderFixture.helperID, field: "id"))
+        let refusal = ToolErrorAnswer(answer)
+        #expect(refusal?.code == AgentsAliases.agent.errorCodes.invalid)
+        #expect(refusal?.message == "The request names two agents, “reviewer” and “helper”.")
+        #expect(
+            refusal?.correction
+                == "The call names two agents, reviewer and helper. Give the agent one time, in the id field.")
         #expect(try fixture.snapshot() == before)
     }
 
