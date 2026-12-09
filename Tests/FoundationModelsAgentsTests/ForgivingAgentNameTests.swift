@@ -27,9 +27,7 @@ struct ForgivingAgentNameTests {
 
     /// The answer of a start that gives ``agent`` and ``otherAgent`` as two
     /// names of the agent.
-    private static let conflictingAnswer = AgentsToolRefusal.invalid(
-        AgentsToolText.conflictingAgentNames(agent, otherAgent)
-    ).toolAnswer
+    private static let conflictingAnswer = ConflictingNamesAnswer.of(agent, otherAgent)
 
     /// Makes a harness whose runs end at once.
     ///

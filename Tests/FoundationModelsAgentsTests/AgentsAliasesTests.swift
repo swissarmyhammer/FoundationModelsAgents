@@ -35,9 +35,7 @@ struct AgentsAliasesTests {
 
     /// The answer of a call that gives ``id`` and ``otherName`` as two names
     /// of the `id` field.
-    private static let conflictingAnswer = AgentsToolRefusal.invalid(
-        AgentsToolText.conflictingAgentNames(id, otherName, field: "id")
-    ).toolAnswer
+    private static let conflictingAnswer = ConflictingNamesAnswer.of(id, otherName, field: "id")
 
     /// A second name that no agent has.
     private static let otherName = "somebody"

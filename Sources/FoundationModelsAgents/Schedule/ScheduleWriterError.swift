@@ -91,11 +91,14 @@ enum ScheduleWriterError: CoordinatedWriteError, CodedError, Equatable {
     /// becomes active again.
     static let reactivation = "An edit of 'until', 'count' or 'schedule' makes an ended schedule active again."
 
+    /// The item of the writer, for the texts that the two writers share.
+    private static let item = WriterErrorText.Item.schedule
+
     /// The group of the fields that a correction names.
-    private static let group = GroupCorrection.schedules
+    private static let group = item.group
 
     /// The text between two items of a list.
-    private static let listSeparator = ", "
+    private static let listSeparator = WriterErrorText.listSeparator
 
     /// The code of the error, the same code that the `schedules` endpoint
     /// gives: `SCHEDULE_EXISTS`, `NOT_FOUND`, `INTERNAL` for a failed file
@@ -137,54 +140,28 @@ enum ScheduleWriterError: CoordinatedWriteError, CodedError, Equatable {
     /// new case does not compile until it has its texts.
     private var texts: TwoPartText {
         switch self {
-        case .invalidID(let id): Self.invalidIDTexts(id)
-        case .alreadyExists(let id, let layer): Self.alreadyExistsTexts(id: id, layer: layer)
+        case .invalidID(let id): WriterErrorText.invalidID(id, of: Self.item)
+        case .alreadyExists(let id, let layer): WriterErrorText.alreadyExists(id: id, layer: layer, of: Self.item)
         case .notFound(let id, let layer, let existsIn): Self.notFoundTexts(id: id, layer: layer, existsIn: existsIn)
-        case .layerUnavailable(let layer): AgentWriterError.layerUnavailableTexts(layer)
+        case .layerUnavailable(let layer): WriterErrorText.layerUnavailable(layer)
         case .notLocal(let id): Self.notLocalTexts(id)
         case .uneditableFrontmatter(let id, let reason): Self.uneditableFrontmatterTexts(id: id, reason: reason)
-        case .invalidFile(let id, let findings): Self.invalidFileTexts(id: id, findings: findings)
+        case .invalidFile(let id, let findings): WriterErrorText.invalidFile(id: id, findings: findings, of: Self.item)
         case .refusedSchedule(let value, let reason): Self.refusedScheduleTexts(value: value, reason: reason)
         case .untilNotLater(let value): Self.untilNotLaterTexts(value)
         case .ended(let id, let end, let timeZone): Self.endedTexts(id: id, end: end, timeZone: timeZone)
         case .cannotRemove(let key, let reason): Self.cannotRemoveTexts(key: key, reason: reason)
-        case .invalidTags(let error):
-            TwoPartText(message: AgentWriterError.tagMessage(of: error), correction: error.message)
-        case .fileFailed(let reason): AgentWriterError.fileFailedTexts(reason: reason)
-        case .notInTrash(let ids): Self.notInTrashTexts(ids: ids)
+        case .invalidTags(let error): WriterErrorText.invalidTags(error)
+        case .fileFailed(let reason): WriterErrorText.fileFailed(reason: reason)
+        case .notInTrash(let ids): WriterErrorText.notInTrash(ids: ids, of: Self.item)
         case .restoreBlocked(let id, let layer): Self.restoreBlockedTexts(id: id, layer: layer)
-        case .noTrashIDs: Self.noTrashIDsTexts
-        case .coordinationFailed(let reason): AgentWriterError.coordinationTexts(reason: reason)
-        case .writeFailed(let reason): AgentWriterError.writeTexts(reason: reason)
+        case .noTrashIDs: WriterErrorText.noTrashIDs(of: Self.item)
+        case .coordinationFailed(let reason): WriterErrorText.coordinationFailed(reason: reason)
+        case .writeFailed(let reason): WriterErrorText.writeFailed(reason: reason)
         }
     }
 
     // MARK: - The texts of an id, and of a schedule that is, or is not, in a layer
-
-    /// Gives the texts of ``invalidID(_:)``.
-    ///
-    /// - Parameter id: The id that is not valid.
-    /// - Returns: The texts.
-    private static func invalidIDTexts(_ id: String) -> TwoPartText {
-        TwoPartText(
-            message: "“\(id)” can’t be used as the ID of a schedule.",
-            correction: "The id '\(id)' is not valid. A schedule id has 1 to \(AgentDefinition.idCharacterLimit) "
-                + "characters of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain "
-                + "'--'. Use a different id.")
-    }
-
-    /// Gives the texts of ``alreadyExists(id:layer:)``.
-    ///
-    /// - Parameters:
-    ///   - id: The id of the schedule.
-    ///   - layer: The target layer.
-    /// - Returns: The texts.
-    private static func alreadyExistsTexts(id: String, layer: AgentWriteLayer) -> TwoPartText {
-        TwoPartText(
-            message: "The schedule “\(id)” already exists in the \(layer.rawValue) layer.",
-            correction: "The schedule '\(id)' exists in the '\(layer.rawValue)' layer. To change it, "
-                + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id))})", in: group))
-    }
 
     /// Gives the texts of ``notFound(id:layer:existsIn:)``.
     ///
@@ -225,19 +202,6 @@ enum ScheduleWriterError: CoordinatedWriteError, CodedError, Equatable {
             message: "The settings at the top of the file of “\(id)” can’t be changed, so nothing changed.",
             correction: "The frontmatter of the SCHEDULE.md of '\(id)' cannot change line by line, thus no file "
                 + "changed: \(reason) Correct the file, then try again.")
-    }
-
-    /// Gives the texts of ``invalidFile(id:findings:)``.
-    ///
-    /// - Parameters:
-    ///   - id: The id of the schedule.
-    ///   - findings: The text of each finding.
-    /// - Returns: The texts.
-    private static func invalidFileTexts(id: String, findings: [String]) -> TwoPartText {
-        TwoPartText(
-            message: "The schedule “\(id)” isn’t valid: \(findings.joined(separator: "; ")).",
-            correction: "The schedule '\(id)' is not valid: \(findings.joined(separator: "; ")). No file "
-                + "changed. Correct the values that the findings name, then send the call again.")
     }
 
     /// Gives the texts of ``refusedSchedule(value:reason:)``.
@@ -291,18 +255,6 @@ enum ScheduleWriterError: CoordinatedWriteError, CodedError, Equatable {
 
     // MARK: - The texts of the Trash
 
-    /// Gives the texts of ``notInTrash(ids:)``.
-    ///
-    /// - Parameter ids: The ids that select no copy in the Trash.
-    /// - Returns: The texts.
-    private static func notInTrashTexts(ids: [String]) -> TwoPartText {
-        TwoPartText(
-            message: AgentWriterError.notInTrashMessage(ids: ids, noun: SchedulesAliases.schedule),
-            correction: "No schedule with the id or the trash id "
-                + ids.map { "'\($0)'" }.joined(separator: listSeparator) + " is in the Trash. "
-                + Trash.searchCorrective(group: group))
-    }
-
     /// Gives the texts of ``restoreBlocked(id:layer:)``.
     ///
     /// - Parameters:
@@ -316,12 +268,6 @@ enum ScheduleWriterError: CoordinatedWriteError, CodedError, Equatable {
                 + "changed nothing. Move that schedule to the Trash first, and then restore again. To move it, "
                 + GroupCorrection.use("trash(input: {id: \(GroupCorrection.quoted(id))})", in: group))
     }
-
-    /// The texts of ``noTrashIDs``.
-    private static let noTrashIDsTexts = TwoPartText(
-        message: "No schedules were chosen, so nothing was deleted.",
-        correction: "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids "
-            + "out to delete each schedule in the Trash.")
 
     /// Gives the correction of ``ended(id:end:timeZone:)``: why the schedule
     /// ended, and the change that makes it active again.

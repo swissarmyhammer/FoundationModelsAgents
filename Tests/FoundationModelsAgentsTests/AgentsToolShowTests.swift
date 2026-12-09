@@ -169,9 +169,7 @@ struct AgentsToolShowTests {
         let idAndName = try await harness.call(operation, ["id": Self.id, "name": Self.unknownID])
         let nameAndAgent = try await harness.call(operation, ["name": Self.id, "agent": Self.unknownID])
 
-        let corrective = AgentsToolRefusal.invalid(
-            AgentsToolText.conflictingAgentNames(Self.id, Self.unknownID, field: "id")
-        ).toolAnswer
+        let corrective = ConflictingNamesAnswer.of(Self.id, Self.unknownID, field: "id")
         #expect(
             ToolErrorAnswer(corrective)?.correction
                 == "The call names two agents, helper and nobody. Give the agent one time, in the id field.")

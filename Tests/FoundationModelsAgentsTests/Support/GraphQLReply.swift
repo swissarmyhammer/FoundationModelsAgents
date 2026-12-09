@@ -31,8 +31,8 @@ struct GraphQLReply {
         let object = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
         data = object["data"] as? [String: Any]
         let errors = object["errors"] as? [[String: Any]] ?? []
-        codes = errors.map { error in (error["extensions"] as? [String: Any])?["code"] as? String }
-        corrections = errors.map { error in (error["extensions"] as? [String: Any])?["correction"] as? String }
+        codes = Self.extensionString("code", of: errors)
+        corrections = Self.extensionString("correction", of: errors)
         let rewriteList = (object["extensions"] as? [String: Any])?["rewrites"] as? [[String: Any]] ?? []
         rewrites = rewriteList.compactMap { rewrite in
             guard let from = rewrite["from"] as? String, let to = rewrite["to"] as? String else {
@@ -40,6 +40,17 @@ struct GraphQLReply {
             }
             return (from, to)
         }
+    }
+
+    /// Reads one text key of the `extensions` of each error.
+    ///
+    /// - Parameters:
+    ///   - key: The key, for example `code`.
+    ///   - errors: The errors of the response.
+    /// - Returns: One entry for each error, in order: the text, or `nil`
+    ///   for an error with no such text.
+    private static func extensionString(_ key: String, of errors: [[String: Any]]) -> [String?] {
+        errors.map { error in (error["extensions"] as? [String: Any])?[key] as? String }
     }
 
     /// The object of one field of `data`.

@@ -128,11 +128,14 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
     /// Why each other reserved id is reserved.
     private static let layoutReason = "it is the name of a folder of the layer layout or of a settings folder"
 
+    /// The item of the writer, for the texts that the two writers share.
+    private static let item = WriterErrorText.Item.agent
+
     /// The group of the fields that a correction names.
-    private static let group = GroupCorrection.agents
+    private static let group = item.group
 
     /// The text between two items of a list.
-    private static let listSeparator = ", "
+    private static let listSeparator = WriterErrorText.listSeparator
 
     /// The error of a refused trash: a read-only agent cannot go to the
     /// Trash (``readOnlyTrash(_:)``). Each other error stays.
@@ -194,12 +197,12 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
     /// new case does not compile until it has its texts.
     private var texts: TwoPartText {
         switch self {
-        case .invalidID(let id): Self.invalidIDTexts(id)
+        case .invalidID(let id): WriterErrorText.invalidID(id, of: Self.item)
         case .reservedID(let id): Self.reservedIDTexts(id)
         case .invalidLayer(let name): Self.invalidLayerTexts(name)
-        case .layerUnavailable(let layer): Self.layerUnavailableTexts(layer)
+        case .layerUnavailable(let layer): WriterErrorText.layerUnavailable(layer)
         case .unsafeDocument(let document): Self.unsafeDocumentTexts(document)
-        case .alreadyExists(let id, let layer): Self.alreadyExistsTexts(id: id, layer: layer)
+        case .alreadyExists(let id, let layer): WriterErrorText.alreadyExists(id: id, layer: layer, of: Self.item)
         case .notFound(let id, let layer, let existsIn): Self.notFoundTexts(id: id, layer: layer, existsIn: existsIn)
         case .readOnly(let id): Self.readOnlyTexts(id)
         case .readOnlyTrash(let id): Self.readOnlyTrashTexts(id)
@@ -209,35 +212,23 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
         case .missingDescription: Self.missingDescriptionTexts
         case .unreadableFrontmatter(let id): Self.frontmatterTexts(of: id, reason: nil)
         case .uneditableFrontmatter(let id, let reason): Self.frontmatterTexts(of: id, reason: reason)
-        case .invalidFile(let id, let findings): Self.invalidFileTexts(id: id, findings: findings)
-        case .invalidTags(let error): TwoPartText(message: Self.tagMessage(of: error), correction: error.message)
+        case .invalidFile(let id, let findings): WriterErrorText.invalidFile(id: id, findings: findings, of: Self.item)
+        case .invalidTags(let error): WriterErrorText.invalidTags(error)
         case .contentWithTags: Self.contentWithTagsTexts
         case .readOnlyFileTag(let id, let tag): Self.readOnlyFileTagTexts(id: id, tag: tag)
         case .nestedTag(let file): Self.nestedTagTexts(file: file)
         case .noFactsFile: Self.noFactsFileTexts
         case .uneditableFactsFile(let file, let reason): Self.uneditableFactsFileTexts(file: file, reason: reason)
-        case .fileFailed(let reason): Self.fileFailedTexts(reason: reason)
-        case .notInTrash(let ids): Self.notInTrashTexts(ids: ids)
+        case .fileFailed(let reason): WriterErrorText.fileFailed(reason: reason)
+        case .notInTrash(let ids): WriterErrorText.notInTrash(ids: ids, of: Self.item)
         case .restoreBlocked(let id, let layer): Self.restoreBlockedTexts(id: id, layer: layer)
-        case .noTrashIDs: Self.noTrashIDsTexts
-        case .coordinationFailed(let reason): Self.coordinationTexts(reason: reason)
-        case .writeFailed(let reason): Self.writeTexts(reason: reason)
+        case .noTrashIDs: WriterErrorText.noTrashIDs(of: Self.item)
+        case .coordinationFailed(let reason): WriterErrorText.coordinationFailed(reason: reason)
+        case .writeFailed(let reason): WriterErrorText.writeFailed(reason: reason)
         }
     }
 
     // MARK: - The texts of an id, a layer or a path
-
-    /// Gives the texts of ``invalidID(_:)``.
-    ///
-    /// - Parameter id: The id that is not valid.
-    /// - Returns: The texts.
-    private static func invalidIDTexts(_ id: String) -> TwoPartText {
-        TwoPartText(
-            message: "“\(id)” can’t be used as the ID of an agent.",
-            correction: "The id '\(id)' is not valid. An agent id has 1 to \(AgentDefinition.idCharacterLimit) "
-                + "characters of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain "
-                + "'--'. Use a different id.")
-    }
 
     /// Gives the texts of ``reservedID(_:)``.
     ///
@@ -261,17 +252,6 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
             correction: AgentsToolWriteText.invalidLayer(name))
     }
 
-    /// Gives the texts of a layer that the stack does not have. The writer
-    /// of the schedules gives the same texts.
-    ///
-    /// - Parameter layer: The layer.
-    /// - Returns: The texts.
-    static func layerUnavailableTexts(_ layer: AgentWriteLayer) -> TwoPartText {
-        TwoPartText(
-            message: "The \(layer.rawValue) layer isn’t available here.",
-            correction: "The '\(layer.rawValue)' layer is not available here. Use a different layer.")
-    }
-
     /// Gives the texts of ``unsafeDocument(_:)``.
     ///
     /// - Parameter document: The document path that is not safe.
@@ -286,19 +266,6 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
     }
 
     // MARK: - The texts of an agent that is, or is not, in a layer
-
-    /// Gives the texts of ``alreadyExists(id:layer:)``.
-    ///
-    /// - Parameters:
-    ///   - id: The id of the agent.
-    ///   - layer: The target layer.
-    /// - Returns: The texts.
-    private static func alreadyExistsTexts(id: String, layer: AgentWriteLayer) -> TwoPartText {
-        TwoPartText(
-            message: "The agent “\(id)” already exists in the \(layer.rawValue) layer.",
-            correction: "The agent '\(id)' exists in the '\(layer.rawValue)' layer. To change it, "
-                + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id))})", in: group))
-    }
 
     /// Gives the texts of ``notFound(id:layer:existsIn:)``.
     ///
@@ -409,20 +376,6 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
             + reason + fix
     }
 
-    /// Gives the texts of ``invalidFile(id:findings:)``.
-    ///
-    /// - Parameters:
-    ///   - id: The id of the agent.
-    ///   - findings: The text of each finding.
-    /// - Returns: The texts.
-    private static func invalidFileTexts(id: String, findings: [String]) -> TwoPartText {
-        let list = findings.joined(separator: "; ")
-        return TwoPartText(
-            message: "The agent “\(id)” isn’t valid: \(list).",
-            correction: "The agent '\(id)' is not valid: \(list). No file changed. Correct the values that the "
-                + "findings name, then send the call again.")
-    }
-
     // MARK: - The texts of a tag change
 
     /// The texts of ``contentWithTags``.
@@ -471,39 +424,7 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
             correction: "The facts file \(file) cannot change line by line, thus no file changed: \(reason)")
     }
 
-    /// Gives the texts of a failed shared write. The writer of the
-    /// schedules gives the same texts.
-    ///
-    /// - Parameter reason: The message of the shared write.
-    /// - Returns: The texts.
-    static func fileFailedTexts(reason: String) -> TwoPartText {
-        TwoPartText(message: "The change couldn’t be saved.", correction: reason)
-    }
-
-    /// Gives the person text of a tag change that the shared edit refuses.
-    ///
-    /// - Parameter error: The refusal of `CatalogTags.edit(add:remove:)`.
-    /// - Returns: The text.
-    static func tagMessage(of error: TagEditError) -> String {
-        switch error {
-        case .inBothLists(let tag): "The tag “\(tag)” can’t be both added and removed."
-        case .empty: "A tag can’t be empty."
-        }
-    }
-
-    // MARK: - The texts of the Trash and of a failed file access
-
-    /// Gives the texts of ``notInTrash(ids:)``.
-    ///
-    /// - Parameter ids: The ids that select no copy in the Trash.
-    /// - Returns: The texts.
-    private static func notInTrashTexts(ids: [String]) -> TwoPartText {
-        TwoPartText(
-            message: notInTrashMessage(ids: ids, noun: AgentsAliases.agent),
-            correction: "No agent with the id or the trash id "
-                + ids.map { "'\($0)'" }.joined(separator: listSeparator) + " is in the Trash. "
-                + Trash.searchCorrective(group: group))
-    }
+    // MARK: - The texts of the Trash
 
     /// Gives the texts of ``restoreBlocked(id:layer:)``.
     ///
@@ -517,47 +438,6 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
             correction: "The agent '\(id)' is already in the '\(layer.rawValue)' layer, thus the restore changed "
                 + "nothing. Move that agent to the Trash first, or give it another id, and then restore again. "
                 + "To move it, " + GroupCorrection.use("trash(input: {id: \(GroupCorrection.quoted(id))})", in: group))
-    }
-
-    /// The texts of ``noTrashIDs``.
-    private static let noTrashIDsTexts = TwoPartText(
-        message: "No agents were chosen, so nothing was deleted.",
-        correction: "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids "
-            + "out to delete each agent in the Trash.")
-
-    /// Gives the person text of ids that select no copy in the Trash.
-    ///
-    /// - Parameters:
-    ///   - ids: The ids.
-    ///   - noun: The noun of the items.
-    /// - Returns: The text.
-    static func notInTrashMessage(ids: [String], noun: NounAliasTable) -> String {
-        let names = ids.map { "“\($0)”" }.joined(separator: listSeparator)
-        let items = ids.count == 1 ? "the \(noun.singular) \(names)" : "the \(noun.plural) \(names)"
-        return "The Trash doesn’t have \(items)."
-    }
-
-    /// Gives the texts of a failed coordination of a file. The writer of the
-    /// schedules gives the same texts.
-    ///
-    /// - Parameter reason: The description of the error of the coordinator.
-    /// - Returns: The texts.
-    static func coordinationTexts(reason: String) -> TwoPartText {
-        TwoPartText(
-            message: "The file couldn’t be opened. Try again.",
-            correction: "The coordinated access to the file failed: \(reason). Try again.")
-    }
-
-    /// Gives the texts of a failed write of a file. The writer of the
-    /// schedules gives the same texts.
-    ///
-    /// - Parameter reason: The description of the error of the file system.
-    /// - Returns: The texts.
-    static func writeTexts(reason: String) -> TwoPartText {
-        TwoPartText(
-            message: "The change couldn’t be saved.",
-            correction: "The change to the file failed: \(reason). Make sure that the folder is writable, then try "
-                + "again.")
     }
 
     /// Gives the correction of `notFound`.
