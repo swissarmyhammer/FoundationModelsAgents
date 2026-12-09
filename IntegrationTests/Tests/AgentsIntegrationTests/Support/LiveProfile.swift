@@ -1,4 +1,3 @@
-import FolderWatch
 import Foundation
 import FoundationModelsAgents
 import FoundationModelsExtras
@@ -107,10 +106,6 @@ struct LiveProfile: Sendable {
         return AgentRunner(registry: registry, environment: environment)
     }
 
-    /// The one folder watcher of the test process. The router watches the
-    /// inbox of each live session through it.
-    private static let folderWatcher = FolderWatcher()
-
     /// Installs the metallib link, makes a router over the live model loader,
     /// and resolves ``definition``.
     ///
@@ -123,7 +118,7 @@ struct LiveProfile: Sendable {
         let router = Router(
             recordingsDir: recordingsDirectory,
             loader: LiveModelLoader(),
-            folderWatcher: folderWatcher)
+            folderWatcher: LiveFolderWatch.watcher)
         let profile = try await router.resolve(profile: definition, reporting: ResolutionProgress())
         return LiveProfile(router: router, profile: profile)
     }

@@ -646,7 +646,7 @@ struct AgentsToolWriteTests {
         let user = try TemporaryLayer.makeEmpty()
         defer { try? user.delete() }
         let harness = try await AgentsToolHarness.make(
-            registry: AgentRegistry(layers: [defaults.layer(source: .defaults), user.userLayer], watch: false))
+            registry: AgentRegistry(layers: [defaults.layer(source: .defaults), user.userLayer]))
         defer { try? harness.delete() }
         let before = try TemporaryLayer.snapshot(of: [defaults, user])
 
@@ -860,7 +860,7 @@ struct WriteFixture {
     ) async throws -> WriteFixture {
         let userLayer = try TemporaryLayer.make(holding: user)
         let projectLayer = try TemporaryLayer.make(holding: project)
-        let registry = AgentRegistry(layers: [userLayer.userLayer, projectLayer.layer], watch: false)
+        let registry = AgentRegistry(layers: [userLayer.userLayer, projectLayer.layer])
         do {
             let harness = try await AgentsToolHarness.make(script: script, registry: registry)
             return WriteFixture(user: userLayer, project: projectLayer, harness: harness)

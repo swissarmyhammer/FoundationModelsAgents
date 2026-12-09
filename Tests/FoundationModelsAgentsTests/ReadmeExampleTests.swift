@@ -1,3 +1,4 @@
+import DotfolderWatchTestSupport
 import Foundation
 import MarketplaceFixtures
 import Testing
@@ -76,7 +77,7 @@ struct ReadmeExampleTests {
                 shippedSkillsURL: FixtureLibrary.url("defaults/skills"),
                 userConfigURL: FixtureLibrary.userDirectory,
                 marketplaceURL: repository.url,
-                cacheDirectory: cache.root))
+                cacheDirectory: cache.root, watchService: GivenDotfolderEvents().service))
         withExtendedLifetime((router, repository)) {}
 
         #expect(Set(outcome.listing.map(\.id)).isSuperset(of: Self.usedAgents))

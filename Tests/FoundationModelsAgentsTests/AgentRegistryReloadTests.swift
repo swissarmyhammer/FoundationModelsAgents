@@ -1,16 +1,19 @@
 import Foundation
 @testable import FoundationModelsAgents
+import DotfolderWatchTestSupport
 import FoundationModelsExtras
 import Marketplace
 import Testing
 
 /// Pins the reload part of layer 2 on `AgentRegistry`.
 ///
-/// Each row works on a `TemporaryLayer`. A watch row uses the real
-/// `DotfolderWatcher`, thus it waits on `onReload` for the catalog that it
-/// expects. A row that calls `load()` or `reload()` itself releases the
-/// registry before it reads `onReload`, thus the read does not wait (see
-/// ``releasingRegistry(over:watch:after:)``).
+/// Each row works on a `TemporaryLayer`. A watch row gives the registry the
+/// service of a `GivenDotfolderEvents`, changes the files, and then sends the
+/// change of the layer root itself. Thus no row waits for an event of the
+/// operating system. It waits on `onReload` for the catalog that it expects.
+/// A row that calls `load()` or `reload()` itself releases the registry
+/// before it reads `onReload`, thus the read does not wait (see
+/// ``releasingRegistry(over:watchService:after:)``).
 @Suite("Agent registry reload")
 struct AgentRegistryReloadTests {
     /// The id of the agent that a row adds, changes, or removes.
@@ -126,11 +129,13 @@ struct AgentRegistryReloadTests {
     func addOfAWatchedFileGivesANewCatalog() async throws {
         let layer = try TemporaryLayer.makeEmpty()
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer], watch: true)
+        let events = GivenDotfolderEvents()
+        let registry = AgentRegistry(layers: [layer.layer], watchService: events.service)
         try await registry.load()
         let reloads = registry.onReload
 
         try layer.write(Self.agentText(description: Self.firstDescription), at: Self.agentPath)
+        events.sendChange(ofLayerRoot: layer.root, relativePaths: [Self.agentPath])
 
         let published = try #require(await reloads.first { $0.definition(named: Self.agentID) != nil })
         #expect(published.definitions.map(\.id) == [Self.agentID])
@@ -140,11 +145,13 @@ struct AgentRegistryReloadTests {
     func changeOfAWatchedFileGivesANewCatalog() async throws {
         let layer = try Self.layerWithAgent()
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer], watch: true)
+        let events = GivenDotfolderEvents()
+        let registry = AgentRegistry(layers: [layer.layer], watchService: events.service)
         try await registry.load()
         let reloads = registry.onReload
 
         try layer.write(Self.agentText(description: Self.changedDescription), at: Self.agentPath)
+        events.sendChange(ofLayerRoot: layer.root, relativePaths: [Self.agentPath])
 
         let published = try #require(
             await reloads.first { Self.description(in: $0) == Self.changedDescription })
@@ -155,31 +162,35 @@ struct AgentRegistryReloadTests {
     func removeOfAWatchedFileGivesANewCatalog() async throws {
         let layer = try Self.layerWithAgent()
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer], watch: true)
+        let events = GivenDotfolderEvents()
+        let registry = AgentRegistry(layers: [layer.layer], watchService: events.service)
         try await registry.load()
         let reloads = registry.onReload
 
         try layer.remove(Self.agentPath)
+        events.sendChange(ofLayerRoot: layer.root, relativePaths: [Self.agentPath])
 
         let published = try #require(await reloads.first { _ in true })
         #expect(published.definitions.isEmpty)
         #expect(registry.catalog().definitions.isEmpty)
     }
 
-    /// When `splitsTheBurst` is `true`, the test writes the first half, waits
-    /// on `onReload` for the watcher catalog that holds the first half, and
-    /// then writes the second half. Thus the watcher gives one change for
-    /// each half, and the event of the first change fixes the order.
+    /// The test sends one change for each half of the burst. When
+    /// `splitsTheBurst` is `true`, the test writes the first half, sends its
+    /// change, waits on `onReload` for the catalog of the watch that holds the
+    /// first half, and then writes the second half. Thus the catalog of the
+    /// first change fixes the order.
     @Test(
         """
         a burst of writes ends with the last state, and no catalog with an older state comes after it, \
-        also when a watcher change comes between the two halves of the burst
+        also when a watched change comes between the two halves of the burst
         """,
         arguments: [false, true])
     func burstOfWritesEndsWithTheLastState(splitsTheBurst: Bool) async throws {
         let layer = try Self.layerWithAgent()
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer], watch: true)
+        let events = GivenDotfolderEvents()
+        let registry = AgentRegistry(layers: [layer.layer], watchService: events.service)
         try await registry.load()
         let reloads = registry.onReload
         let firstHalf = Self.burstAgentIDs.prefix(Self.firstHalfWriteCount)
@@ -188,10 +199,13 @@ struct AgentRegistryReloadTests {
         let fullIDs = ([Self.agentID] + Self.burstAgentIDs).sorted()
 
         try Self.writeBurst(of: firstHalf, in: layer)
+        events.sendChange(ofLayerRoot: layer.root, relativePaths: firstHalf.map(Self.filePath(of:)))
         if splitsTheBurst {
             _ = try #require(await reloads.first { $0.definition(named: firstHalfLastID) != nil })
         }
-        try Self.writeBurst(of: Self.burstAgentIDs.dropFirst(Self.firstHalfWriteCount), in: layer)
+        let secondHalf = Self.burstAgentIDs.dropFirst(Self.firstHalfWriteCount)
+        try Self.writeBurst(of: secondHalf, in: layer)
+        events.sendChange(ofLayerRoot: layer.root, relativePaths: secondHalf.map(Self.filePath(of:)))
 
         let published = try #require(await reloads.first { $0.definition(named: lastID) != nil })
         let later = try await Self.catalogsBeforeMarker(on: reloads, of: registry, in: layer)
@@ -207,7 +221,8 @@ struct AgentRegistryReloadTests {
         let layer = try Self.layerWithAgent()
         defer { try? layer.delete() }
 
-        let reloads = try await Self.releasingRegistry(over: layer, watch: true) { registry in
+        let events = GivenDotfolderEvents()
+        let reloads = try await Self.releasingRegistry(over: layer, watchService: events.service) { registry in
             try await registry.load()
             return registry.onReload
         }
@@ -227,17 +242,18 @@ struct AgentRegistryReloadTests {
     ///
     /// - Parameters:
     ///   - layer: The layer of the registry.
-    ///   - watch: Whether the registry watches the layer root. The default
-    ///     is `false`.
+    ///   - watchService: The watch service of the registry, or `nil` for no
+    ///     watch. The default is `nil`.
     ///   - steps: The steps of the row on the registry. They give the
     ///     `onReload` streams that the row reads. Only this call keeps the
     ///     registry.
     /// - Returns: The value that `steps` gave.
     /// - Throws: The error of `steps`.
     private static func releasingRegistry<Streams>(
-        over layer: TemporaryLayer, watch: Bool = false, after steps: (AgentRegistry) async throws -> Streams
+        over layer: TemporaryLayer, watchService: DotfolderWatchService? = nil,
+        after steps: (AgentRegistry) async throws -> Streams
     ) async throws -> Streams {
-        try await steps(AgentRegistry(layers: [layer.layer], watch: watch))
+        try await steps(AgentRegistry(layers: [layer.layer], watchService: watchService))
     }
 
     /// Writes one part of a burst. For each id, it writes a new description
@@ -259,7 +275,7 @@ struct AgentRegistryReloadTests {
     ///
     /// The marker gives the read a known end, thus the read has no time
     /// limit. `reload()` publishes a catalog with the marker before it
-    /// returns. When a watcher build starts after the write and publishes
+    /// returns. When a build of a watched change starts after the write and publishes
     /// first, its catalog also holds the marker.
     ///
     /// - Parameters:
@@ -300,7 +316,7 @@ struct AgentRegistryReloadTests {
     /// A marketplace layer over `root` with the provenance of the rows.
     ///
     /// - Parameter root: The root of the layer.
-    /// - Returns: The layer. A watcher does not watch it.
+    /// - Returns: The layer. The watch does not watch it.
     private static func marketplaceLayer(at root: URL) -> MarketplaceLayer {
         MarketplaceLayer(layer: DotfolderStack.Layer(source: .marketplace, root: root), provenance: provenance)
     }

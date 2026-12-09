@@ -44,7 +44,8 @@ enum AgentsDemoProfile {
     }
 
     /// The one folder watcher of the process. The router watches the inbox
-    /// of each live session through it.
+    /// of each live session through it, and the registry of the watch mode
+    /// watches its layers through it.
     static let folderWatcher = FolderWatcher()
 
     /// Resolves ``definition`` with `router`.

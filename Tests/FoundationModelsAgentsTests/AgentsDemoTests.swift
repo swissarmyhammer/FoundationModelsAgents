@@ -1,3 +1,4 @@
+import DotfolderWatchTestSupport
 import Foundation
 import FoundationModelsAgents
 import FoundationModelsExtras
@@ -28,7 +29,10 @@ struct AgentsDemoTests {
     private static let addedAgentID = "added-agent"
 
     /// The path of the added agent document, relative to the library root.
-    private static let addedAgentPath = "defaults/\(AgentDocumentPath.of(addedAgentID))"
+    private static let addedAgentPath = "\(defaultsFolder)/\(AgentDocumentPath.of(addedAgentID))"
+
+    /// The folder of the `defaults` layer of the library.
+    private static let defaultsFolder = "defaults"
 
     /// The text of the added agent file.
     private static let addedAgentText = """
@@ -98,7 +102,9 @@ struct AgentsDemoTests {
     func watchModeWritesAReportAfterAChange() async throws {
         let library = try TemporaryLayer.copy(of: FixtureLibrary.root)
         defer { try? library.delete() }
-        let registry = AgentRegistry(stack: AgentsDemoLibrary.stack(libraryRoot: library.root), watch: true)
+        let events = GivenDotfolderEvents()
+        let registry = AgentRegistry(
+            stack: AgentsDemoLibrary.stack(libraryRoot: library.root), watchService: events.service)
         let (lines, continuation) = AsyncStream.makeStream(of: String.self)
         let watch = Task {
             // A watch that ends or throws ends the lines, thus each wait for a
@@ -112,6 +118,9 @@ struct AgentsDemoTests {
         let loadReport = await Self.nextLine(
             of: &iterator, startingWith: Self.reportPrefix(for: FixtureLibrary.localAgentIDs.count))
         try library.write(Self.addedAgentText, at: Self.addedAgentPath)
+        events.sendChange(
+            ofLayerRoot: library.root.appendingPathComponent(Self.defaultsFolder, isDirectory: true),
+            relativePaths: [AgentDocumentPath.of(Self.addedAgentID)])
         let changeReport = await Self.nextLine(
             of: &iterator, startingWith: Self.reportPrefix(for: FixtureLibrary.localAgentIDs.count + 1))
 

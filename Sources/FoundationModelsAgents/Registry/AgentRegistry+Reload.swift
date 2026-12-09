@@ -7,7 +7,7 @@ extension AgentRegistry {
     ///
     /// Each access makes a subscription of its own. Thus two readers each get
     /// each catalog. The stream gets each catalog that a build swaps in after
-    /// the access: the build of `load()`, of `reload()`, of a watcher change,
+    /// the access: the build of `load()`, of `reload()`, of a watched change,
     /// and of a `layerUpdates` value. A burst of changes gives one final
     /// catalog, which holds the last state of the files.
     ///
@@ -40,20 +40,20 @@ extension AgentRegistry {
         reloads.subscribe(continuation)
     }
 
-    /// Stops the follow of the changes: the watcher of the layer roots and
+    /// Stops the follow of the changes: the watch of the layer roots and
     /// the task of the `layerUpdates` values of the provider.
     ///
     /// A host calls it when it does not use the registry for a time but
     /// keeps it, for example for a closed session. After the call, a change
     /// of a layer gives no reload and no new catalog. `catalog()` gives the
     /// last catalog. A later `load()` or `reload()` reads the files again and
-    /// publishes its catalog, but it does not start a watcher again.
+    /// publishes its catalog, but it does not start a watch again.
     ///
     /// The call waits until a reload that a change started is complete.
     /// Thus no catalog of a change comes after the call returns.
     ///
     /// A second call does nothing. A call before `load()` stops the registry
-    /// before it watches. A registry with `watch: false` and no provider
+    /// before it watches. A registry with no watch service and no provider
     /// follows no change, thus the call does nothing.
     public func stopWatching() async {
         await reloads.stop()
@@ -65,40 +65,48 @@ extension AgentRegistry {
 ///
 /// The `init` of the loop makes a stream of reload requests and reads no
 /// file. Each build of the registry calls `follow(registry:layerUpdates:)`
-/// before it reads the provider, and `watch(roots:conflictVersions:)` before
+/// before it reads the provider, and `watch(layers:service:conflictVersions:)` before
 /// it reads the agent files. Thus a change during the build gives one more reload, and the build
 /// loses no change.
 ///
 /// The first `follow` call starts one task that calls `reload()` for each
 /// request, and one task that makes a request for each `layerUpdates` value.
-/// `watch(roots:conflictVersions:)` keeps a `DotfolderWatcher` that makes a
-/// request for each change of a watched root, and a task that makes a request
-/// for each change of a conflict version under the roots.
+/// `watch(layers:service:conflictVersions:)` keeps a `DotfolderStackWatch` of
+/// the watched layers, a task that makes a request for each change of a
+/// watched layer, and a task that makes a request for each change of a
+/// conflict version under the layer roots. The watch uses the
+/// `DotfolderWatchService` of the host, thus the one `FolderWatcher` of the
+/// process.
 ///
 /// The request stream keeps one request at the most. Thus a burst of
 /// requests while a reload runs gives one more reload, and that reload reads
 /// the last state of the files.
 ///
-/// `stop()` stops the watcher and the two tasks, and no later call starts
-/// them again. The `deinit` stops the watcher, cancels the two tasks, and
+/// `stop()` stops the watch and the tasks, and no later call starts
+/// them again. The `deinit` stops the watch, cancels the tasks, and
 /// finishes each `onReload` stream. The task that calls `reload()` keeps a weak reference to
 /// the registry. Thus the registry is released when the host releases it.
 final class AgentReloadLoop: Sendable {
-    /// The watcher of the watched roots.
+    /// The watch of the watched layers.
     private struct Watch {
-        /// The roots that the watcher watches, in layer order.
-        fileprivate let roots: [URL]
+        /// The layers that the watch watches, in layer order.
+        fileprivate let layers: [DotfolderStack.Layer]
 
-        /// The watcher, which is started.
-        fileprivate let watcher: DotfolderWatcher
+        /// The watch of the layers, which is started. The release of the
+        /// last reference stops it.
+        fileprivate let watch: DotfolderStackWatch
+
+        /// The task that makes a request for each change of a watched layer.
+        fileprivate let changeTask: Task<Void, Never>
 
         /// The task that makes a request for each change of a conflict
-        /// version under the roots.
+        /// version under the layer roots.
         fileprivate let conflictTask: Task<Void, Never>
 
-        /// Stops the watcher and cancels the task of the conflict versions.
+        /// Cancels the two tasks. The release of this value then releases
+        /// the watch, which stops it.
         fileprivate func stop() {
-            watcher.stop()
+            changeTask.cancel()
             conflictTask.cancel()
         }
     }
@@ -133,31 +141,25 @@ final class AgentReloadLoop: Sendable {
 
     /// The watch of the loop.
     private enum WatchState {
-        /// No watcher runs, and a build can start one.
+        /// No watch runs, and a build can start one.
         case idle
 
-        /// A watcher runs.
+        /// A watch runs.
         case watching(Watch)
 
-        /// `stop()` ran. No watcher runs, and no build starts one.
+        /// `stop()` ran. No watch runs, and no build starts one.
         case stopped
 
-        /// The watcher that runs, or `nil`.
-        fileprivate var watcher: DotfolderWatcher? {
+        /// The layers that the watch watches, or `nil`.
+        fileprivate var layers: [DotfolderStack.Layer]? {
             guard case .watching(let watch) = self else { return nil }
-            return watch.watcher
+            return watch.layers
         }
 
-        /// The roots that the watcher watches, or `nil`.
-        fileprivate var roots: [URL]? {
-            guard case .watching(let watch) = self else { return nil }
-            return watch.roots
-        }
-
-        /// Stops the watcher that runs, and changes to `next`.
+        /// Stops the watch that runs, and changes to `next`.
         ///
         /// - Parameter next: The state after the stop.
-        fileprivate mutating func stopWatcher(then next: WatchState) {
+        fileprivate mutating func stopWatch(then next: WatchState) {
             if case .watching(let watch) = self {
                 watch.stop()
             }
@@ -184,7 +186,7 @@ final class AgentReloadLoop: Sendable {
         phase = Mutex(.waiting(requests: stream))
     }
 
-    /// Stops the watcher, cancels the tasks, and finishes each `onReload`
+    /// Stops the watch, cancels the tasks, and finishes each `onReload`
     /// stream.
     deinit {
         halt()
@@ -192,12 +194,12 @@ final class AgentReloadLoop: Sendable {
         broadcaster.finishAll()
     }
 
-    /// Whether a watcher watches roots now.
+    /// Whether a watch watches layers now.
     var isWatching: Bool {
-        currentWatch.withLock { $0.watcher != nil }
+        currentWatch.withLock { $0.layers != nil }
     }
 
-    /// Stops the watcher and the two tasks, and waits until the request task
+    /// Stops the watch and the tasks, and waits until the request task
     /// ends. Thus a reload that a request started is complete when the call
     /// returns. No later `follow` or `watch` call starts them again. A second
     /// call does nothing.
@@ -205,7 +207,7 @@ final class AgentReloadLoop: Sendable {
         await halt()?.requestTask.value
     }
 
-    /// Stops the watcher, cancels the two tasks, and changes the watch and
+    /// Stops the watch, cancels the tasks, and changes the watch and
     /// the phase to `stopped`. It does not wait, thus `deinit` and `stop()`
     /// share it.
     ///
@@ -213,7 +215,7 @@ final class AgentReloadLoop: Sendable {
     ///   was stopped before.
     @discardableResult
     private func halt() -> Following? {
-        currentWatch.withLock { $0.stopWatcher(then: .stopped) }
+        currentWatch.withLock { $0.stopWatch(then: .stopped) }
         let following = phase.withLock { phase -> Following? in
             defer { phase = .stopped }
             guard case .following(let following) = phase else { return nil }
@@ -263,20 +265,43 @@ final class AgentReloadLoop: Sendable {
         }
     }
 
-    /// Watches `roots`, and follows the conflict versions under them. It
-    /// keeps the current watch when it watches the same roots, and replaces
-    /// it when the roots changed, for example when a provider gives a new
-    /// watchable layer. After `stop()` it does nothing.
+    /// Watches `layers` with `service`, and follows the conflict versions
+    /// under their roots. It keeps the current watch when it watches the same
+    /// layers, and replaces it when the layers changed, for example when a
+    /// provider gives a new watchable layer. After `stop()` it does nothing.
+    ///
+    /// The call returns when the new watch is started, thus a change after
+    /// the call gives a request.
     ///
     /// - Parameters:
-    ///   - roots: The roots to watch, in layer order, or `nil` for no watch.
+    ///   - layers: The layers to watch, in layer order, or `nil` for no
+    ///     watch.
+    ///   - service: The dotfolder watch service of the host.
     ///   - conflictVersions: The source of the conflict versions.
-    func watch(roots: [URL]?, conflictVersions: any AgentConflictVersionSource) {
-        currentWatch.withLock { current in
-            if case .stopped = current { return }
-            guard current.roots != roots else { return }
-            current.stopWatcher(
-                then: roots.map { .watching(startWatch(of: $0, conflictVersions: conflictVersions)) } ?? .idle)
+    func watch(
+        layers: [DotfolderStack.Layer]?, service: DotfolderWatchService,
+        conflictVersions: any AgentConflictVersionSource
+    ) async {
+        let needsWatch = currentWatch.withLock { current -> Bool in
+            if case .stopped = current { return false }
+            guard current.layers != layers else { return false }
+            guard layers != nil else {
+                current.stopWatch(then: .idle)
+                return false
+            }
+            return true
+        }
+        guard needsWatch, let layers else { return }
+        let started = await startWatch(of: layers, service: service, conflictVersions: conflictVersions)
+        let isInstalled = currentWatch.withLock { current -> Bool in
+            // A stop, or a build that installed the same layers, came during the start.
+            if case .stopped = current { return false }
+            guard current.layers != layers else { return false }
+            current.stopWatch(then: .watching(started))
+            return true
+        }
+        if !isInstalled {
+            started.stop()
         }
     }
 
@@ -314,13 +339,14 @@ final class AgentReloadLoop: Sendable {
     }
 
     /// Starts a task that makes a request for each value of a stream: the
-    /// `layerUpdates` stream of the provider, or the changes of the conflict
-    /// versions under the watched roots.
+    /// `layerUpdates` stream of the provider, the changes of the watched
+    /// layers, or the changes of the conflict versions under the watched
+    /// roots.
     ///
     /// - Parameter signals: The stream of the changes.
     /// - Returns: The task. It ends when the stream finishes or when the task
     ///   is cancelled.
-    private func startForwardingTask(over signals: AsyncStream<Void>) -> Task<Void, Never> {
+    private func startForwardingTask<Signal: Sendable>(over signals: AsyncStream<Signal>) -> Task<Void, Never> {
         Task { [requests] in
             for await _ in signals {
                 requests.yield()
@@ -328,19 +354,22 @@ final class AgentReloadLoop: Sendable {
         }
     }
 
-    /// Starts a watcher over `roots` and a task over the conflict versions
-    /// under `roots`. Each makes a request for each change.
+    /// Starts a watch of `layers` and a task over the conflict versions
+    /// under their roots. Each makes a request for each change.
     ///
     /// - Parameters:
-    ///   - roots: The roots to watch, in layer order.
+    ///   - layers: The layers to watch, in layer order.
+    ///   - service: The dotfolder watch service of the host.
     ///   - conflictVersions: The source of the conflict versions.
     /// - Returns: The watch, which is started.
-    private func startWatch(of roots: [URL], conflictVersions: any AgentConflictVersionSource) -> Watch {
-        let watcher = DotfolderWatcher(roots: roots) { [requests] in
-            requests.yield()
-        }
-        watcher.start()
-        let conflictTask = startForwardingTask(over: conflictVersions.changes(under: roots))
-        return Watch(roots: roots, watcher: watcher, conflictTask: conflictTask)
+    private func startWatch(
+        of layers: [DotfolderStack.Layer], service: DotfolderWatchService,
+        conflictVersions: any AgentConflictVersionSource
+    ) async -> Watch {
+        let watch = await DotfolderStack(layers: layers).watch(with: service)
+        // The task gets the stream, not the watch: the release of the watch then stops it.
+        let changeTask = startForwardingTask(over: watch.changes)
+        let conflictTask = startForwardingTask(over: conflictVersions.changes(under: layers.map(\.root)))
+        return Watch(layers: layers, watch: watch, changeTask: changeTask, conflictTask: conflictTask)
     }
 }

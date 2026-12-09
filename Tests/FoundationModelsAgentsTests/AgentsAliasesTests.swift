@@ -588,7 +588,7 @@ private struct ToolFixture {
         let project = try TemporaryLayer.makeEmpty()
         do {
             let harness = try await AgentsToolHarness.make(
-                registry: AgentRegistry(layers: [user.userLayer, project.layer], watch: false))
+                registry: AgentRegistry(layers: [user.userLayer, project.layer]))
             return ToolFixture(user: user, project: project, harness: harness)
         } catch {
             try? user.delete()

@@ -67,8 +67,8 @@ let integrationDependencies: [Target.Dependency] = [
     .product(name: "MarketplaceFixtures", package: marketplacesPackageName),
     // `SkillsRegistry` for the environment of each run.
     .product(name: skillsPackageName, package: skillsPackageName),
-    // `FolderWatcher`: the one watcher of the test process, which the router
-    // of the live profile takes.
+    // `FolderWatcher`: the one watcher of the test process
+    // (`LiveFolderWatch`), which the router of the live profile takes.
     .product(name: "FolderWatch", package: "FolderWatch")
 ]
 
