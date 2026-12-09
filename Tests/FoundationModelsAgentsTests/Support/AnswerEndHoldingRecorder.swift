@@ -27,17 +27,26 @@ final class AnswerEndHoldingRecorder: TranscriptRecorder {
         /// The count of response records of each session, by session id.
         var responses: [ULID: Int] = [:]
 
-        /// The session whose next generation-call record the recorder holds,
-        /// or `nil` before the response record that arms the hold, and after
-        /// the hold.
-        var armedSession: ULID?
-
-        /// `true` after the response record that armed the hold.
-        var isArmed = false
+        /// Where the hold is: before the response record that arms it,
+        /// armed on one session, or released.
+        var phase = HoldPhase.waiting
 
         /// The count of `entryRecorded` events of responses that the run of
-        /// the held session used (``AnswerEndHoldingRecorder/isHeldResponse(_:)``).
+        /// the held session used (``AnswerEndHoldingRecorder/countUsedEvent(_:)``).
         var usedResponses = 0
+    }
+
+    /// The phase of the one hold of the recorder.
+    private enum HoldPhase {
+        /// No response record armed the hold yet.
+        case waiting
+
+        /// The hold is armed: the next generation-call record of this
+        /// session is the record to hold.
+        case armed(ULID)
+
+        /// The recorder held its one record. It holds no other record.
+        case released
     }
 
     /// The number of the response record of a session that arms the hold:
@@ -59,9 +68,9 @@ final class AnswerEndHoldingRecorder: TranscriptRecorder {
         self.responseNumber = responseNumber
     }
 
-    /// Counts one event that the run of the held session used, and tells
-    /// if it is the `entryRecorded` event of the response that arms the
-    /// hold.
+    /// Counts one event that the run of the held session used, and gives
+    /// `true` when it is the `entryRecorded` event of the response that arms
+    /// the hold. Call it one time for each used event, because it counts.
     ///
     /// The record does not give the entry id to a recorder, thus the
     /// recorder finds the event by its number: the event of the response
@@ -69,7 +78,7 @@ final class AnswerEndHoldingRecorder: TranscriptRecorder {
     ///
     /// - Parameter event: An event that the run used.
     /// - Returns: `true` for the event of the response that arms the hold.
-    func isHeldResponse(_ event: SessionEvent) -> Bool {
+    func countUsedEvent(_ event: SessionEvent) -> Bool {
         guard case .entryRecorded(_, .response) = event else {
             return false
         }
@@ -104,16 +113,17 @@ final class AnswerEndHoldingRecorder: TranscriptRecorder {
             if partial.kind == .response {
                 let count = state.responses[partial.sessionId, default: 0] + 1
                 state.responses[partial.sessionId] = count
-                if count == responseNumber, !state.isArmed {
-                    state.armedSession = partial.sessionId
-                    state.isArmed = true
+                if count == responseNumber, case .waiting = state.phase {
+                    state.phase = .armed(partial.sessionId)
                 }
                 return false
             }
-            guard partial.kind == .generationCall, state.armedSession == partial.sessionId else {
+            guard partial.kind == .generationCall, case .armed(let session) = state.phase,
+                session == partial.sessionId
+            else {
                 return false
             }
-            state.armedSession = nil
+            state.phase = .released
             return true
         }
     }

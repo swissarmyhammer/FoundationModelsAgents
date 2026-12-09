@@ -248,7 +248,7 @@ struct MaxTurnsTests {
     private static func releaseAnswerEnd(
         after event: SessionEvent, of run: AgentRun?, from recorder: AnswerEndHoldingRecorder
     ) async {
-        if recorder.isHeldResponse(event) {
+        if recorder.countUsedEvent(event) {
             if let session = run?.heldSession {
                 _ = try? await session.awaitTerminal(of: session.cancel(MailID()))
             }
