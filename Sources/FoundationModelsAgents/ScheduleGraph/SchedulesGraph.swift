@@ -1,7 +1,6 @@
 import Foundation
 import FoundationModelsExtras
 import GraphQL
-import Operations
 
 /// The `schedules` GraphQL endpoint: the schedules of the user layer and the
 /// open project layers, with the state of each on this Mac, over the one
@@ -76,9 +75,29 @@ public final class SchedulesGraph: GraphQLEndpoint {
         Self.rules
     }
 
-    /// The marks of the root fields: the operation of the `schedules` tool
-    /// that each one runs.
-    public let fieldMarks: GraphQLFieldMarks
+    /// The marks of the root fields: the operations of the `schedules` tool
+    /// that do the work of each one (Extras
+    /// `GraphQLCatalogGroup.derivedFieldMarks(tool:operations:)`), thus each
+    /// mark has the facts that its operations declare.
+    ///
+    /// `updateSchedule` has `edit`, `enable`, `disable`, `tag` and
+    /// `untag schedule`, each with the fact `change`. `startSchedule` has
+    /// `start schedule` (`delegate`), and `emptyTrash` has `empty trash`
+    /// (`delete`). The feed `changes` and the `cursor` read and run no
+    /// operation, and have a mark with no operation.
+    public var fieldMarks: GraphQLFieldMarks {
+        let derived = group(fieldMarks: .none).derivedFieldMarks(tool: operations)
+        let cursor = [Self.cursorField: GraphQLFieldMark(operations: [])]
+        return GraphQLFieldMarks(derived.merging(cursor) { own, _ in own })
+    }
+
+    /// The coordinate of the cursor of the changes: a read that runs no
+    /// operation of the tool, and that the group derives no mark for.
+    private static let cursorField = "Query.cursor"
+
+    /// The operations of the `schedules` tool, whose declarations give the
+    /// marks of the root fields.
+    private let operations: any OperationDescribing
 
     /// The feed of the change log.
     private let feed: SchedulesGraphFeed
@@ -105,7 +124,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
         self.feed = feed
         api = try SchedulesGraphAPI(feed: feed)
         let tool = try SchedulesTool.make(runner: runner, machineName: machineName, sessionFolder: nil)
-        fieldMarks = Self.fieldMarks(descriptors: tool.operationTool.operationDescriptors)
+        operations = tool.operationTool
         let registry = runner.registry
         follow = Task {
             await withDiscardingTaskGroup { group in
@@ -124,52 +143,6 @@ public final class SchedulesGraph: GraphQLEndpoint {
                 }
             }
         }
-    }
-
-    /// The names of the page parameters: `limit` and `cursor` in the tool,
-    /// `first` and `after` in the endpoint.
-    private static let pageRenames = ["limit": GraphQLPage.firstArgument, "cursor": GraphQLPage.afterArgument]
-
-    /// The root field of each operation of the tool, by the op of the
-    /// operation, and the parameters whose name in the endpoint is another
-    /// name.
-    private static let operationFields: [(coordinate: String, op: String, renamed: [String: String])] = [
-        ("Query.schedules", SchedulesList.opString, pageRenames),
-        ("Query.schedule", SchedulesShow.opString, [:]),
-        ("Query.searchSchedules", SchedulesSearch.opString, pageRenames),
-        ("Query.diagnostics", SchedulesListDiagnostics.opString, pageRenames),
-        ("Mutation.addSchedule", SchedulesAdd.opString, [:]),
-        ("Mutation.updateSchedule", SchedulesEdit.opString, [:]),
-        ("Mutation.trashSchedule", SchedulesTrash.opString, [:]),
-        ("Mutation.restoreSchedule", SchedulesRestore.opString, [:]),
-        ("Mutation.emptyTrash", SchedulesEmptyTrash.opString, [:]),
-        ("Mutation.startSchedule", SchedulesStart.opString, [:])
-    ]
-
-    /// The root fields that run no operation of the tool: they only read.
-    private static let readFieldsWithNoOperation = ["Query.cursor", "Subscription.changes"]
-
-    /// Makes the marks of the root fields from the operations of the tool,
-    /// thus each mark has the facts of its operation: `startSchedule` has
-    /// `.delegate`, and `emptyTrash` has `.delete`.
-    ///
-    /// - Parameter descriptors: The operations of the `schedules` tool.
-    /// - Returns: The marks.
-    private static func fieldMarks(descriptors: [OperationDescriptor]) -> GraphQLFieldMarks {
-        let operationMarks = operationFields.compactMap { field -> (String, GraphQLFieldMark)? in
-            descriptors.first { $0.opString == field.op }.map { descriptor in
-                (
-                    field.coordinate,
-                    GraphQLFieldMark(
-                        operation: GraphQLFieldOperation(
-                            tool: SchedulesTool.toolName, descriptor: descriptor, renamedParameters: field.renamed))
-                )
-            }
-        }
-        let readMarks = readFieldsWithNoOperation.map { coordinate in
-            (coordinate, GraphQLFieldMark())
-        }
-        return GraphQLFieldMarks(Dictionary(uniqueKeysWithValues: operationMarks + readMarks))
     }
 
     /// Stops the follow of the changes.

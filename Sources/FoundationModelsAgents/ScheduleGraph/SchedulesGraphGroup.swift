@@ -26,6 +26,17 @@ extension SchedulesGraph {
     /// The endpoint has the scope of the server: the group gives this one
     /// endpoint for each session, and for no session.
     public var catalogGroup: GraphQLCatalogGroup {
+        group(fieldMarks: fieldMarks)
+    }
+
+    /// The group of this endpoint with the given marks.
+    ///
+    /// ``fieldMarks`` derives the marks from this group with no marks, thus
+    /// the two use one form of the group.
+    ///
+    /// - Parameter fieldMarks: The marks of the root fields.
+    /// - Returns: The group.
+    func group(fieldMarks: GraphQLFieldMarks) -> GraphQLCatalogGroup {
         GraphQLCatalogGroup(
             name: Self.endpointName,
             owner: AgentsGraph.groupOwner,

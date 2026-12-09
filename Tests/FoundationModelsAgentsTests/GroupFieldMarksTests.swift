@@ -1,0 +1,220 @@
+import Foundation
+@testable import FoundationModelsAgents
+import FoundationModelsExtras
+import GraphQL
+import Synchronization
+import Testing
+
+/// Tests of the field marks of the endpoints `agents` and `schedules`.
+///
+/// Each root field has a mark with the operations of its tool that do its
+/// work, thus the gate gives each field the facts that its operations
+/// declare. A mutation field with no mark goes to the check of an unresolved
+/// field, which sees each fact: then a plain edit of a person waits for the
+/// judge model.
+@Suite("The field marks of the groups")
+struct GroupFieldMarksTests {
+    /// An endpoint of the package, with the tool of its noun.
+    enum Group: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        /// The endpoint `agents` and the `agents` tool.
+        case agents
+
+        /// The endpoint `schedules` and the `schedules` tool.
+        case schedules
+
+        var testDescription: String {
+            rawValue
+        }
+    }
+
+    /// Gives a value of the endpoint and the tool of a group, and then
+    /// removes them.
+    ///
+    /// - Parameters:
+    ///   - group: The group.
+    ///   - body: Reads the endpoint and the tool.
+    /// - Returns: The value of `body`.
+    /// - Throws: The error of the fixture.
+    private static func read<Value>(
+        _ group: Group, _ body: (any GraphQLEndpoint, any OperationDescribing) -> Value
+    ) async throws -> Value {
+        switch group {
+        case .agents:
+            let harness = try await AgentsToolHarness.make()
+            defer { try? harness.delete() }
+            return body(try harness.runHarness.registry.agentsGraph(), harness.tool.operationTool)
+        case .schedules:
+            let fixture = try await SchedulesGraphFixture.make()
+            let value = body(fixture.graph, fixture.harness.tool.operationTool)
+            await fixture.tearDown()
+            return value
+        }
+    }
+
+    /// Gives the marks of the endpoint of a group.
+    ///
+    /// - Parameter group: The group.
+    /// - Returns: The marks.
+    /// - Throws: The error of the fixture.
+    private static func marks(of group: Group) async throws -> GraphQLFieldMarks {
+        try await read(group) { endpoint, _ in endpoint.fieldMarks }
+    }
+
+    /// The known issue of the cases of the group `agents`: the endpoint has
+    /// no marks until Extras gives a public derivation of the marks from the
+    /// declarations of the operations, with no tool (card 01M9C2DKDS).
+    private static let agentsMarksIssue: Comment = "01M9C2DKDS: the agents marks wait for an Extras API"
+
+    /// Runs the expectations of a case, as a known issue for the group
+    /// `agents` (``agentsMarksIssue``).
+    ///
+    /// - Parameters:
+    ///   - group: The group of the case.
+    ///   - body: The expectations.
+    private static func expect(of group: Group, _ body: () -> Void) {
+        withKnownIssue(agentsMarksIssue) {
+            body()
+        } when: {
+            group == .agents
+        }
+    }
+
+    /// The ends of the problems of Extras' operation check that tell of a
+    /// root field with no mark, or of an endpoint with no table of marks.
+    private static let unmarkedProblemEnds = ["has no mark.", "has no table of field marks."]
+
+    @Test("Extras' check of the marks finds no root field with no mark", arguments: Group.allCases)
+    func noRootFieldIsUnmarked(group: Group) async throws {
+        let problems = try await Self.read(group) { endpoint, tool in
+            GraphQLCatalogConformance.operationFieldProblems(tool: tool, endpoint: endpoint)
+        }
+
+        Self.expect(of: group) {
+            #expect(problems.filter { problem in Self.unmarkedProblemEnds.contains { problem.hasSuffix($0) } } == [])
+        }
+    }
+
+    @Test(
+        "a plain edit (enable, tag, rename) has the fact change and no other fact",
+        arguments: [(Group.agents, "Mutation.updateAgent"), (Group.schedules, "Mutation.updateSchedule")])
+    func plainEditOnlyChanges(group: Group, coordinate: String) async throws {
+        let marks = try await Self.marks(of: group)
+
+        Self.expect(of: group) {
+            #expect(Set(marks[coordinate]?.operations.flatMap(\.facts) ?? []) == [.change])
+        }
+    }
+
+    @Test(
+        "update does the work of edit, enable, disable, tag and untag of its noun",
+        arguments: [
+            (Group.agents, "Mutation.updateAgent", AgentsAliases.agent.singular),
+            (Group.schedules, "Mutation.updateSchedule", SchedulesAliases.schedule.singular)
+        ])
+    func updateHasEachEditOperation(group: Group, coordinate: String, noun: String) async throws {
+        let marks = try await Self.marks(of: group)
+
+        Self.expect(of: group) {
+            #expect(
+                Set(marks[coordinate]?.operations.map(\.op) ?? [])
+                    == Set(["edit", "enable", "disable", "tag", "untag"].map { verb in "\(verb) \(noun)" }))
+        }
+    }
+
+    @Test(
+        "a field that gives content has its read operation",
+        arguments: [
+            (Group.agents, "Query.agent", "show agent"),
+            (Group.agents, "Query.agents", "list agents"),
+            (Group.agents, "Query.searchAgents", "search agents"),
+            (Group.agents, "Query.diagnostics", "list diagnostics"),
+            (Group.agents, "Query.agentRun", "check agent"),
+            (Group.agents, "Query.agentRuns", "check agent"),
+            (Group.schedules, "Query.schedule", "show schedule"),
+            (Group.schedules, "Query.schedules", "list schedules"),
+            (Group.schedules, "Query.searchSchedules", "search schedules"),
+            (Group.schedules, "Query.diagnostics", "list diagnostics")
+        ])
+    func contentFieldHasItsReadOperation(group: Group, coordinate: String, op: String) async throws {
+        let marks = try await Self.marks(of: group)
+
+        Self.expect(of: group) {
+            #expect(marks[coordinate]?.operation?.op == op)
+        }
+    }
+
+    @Test(
+        "a work verb has the facts that its operation declares",
+        arguments: [
+            (Group.agents, "Mutation.startAgent", [OperationFact.delegate]),
+            (Group.agents, "Mutation.sendAgent", [OperationFact.delegate]),
+            (Group.agents, "Mutation.emptyTrash", [OperationFact.delete]),
+            (Group.schedules, "Mutation.startSchedule", [OperationFact.delegate]),
+            (Group.schedules, "Mutation.emptyTrash", [OperationFact.delete])
+        ])
+    func workVerbHasItsFacts(group: Group, coordinate: String, facts: [OperationFact]) async throws {
+        let marks = try await Self.marks(of: group)
+
+        Self.expect(of: group) {
+            #expect(marks[coordinate]?.operation?.facts == facts)
+        }
+    }
+
+    @Test(
+        "the feed and the cursor have a mark with no operation",
+        arguments: [
+            (Group.agents, "Subscription.changes"), (Group.agents, "Query.cursor"),
+            (Group.schedules, "Subscription.changes"), (Group.schedules, "Query.cursor")
+        ])
+    func feedAndCursorReadWithNoOperation(group: Group, coordinate: String) async throws {
+        let marks = try await Self.marks(of: group)
+
+        Self.expect(of: group) {
+            #expect(marks[coordinate]?.operations == [])
+        }
+    }
+
+    // MARK: - The gate
+
+    /// A check of the gate that records how it gets each field, and lets
+    /// each field run.
+    private final class RecordingCheck: GraphQLFieldCheck {
+        /// How the check got each field, in the order of the checks: with
+        /// its operations, or as a field with no operation.
+        let events = Mutex<[Event]>([])
+
+        /// How the check got one field.
+        enum Event: Equatable {
+            /// With the operations of its mark.
+            case withOperations
+
+            /// As a field with no operation.
+            case unresolved
+        }
+
+        func check(_ work: GraphQLFieldWork) async -> GraphQLFieldDenial? {
+            events.withLock { $0.append(.withOperations) }
+            return nil
+        }
+
+        func checkUnresolved(_ work: GraphQLUnresolvedFieldWork) async -> GraphQLFieldDenial? {
+            events.withLock { $0.append(.unresolved) }
+            return nil
+        }
+    }
+
+    @Test("the gate gives a person's plain edit of an agent to the check with its operations, not as unresolved")
+    func gateGivesPlainEditItsOperations() async throws {
+        let check = RecordingCheck()
+        let document = #"mutation { updateAgent(input: { id: "reviewer", enabled: false }) { id } }"#
+        let endpoint = try await Self.read(.agents) { endpoint, _ in endpoint }
+
+        _ = await GraphQLGate.check(
+            query: document, variables: [:], operationName: nil, endpoint: endpoint,
+            viewer: GraphQLViewer(clientId: "phone"), checks: [check])
+
+        Self.expect(of: .agents) {
+            #expect(check.events.withLock { $0 } == [.withOperations])
+        }
+    }
+}
