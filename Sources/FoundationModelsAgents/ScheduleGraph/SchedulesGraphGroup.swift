@@ -66,8 +66,9 @@ extension SchedulesGraph {
     ///   - tool: The `schedules` tool, whose declarations give the facts.
     /// - Returns: The marks.
     static func derivedFieldMarks(sdl: String, tool: any OperationDescribing) -> GraphQLFieldMarks {
-        let group = catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: CatalogFieldMarks.derivationEndpoint)
-        return GraphQLFieldMarks(group.derivedFieldMarks(tool: tool))
+        CatalogFieldMarks.derived(
+            group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
+            marks: { group in group.derivedFieldMarks(tool: tool) })
     }
 }
 

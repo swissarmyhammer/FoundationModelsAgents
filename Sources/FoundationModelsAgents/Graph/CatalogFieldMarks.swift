@@ -15,4 +15,23 @@ enum CatalogFieldMarks {
     static let derivationEndpoint: @Sendable (String?) -> any GraphQLEndpoint = { _ in
         preconditionFailure("The derivation of the field marks calls no endpoint.")
     }
+
+    /// Derives the marks of an endpoint from a group with no marks.
+    ///
+    /// The one step that each endpoint shares: make the group of the
+    /// derivation with ``derivationEndpoint``, derive the marks of its
+    /// fields, and give them as `GraphQLFieldMarks`. Each endpoint gives
+    /// only its group and the source of its declarations.
+    ///
+    /// - Parameters:
+    ///   - group: Makes the group of the endpoint with no marks, over the
+    ///     endpoint that it gets.
+    ///   - marks: Derives the marks of the fields of that group.
+    /// - Returns: The marks.
+    static func derived(
+        group: (_ endpoint: @escaping @Sendable (String?) -> any GraphQLEndpoint) -> GraphQLCatalogGroup,
+        marks: (GraphQLCatalogGroup) -> [String: GraphQLFieldMark]
+    ) -> GraphQLFieldMarks {
+        GraphQLFieldMarks(marks(group(derivationEndpoint)))
+    }
 }

@@ -112,10 +112,12 @@ extension AgentsGraph {
     static func derivedFieldMarks(sdl: String) -> GraphQLFieldMarks {
         let descriptors = OperationDescriptor.descriptors(
             of: AgentsTool.operations(of: .full), resolver: AgentsTool.operationResolver)
-        let group = catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: CatalogFieldMarks.derivationEndpoint)
-        return GraphQLFieldMarks(
-            group.derivedFieldMarks(
-                toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations))
+        return CatalogFieldMarks.derived(
+            group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
+            marks: { group in
+                group.derivedFieldMarks(
+                    toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations)
+            })
     }
 }
 
