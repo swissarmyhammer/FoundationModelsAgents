@@ -79,6 +79,25 @@ struct RunEndedMarkTests {
 
     // MARK: - Order and shutdown of a restored run
 
+    @Test("a stop of the runner ends a restored run whose caller mail does not return")
+    func stopEndsRunWhoseCallerMailDoesNotReturn() async throws {
+        let hostCall = ScriptedGate()
+        let setup = try await RestoredRunFixture.make(
+            callerMail: { _, _, _ in
+                await hostCall.waitThroughCancel()
+                return MailID()
+            })
+        defer { try? setup.harness.delete() }
+        // The gate opens at the end, thus the held host call ends after the test.
+        defer { hostCall.open() }
+
+        await hostCall.waitForArrival()
+        await setup.runner.stop()
+
+        let final = await setup.run.finalState()
+        #expect({ if case .finished = final { true } else { false } }(), "the run is \(final), not finished")
+    }
+
     @Test("a restored run marks its session ended before it mails the result to its caller")
     func markComesBeforeCallerMail() async throws {
         let events = CallRecord<String>()

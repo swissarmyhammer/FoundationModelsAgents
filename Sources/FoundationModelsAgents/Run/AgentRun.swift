@@ -63,6 +63,23 @@ public final class AgentRun: Sendable {
         /// The start of a restored run that waits for ``AgentRun/resume()``.
         var heldBegin: (request: AgentRunRequest, environment: AgentEnvironment)?
 
+        /// `true` after a stop of the runner (``AgentRun/cancelForShutdown()``),
+        /// also for a run whose answers ended before the stop.
+        var isRunnerStopped = false
+
+        /// The wait of ``AgentRun/sendResult(_:)`` for the host call that sends
+        /// the result to the caller, or `nil` when no such wait is open.
+        var resultWait: CheckedContinuation<Void, Never>?
+
+        /// Gives the value of an optional field and sets the field to `nil`.
+        ///
+        /// - Parameter field: The field.
+        /// - Returns: The value that the field had.
+        mutating func take<Value>(_ field: WritableKeyPath<Storage, Value?>) -> Value? {
+            defer { self[keyPath: field] = nil }
+            return self[keyPath: field]
+        }
+
         /// The final state of the run from the time that its answers end, or
         /// `nil` before that time. ``state`` stays
         /// ``AgentRunState/running`` until the run cancels its children and
@@ -607,10 +624,7 @@ public final class AgentRun: Sendable {
     /// the caller does not end before its children are attached. The call does
     /// nothing for a run that started, and for a cancelled run.
     public func resume() {
-        let held = storage.withLock { storage in
-            defer { storage.heldBegin = nil }
-            return storage.heldBegin
-        }
+        let held = storage.withLock { $0.take(\.heldBegin) }
         if let held {
             begin(held.request, environment: held.environment, adopt: false)
         }
@@ -634,11 +648,14 @@ public final class AgentRun: Sendable {
     /// its session as ended (``markEnded(for:environment:)``), thus the host
     /// can restore it at its next start.
     func cancelForShutdown() {
-        storage.withLock { storage in
+        let resultWait = storage.withLock { storage in
             if storage.cancelReason == .none {
                 storage.cancelReason = .shutdown
             }
+            storage.isRunnerStopped = true
+            return storage.take(\.resultWait)
         }
+        resultWait?.resume()
         signals.continuation.yield(.cancelRequested)
         cancelHeldStart()
     }
@@ -646,10 +663,7 @@ public final class AgentRun: Sendable {
     /// Ends a run that waits for ``resume()``: it starts no answer, closes its
     /// session, and goes to ``AgentRunState/cancelled``.
     private func cancelHeldStart() {
-        let held = storage.withLock { storage in
-            defer { storage.heldBegin = nil }
-            return storage.heldBegin
-        }
+        let held = storage.withLock { $0.take(\.heldBegin) }
         guard let held, let session = heldSession else { return }
         let wasShutdown = isShutdownCancel
         let driver = Task {
@@ -692,8 +706,9 @@ public final class AgentRun: Sendable {
         resultMail: (@Sendable (AgentRunState, String) async -> Void)?
     ) async {
         let mark = await markEnded(for: final, wasShutdown: wasShutdown, environment: environment)
-        if mark != .suspended, !wasShutdown {
-            await resultMail?(final, callerReport(of: final, mark: mark))
+        if mark != .suspended, !wasShutdown, let resultMail {
+            let report = callerReport(of: final, mark: mark)
+            await sendResult { await resultMail(final, report) }
         }
         guard resultMail != nil else {
             end(in: final)
@@ -702,6 +717,34 @@ public final class AgentRun: Sendable {
         await idleHooks.afterResultMail()
         end(in: final)
         storage.withLock { $0.siblings }?.childDidEnd()
+    }
+
+    /// Sends the result of a restored run to its caller with `send`, and waits until `send`
+    /// returns or the runner stops.
+    ///
+    /// `send` calls host closures (``AgentEnvironment/claimCompletion`` and
+    /// ``AgentEnvironment/callerMail``). A host closure that does not return must not hold the
+    /// run, and ``AgentRunner/stop()`` that waits for the run, for ever. Thus a stop of the runner
+    /// ends the wait, also a stop that came before the send. `send` always starts, in its own
+    /// task, and ends when the host closure returns.
+    ///
+    /// - Parameter send: Sends the result.
+    private func sendResult(_ send: @escaping @Sendable () async -> Void) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let isRunnerStopped = storage.withLock { storage in
+                if !storage.isRunnerStopped {
+                    storage.resultWait = continuation
+                }
+                return storage.isRunnerStopped
+            }
+            Task {
+                await send()
+                self.storage.withLock { $0.take(\.resultWait) }?.resume()
+            }
+            if isRunnerStopped {
+                continuation.resume()
+            }
+        }
     }
 
     /// Gives the text that a restored run sends to its caller at its end: the text of the final
@@ -1150,8 +1193,7 @@ public final class AgentRun: Sendable {
         let waits = storage.withLock { storage in
             storage.state = final
             storage.session = nil
-            defer { storage.callerAnswerWaits = nil }
-            return storage.callerAnswerWaits ?? []
+            return storage.take(\.callerAnswerWaits) ?? []
         }
         for wait in waits {
             wait.cancel()
