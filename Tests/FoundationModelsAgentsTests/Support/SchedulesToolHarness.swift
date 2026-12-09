@@ -65,7 +65,7 @@ struct SchedulesToolHarness {
     ) async throws -> SchedulesToolHarness {
         let user = try TemporaryLayer.make(holding: files)
         let project = try TemporaryLayer.make(holding: projectFiles)
-        let registry = AgentRegistry(layers: [user.userLayer, project.layer], watch: false)
+        let registry = AgentRegistry(layers: [user.userLayer, project.layer])
         try await registry.load()
         let starter = RecordingFiringStarter()
         let store = InMemoryScheduleStateStore(records: records)

@@ -1,17 +1,19 @@
 import Foundation
 @testable import FoundationModelsAgents
+import DotfolderWatchTestSupport
 import FoundationModelsExtras
 import Testing
 
-/// Pins `AgentRegistry.stopWatching()`: after the call, the watcher is
+/// Pins `AgentRegistry.stopWatching()`: after the call, the watch is
 /// stopped, a change of a layer gives no new catalog, and `catalog()` keeps
 /// the last catalog.
 ///
 /// A test cannot wait for an event that does not occur. Thus each row that
 /// proves "no new catalog" also watches the same folder with a control
-/// registry that is not stopped. The row waits on the control registry for
-/// the change, and then checks that the stopped registry has no watcher and
-/// did not rebuild its catalog.
+/// registry that is not stopped, with the same `GivenDotfolderEvents`. The row
+/// sends the change to both, waits on the control registry for the change,
+/// and then checks that the stopped registry has no watch and did not rebuild
+/// its catalog.
 @Suite("AgentRegistry stopWatching")
 struct AgentRegistryStopWatchingTests {
     @Test("after stopWatching(), a new AGENT.md gives no new catalog")
@@ -19,8 +21,9 @@ struct AgentRegistryStopWatchingTests {
         let id = AgentFolderFixture.helperID
         let folder = try TemporaryLayer.makeEmpty()
         defer { try? folder.delete() }
-        let stopped = AgentRegistry(layers: [folder.userLayer], watch: true)
-        let control = AgentRegistry(layers: [folder.userLayer], watch: true)
+        let events = GivenDotfolderEvents()
+        let stopped = AgentRegistry(layers: [folder.userLayer], watchService: events.service)
+        let control = AgentRegistry(layers: [folder.userLayer], watchService: events.service)
         try await stopped.load()
         try await control.load()
         #expect(stopped.reloads.isWatching)
@@ -28,6 +31,8 @@ struct AgentRegistryStopWatchingTests {
 
         await stopped.stopWatching()
         try writeHelperAgent(in: folder)
+        events.sendChange(
+            ofLayerRoot: folder.root, relativePaths: [AgentFolderFixture.documentPath(of: AgentFolderFixture.helperID)])
 
         let seen = try #require(await controlReloads.first { $0.definition(named: id) != nil })
         #expect(seen.definitions.map(\.id) == [id])
@@ -39,7 +44,7 @@ struct AgentRegistryStopWatchingTests {
     func secondStopDoesNothing() async throws {
         let folder = try TemporaryLayer.makeEmpty()
         defer { try? folder.delete() }
-        let registry = AgentRegistry(layers: [folder.userLayer], watch: true)
+        let registry = AgentRegistry(layers: [folder.userLayer], watchService: GivenDotfolderEvents().service)
         try await registry.load()
 
         await registry.stopWatching()
@@ -49,12 +54,12 @@ struct AgentRegistryStopWatchingTests {
         #expect(registry.isLoaded)
     }
 
-    @Test("a reload after stopWatching() rebuilds the catalog and starts no watcher")
-    func reloadAfterStopStartsNoWatcher() async throws {
+    @Test("a reload after stopWatching() rebuilds the catalog and starts no watch")
+    func reloadAfterStopStartsNoWatch() async throws {
         let id = AgentFolderFixture.helperID
         let folder = try TemporaryLayer.makeEmpty()
         defer { try? folder.delete() }
-        let registry = AgentRegistry(layers: [folder.userLayer], watch: true)
+        let registry = AgentRegistry(layers: [folder.userLayer], watchService: GivenDotfolderEvents().service)
         try await registry.load()
         await registry.stopWatching()
 
@@ -66,10 +71,10 @@ struct AgentRegistryStopWatchingTests {
     }
 
     @Test("stopWatching() before load() stops the registry before it watches")
-    func stopBeforeLoadStartsNoWatcher() async throws {
+    func stopBeforeLoadStartsNoWatch() async throws {
         let folder = try TemporaryLayer.makeEmpty()
         defer { try? folder.delete() }
-        let registry = AgentRegistry(layers: [folder.userLayer], watch: true)
+        let registry = AgentRegistry(layers: [folder.userLayer], watchService: GivenDotfolderEvents().service)
 
         await registry.stopWatching()
         try await registry.load()
@@ -78,12 +83,12 @@ struct AgentRegistryStopWatchingTests {
         #expect(!registry.reloads.isWatching)
     }
 
-    @Test("stopWatching() on a registry with watch: false does nothing")
+    @Test("stopWatching() on a registry with no watch service does nothing")
     func stopWithNoWatchDoesNothing() async throws {
         let id = AgentFolderFixture.helperID
         let folder = try TemporaryLayer.makeEmpty()
         defer { try? folder.delete() }
-        let registry = AgentRegistry(layers: [folder.userLayer], watch: false)
+        let registry = AgentRegistry(layers: [folder.userLayer])
         try await registry.load()
         #expect(!registry.reloads.isWatching)
 

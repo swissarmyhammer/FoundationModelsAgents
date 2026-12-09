@@ -166,7 +166,7 @@ let market = MarketplaceStore(
 
 // The registry init reads no file. Start the store, then load the catalog.
 let registry = AgentRegistry(
-    marketplaces: market, stack: agentStack, variables: ["project": "acme"], watch: true)
+    marketplaces: market, stack: agentStack, variables: ["project": "acme"], watchService: watchService)
 await market.start()
 try await registry.load()
 let listing = registry.catalog().listing   // [AgentListing], one for each agent
@@ -246,8 +246,9 @@ limit: then the environment uses that one tool.
 
 The registry reads the files in `load()`, not in its init. Call `load()` after
 `market.start()`, thus the catalog holds the agents of the marketplace. With
-`watch: true`, the registry builds the catalog again when a file changes, and
-`registry.onReload` gives each new catalog.
+`watchService` (the one `DotfolderWatchService` of the host, over the one
+`FolderWatcher` of the process), the registry builds the catalog again when a
+file changes, and `registry.onReload` gives each new catalog.
 
 A run that the host starts gives its final text to `result()`. A run that a
 model starts with `start agent` gives one final message to the calling

@@ -1,5 +1,6 @@
 import Foundation
 @testable import FoundationModelsAgents
+import DotfolderWatchTestSupport
 import FoundationModelsExtras
 import Marketplace
 import MarketplaceFixtures
@@ -47,18 +48,20 @@ struct LocalMarketplaceFolderTests {
     /// - Parameters:
     ///   - folder: The folder.
     ///   - path: The `path` of the source, or `nil` for none.
-    ///   - conflictVersions: A source that records the watched roots, or
-    ///     `nil` for no watch.
+    ///   - watchService: The watch service of the registry, or `nil` for no
+    ///     watch.
+    ///   - conflictVersions: A source that records the watched roots.
     /// - Returns: The registry. It is not loaded.
     /// - Throws: The error of the store fixture.
     private static func registry(
-        over folder: TemporaryLayer, path: String? = nil, recordingRootsIn conflictVersions: FakeConflictSource? = nil
+        over folder: TemporaryLayer, path: String? = nil, watchService: DotfolderWatchService? = nil,
+        recordingRootsIn conflictVersions: FakeConflictSource = FakeConflictSource()
     ) throws -> AgentRegistry {
         let fixture = try MarketplaceStoreFixture(
             sources: [MarketplaceSource("file://\(folder.root.path)", path: path)])
         return AgentRegistry(
-            marketplaces: fixture.store, stack: DotfolderStack(layers: []), watch: conflictVersions != nil,
-            conflictVersions: conflictVersions ?? FakeConflictSource())
+            marketplaces: fixture.store, stack: DotfolderStack(layers: []), watchService: watchService,
+            conflictVersions: conflictVersions)
     }
 
     @Test("with no path, an agent in <folder>/agents is listed and shown, and it runs")
@@ -116,7 +119,8 @@ struct LocalMarketplaceFolderTests {
         defer { try? folder.delete() }
         try folder.write("ref: refs/heads/main\n", at: "\(base).git/HEAD")
         let recorder = FakeConflictSource()
-        let registry = try Self.registry(over: folder, path: path, recordingRootsIn: recorder)
+        let registry = try Self.registry(
+            over: folder, path: path, watchService: GivenDotfolderEvents().service, recordingRootsIn: recorder)
 
         try await registry.load()
         await registry.stopWatching()
@@ -132,12 +136,16 @@ struct LocalMarketplaceFolderTests {
         let added = "added-agent"
         let folder = try Self.makeFolder()
         defer { try? folder.delete() }
-        let registry = try Self.registry(over: folder, recordingRootsIn: FakeConflictSource())
+        let events = GivenDotfolderEvents()
+        let registry = try Self.registry(over: folder, watchService: events.service)
         try await registry.load()
         let reloads = registry.onReload
 
         try folder.write(
             AgentFolderFixture.agentText(name: added, body: AgentFolderFixture.body), at: AgentDocumentPath.of(added))
+        // The registry watches `<folder>/agents` as a layer; the path of the folder of the agent stands for its files.
+        events.sendChange(
+            ofLayerRoot: folder.root.appendingPathComponent("agents", isDirectory: true), relativePaths: [added])
         let catalog = await reloads.first { $0.definition(named: added) != nil }
 
         #expect(catalog != nil)

@@ -31,7 +31,7 @@ let commonDependencies: [Target.Dependency] = [
     // `LanguageModelProfile`, `RoutedSession`, `ToolContext`, and the
     // recording types.
     .product(name: "FoundationModelsRouter", package: "FoundationModelsRouter"),
-    // `DotfolderStack`, `FrontmatterDocumentStack`, `DotfolderWatcher`,
+    // `DotfolderStack`, `FrontmatterDocumentStack`, `DotfolderWatchService`,
     // `StenciledDotfolderStack`, `QuarantinedText`, `AgentsMd`, and the
     // slash-command vocabulary.
     .product(name: "FoundationModelsExtras", package: "FoundationModelsExtras"),
@@ -78,6 +78,9 @@ let testOnlyDependencies: [Target.Dependency] = [
     // `GivenFolderEvents` and `GivenClock`: the folder events of a test, with no
     // real watch, for a `SkillsRegistry` that watches its roots.
     .product(name: "FolderWatchTestSupport", package: "FolderWatch"),
+    // `GivenDotfolderEvents`: the dotfolder watch service of a test, over the
+    // fakes of FolderWatch. The test sends each change of a layer root.
+    .product(name: "DotfolderWatchTestSupport", package: "FoundationModelsExtras"),
     // `FinishedInMemorySpan`, the type of each span that a capture holds. The
     // tracing tests read the tree of the spans from it.
     .product(name: "InMemoryTracing", package: "swift-distributed-tracing"),
@@ -137,7 +140,13 @@ let package = Package(
         // model package of its own.
         .executableTarget(
             name: demoTargetName,
-            dependencies: [.byName(name: packageName)] + commonDependencies,
+            dependencies: [
+                .byName(name: packageName),
+                // `FolderWatcher`: the one watcher of the process, which the
+                // registry of the watch mode takes through its dotfolder
+                // watch service.
+                .product(name: "FolderWatch", package: "FolderWatch")
+            ] + commonDependencies,
             path: "Examples/\(demoTargetName)"
         ),
         // The test target depends on the example. Thus `swift test` builds the

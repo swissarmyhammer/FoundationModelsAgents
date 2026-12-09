@@ -98,7 +98,7 @@ enum AgentsDemoModes {
     /// ends.
     ///
     /// - Parameters:
-    ///   - registry: The registry to watch. Make it with `watch: true` to get
+    ///   - registry: The registry to watch. Make it with a `watchService` to get
     ///     a report for each change of a layer root.
     ///   - output: The receiver of each report line.
     /// - Throws: The error of the first `load()`.

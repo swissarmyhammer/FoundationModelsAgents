@@ -43,7 +43,8 @@ enum AgentsDemoMain {
             StandardStream.output.write(line: AgentsDemoUsage.text)
         case .watch:
             let registry = AgentRegistry(
-                stack: AgentsDemoLibrary.stack(libraryRoot: AgentsDemoLibrary.root), watch: true)
+                stack: AgentsDemoLibrary.stack(libraryRoot: AgentsDemoLibrary.root),
+                watchService: DotfolderWatchService(folderWatcher: AgentsDemoProfile.folderWatcher))
             try await AgentsDemoModes.watch(registry: registry, output: standardOutput)
         case .marketplace:
             let store = AgentsDemoLibrary.marketplaceStore(

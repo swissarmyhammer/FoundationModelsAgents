@@ -38,7 +38,7 @@ public struct AgentConflictVersion: Sendable, Hashable {
 /// ``AgentRegistry``.
 ///
 /// Each build of the registry calls ``conflictVersions(of:)`` for the file of
-/// each agent of a local layer. A registry with `watch: true` also follows
+/// each agent of a local layer. A registry with a `watchService` also follows
 /// ``changes(under:)`` for its watched roots, and each value gives a reload.
 /// Thus a new conflict version or a resolve changes the catalog, and the
 /// `agents` endpoint sends a change with the id of the agent in `changed`.

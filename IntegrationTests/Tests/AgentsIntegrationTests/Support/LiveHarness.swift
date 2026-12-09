@@ -84,7 +84,8 @@ struct LiveHarness {
     ///   - agents: The text of each agent file, by its path relative to the
     ///     layer root.
     ///   - tools: The tools that an agent can name in its `tools` field.
-    ///   - watch: `true` to make the registry watch the layer root.
+    ///   - watch: `true` to make the registry watch the layer root, through
+    ///     ``LiveFolderWatch/service``.
     ///   - inlineSettleGrace: The settle period of each root session and of
     ///     each run, in seconds. The default is
     ///     `ToolMount.defaultInlineSettleGrace`.
@@ -101,7 +102,8 @@ struct LiveHarness {
         let workingDirectory = try LiveSourceTree.makeTemporaryFolder()
         defer { try? FileManager.default.removeItem(at: workingDirectory) }
         let registry = AgentRegistry(
-            stack: DotfolderStack(layers: [.init(source: .project, root: layerRoot)]), watch: watch)
+            stack: DotfolderStack(layers: [.init(source: .project, root: layerRoot)]),
+            watchService: watch ? LiveFolderWatch.service : nil)
         try await registry.load()
         let live = try await LiveProfile.shared.value
         let runner = try await live.makeRunner(

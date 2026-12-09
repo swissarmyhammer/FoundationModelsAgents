@@ -1,5 +1,6 @@
 import Foundation
 @testable import FoundationModelsAgents
+import DotfolderWatchTestSupport
 import FoundationModelsExtras
 import Testing
 
@@ -31,13 +32,15 @@ struct AgentConflictVersionTests {
     ///
     /// - Parameters:
     ///   - source: The fake source.
-    ///   - watch: Whether the registry follows the changes.
+    ///   - watch: Whether the registry follows the changes. The registry then
+    ///     watches with the service of a `GivenDotfolderEvents`.
     /// - Returns: The layer and the registry. The test deletes the layer.
     private static func load(
         _ source: FakeConflictSource, watch: Bool
     ) async throws -> (layer: TemporaryLayer, registry: AgentRegistry) {
         let layer = try AgentsGraphTests.makeLayer(ids: [conflictedID, plainID])
-        let registry = AgentRegistry(layers: [layer.layer], watch: watch, conflictVersions: source)
+        let registry = AgentRegistry(
+            layers: [layer.layer], watchService: watch ? GivenDotfolderEvents().service : nil, conflictVersions: source)
         try await registry.load()
         return (layer, registry)
     }
@@ -139,7 +142,7 @@ struct AgentConflictVersionTests {
         #expect(await terminations.first { _ in true } != nil)
     }
 
-    @Test("a registry with watch: false does not follow the source")
+    @Test("a registry with no watch service does not follow the source")
     func noWatchDoesNotFollowTheSource() async throws {
         let source = FakeConflictSource()
         let (layer, _) = try await Self.load(source, watch: false)

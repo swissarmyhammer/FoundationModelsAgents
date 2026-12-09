@@ -30,7 +30,7 @@
 /// ## The sibling packages
 ///
 /// - `FoundationModelsExtras`: `DotfolderStack`, `FrontmatterDocumentStack`,
-///   `DotfolderWatcher`, `StenciledDotfolderStack`, `QuarantinedText`,
+///   `DotfolderWatchService`, `StenciledDotfolderStack`, `QuarantinedText`,
 ///   `AgentsMd`, `SlashCommand`, `SlashCommandProviding`, and the
 ///   `Operations` module (`OperationTool`, `@Operation`, `OperationResolver`).
 /// - `Marketplace`: `MarketplaceLayerProviding`, `MarketplaceLayer`, and

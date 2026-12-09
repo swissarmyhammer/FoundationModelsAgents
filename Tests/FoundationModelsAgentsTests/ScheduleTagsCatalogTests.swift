@@ -25,7 +25,7 @@ struct ScheduleTagsCatalogTests {
     private static func catalog(of files: [String: String]) async throws -> ScheduleCatalog {
         let layer = try TemporaryLayer.make(holding: files)
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.userLayer], watch: false)
+        let registry = AgentRegistry(layers: [layer.userLayer])
         try await registry.load()
         return registry.scheduleCatalog()
     }

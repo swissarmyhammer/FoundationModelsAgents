@@ -147,8 +147,12 @@ place, below the `project` layer of the folder of the session, which wins:
 let agents = AgentRegistry(layers: [
     DotfolderStack.Layer(source: .user, root: rootSettingsFolder),
     DotfolderStack.Layer(source: .project, root: workingDirectory.appendingPathComponent(".agents")),
-], watch: true)
+], watchService: watchService)
 ```
+
+`watchService` is the one `DotfolderWatchService` of the host, over the one
+`FolderWatcher` of the process. With no service, the registry does not watch
+its layers.
 
 A host with no root settings folder, for example a command line, uses
 `DotfolderStack(name:workingDirectory:)`. Its user layer is the XDG folder
@@ -163,7 +167,7 @@ of the code sees where the registry reads the files.
 
 ```swift
 let agents = AgentRegistry(marketplaces: market, stack: stack,
-                           variables: ["project": "acme"], watch: true)
+                           variables: ["project": "acme"], watchService: watchService)
 await market.start()
 try await agents.load()          // reads the files; after market.start()
 let catalog = agents.catalog()   // no I/O
@@ -183,14 +187,14 @@ normal path, and it does the same build as `load()` again. The registry also
 reloads by itself:
 
 - It follows each `layerUpdates` value of the marketplace provider.
-- With `watch: true`, a `DotfolderWatcher` watches each local layer root. For
-  a marketplace that is a local folder, it watches only `agents` and
-  `_partials`. Thus a change in `.git` gives no reload.
+- With a `watchService`, the registry watches each local layer root through
+  that service. For a marketplace that is a local folder, it watches only
+  `agents` and `_partials`. Thus a change in `.git` gives no reload.
 
 A change that a sync service makes from a different device is a file change in
-the layer, thus the watcher sees it. When a placeholder becomes the full
+the layer, thus the watch sees it. When a placeholder becomes the full
 `AGENT.md`, the sync service renames or writes a file in the folder, and the
-watcher sees that too. A host that gets a change notification of its own, for
+watch sees that too. A host that gets a change notification of its own, for
 example from a metadata query, calls ``AgentRegistry/reload()``.
 
 A host that keeps a registry but does not use it, for example the registry of

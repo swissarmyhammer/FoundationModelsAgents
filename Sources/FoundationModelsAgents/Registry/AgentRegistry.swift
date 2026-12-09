@@ -32,15 +32,15 @@ import Synchronization
 /// keeps a value that does not change.
 ///
 /// The first build also starts to follow the changes. It follows each
-/// `layerUpdates` value of the provider. With `watch: true`, a
-/// `DotfolderWatcher` also watches each local layer root and each watchable
-/// marketplace layer root, and the registry follows the conflict versions
+/// `layerUpdates` value of the provider. With a `watchService`, the registry
+/// also watches each local layer root and each watchable marketplace layer
+/// root through that service, and it follows the conflict versions
 /// under those roots (``AgentConflictVersionSource``). Each change calls
 /// `reload()`, and `onReload` publishes each new catalog. Each build reads
 /// the unresolved conflict versions of the file of each local agent into
 /// ``AgentCatalog/conflicts(of:)``. ``stopWatching()`` stops the follow of the
-/// changes and keeps the last catalog. The registry also stops the watcher
-/// when the host releases the registry.
+/// changes and keeps the last catalog. The registry also stops the watch when
+/// the host releases the registry.
 ///
 /// The registry keeps `layers` and `variables` for the render of a body at
 /// run start. Each definition names the layer that gave it, and a
@@ -61,8 +61,9 @@ public final class AgentRegistry: Sendable {
     /// `variables`.
     public let templateContext: [String: TemplateValue]
 
-    /// Whether a watcher watches the layer roots after the first build.
-    private let watch: Bool
+    /// The dotfolder watch service of the host, which watches the layer roots
+    /// after the first build, or `nil` for no watch.
+    private let watchService: DotfolderWatchService?
 
     /// The source of the conflict versions of the agent files.
     private let conflictVersions: any AgentConflictVersionSource
@@ -108,23 +109,25 @@ public final class AgentRegistry: Sendable {
     ///     catalog, for example `defaults < user < project`.
     ///   - variables: The values that the render of each body interpolates.
     ///     The default is no values.
-    ///   - watch: Whether to rebuild the catalog when a layer root changes.
-    ///     The default is `false`. See `init(layers:variables:templateContext:watch:)`.
+    ///   - watchService: The dotfolder watch service of the host, to rebuild
+    ///     the catalog when a layer root changes, or `nil` for no watch. The
+    ///     default is `nil`. See
+    ///     `init(layers:variables:templateContext:watchService:conflictVersions:)`.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates, for example `tools.<group>.enabled`. The
     ///     default is no values.
     ///   - conflictVersions: The source of the unresolved conflict versions
     ///     of each agent file. The default is ``FileVersionConflictSource``.
-    ///     With `watch: true`, the registry also follows the changes of the
-    ///     source.
+    ///     With a `watchService`, the registry also follows the changes of
+    ///     the source.
     public convenience init(
         stack: DotfolderStack, variables: [String: String] = [:],
-        templateContext: [String: TemplateValue] = [:], watch: Bool = false,
+        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService? = nil,
         conflictVersions: any AgentConflictVersionSource = FileVersionConflictSource()
     ) {
         self.init(
-            layers: stack.layers, variables: variables, templateContext: templateContext, watch: watch,
-            conflictVersions: conflictVersions)
+            layers: stack.layers, variables: variables, templateContext: templateContext,
+            watchService: watchService, conflictVersions: conflictVersions)
     }
 
     /// Makes a registry over a list of layers. It reads no file: call
@@ -142,25 +145,25 @@ public final class AgentRegistry: Sendable {
     ///     gives no agent and no diagnostic.
     ///   - variables: The values that the render of each body interpolates.
     ///     The default is no values.
-    ///   - watch: Whether to rebuild the catalog when a layer root changes.
-    ///     The default is `false`. With `true`, the first `load()` starts a
-    ///     `DotfolderWatcher` over each layer root. Each change calls
-    ///     `reload()`.
+    ///   - watchService: The dotfolder watch service of the host: the service
+    ///     over the one `FolderWatcher` of the process. The default is `nil`,
+    ///     for no watch. With a service, the first `load()` watches each layer
+    ///     root through it. Each change calls `reload()`.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates, for example `tools.<group>.enabled`. The
     ///     default is no values.
     ///   - conflictVersions: The source of the unresolved conflict versions
     ///     of each agent file. The default is ``FileVersionConflictSource``.
-    ///     With `watch: true`, the registry also follows the changes of the
-    ///     source.
+    ///     With a `watchService`, the registry also follows the changes of
+    ///     the source.
     public convenience init(
         layers: [DotfolderStack.Layer], variables: [String: String] = [:],
-        templateContext: [String: TemplateValue] = [:], watch: Bool = false,
+        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService? = nil,
         conflictVersions: any AgentConflictVersionSource = FileVersionConflictSource()
     ) {
         self.init(
             marketplaces: nil, localLayers: layers, variables: variables, templateContext: templateContext,
-            watch: watch, conflictVersions: conflictVersions)
+            watchService: watchService, conflictVersions: conflictVersions)
     }
 
     /// Makes a registry over the layers of a marketplace provider and the
@@ -174,7 +177,7 @@ public final class AgentRegistry: Sendable {
     /// wins over a marketplace copy, with one advisory.
     ///
     /// The first `load()` takes the `layerUpdates` stream of the provider.
-    /// Each value calls `reload()`, also when `watch` is `false`.
+    /// Each value calls `reload()`, also with no `watchService`.
     ///
     /// - Parameters:
     ///   - marketplaces: The provider of the marketplace layers. Its layers
@@ -183,26 +186,26 @@ public final class AgentRegistry: Sendable {
     ///     example `defaults < user < project`.
     ///   - variables: The values that the render of each body interpolates.
     ///     The default is no values.
-    ///   - watch: Whether to rebuild the catalog when a layer changes. The
-    ///     default is `false`. With `true`, the first `load()` starts a
-    ///     `DotfolderWatcher` over each local layer root, and over the
-    ///     folders of the agents of each marketplace layer that
-    ///     `isWatchable` marks. Each change calls `reload()`.
+    ///   - watchService: The dotfolder watch service of the host: the service
+    ///     over the one `FolderWatcher` of the process. The default is `nil`,
+    ///     for no watch. With a service, the first `load()` watches each local
+    ///     layer root, and the folders of the agents of each marketplace layer
+    ///     that `isWatchable` marks. Each change calls `reload()`.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates, for example `tools.<group>.enabled`. The
     ///     default is no values.
     ///   - conflictVersions: The source of the unresolved conflict versions
     ///     of each agent file. The default is ``FileVersionConflictSource``.
-    ///     With `watch: true`, the registry also follows the changes of the
-    ///     source.
+    ///     With a `watchService`, the registry also follows the changes of
+    ///     the source.
     public convenience init(
         marketplaces: any MarketplaceLayerProviding, stack: DotfolderStack, variables: [String: String] = [:],
-        templateContext: [String: TemplateValue] = [:], watch: Bool = false,
+        templateContext: [String: TemplateValue] = [:], watchService: DotfolderWatchService? = nil,
         conflictVersions: any AgentConflictVersionSource = FileVersionConflictSource()
     ) {
         self.init(
             marketplaces: marketplaces, localLayers: stack.layers, variables: variables,
-            templateContext: templateContext, watch: watch, conflictVersions: conflictVersions)
+            templateContext: templateContext, watchService: watchService, conflictVersions: conflictVersions)
     }
 
     /// Makes a registry that stores its inputs. It reads no file.
@@ -213,19 +216,20 @@ public final class AgentRegistry: Sendable {
     ///   - variables: The values that the render of each body interpolates.
     ///   - templateContext: The structured values that the render of each
     ///     body interpolates.
-    ///   - watch: Whether a watcher watches the layer roots after the first
-    ///     build.
+    ///   - watchService: The dotfolder watch service of the host, or `nil`
+    ///     for no watch.
     ///   - conflictVersions: The source of the conflict versions.
     private init(
         marketplaces: (any MarketplaceLayerProviding)?, localLayers: [DotfolderStack.Layer],
-        variables: [String: String], templateContext: [String: TemplateValue], watch: Bool,
+        variables: [String: String], templateContext: [String: TemplateValue],
+        watchService: DotfolderWatchService?,
         conflictVersions: any AgentConflictVersionSource
     ) {
         self.marketplaces = marketplaces
         self.localLayers = localLayers
         self.variables = variables
         self.templateContext = templateContext
-        self.watch = watch
+        self.watchService = watchService
         self.conflictVersions = conflictVersions
         graphPort = AgentsGraphPort(build: currentBuild)
     }
@@ -281,7 +285,7 @@ public final class AgentRegistry: Sendable {
     /// catalog in. A host calls it one time, after `market.start()`.
     ///
     /// This first build also starts to follow the `layerUpdates` values and,
-    /// with `watch: true`, the changes of the layer roots.
+    /// with a `watchService`, the changes of the layer roots.
     ///
     /// - Throws: `CancellationError` when the task is cancelled before the
     ///   build. The catalog then does not change.
@@ -326,26 +330,30 @@ public final class AgentRegistry: Sendable {
         defer { currentBuild.progress.end(number) }
         reloads.follow(registry: self) { [marketplaces] in marketplaces?.layerUpdates }
         let marketplaceLayers = marketplaces?.marketplaceLayers() ?? []
-        reloads.watch(roots: watchedRoots(marketplaceLayers: marketplaceLayers), conflictVersions: conflictVersions)
+        if let watchService {
+            await reloads.watch(
+                layers: watchedLayers(marketplaceLayers: marketplaceLayers), service: watchService,
+                conflictVersions: conflictVersions)
+        }
         let rebuilt = Generation.read(
             number: number, marketplaceLayers: marketplaceLayers, localLayers: localLayers,
             conflictVersions: conflictVersions)
         await currentBuild.swapIn(rebuilt, publishing: reloads.publish)
     }
 
-    /// The roots that the watcher watches: the folders of the agents of each
-    /// marketplace layer that `isWatchable` marks, then the root of each
-    /// local layer.
+    /// The layers that the watch watches: a marketplace layer for the folder
+    /// of the agents of each marketplace layer that `isWatchable` marks, then
+    /// each local layer.
     ///
     /// A sync engine that changes a file of a local layer from a different
-    /// device gives a file change in the layer, and the watcher sees it. A
-    /// host that gets a change notification of its own calls `reload()`.
+    /// device gives a file change in the layer, and the watch sees it. A host
+    /// that gets a change notification of its own calls `reload()`.
     ///
     /// - Parameter marketplaceLayers: The marketplace layers of the build.
-    /// - Returns: The roots, or `nil` when `watch` is `false`.
-    private func watchedRoots(marketplaceLayers: [MarketplaceLayer]) -> [URL]? {
-        guard watch else { return nil }
-        return marketplaceLayers.filter(\.isWatchable).flatMap(\.agentsWatchedRoots) + localLayers.map(\.root)
+    /// - Returns: The layers.
+    private func watchedLayers(marketplaceLayers: [MarketplaceLayer]) -> [DotfolderStack.Layer] {
+        let marketplaceRoots = marketplaceLayers.filter(\.isWatchable).flatMap(\.agentsWatchedRoots)
+        return marketplaceRoots.map { DotfolderStack.Layer(source: .marketplace, root: $0) } + localLayers
     }
 
     /// One build of the registry: its number, the marketplace layers that
@@ -405,7 +413,7 @@ extension AgentRegistry {
     /// object. The endpoint reads the catalog here and keeps no reference to
     /// the registry. Thus the registry owns its endpoint (``AgentsGraphPort``)
     /// with no reference cycle, and the host still releases the registry and
-    /// stops its watcher.
+    /// stops its watch.
     ///
     /// The build also holds the one change log of the registry, the source
     /// of the `changes(after:)` subscription and of the root `cursor` of the

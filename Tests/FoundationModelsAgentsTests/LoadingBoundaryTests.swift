@@ -10,7 +10,7 @@ import Testing
 /// |---|---|
 /// | fetch a marketplace and materialize a layer root | Extras, `Marketplace` |
 /// | find a file in the combined view of the layers | Extras, `DotfolderStack` |
-/// | say that a layer root changed | Extras, `DotfolderWatcher` |
+/// | say that a layer root changed | Extras, `DotfolderStackWatch` |
 /// | split the frontmatter from the body | Extras, `FrontmatterDocumentStack` |
 /// | render with Stencil, with the trust of the layer | Extras, `StenciledDotfolderStack` |
 /// | everything above: the agent schema | here |
@@ -191,11 +191,11 @@ struct LoadingBoundaryTests {
             exemptFiles: [machineFilesFile]),
         Rule(
             name: "DispatchSource",
-            reason: "DotfolderWatcher of Extras holds the watch of each layer root",
+            reason: "DotfolderStackWatch of Extras holds the watch of each layer root",
             exemptFiles: []),
         Rule(
             name: "O_EVTONLY",
-            reason: "DotfolderWatcher of Extras opens the descriptor of a watch",
+            reason: "DotfolderStackWatch of Extras watches each layer root through FolderWatch",
             exemptFiles: []),
         Rule(
             name: "resolvingSymlinksInPath",

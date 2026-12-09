@@ -34,6 +34,10 @@ enum ReadmeExampleSource {
 
         /// The cache folder of the marketplace store.
         let cacheDirectory: URL
+
+        /// The dotfolder watch service of the host: the service over the one
+        /// `FolderWatcher` of the process.
+        let watchService: DotfolderWatchService
     }
 
     /// What the example gives back to the test.
@@ -65,6 +69,7 @@ enum ReadmeExampleSource {
         let userConfigURL = folders.userConfigURL
         let marketplaceURL = folders.marketplaceURL
         let cacheDirectory = folders.cacheDirectory
+        let watchService = folders.watchService
 
         // README example: begin
         // The host makes the dependencies: two dotfolder stacks and one marketplace store.
@@ -86,7 +91,7 @@ enum ReadmeExampleSource {
 
         // The registry init reads no file. Start the store, then load the catalog.
         let registry = AgentRegistry(
-            marketplaces: market, stack: agentStack, variables: ["project": "acme"], watch: true)
+            marketplaces: market, stack: agentStack, variables: ["project": "acme"], watchService: watchService)
         await market.start()
         try await registry.load()
         let listing = registry.catalog().listing   // [AgentListing], one for each agent

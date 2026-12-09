@@ -1,3 +1,4 @@
+import FolderWatch
 import Foundation
 import FoundationModelsRouter
 
@@ -40,6 +41,10 @@ enum AgentsDemoProfile {
             recordingsDir: recordingsDirectory,
             loader: LiveModelLoader())
     }
+
+    /// The one folder watcher of the process. The registry of the watch mode
+    /// watches its layers through it.
+    static let folderWatcher = FolderWatcher()
 
     /// Resolves ``definition`` with `router`.
     ///
