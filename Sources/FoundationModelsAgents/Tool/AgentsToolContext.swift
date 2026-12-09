@@ -319,15 +319,26 @@ public struct AgentsToolContext: Sendable {
     ) async rethrows -> AgentsToolAnswer {
         let visibility = AgentRunVisibility.caller(ToolContext.current?.sessionID)
         guard let run = await visibleRun(named: id, to: visibility) else {
-            if let tool = await toolOfPendingCall(id) {
-                let texts = AgentsToolText.pendingCallOfAnotherTool(id, tool: tool)
-                return .corrective(AgentWorkRefusal.notFound(texts).toolAnswer)
-            }
-            let callerRuns = await visibleRuns(to: visibility)
-            let ids = callerRuns.map(\.id.description)
-            return .corrective(AgentWorkRefusal.notFound(AgentsToolText.unknownRun(id, ids: ids)).toolAnswer)
+            let ids = await visibleRuns(to: visibility).map(\.id.description)
+            return .corrective(await Self.unknownRunRefusal(id, ids: ids).toolAnswer)
         }
         return try await body(run)
+    }
+
+    /// Gives the refusal of an id that names no run that the caller can see.
+    /// The `agents` tool and the `agents` endpoint give the same refusal.
+    ///
+    /// - Parameters:
+    ///   - id: The id that the caller gave.
+    ///   - ids: The ids of the runs that the caller can see.
+    /// - Returns: A `NOT_FOUND` refusal. Its correction names the tool of the
+    ///   pending call when `id` is the completion token of a pending call of
+    ///   another tool, else it gives `ids`.
+    static func unknownRunRefusal(_ id: String, ids: [String]) async -> AgentWorkRefusal {
+        guard let tool = await toolOfPendingCall(id) else {
+            return .notFound(AgentsToolText.unknownRun(id, ids: ids))
+        }
+        return .notFound(AgentsToolText.pendingCallOfAnotherTool(id, tool: tool))
     }
 
     /// Gives the tool of the pending background call whose completion token
@@ -341,7 +352,7 @@ public struct AgentsToolContext: Sendable {
     ///   or the end, and the case of the letters, do not matter.
     /// - Returns: The name of the tool, or `nil` outside a Router session, or
     ///   when no pending call of another tool has the token `id`.
-    private func toolOfPendingCall(_ id: String) async -> String? {
+    private static func toolOfPendingCall(_ id: String) async -> String? {
         guard let context = ToolContext.current else {
             return nil
         }

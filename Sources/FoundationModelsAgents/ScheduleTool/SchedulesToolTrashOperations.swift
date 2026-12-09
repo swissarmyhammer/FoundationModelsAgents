@@ -116,7 +116,7 @@ extension SchedulesEmptyTrash {
     ///   no copy. A corrective for an empty list of ids or ids that select no
     ///   copy.
     func execute(in context: SchedulesToolContext) async throws -> AgentsToolAnswer {
-        do {
+        do throws(ScheduleWriterError) {
             return .success(AgentsToolWriteText.emptied(try await context.emptyTrash(ids: ids)))
         } catch {
             return .corrective(error.toolAnswer)

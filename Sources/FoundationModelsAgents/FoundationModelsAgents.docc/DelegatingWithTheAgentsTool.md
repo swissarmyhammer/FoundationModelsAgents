@@ -591,7 +591,10 @@ The errors of the agents:
 For the run fields, `NOT_FOUND` names an unknown agent or a run that the
 caller cannot see, and `INVALID_AGENT` names a blank prompt or message, an
 agent that is off or not permitted, the depth limit, a folder that does not
-exist, a run that ended, or the run of the caller itself.
+exist, a run that ended, or the run of the caller itself. Each of these
+errors gives the correction of the `agents` tool in `extensions.correction`,
+for example the names of the agents that the caller can start, or the ids of
+its runs.
 
 The endpoint has no schedule fields: the schedules are in the `schedules`
 endpoint (``SchedulesGraph``). `schedules`, `schedule`, `scheduleCursor`,

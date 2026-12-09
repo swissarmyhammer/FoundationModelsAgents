@@ -190,56 +190,94 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
         texts.correction
     }
 
-    /// The two texts of the error.
+    /// The two texts of the error. Each case has an arm of its own, thus a
+    /// new case does not compile until it has its texts.
     private var texts: TwoPartText {
         switch self {
-        case .invalidID, .reservedID, .invalidLayer, .layerUnavailable, .unsafeDocument:
-            inputTexts
-        case .alreadyExists, .notFound, .readOnly, .readOnlyTrash, .cannotRemoveDefault:
-            placeTexts
-        case .contentWithFields, .pathWithoutContent, .missingDescription, .unreadableFrontmatter,
-            .uneditableFrontmatter, .invalidFile:
-            fileTexts
-        case .invalidTags, .contentWithTags, .readOnlyFileTag, .nestedTag, .noFactsFile, .uneditableFactsFile,
-            .fileFailed:
-            tagTexts
-        case .notInTrash, .restoreBlocked, .noTrashIDs, .coordinationFailed, .writeFailed:
-            trashAndAccessTexts
+        case .invalidID(let id): Self.invalidIDTexts(id)
+        case .reservedID(let id): Self.reservedIDTexts(id)
+        case .invalidLayer(let name): Self.invalidLayerTexts(name)
+        case .layerUnavailable(let layer): Self.layerUnavailableTexts(layer)
+        case .unsafeDocument(let document): Self.unsafeDocumentTexts(document)
+        case .alreadyExists(let id, let layer): Self.alreadyExistsTexts(id: id, layer: layer)
+        case .notFound(let id, let layer, let existsIn): Self.notFoundTexts(id: id, layer: layer, existsIn: existsIn)
+        case .readOnly(let id): Self.readOnlyTexts(id)
+        case .readOnlyTrash(let id): Self.readOnlyTrashTexts(id)
+        case .cannotRemoveDefault: Self.cannotRemoveDefaultTexts
+        case .contentWithFields: Self.contentWithFieldsTexts
+        case .pathWithoutContent: Self.pathWithoutContentTexts
+        case .missingDescription: Self.missingDescriptionTexts
+        case .unreadableFrontmatter(let id): Self.frontmatterTexts(of: id, reason: nil)
+        case .uneditableFrontmatter(let id, let reason): Self.frontmatterTexts(of: id, reason: reason)
+        case .invalidFile(let id, let findings): Self.invalidFileTexts(id: id, findings: findings)
+        case .invalidTags(let error): TwoPartText(message: Self.tagMessage(of: error), correction: error.message)
+        case .contentWithTags: Self.contentWithTagsTexts
+        case .readOnlyFileTag(let id, let tag): Self.readOnlyFileTagTexts(id: id, tag: tag)
+        case .nestedTag(let file): Self.nestedTagTexts(file: file)
+        case .noFactsFile: Self.noFactsFileTexts
+        case .uneditableFactsFile(let file, let reason): Self.uneditableFactsFileTexts(file: file, reason: reason)
+        case .fileFailed(let reason): Self.fileFailedTexts(reason: reason)
+        case .notInTrash(let ids): Self.notInTrashTexts(ids: ids)
+        case .restoreBlocked(let id, let layer): Self.restoreBlockedTexts(id: id, layer: layer)
+        case .noTrashIDs: Self.noTrashIDsTexts
+        case .coordinationFailed(let reason): Self.coordinationTexts(reason: reason)
+        case .writeFailed(let reason): Self.writeTexts(reason: reason)
         }
     }
 
-    /// The texts of an id, a layer or a path that a write cannot take.
-    private var inputTexts: TwoPartText {
-        switch self {
-        case .invalidID(let id):
-            TwoPartText(
-                message: "“\(id)” can’t be used as the ID of an agent.",
-                correction: "The id '\(id)' is not valid. An agent id has 1 to \(AgentDefinition.idCharacterLimit) "
-                    + "characters of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain "
-                    + "'--'. Use a different id.")
-        case .reservedID(let id):
-            TwoPartText(
-                message: "“\(id)” is reserved, so it can’t be used as the ID of an agent.",
-                correction: "The id '\(id)' is reserved: \(Self.reservedReason(of: id)). The reserved ids are "
-                    + AgentWriter.reservedIDs.sorted().map { "'\($0)'" }.joined(separator: Self.listSeparator)
-                    + ". Use a different id.")
-        case .invalidLayer(let name):
-            TwoPartText(
-                message: "“\(name)” isn’t a layer that can be changed.",
-                correction: AgentsToolWriteText.invalidLayer(name))
-        case .layerUnavailable(let layer):
-            TwoPartText(
-                message: "The \(layer.rawValue) layer isn’t available here.",
-                correction: "The '\(layer.rawValue)' layer is not available here. Use a different layer.")
-        default:
-            documentTexts
-        }
+    // MARK: - The texts of an id, a layer or a path
+
+    /// Gives the texts of ``invalidID(_:)``.
+    ///
+    /// - Parameter id: The id that is not valid.
+    /// - Returns: The texts.
+    private static func invalidIDTexts(_ id: String) -> TwoPartText {
+        TwoPartText(
+            message: "“\(id)” can’t be used as the ID of an agent.",
+            correction: "The id '\(id)' is not valid. An agent id has 1 to \(AgentDefinition.idCharacterLimit) "
+                + "characters of a-z, 0-9 and '-'. It does not start or end with '-', and it does not contain "
+                + "'--'. Use a different id.")
     }
 
-    /// The texts of a document path that is not safe.
-    private var documentTexts: TwoPartText {
-        let document = if case .unsafeDocument(let document) = self { document } else { "" }
-        return TwoPartText(
+    /// Gives the texts of ``reservedID(_:)``.
+    ///
+    /// - Parameter id: The reserved id.
+    /// - Returns: The texts.
+    private static func reservedIDTexts(_ id: String) -> TwoPartText {
+        TwoPartText(
+            message: "“\(id)” is reserved, so it can’t be used as the ID of an agent.",
+            correction: "The id '\(id)' is reserved: \(reservedReason(of: id)). The reserved ids are "
+                + AgentWriter.reservedIDs.sorted().map { "'\($0)'" }.joined(separator: listSeparator)
+                + ". Use a different id.")
+    }
+
+    /// Gives the texts of ``invalidLayer(_:)``.
+    ///
+    /// - Parameter name: The `layer` value of the call.
+    /// - Returns: The texts.
+    private static func invalidLayerTexts(_ name: String) -> TwoPartText {
+        TwoPartText(
+            message: "“\(name)” isn’t a layer that can be changed.",
+            correction: AgentsToolWriteText.invalidLayer(name))
+    }
+
+    /// Gives the texts of a layer that the stack does not have. The writer
+    /// of the schedules gives the same texts.
+    ///
+    /// - Parameter layer: The layer.
+    /// - Returns: The texts.
+    static func layerUnavailableTexts(_ layer: AgentWriteLayer) -> TwoPartText {
+        TwoPartText(
+            message: "The \(layer.rawValue) layer isn’t available here.",
+            correction: "The '\(layer.rawValue)' layer is not available here. Use a different layer.")
+    }
+
+    /// Gives the texts of ``unsafeDocument(_:)``.
+    ///
+    /// - Parameter document: The document path that is not safe.
+    /// - Returns: The texts.
+    private static func unsafeDocumentTexts(_ document: String) -> TwoPartText {
+        TwoPartText(
             message: "“\(document)” isn’t a file that an agent can have.",
             correction: "The document path '\(document)' is not safe. Use a relative path in the agent folder with no "
                 + "'..' component, for example '\(MarketplaceLayer.agentDocumentName)' or 'notes/plan.md'. A "
@@ -247,37 +285,65 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
                 + "item.")
     }
 
-    /// The texts of an agent that is, or is not, in a layer.
-    private var placeTexts: TwoPartText {
-        switch self {
-        case .alreadyExists(let id, let layer):
-            TwoPartText(
-                message: "The agent “\(id)” already exists in the \(layer.rawValue) layer.",
-                correction: "The agent '\(id)' exists in the '\(layer.rawValue)' layer. To change it, "
-                    + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id))})", in: Self.group))
-        case .notFound(let id, let layer, let existsIn):
-            TwoPartText(
-                message: "The agent “\(id)” isn’t in the \(layer.rawValue) layer.",
-                correction: Self.notFoundCorrection(id: id, layer: layer, existsIn: existsIn))
-        case .readOnly(let id):
-            TwoPartText(
-                message: "“\(id)” is read-only, so it can’t be changed.",
-                correction: "The agent '\(id)' is only in a read-only layer, thus you cannot change or remove it "
-                    + "there. To override it, " + Self.overrideCall(of: id, in: .user)
-                    + " The layer \(AgentWriteLayer.project.catalogName.rawValue) is also writable.")
-        case .readOnlyTrash(let id):
-            TwoPartText(
-                message: "“\(id)” is read-only, so it can’t be moved to the Trash.",
-                correction: Trash.readOnlyCorrective(id: id, noun: AgentsAliases.agent.singular))
-        default:
-            TwoPartText(
-                message: "The default agent can’t be removed.",
-                correction: "You cannot remove the agent '\(AgentCatalog.defaultAgentID)', because its folder is the "
-                    + "layer root. To change its \(MarketplaceLayer.agentDocumentName), "
-                    + GroupCorrection.use(
-                        "update(input: {id: \(GroupCorrection.quoted(AgentCatalog.defaultAgentID))})", in: Self.group))
-        }
+    // MARK: - The texts of an agent that is, or is not, in a layer
+
+    /// Gives the texts of ``alreadyExists(id:layer:)``.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The target layer.
+    /// - Returns: The texts.
+    private static func alreadyExistsTexts(id: String, layer: AgentWriteLayer) -> TwoPartText {
+        TwoPartText(
+            message: "The agent “\(id)” already exists in the \(layer.rawValue) layer.",
+            correction: "The agent '\(id)' exists in the '\(layer.rawValue)' layer. To change it, "
+                + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id))})", in: group))
     }
+
+    /// Gives the texts of ``notFound(id:layer:existsIn:)``.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The target layer.
+    ///   - existsIn: The source of each local layer where the agent exists.
+    /// - Returns: The texts.
+    private static func notFoundTexts(
+        id: String, layer: AgentWriteLayer, existsIn: [DotfolderStack.Source]
+    ) -> TwoPartText {
+        TwoPartText(
+            message: "The agent “\(id)” isn’t in the \(layer.rawValue) layer.",
+            correction: notFoundCorrection(id: id, layer: layer, existsIn: existsIn))
+    }
+
+    /// Gives the texts of ``readOnly(_:)``.
+    ///
+    /// - Parameter id: The id of the agent.
+    /// - Returns: The texts.
+    private static func readOnlyTexts(_ id: String) -> TwoPartText {
+        TwoPartText(
+            message: "“\(id)” is read-only, so it can’t be changed.",
+            correction: "The agent '\(id)' is only in a read-only layer, thus you cannot change or remove it "
+                + "there. To override it, " + overrideCall(of: id, in: .user)
+                + " The layer \(AgentWriteLayer.project.catalogName.rawValue) is also writable.")
+    }
+
+    /// Gives the texts of ``readOnlyTrash(_:)``.
+    ///
+    /// - Parameter id: The id of the agent.
+    /// - Returns: The texts.
+    private static func readOnlyTrashTexts(_ id: String) -> TwoPartText {
+        TwoPartText(
+            message: "“\(id)” is read-only, so it can’t be moved to the Trash.",
+            correction: Trash.readOnlyCorrective(id: id, noun: AgentsAliases.agent.singular))
+    }
+
+    /// The texts of ``cannotRemoveDefault``.
+    private static let cannotRemoveDefaultTexts = TwoPartText(
+        message: "The default agent can’t be removed.",
+        correction: "You cannot remove the agent '\(AgentCatalog.defaultAgentID)', because its folder is the "
+            + "layer root. To change its \(MarketplaceLayer.agentDocumentName), "
+            + GroupCorrection.use(
+                "update(input: {id: \(GroupCorrection.quoted(AgentCatalog.defaultAgentID))})", in: group))
 
     /// Gives the sentence of the add that overrides an agent in a layer.
     ///
@@ -290,51 +356,66 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
             "add(input: {id: \(GroupCorrection.quoted(id)), layer: \(layer.catalogName.rawValue)})", in: group)
     }
 
-    /// The texts of a call or a file that the write cannot take.
-    private var fileTexts: TwoPartText {
-        switch self {
-        case .contentWithFields:
-            TwoPartText(
-                message: "The full text of a file can’t be changed together with its separate settings.",
-                correction: "'content' is the full text of the file, thus it cannot go together with a separate "
-                    + "field, for example 'name' or 'body'. Give 'content' or the separate fields, not the two.")
-        case .pathWithoutContent:
-            TwoPartText(
-                message: "A file was named without its new text.",
-                correction: "'path' names the file that 'content' replaces. Give 'content' with it, or leave 'path' "
-                    + "out.")
-        case .missingDescription:
-            TwoPartText(
-                message: "A new agent needs a description.",
-                correction: "A new agent must have a 'description', or 'content' with the full text of its "
-                    + "\(MarketplaceLayer.agentDocumentName).")
-        case .unreadableFrontmatter(let id), .uneditableFrontmatter(let id, _):
-            TwoPartText(
-                message: "The settings at the top of the file of “\(id)” can’t be changed, so nothing changed.",
-                correction: frontmatterCorrection(of: id))
-        default:
-            invalidFileTexts
-        }
+    // MARK: - The texts of a call or a file that the write cannot take
+
+    /// The texts of ``contentWithFields``.
+    private static let contentWithFieldsTexts = TwoPartText(
+        message: "The full text of a file can’t be changed together with its separate settings.",
+        correction: "'content' is the full text of the file, thus it cannot go together with a separate "
+            + "field, for example 'name' or 'body'. Give 'content' or the separate fields, not the two.")
+
+    /// The texts of ``pathWithoutContent``.
+    private static let pathWithoutContentTexts = TwoPartText(
+        message: "A file was named without its new text.",
+        correction: "'path' names the file that 'content' replaces. Give 'content' with it, or leave 'path' "
+            + "out.")
+
+    /// The texts of ``missingDescription``.
+    private static let missingDescriptionTexts = TwoPartText(
+        message: "A new agent needs a description.",
+        correction: "A new agent must have a 'description', or 'content' with the full text of its "
+            + "\(MarketplaceLayer.agentDocumentName).")
+
+    /// Gives the texts of a frontmatter that cannot change:
+    /// ``unreadableFrontmatter(_:)`` and
+    /// ``uneditableFrontmatter(id:reason:)``.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - reason: Why the line edit refused the change, or `nil` for a
+    ///     frontmatter that is not a YAML mapping.
+    /// - Returns: The texts.
+    private static func frontmatterTexts(of id: String, reason: String?) -> TwoPartText {
+        TwoPartText(
+            message: "The settings at the top of the file of “\(id)” can’t be changed, so nothing changed.",
+            correction: frontmatterCorrection(of: id, reason: reason))
     }
 
     /// Gives the correction of a frontmatter that cannot change: why, and
     /// the change of the full text that corrects the file.
     ///
-    /// - Parameter id: The id of the agent.
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - reason: Why the line edit refused the change, or `nil` for a
+    ///     frontmatter that is not a YAML mapping.
     /// - Returns: The correction.
-    private func frontmatterCorrection(of id: String) -> String {
+    private static func frontmatterCorrection(of id: String, reason: String?) -> String {
         let fix = " To correct the file, "
-            + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id)), content: ...})", in: Self.group)
-        guard case .uneditableFrontmatter(_, let reason) = self else {
+            + GroupCorrection.use("update(input: {id: \(GroupCorrection.quoted(id)), content: ...})", in: group)
+        guard let reason else {
             return "The frontmatter of the AGENT.md of '\(id)' is not a YAML mapping, thus a key cannot change." + fix
         }
         return "The frontmatter of the AGENT.md of '\(id)' cannot change line by line, thus no file changed: "
             + reason + fix
     }
 
-    /// The texts of a new file with findings.
-    private var invalidFileTexts: TwoPartText {
-        let (id, findings) = if case .invalidFile(let id, let findings) = self { (id, findings) } else { ("", []) }
+    /// Gives the texts of ``invalidFile(id:findings:)``.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - findings: The text of each finding.
+    /// - Returns: The texts.
+    private static func invalidFileTexts(id: String, findings: [String]) -> TwoPartText {
         let list = findings.joined(separator: "; ")
         return TwoPartText(
             message: "The agent “\(id)” isn’t valid: \(list).",
@@ -342,44 +423,61 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
                 + "findings name, then send the call again.")
     }
 
-    /// The texts of a tag change.
-    private var tagTexts: TwoPartText {
-        switch self {
-        case .invalidTags(let error):
-            TwoPartText(message: Self.tagMessage(of: error), correction: error.message)
-        case .contentWithTags:
-            TwoPartText(
-                message: "Tags can’t be changed together with the full text of a file.",
-                correction: "The new content holds the key tags; give the tags there, or change them in a call of "
-                    + "their own.")
-        case .readOnlyFileTag(let id, let tag):
-            TwoPartText(
-                message: "The tag “\(tag)” is part of the read-only file of “\(id)”, so it can’t be removed.",
-                correction: "The tag \(tag) is in the read-only file of \(id); it cannot be removed. Copy the item "
-                    + "to a writable layer to change its file: " + Self.overrideCall(of: id, in: .user))
-        case .nestedTag(let file):
-            TwoPartText(
-                message: "The tags of \(file) are nested, so they can’t be changed here.",
-                correction: "Move the tags of \(file) to the top-level key tags.")
-        case .noFactsFile:
-            TwoPartText(
-                message: "Tags can’t be added to a read-only agent here.",
-                correction: "This host gives no facts file, so a read-only agent cannot take tags.")
-        default:
-            factsFileTexts
-        }
+    // MARK: - The texts of a tag change
+
+    /// The texts of ``contentWithTags``.
+    private static let contentWithTagsTexts = TwoPartText(
+        message: "Tags can’t be changed together with the full text of a file.",
+        correction: "The new content holds the key tags; give the tags there, or change them in a call of "
+            + "their own.")
+
+    /// Gives the texts of ``readOnlyFileTag(id:tag:)``.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - tag: The tag of the read-only file.
+    /// - Returns: The texts.
+    private static func readOnlyFileTagTexts(id: String, tag: String) -> TwoPartText {
+        TwoPartText(
+            message: "The tag “\(tag)” is part of the read-only file of “\(id)”, so it can’t be removed.",
+            correction: "The tag \(tag) is in the read-only file of \(id); it cannot be removed. Copy the item "
+                + "to a writable layer to change its file: " + overrideCall(of: id, in: .user))
     }
 
-    /// The texts of a facts file that cannot take the edit, and of a failed
-    /// shared write.
-    private var factsFileTexts: TwoPartText {
-        guard case .uneditableFactsFile(let file, let reason) = self else {
-            let reason = if case .fileFailed(let reason) = self { reason } else { "" }
-            return TwoPartText(message: "The change couldn’t be saved.", correction: reason)
-        }
-        return TwoPartText(
+    /// Gives the texts of ``nestedTag(file:)``.
+    ///
+    /// - Parameter file: The path of the file.
+    /// - Returns: The texts.
+    private static func nestedTagTexts(file: String) -> TwoPartText {
+        TwoPartText(
+            message: "The tags of \(file) are nested, so they can’t be changed here.",
+            correction: "Move the tags of \(file) to the top-level key tags.")
+    }
+
+    /// The texts of ``noFactsFile(_:)``.
+    private static let noFactsFileTexts = TwoPartText(
+        message: "Tags can’t be added to a read-only agent here.",
+        correction: "This host gives no facts file, so a read-only agent cannot take tags.")
+
+    /// Gives the texts of ``uneditableFactsFile(file:reason:)``.
+    ///
+    /// - Parameters:
+    ///   - file: The path of the facts file.
+    ///   - reason: Why the line edit refused the change.
+    /// - Returns: The texts.
+    private static func uneditableFactsFileTexts(file: String, reason: String) -> TwoPartText {
+        TwoPartText(
             message: "The file \(file) can’t be changed line by line, so nothing changed.",
             correction: "The facts file \(file) cannot change line by line, thus no file changed: \(reason)")
+    }
+
+    /// Gives the texts of a failed shared write. The writer of the
+    /// schedules gives the same texts.
+    ///
+    /// - Parameter reason: The message of the shared write.
+    /// - Returns: The texts.
+    static func fileFailedTexts(reason: String) -> TwoPartText {
+        TwoPartText(message: "The change couldn’t be saved.", correction: reason)
     }
 
     /// Gives the person text of a tag change that the shared edit refuses.
@@ -393,30 +491,39 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
         }
     }
 
-    /// The texts of the Trash and of a failed file access.
-    private var trashAndAccessTexts: TwoPartText {
-        switch self {
-        case .notInTrash(let ids):
-            TwoPartText(
-                message: Self.notInTrashMessage(ids: ids, noun: AgentsAliases.agent),
-                correction: "No agent with the id or the trash id "
-                    + ids.map { "'\($0)'" }.joined(separator: Self.listSeparator) + " is in the Trash. "
-                    + Trash.searchCorrective(group: Self.group))
-        case .restoreBlocked(let id, let layer):
-            TwoPartText(
-                message: "The agent “\(id)” is already in the \(layer.rawValue) layer, so nothing was restored.",
-                correction: "The agent '\(id)' is already in the '\(layer.rawValue)' layer, thus the restore changed "
-                    + "nothing. Move that agent to the Trash first, or give it another id, and then restore again. "
-                    + "To move it, " + GroupCorrection.use("trash(input: {id: \(GroupCorrection.quoted(id))})", in: Self.group))
-        case .noTrashIDs:
-            TwoPartText(
-                message: "No agents were chosen, so nothing was deleted.",
-                correction: "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids "
-                    + "out to delete each agent in the Trash.")
-        default:
-            accessTexts
-        }
+    // MARK: - The texts of the Trash and of a failed file access
+
+    /// Gives the texts of ``notInTrash(ids:)``.
+    ///
+    /// - Parameter ids: The ids that select no copy in the Trash.
+    /// - Returns: The texts.
+    private static func notInTrashTexts(ids: [String]) -> TwoPartText {
+        TwoPartText(
+            message: notInTrashMessage(ids: ids, noun: AgentsAliases.agent),
+            correction: "No agent with the id or the trash id "
+                + ids.map { "'\($0)'" }.joined(separator: listSeparator) + " is in the Trash. "
+                + Trash.searchCorrective(group: group))
     }
+
+    /// Gives the texts of ``restoreBlocked(id:layer:)``.
+    ///
+    /// - Parameters:
+    ///   - id: The id of the agent.
+    ///   - layer: The layer that the restore writes to.
+    /// - Returns: The texts.
+    private static func restoreBlockedTexts(id: String, layer: AgentWriteLayer) -> TwoPartText {
+        TwoPartText(
+            message: "The agent “\(id)” is already in the \(layer.rawValue) layer, so nothing was restored.",
+            correction: "The agent '\(id)' is already in the '\(layer.rawValue)' layer, thus the restore changed "
+                + "nothing. Move that agent to the Trash first, or give it another id, and then restore again. "
+                + "To move it, " + GroupCorrection.use("trash(input: {id: \(GroupCorrection.quoted(id))})", in: group))
+    }
+
+    /// The texts of ``noTrashIDs``.
+    private static let noTrashIDsTexts = TwoPartText(
+        message: "No agents were chosen, so nothing was deleted.",
+        correction: "The list of ids is empty, thus nothing was deleted. Give one id or more, or leave the ids "
+            + "out to delete each agent in the Trash.")
 
     /// Gives the person text of ids that select no copy in the Trash.
     ///
@@ -428,15 +535,6 @@ enum AgentWriterError: CoordinatedWriteError, CodedError, Equatable {
         let names = ids.map { "“\($0)”" }.joined(separator: listSeparator)
         let items = ids.count == 1 ? "the \(noun.singular) \(names)" : "the \(noun.plural) \(names)"
         return "The Trash doesn’t have \(items)."
-    }
-
-    /// The texts of a failed coordination or write of a file.
-    private var accessTexts: TwoPartText {
-        guard case .writeFailed(let reason) = self else {
-            let reason = if case .coordinationFailed(let reason) = self { reason } else { "" }
-            return Self.coordinationTexts(reason: reason)
-        }
-        return Self.writeTexts(reason: reason)
     }
 
     /// Gives the texts of a failed coordination of a file. The writer of the

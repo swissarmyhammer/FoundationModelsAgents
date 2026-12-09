@@ -167,6 +167,15 @@ struct AgentsGraphRunTests {
         AgentsGraphMutationTests.input(fields.merging(["id": .string(id)]) { $1 })
     }
 
+    /// Gives the correction of the tool for a start of ``unknownID``.
+    ///
+    /// - Parameter context: The context of the caller, for the agents that
+    ///   it can start.
+    /// - Returns: The correction of ``AgentsToolText/unknownAgent(_:available:)``.
+    private static func unknownAgentCorrection(startableIn context: AgentsToolContext) -> String {
+        AgentsToolText.unknownAgent(unknownID, available: context.startableAgents().map(\.id)).correction
+    }
+
     /// Makes the context of a tool call of a model in the session `session`.
     ///
     /// - Parameter session: The session of the model.
@@ -226,6 +235,33 @@ struct AgentsGraphRunTests {
         #expect(reply.codes == [Self.notFoundCode])
     }
 
+    @Test("startAgent of an agent that no catalog has gives the correction of the tool")
+    func unknownAgentHasTheCorrectionOfTheTool() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let reply = try await Self.start(on: harness, ["name": .string(Self.unknownID)])
+
+        let expected = Self.unknownAgentCorrection(startableIn: AgentsToolContext(runner: harness.runner))
+        #expect(reply.corrections == [expected], "\(reply.text)")
+    }
+
+    @Test("startAgent of a model with an agent that no catalog has gives the correction of the tool")
+    func modelUnknownAgentHasTheCorrectionOfTheTool() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let session = ULID()
+
+        let (reply, expected) = try await ToolContext.$current.withValue(Self.modelCall(in: session)) {
+            (
+                try await Self.start(on: harness, ["name": .string(Self.unknownID)]),
+                Self.unknownAgentCorrection(startableIn: await harness.runner.endpointContext(ofSession: session))
+            )
+        }
+
+        #expect(reply.corrections == [expected], "\(reply.text)")
+    }
+
     @Test("startAgent with a blank prompt gives INVALID_AGENT")
     func blankPromptIsInvalid() async throws {
         let harness = try await AgentsToolHarness.make()
@@ -258,6 +294,20 @@ struct AgentsGraphRunTests {
         let reply = try await Self.run(document, variables: Self.input(id: ULID().description, fields), on: harness)
 
         #expect(reply.codes == [Self.notFoundCode])
+    }
+
+    @Test(
+        "sendAgent and cancelAgent of a run that no runner has give the correction of the tool",
+        arguments: [sendDocument, cancelDocument])
+    func unknownRunHasTheCorrectionOfTheTool(document: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+        let fields: [String: Map] = document == Self.sendDocument ? ["message": .string(Self.message)] : [:]
+        let id = ULID().description
+
+        let reply = try await Self.run(document, variables: Self.input(id: id, fields), on: harness)
+
+        #expect(reply.corrections == [AgentsToolText.unknownRun(id, ids: []).correction], "\(reply.text)")
     }
 
     @Test("agentRun of a run that no runner has gives null")

@@ -172,9 +172,6 @@ struct AgentsGraphRunsArguments: Codable, Sendable {
 // MARK: - Resolvers
 
 extension AgentsGraphResolver {
-    /// The kind of the id of a run in a `NOT_FOUND` error.
-    private static let runKind = "run"
-
     /// The name of the list of the runs in a cursor.
     private static let runsList = "agentRuns"
 
@@ -212,7 +209,7 @@ extension AgentsGraphResolver {
         }
         let started = await runner.endpointContext(ofSession: session).startRun(
             name: input.name.text, prompt: input.prompt, workingDirectory: input.workingDirectory)
-        let run = try Self.value(of: started, kind: Self.notFoundKind, id: input.name.text)
+        let run = try started.get()
         return AgentsGraphRun(run, in: context.catalogOfRuns)
     }
 
@@ -233,11 +230,11 @@ extension AgentsGraphResolver {
         let input = arguments.input
         let toolContexts = try await runnerContexts()
         if let refusal = toolContexts.lazy.compactMap({ $0.sendRefusal(input.message, toRun: input.id.text) }).first {
-            throw Self.error(of: refusal, kind: Self.runKind, id: input.id.text)
+            throw refusal
         }
         let (run, toolContext) = try await visibleRun(input.id, in: toolContexts)
         let delivered = try toolContext.deliver(input.message, to: run)
-        return AgentsGraphRun(try Self.value(of: delivered, kind: Self.runKind, id: input.id.text), in: context.catalogOfRuns)
+        return AgentsGraphRun(try delivered.get(), in: context.catalogOfRuns)
     }
 
     /// Resolves `Mutation.cancelAgent`: cancels a run and the runs that it
@@ -358,7 +355,8 @@ extension AgentsGraphResolver {
     ///   - id: The id of the run, or the completion token of its start.
     ///   - toolContexts: The context of each runner.
     /// - Returns: The run, and the context of its runner.
-    /// - Throws: `NOT_FOUND` when no run that the caller can see has the id.
+    /// - Throws: `NOT_FOUND` when no run that the caller can see has the id:
+    ///   the refusal of the tool (``AgentsToolContext/unknownRunRefusal(_:ids:)``).
     private func visibleRun(
         _ id: ToolkitID, in toolContexts: [AgentsToolContext]
     ) async throws -> (run: AgentRun, context: AgentsToolContext) {
@@ -368,7 +366,11 @@ extension AgentsGraphResolver {
                 return (run, toolContext)
             }
         }
-        throw GraphQLToolkitError.notFound(kind: Self.runKind, id: id.text)
+        var ids: [String] = []
+        for toolContext in toolContexts {
+            ids += await toolContext.visibleRuns(to: visibility).map(\.id.description)
+        }
+        throw await AgentsToolContext.unknownRunRefusal(id.text, ids: ids.sorted())
     }
 
     /// Starts a host-driven run, with no caller, on a runner.
@@ -385,46 +387,14 @@ extension AgentsGraphResolver {
     private static func startHostRun(_ input: StartAgentInput, on runner: AgentRunner) async throws -> AgentRun {
         let name = input.name.text
         if let refusal = AgentsToolContext.promptRefusal(input.prompt) {
-            throw error(of: refusal, kind: notFoundKind, id: name)
+            throw refusal
         }
         let hostContext = AgentsToolContext(runner: runner)
-        let folder = try value(of: hostContext.requestedFolder(at: input.workingDirectory), kind: notFoundKind, id: name)
+        let folder = try hostContext.requestedFolder(at: input.workingDirectory).get()
         do {
             return try await runner.start(name, prompt: input.prompt, workingDirectory: folder)
         } catch {
             throw Self.error(of: error, in: hostContext)
-        }
-    }
-
-    /// Gives the value of the result of a work check, or throws the error of
-    /// its refusal.
-    ///
-    /// - Parameters:
-    ///   - result: The result.
-    ///   - kind: The kind of the id in a `NOT_FOUND` error.
-    ///   - id: The id in a `NOT_FOUND` error.
-    /// - Returns: The value.
-    /// - Throws: The error of the refusal (``error(of:kind:id:)``).
-    private static func value<Value>(of result: Result<Value, AgentWorkRefusal>, kind: String, id: String) throws -> Value {
-        switch result {
-        case .success(let value): value
-        case .failure(let refusal): throw error(of: refusal, kind: kind, id: id)
-        }
-    }
-
-    /// Gives the error of the endpoint for a refusal of a work check.
-    ///
-    /// - Parameters:
-    ///   - refusal: The refusal.
-    ///   - kind: The kind of the id in a `NOT_FOUND` error.
-    ///   - id: The id in a `NOT_FOUND` error.
-    /// - Returns: The refusal itself for `INVALID_AGENT`, `NOT_FOUND`,
-    ///   or `RUNNER_NOT_AVAILABLE`.
-    private static func error(of refusal: AgentWorkRefusal, kind: String, id: String) -> any Error {
-        switch refusal.kind {
-        case .invalid: refusal
-        case .notFound: GraphQLToolkitError.notFound(kind: kind, id: id)
-        case .runnerNotAvailable: AgentsGraphError.runnerNotAvailable
         }
     }
 
@@ -443,7 +413,8 @@ extension AgentsGraphResolver {
         case .catalogNotLoaded:
             AgentsGraphError.catalogNotLoaded
         case .unknownAgent(let name, _):
-            GraphQLToolkitError.notFound(kind: notFoundKind, id: name)
+            AgentWorkRefusal.notFound(
+                AgentsToolText.unknownAgent(name, available: hostContext.startableAgents().map(\.id)))
         case .disabledAgent(let name):
             AgentWorkRefusal.invalid(
                 AgentsToolText.disabledAgent(name, available: hostContext.startableAgents().map(\.id)))
