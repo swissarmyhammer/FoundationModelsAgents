@@ -85,12 +85,29 @@ struct DirectEndpointGateTests {
         return try GraphQLReply(text)
     }
 
-    @Test(
-        "a direct mutation of an unknown caller gets UNKNOWN_CALLER and trashes nothing; each other origin trashes",
-        arguments: Group.allCases, Origin.allCases)
-    func unknownCallerIsRefusedOnTheDirectPath(group: Group, origin: Origin) async throws {
-        let isTrashed: Bool
-        let reply: GraphQLReply
+    /// The trash mutation of the item of a group.
+    ///
+    /// - Parameter group: The group.
+    /// - Returns: The document.
+    private static func trashDocument(of group: Group) -> String {
+        switch group {
+        case .agents: #"mutation { trashAgent(input: { id: "\#(Self.agent)" }) { id } }"#
+        case .schedules: #"mutation { trashSchedule(input: { id: "\#(ScheduleFixture.id)" }) { id } }"#
+        }
+    }
+
+    /// Runs a document from an origin on the endpoint of a group that holds
+    /// one item, and tells if the item went to the Trash.
+    ///
+    /// - Parameters:
+    ///   - document: The document.
+    ///   - group: The group.
+    ///   - origin: The origin of the call.
+    /// - Returns: The response, and `true` when the file of the item is gone.
+    /// - Throws: The error of a fixture, or the fault of the endpoint.
+    private static func attempt(
+        _ document: String, on group: Group, from origin: Origin
+    ) async throws -> (reply: GraphQLReply, isTrashed: Bool) {
         switch group {
         case .agents:
             let layer = try TemporaryLayer.make(
@@ -98,27 +115,86 @@ struct DirectEndpointGateTests {
                     name: Self.agent, description: "Reviews.")])
             defer { try? layer.delete() }
             let fixture = try await AgentsGraphFixture.make(layers: [layer.userLayer])
-            reply = try await Self.run(
-                #"mutation { trashAgent(input: { id: "\#(Self.agent)" }) { id } }"#, from: origin
-            ) { document, viewer in
+            let reply = try await Self.run(document, from: origin) { document, viewer in
                 try await fixture.graph.execute(query: document, variables: [:], operationName: nil, viewer: viewer)
             }
-            isTrashed = !FileManager.default.fileExists(
-                atPath: layer.root.appendingPathComponent(AgentFolderFixture.documentPath(of: Self.agent)).path)
+            let file = layer.root.appendingPathComponent(AgentFolderFixture.documentPath(of: Self.agent))
+            return (reply, !FileManager.default.fileExists(atPath: file.path))
         case .schedules:
             let fixture = try await SchedulesGraphFixture.make(holding: [ScheduleFixture.scheduleLine])
-            reply = try await Self.run(
-                #"mutation { trashSchedule(input: { id: "\#(ScheduleFixture.id)" }) { id } }"#, from: origin
-            ) { document, viewer in
+            let reply = try await Self.run(document, from: origin) { document, viewer in
                 try await fixture.graph.execute(query: document, variables: [:], operationName: nil, viewer: viewer)
             }
-            isTrashed = !FileManager.default.fileExists(
-                atPath: fixture.harness.user.root.appendingPathComponent(ScheduleFixture.documentPath()).path)
+            let file = fixture.harness.user.root.appendingPathComponent(ScheduleFixture.documentPath())
+            let isTrashed = !FileManager.default.fileExists(atPath: file.path)
             await fixture.tearDown()
+            return (reply, isTrashed)
         }
+    }
+
+    @Test(
+        "a direct mutation of an unknown caller gets UNKNOWN_CALLER and trashes nothing; each other origin trashes",
+        arguments: Group.allCases, Origin.allCases)
+    func unknownCallerIsRefusedOnTheDirectPath(group: Group, origin: Origin) async throws {
+        let (reply, isTrashed) = try await Self.attempt(Self.trashDocument(of: group), on: group, from: origin)
 
         let isRefused = reply.codes == [GraphQLFieldDenial.unknownCallerCode]
         #expect(isRefused == (origin == .unknown), "\(reply.text)")
         #expect(isTrashed == (origin != .unknown), "\(reply.text)")
+    }
+
+    /// A document that the gate denies, with the origin of its call and the
+    /// code of the denial.
+    enum Denied: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        /// A trash mutation with no closing brace, from a person.
+        case doesNotParse
+
+        /// A trash mutation with one more root field that does not exist,
+        /// from a person.
+        case doesNotValidate
+
+        /// A trash mutation from an unknown caller.
+        case unknownCaller
+
+        var testDescription: String {
+            rawValue
+        }
+
+        /// The code of the denial.
+        var code: String {
+            switch self {
+            case .doesNotParse: "GRAPHQL_PARSE_FAILED"
+            case .doesNotValidate: "GRAPHQL_VALIDATION_FAILED"
+            case .unknownCaller: GraphQLFieldDenial.unknownCallerCode
+            }
+        }
+
+        /// The origin of the call.
+        var origin: Origin {
+            self == .unknownCaller ? .unknown : .person
+        }
+
+        /// The document of a group.
+        ///
+        /// - Parameter group: The group.
+        /// - Returns: The document.
+        func document(of group: Group) -> String {
+            let trash = DirectEndpointGateTests.trashDocument(of: group)
+            switch self {
+            case .doesNotParse: return String(trash.dropLast())
+            case .doesNotValidate: return String(trash.dropLast()) + " noSuchField }"
+            case .unknownCaller: return trash
+            }
+        }
+    }
+
+    @Test(
+        "a document that the gate denies reaches no resolver: the denial is final",
+        arguments: Group.allCases, Denied.allCases)
+    func deniedDocumentReachesNoResolver(group: Group, denied: Denied) async throws {
+        let (reply, isTrashed) = try await Self.attempt(denied.document(of: group), on: group, from: denied.origin)
+
+        #expect(reply.codes == [denied.code], "\(reply.text)")
+        #expect(!isTrashed, "\(reply.text)")
     }
 }
