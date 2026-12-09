@@ -48,8 +48,8 @@ comments:
     - next: coordinator review of the five new person texts
   timestamp: 2026-12-09T01:36:29.641045+00:00
 depends_on: []
-position_column: doing
-position_ordinal: '8780'
+position_column: done
+position_ordinal: ffd980
 title: 'Errors and answers: a person''s text names no operation; the model''s correction names the group field'
 ---
 Coordinator rule 2026-12-08 (after the release of step3-exposure, on main): an error has a CODE and TWO texts for two readers. (1) The text that a PERSON reads in the app is in Apple's style and names NO operation, tool or field ("This agent is turned off."). (2) The guidance for a MODEL, the correction part of the answer, names the GROUP field (update, restore, show, list, add).
