@@ -78,10 +78,7 @@ struct CatalogConformanceTests {
         let path = "\(DocumentationTests.catalogPath)/DelegatingWithTheAgentsTool\(DocumentationTests.pageSuffix)"
         let article = try String(contentsOf: PackageRoot.directory.appendingPathComponent(path), encoding: .utf8)
         let operations = harness.tool.operationTool.operationDescriptors.map(\.opString)
-        let aliases = AgentsAliases.endpointNouns.flatMap { noun in
-            [noun.verbs, noun.parameters].flatMap(\.values)
-                + [noun.rootFields, noun.arguments].flatMap(\.values).flatMap(\.values)
-        }
+        let aliases = [AgentsAliases.agent.verbs, AgentsAliases.agent.parameters].flatMap(\.values)
         let names = operations + aliases.joined() + AgentDiagnostic.Code.allCases.map(\.rawValue) + AgentsGraphError.codes
 
         let missing = Set(names).filter { !article.contains("`\($0)`") }

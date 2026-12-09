@@ -152,13 +152,13 @@ struct SchedulesGraphTests {
         await fixture.tearDown()
     }
 
-    @Test("searchSchedules finds a schedule by a word of its title, and findSchedules is its alias")
+    @Test("searchSchedules finds a schedule by a word of its title")
     func searchFindsByTitle() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: Self.titledLines)
 
-        let reply = try await fixture.run(#"{ findSchedules(query: "morning") { items { id } nextCursor } }"#)
+        let reply = try await fixture.run(#"{ searchSchedules(query: "morning") { items { id } nextCursor } }"#)
 
-        #expect(try reply.pageItems("findSchedules").map { $0["id"] as? String } == [ScheduleFixture.id], "\(reply.text)")
+        #expect(try reply.pageItems("searchSchedules").map { $0["id"] as? String } == [ScheduleFixture.id], "\(reply.text)")
         await fixture.tearDown()
     }
 

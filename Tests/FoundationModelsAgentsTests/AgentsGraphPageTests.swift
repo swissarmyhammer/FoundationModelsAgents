@@ -44,14 +44,14 @@ struct AgentsGraphPageTests {
         return (try reply.pageItems("agents").compactMap { $0["id"] as? String }, page["nextCursor"] as? String)
     }
 
-    @Test("agents and its alias listAgents pass the page check of Extras", arguments: ["agents", "listAgents"])
-    func theAgentsPassThePageCheck(field: String) async throws {
+    @Test("agents passes the page check of Extras")
+    func theAgentsPassThePageCheck() async throws {
         let layer = try Self.makeLayer(ids: (1...GraphQLPageConformance.itemCount).map(AgentFolderFixture.numberedID))
         defer { try? layer.delete() }
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
         let problems = await GraphQLPageConformance.problems(
-            ofList: field, on: fixture.graph, otherValues: ["filter": Self.otherFilter], otherLists: Self.otherLists)
+            ofList: "agents", on: fixture.graph, otherValues: ["filter": Self.otherFilter], otherLists: Self.otherLists)
 
         #expect(problems == [])
     }

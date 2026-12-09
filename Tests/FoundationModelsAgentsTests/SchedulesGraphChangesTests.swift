@@ -39,23 +39,33 @@ struct SchedulesGraphChangesTests {
         return try await ChangeEvent.events(after: start, through: end, of: fixture.graph)
     }
 
-    @Test("the endpoint conforms to the rules of EXTRAS-9, with scheduleChanges as an alias of changes")
+    @Test("the endpoint conforms to the rules of EXTRAS-9")
     func theEndpointConforms() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
-        let cursor = try await ChangeEvent.cursor(of: fixture.graph)
-        _ = try await fixture.mutate("updateSchedule", Self.idInput.merging(["title": .string("New")]) { $1 })
-        let changesProbe = GraphQLAliasProbe(
-            query: "subscription($after: String) { scheduleChanges(after: $after) { cursor } }",
-            variables: ["after": .string(cursor)], from: "scheduleChanges", to: "changes", kind: .subscription)
-        let nameProbe = GraphQLAliasProbe(
-            query: "{ schedule(name: \"\(ScheduleFixture.id)\") { id } }", from: "name", to: "id")
 
         let problems = await GraphQLEndpointConformance.problems(
-            of: fixture.graph, scope: .server, probes: [nameProbe, changesProbe], codes: SchedulesGraphError.codes,
-            clock: ManualRunClock())
+            of: fixture.graph, scope: .server, codes: SchedulesGraphError.codes, clock: ManualRunClock())
 
         KnownProblem.expect(problems, known: Self.knownEndpointProblems)
         await fixture.tearDown()
+    }
+
+    @Test(
+        "a name that the endpoint rewrote before fails with a correction that offers the real name",
+        arguments: [
+            ("subscription { scheduleChanges { cursor } }", "changes"),
+            ("subscription { changes(since: \"0\") { cursor } }", "after"),
+            ("{ schedule(name: \"\(ScheduleFixture.id)\") { id } }", "id"),
+            ("{ scheduleCursor }", "cursor"),
+            ("mutation { runSchedule(input: { id: \"\(ScheduleFixture.id)\" }) { id } }", "startSchedule")
+        ])
+    func aWrongNameFailsWithACorrection(document: String, realName: String) async throws {
+        let fixture = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
+
+        let reply = try await fixture.run(document)
+        await fixture.tearDown()
+
+        #expect(reply.refusesWrongName(offering: realName), "\(reply.text)")
     }
 
     @Test("a mutation gives one change, in the log when the mutation returns")

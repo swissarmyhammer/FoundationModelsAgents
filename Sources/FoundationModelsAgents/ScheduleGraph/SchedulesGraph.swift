@@ -8,14 +8,14 @@ import GraphQL
 ///
 /// The endpoint conforms to the `schedules` tool (``SchedulesTool``, contract
 /// rule 5): each verb of the tool is also a field here, with the same
-/// parameters, aliases and result, and the endpoint runs the same work
+/// parameters and result, and the endpoint runs the same work
 /// through the same shared context (``SchedulesToolContext``).
 ///
 /// - `Query.schedules(first:after:filter:)` gives one page of the schedules,
 ///   the page of `list schedules`. `filter: "is:trashed"` gives the Trash.
 /// - `Query.schedule(id:)` gives the schedule of `show schedule`, or `null`.
 /// - `Query.searchSchedules(query:first:after:)` gives one page of
-///   `search schedules`. `findSchedules` is its alias.
+///   `search schedules`.
 /// - `Query.diagnostics(first:after:)` gives one page of the findings of
 ///   `list diagnostics`: also of a file that did not load, which is no item.
 /// - `Query.machines` gives the Macs of the user (``ScheduleMachineList``):
@@ -26,8 +26,11 @@ import GraphQL
 ///   the schedules: one `ScheduleChange` for each change of a file, of the
 ///   tags, of the diagnostics, or of the state on this Mac
 ///   (``SchedulesGraphFeed``), from ``ScheduleRunner/changes`` and each
-///   reload of the registry. `scheduleCursor` names `cursor`, and
-///   `scheduleChanges` and `schedulesChanges` name `changes`.
+///   reload of the registry.
+/// - A document is strict: the endpoint rewrites no name. A wrong field,
+///   argument or `input` field fails validation with
+///   `GRAPHQL_VALIDATION_FAILED`, and `extensions.correction` names the
+///   nearest real names and the real name of a name hint (``nameHints``).
 ///
 /// The endpoint has the scope of the server: the scheduler is one for each
 /// process, over each open layer. A host makes one endpoint for its one
@@ -36,14 +39,31 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// The name of the endpoint.
     public static let endpointName = "schedules"
 
-    /// The other names that a call can write for the names of the schema: the
-    /// alias table that the `schedules` tool reads too
-    /// (``SchedulesAliases/schedule``). The `id` of a `Diagnostic` takes
-    /// `schedule`.
-    static let rules = GraphQLNameRules(
-        aliases: GraphQLAliasTable(byType: ["Diagnostic": ["id": [SchedulesAliases.schedule.singular]]]),
-        nouns: [SchedulesAliases.schedule]
-    )
+    /// The name hints of the endpoint, for the correction of a wrong name
+    /// (`GraphQLNameCorrection` of Extras). A hint gives the real name of a
+    /// wrong name that is too far by spelling for the nearest search. It only
+    /// adds text to `extensions.correction`: the wrong name still fails.
+    ///
+    /// The hints are the names that the endpoint rewrote before: the verbs
+    /// `get`, `list`, `find`, `create`, `edit`, `remove`, `delete` and `run`,
+    /// `scheduleCursor` for `cursor`, `name`, `schedule` and `task` for the `id` of a
+    /// schedule, and `since` for `after`.
+    static let nameHints: [String: String] = [
+        "Query.getSchedule": "schedule",
+        "Query.listSchedules": "schedules",
+        "Query.findSchedules": "searchSchedules",
+        "Query.scheduleCursor": "cursor",
+        "Query.schedule.name": NounAliasTable.idParameter,
+        "Query.schedule.schedule": NounAliasTable.idParameter,
+        "Query.schedule.task": NounAliasTable.idParameter,
+        "Diagnostic.schedule": NounAliasTable.idParameter,
+        "Subscription.changes.since": "after",
+        "Mutation.createSchedule": "addSchedule",
+        "Mutation.editSchedule": "updateSchedule",
+        "Mutation.removeSchedule": "trashSchedule",
+        "Mutation.deleteSchedule": "trashSchedule",
+        "Mutation.runSchedule": "startSchedule"
+    ]
 
     /// The operations of the `schedules` tool that have no root field of
     /// their own: `updateSchedule` does their work, with `enabled` for
@@ -76,12 +96,6 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// The scope of the endpoint: the server, because the scheduler is one
     /// for each process.
     public let scope = endpointScope
-
-    /// The name rules of the endpoint (``rules``), so that the gate of a call
-    /// sees the canonical names.
-    public var nameRules: GraphQLNameRules {
-        Self.rules
-    }
 
     /// The marks of the root fields: the operations of the `schedules` tool
     /// that do the work of each one (Extras
@@ -168,7 +182,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
     ) async throws -> String {
         let context = await SchedulesGraphContext(feed: feed)
         return try await api.respond(
-            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: context)
     }
 
@@ -191,8 +205,8 @@ public final class SchedulesGraph: GraphQLEndpoint {
     ) async -> Int? {
         await feed.sync()
         let subscription = AgentsGraphStoredResponses(
-            query: query, variables: variables, operationName: operationName, schema: api.schema.schema,
-            rules: Self.rules, changeLogs: [SchedulesGraphAPI.changesFieldName: feed.changeLog])
+            query: query, variables: variables, operationName: operationName,
+            changeLogs: [SchedulesGraphAPI.changesFieldName: feed.changeLog])
         return await subscription?.count()
     }
 
@@ -214,7 +228,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
     ) async throws -> AsyncThrowingStream<String, Error> {
         let context = await SchedulesGraphContext(feed: feed)
         return try await api.subscribe(
-            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: context)
     }
 }

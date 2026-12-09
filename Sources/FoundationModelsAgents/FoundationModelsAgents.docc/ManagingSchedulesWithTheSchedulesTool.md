@@ -156,10 +156,14 @@ record starts new: the firings of the time in the Trash do not run.
 ``SchedulesGraph`` is the GraphQL endpoint of the schedules. A host makes one
 for its one ``ScheduleRunner`` with
 ``SchedulesGraph/init(runner:machineName:)`` and keeps it. Each verb of the
-tool is a field of the endpoint with the same parameters and aliases, and the
-same work: the queries `schedules`, `schedule(id:)`, `searchSchedules` and
+tool is a field of the endpoint with the same parameters and the same work: the queries `schedules`, `schedule(id:)`, `searchSchedules` and
 `diagnostics`, and the mutations `addSchedule`, `updateSchedule`,
 `trashSchedule`, `restoreSchedule`, `emptyTrash` and `startSchedule`.
+A document is strict: the endpoint rewrites no name, and the aliases of the
+tool are not names of the endpoint. A wrong field, argument or `input` field
+fails with `GRAPHQL_VALIDATION_FAILED`, and `extensions.correction` offers the
+real name, for example `startSchedule` for `runSchedule`, `cursor` for
+`scheduleCursor`, and `after` for `since`.
 `updateSchedule` with `enabled` alone enables or pauses a schedule, and
 `addTags` and `removeTags` tag and untag it. `cursor` and `changes(after:)`
 give one change for each change of a schedule file, of its tags, of its

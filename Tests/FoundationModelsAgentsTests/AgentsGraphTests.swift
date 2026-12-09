@@ -50,17 +50,8 @@ struct AgentsGraphTests {
     /// The code of the error before the first load of the registry.
     private static let catalogNotLoadedCode = "CATALOG_NOT_LOADED"
 
-    /// The alias of the subscription `changes` that the conformance check
-    /// probes.
-    private static let changesAlias = "agentChanges"
-
     /// The name of the subscription of the changes of the catalog.
     private static let changesField = "changes"
-
-    /// The query probe of the conformance check: `agent(name:)` names
-    /// `agent(id:)`.
-    private static let agentNameProbe = GraphQLAliasProbe(
-        query: "{ agent(name: \"\(AgentFolderFixture.helperID)\") { id } }", from: "name", to: "id")
 
     /// The text of an agent file with each key that the `Agent` type gives:
     /// the model cannot see it, and it is not a slash command.
@@ -86,31 +77,19 @@ struct AgentsGraphTests {
 
     /// The endpoint has the name `agents`, the version `3`, the scope of the
     /// session folder, an SDL schema that builds, the response conventions
-    /// of the toolkit and each rule of EXTRAS-9 but the one known problem
-    /// (``knownEndpointProblems``), and it
-    /// rewrites the alias `agent(name:)` to `agent(id:)` and the alias
-    /// `agentChanges` of the subscription to `changes`.
+    /// of the toolkit and each rule of EXTRAS-9 but the known problems
+    /// (``knownEndpointProblems``).
     ///
-    /// The check reads the first response of each subscription. The probe
-    /// resumes after the cursor before one catalog change, and `reload()`
-    /// returns when that change is in the log, thus the response comes from
-    /// the buffer of the change log. The endpoint states the count of the
-    /// stored responses (`storedResponseCount`): a count of 0 ends the wait
-    /// at once. For a count of 1 or more, the check races the read against a
-    /// wait of ``GraphQLEndpointConformance/firstResponseLimit`` on the clock
-    /// that the test gives. The test gives a `ManualRunClock` that it never
-    /// advances, thus that wait never ends, and the result does not depend
+    /// The test gives a `ManualRunClock` that it never advances, thus a wait
+    /// of the check on its clock never ends, and the result does not depend
     /// on the real time.
     @Test func theEndpointConforms() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
         defer { try? layer.delete() }
-        let registry = AgentRegistry(layers: [layer.layer])
-        let fixture = try await AgentsGraphFixture.make(registry: registry)
-        let changesProbe = try await Self.makeChangesProbe(of: fixture, registry: registry, layer: layer)
+        let fixture = try await AgentsGraphFixture.make(registry: AgentRegistry(layers: [layer.layer]))
 
         let problems = await GraphQLEndpointConformance.problems(
-            of: fixture.graph, scope: .sessionFolder, probes: [Self.agentNameProbe, changesProbe],
-            codes: AgentsGraphError.codes, clock: ManualRunClock())
+            of: fixture.graph, scope: .sessionFolder, codes: AgentsGraphError.codes, clock: ManualRunClock())
 
         KnownProblem.expect(problems, known: Self.knownEndpointProblems)
         #expect(fixture.graph.name == "agents")
@@ -118,17 +97,17 @@ struct AgentsGraphTests {
     }
 
     /// A subscription that resumes before one change of the catalog stored
-    /// that one change: the endpoint states one stored response, also for
-    /// the alias `agentChanges`.
+    /// that one change: the endpoint states one stored response.
     @Test func aCursorBeforeOneChangeStatesOneStoredResponse() async throws {
         let layer = try TemporaryLayer.make(holdingAgent: AgentFolderFixture.helperID)
         defer { try? layer.delete() }
         let registry = AgentRegistry(layers: [layer.layer])
         let fixture = try await AgentsGraphFixture.make(registry: registry)
-        let probe = try await Self.makeChangesProbe(of: fixture, registry: registry, layer: layer)
+        let cursor = try await Self.cursorBeforeOneChange(of: fixture, registry: registry, layer: layer)
 
         let count = await fixture.graph.storedResponseCount(
-            ofSubscription: probe.query, variables: probe.variables, operationName: nil)
+            ofSubscription: "subscription($after: String) { \(Self.changesField)(after: $after) { cursor } }",
+            variables: ["after": .string(cursor)], operationName: nil)
 
         #expect(count == 1)
     }
@@ -425,34 +404,45 @@ struct AgentsGraphTests {
         #expect(reply.codes == [Self.catalogNotLoadedCode])
     }
 
-    // MARK: - Aliases
+    // MARK: - A strict document
 
-    /// `listAgents` names the `agents` field, and the response tells the
-    /// rewrite.
-    @Test func listAgentsIsAnAliasOfAgents() async throws {
-        let layer = try Self.makeLayer(ids: [AgentFolderFixture.helperID])
-        defer { try? layer.delete() }
-        let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
+    /// A name that the endpoint rewrote before, and the real name that the
+    /// correction of its refusal offers.
+    struct WrongName: Sendable, CustomTestStringConvertible {
+        /// The document with the wrong name.
+        let document: String
 
-        let reply = try await fixture.run("{ listAgents { items { id } } }")
+        /// The real name.
+        let realName: String
 
-        #expect(reply.codes.isEmpty)
-        #expect(try reply.pageItems("listAgents").map { $0["id"] as? String } == [AgentFolderFixture.helperID])
-        #expect(reply.rewrites.contains { $0.from == "listAgents" && $0.to == "agents" })
+        var testDescription: String {
+            document
+        }
     }
 
-    /// `getAgent` names the `agent` field, and `agentName` names its `id`
-    /// argument.
-    @Test(arguments: ["getAgent"])
-    func aliasNamesTheAgentField(alias: String) async throws {
+    /// The names that the endpoint rewrote before: a field, an argument, a
+    /// field of an `input`, and an argument of the subscription.
+    static let wrongNames = [
+        WrongName(document: "{ listAgents { items { id } } }", realName: "agents"),
+        WrongName(document: "{ getAgent(id: \"\(AgentFolderFixture.helperID)\") { id } }", realName: "agent"),
+        WrongName(document: "{ agent(name: \"\(AgentFolderFixture.helperID)\") { id } }", realName: "id"),
+        WrongName(document: "mutation { runAgent(input: { name: \"x\", prompt: \"y\" }) { id } }", realName: "startAgent"),
+        WrongName(document: "mutation { stopAgent(input: { id: \"x\" }) { id } }", realName: "cancelAgent"),
+        WrongName(document: "subscription { changes(since: \"0\") { cursor } }", realName: "after"),
+        WrongName(document: "{ diagnostics { items { agent } } }", realName: "id")
+    ]
+
+    /// The endpoint rewrites no name: a wrong name fails validation, and the
+    /// correction offers the real name.
+    @Test("a wrong name fails with a correction that offers the real name", arguments: wrongNames)
+    func aWrongNameFailsWithACorrection(wrong: WrongName) async throws {
         let layer = try Self.makeLayer(ids: [AgentFolderFixture.helperID])
         defer { try? layer.delete() }
         let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
 
-        let reply = try await fixture.run("{ \(alias)(agentName: \"\(AgentFolderFixture.helperID)\") { id } }")
+        let reply = try await fixture.run(wrong.document)
 
-        #expect(reply.codes.isEmpty)
-        #expect(try reply.object(alias)["id"] as? String == AgentFolderFixture.helperID)
+        #expect(reply.refusesWrongName(offering: wrong.realName), "\(reply.text)")
     }
 
     // MARK: - One port
@@ -480,9 +470,7 @@ struct AgentsGraphTests {
 
     // MARK: - Helpers
 
-    /// Makes the subscription probe of the conformance check: the alias
-    /// ``changesAlias`` of `changes`, after the cursor that the endpoint
-    /// gives before one catalog change.
+    /// Gives the cursor that the endpoint gives before one catalog change.
     ///
     /// The change adds ``reviewerID`` to `layer`, and reloads `registry`. A
     /// reload returns after its change is in the change log, thus the first
@@ -492,19 +480,16 @@ struct AgentsGraphTests {
     ///   - fixture: The endpoint of `registry`.
     ///   - registry: The loaded registry over `layer`.
     ///   - layer: The layer that gets the new agent.
-    /// - Returns: The probe, which expects the rewrite from ``changesAlias``
-    ///   to ``changesField``.
+    /// - Returns: The cursor before the change.
     /// - Throws: The error of the file system, of the reload, or a failed
     ///   requirement when the endpoint gives no cursor.
-    private static func makeChangesProbe(
+    private static func cursorBeforeOneChange(
         of fixture: AgentsGraphFixture, registry: AgentRegistry, layer: TemporaryLayer
-    ) async throws -> GraphQLAliasProbe {
+    ) async throws -> String {
         let cursor = try #require(try await fixture.run("{ cursor }").data?["cursor"] as? String)
         try layer.write(AgentFolderFixture.agentText(name: reviewerID), at: AgentDocumentPath.of(reviewerID))
         try await registry.reload()
-        return GraphQLAliasProbe(
-            query: "subscription($after: String) { \(changesAlias)(after: $after) { cursor } }",
-            variables: ["after": .string(cursor)], from: changesAlias, to: changesField, kind: .subscription)
+        return cursor
     }
 
     /// Makes a layer with one valid agent for each id.

@@ -5,8 +5,7 @@ import GraphQL
 import Testing
 
 /// The Trash of the `agents` endpoint, the column `trash` of the catalog
-/// contract (Extras docs/SHARED-SURFACES.md): `trashAgent` (and its alias
-/// `removeAgent`), `restoreAgent` and `emptyTrash`, the item fields
+/// contract (Extras docs/SHARED-SURFACES.md): `trashAgent`, `restoreAgent` and `emptyTrash`, the item fields
 /// `trashID`, `trashedAt` and `uncovered`, and `agents(filter: "is:trashed")`.
 @Suite("Agents graph Trash")
 struct AgentsGraphTrashTests {
@@ -126,16 +125,6 @@ struct AgentsGraphTrashTests {
         let reply = try await side.run(Self.trashMutation, Self.idInput)
 
         #expect(reply.text.contains(Trash.readOnlyCorrective(id: Self.id, noun: "agent")), "\(reply.text)")
-    }
-
-    @Test("removeAgent is trashAgent")
-    func removeAgentIsTrashAgent() async throws {
-        let side = try await Side.make(user: [Self.id])
-        defer { side.layers.delete() }
-
-        let reply = try await side.run("mutation { removeAgent(input: {id: \"\(Self.id)\"}) { trashID } }")
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
     }
 
     // MARK: - restoreAgent

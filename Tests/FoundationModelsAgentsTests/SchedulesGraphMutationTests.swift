@@ -140,15 +140,15 @@ struct SchedulesGraphMutationTests {
 
     // MARK: - startSchedule
 
-    @Test("startSchedule fires a schedule of this Mac now, one time, and runSchedule is its alias")
+    @Test("startSchedule fires a schedule of this Mac now, one time")
     func startFiresNow() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
 
         let reply = try await fixture.run(
-            #"mutation { runSchedule(input: { id: "\#(ScheduleFixture.id)" }) { runCount liveRunId } }"#)
+            #"mutation { startSchedule(input: { id: "\#(ScheduleFixture.id)" }) { runCount liveRunId } }"#)
 
         #expect(fixture.harness.starter.firings == [RecordingFiringStarter.Firing(id: ScheduleFixture.id, number: 1)])
-        #expect(try reply.object("runSchedule")["runCount"] as? Int == 1, "\(reply.text)")
+        #expect(try reply.object("startSchedule")["runCount"] as? Int == 1, "\(reply.text)")
         await fixture.tearDown()
     }
 
@@ -206,15 +206,15 @@ struct SchedulesGraphMutationTests {
         await fixture.tearDown()
     }
 
-    @Test("scheduleCursor is the cursor, and scheduleChanges is the subscription of the changes")
-    func theChangeFeedAliases() async throws {
+    @Test("cursor is the cursor, and changes is the subscription of the changes")
+    func theChangeFeed() async throws {
         let fixture = try await SchedulesGraphFixture.make()
 
-        let reply = try await fixture.run("{ scheduleCursor }")
+        let reply = try await fixture.run("{ cursor }")
         let count = await fixture.graph.storedResponseCount(
-            ofSubscription: "subscription { scheduleChanges { cursor } }", variables: [:], operationName: nil)
+            ofSubscription: "subscription { changes { cursor } }", variables: [:], operationName: nil)
 
-        #expect(reply.data?["scheduleCursor"] is String, "\(reply.text)")
+        #expect(reply.data?["cursor"] is String, "\(reply.text)")
         #expect(count == 0)
         await fixture.tearDown()
     }

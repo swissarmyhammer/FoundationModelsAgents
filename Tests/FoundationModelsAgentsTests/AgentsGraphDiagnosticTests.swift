@@ -107,20 +107,6 @@ struct AgentsGraphDiagnosticTests {
         #expect(diagnostic["id"] is NSNull)
     }
 
-    /// `agent` names the `id` of a diagnostic, and the response tells the
-    /// rewrite.
-    @Test func agentIsAnAliasOfTheIDOfADiagnostic() async throws {
-        let layer = try TemporaryLayer.make(holding: [Self.placeholderPath: ""])
-        defer { try? layer.delete() }
-        let fixture = try await AgentsGraphFixture.make(layers: [layer.layer])
-
-        let reply = try await fixture.run("{ diagnostics { items { agent } } }")
-
-        #expect(reply.codes.isEmpty)
-        #expect(try reply.pageItems("diagnostics").map { $0["agent"] as? String } == [AgentFolderFixture.helperID])
-        #expect(reply.rewrites.contains { $0.from == "agent" && $0.to == "id" })
-    }
-
     /// Two layers that hold one id give `HIDDEN_COPY` on the agent of the
     /// higher layer: the lower copy is hidden.
     @Test func aCopyThatAHigherLayerHidesGivesHiddenCopy() async throws {
