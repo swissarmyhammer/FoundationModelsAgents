@@ -137,7 +137,12 @@ let package = Package(
         // model package of its own.
         .executableTarget(
             name: demoTargetName,
-            dependencies: [.byName(name: packageName)] + commonDependencies,
+            dependencies: [
+                .byName(name: packageName),
+                // `FolderWatcher`: the one watcher of the process, which the
+                // router of the example takes.
+                .product(name: "FolderWatch", package: "FolderWatch")
+            ] + commonDependencies,
             path: "Examples/\(demoTargetName)"
         ),
         // The test target depends on the example. Thus `swift test` builds the

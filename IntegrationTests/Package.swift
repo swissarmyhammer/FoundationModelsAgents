@@ -66,7 +66,10 @@ let integrationDependencies: [Target.Dependency] = [
     // `GitFixtureRepository` and `MarketplaceStoreFixture`.
     .product(name: "MarketplaceFixtures", package: marketplacesPackageName),
     // `SkillsRegistry` for the environment of each run.
-    .product(name: skillsPackageName, package: skillsPackageName)
+    .product(name: skillsPackageName, package: skillsPackageName),
+    // `FolderWatcher`: the one watcher of the test process, which the router
+    // of the live profile takes.
+    .product(name: "FolderWatch", package: "FolderWatch")
 ]
 
 /// The integration suites of `FoundationModelsAgents`.
@@ -81,7 +84,9 @@ let package = Package(
         .package(url: "\(swissArmyHammerOrg)\(routerPackageName).git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)\(extrasPackageName).git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)\(marketplacesPackageName).git", branch: "main"),
-        .package(url: "\(swissArmyHammerOrg)\(skillsPackageName).git", branch: "main")
+        .package(url: "\(swissArmyHammerOrg)\(skillsPackageName).git", branch: "main"),
+        // The same URL as the FolderWatch pin of `FoundationModelsSkills`.
+        .package(url: "\(swissArmyHammerOrg)FolderWatch.git", branch: "main")
     ],
     targets: [
         // The live suites. Each suite resolves the real profile of

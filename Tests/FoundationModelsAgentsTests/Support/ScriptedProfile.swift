@@ -71,7 +71,8 @@ enum ScriptedProfile {
             metadataSource: ScriptedMetadata(),
             loader: ScriptedModelLoader(script: script),
             pool: ModelPool(),
-            runClock: runClock)
+            runClock: runClock,
+            folderWatcher: TestFolderWatcher.shared)
         let profile = try await router.resolve(
             profile: ProfileDefinition(
                 name: "scripted",
