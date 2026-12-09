@@ -106,6 +106,18 @@ struct RunEndedMarkTests {
         #expect(events.all == ["mail"])
     }
 
+    @Test("a restored run whose mark failed completes the claim of its caller with the reason after the result")
+    func failedMarkCompletesClaimWithReason() async throws {
+        let setup = try await RestoredRunFixture.make(claimResult: true, markFails: true)
+        defer { try? setup.harness.delete() }
+        let reason = AgentRunEndError.notSaved(reason: String(describing: RestoredRunFixture.MarkFailed()))
+
+        _ = try await setup.run.result()
+
+        let details = setup.claimDetails.all
+        #expect(details.map { $0.hasSuffix("\n\n" + reason.toolAnswer) } == [true], "\(details)")
+    }
+
     @Test("a mark that the Router refuses for a suspended session is not an error, and mails nothing")
     func suspendedMarkIsNotLoggedAndMailsNothing() async throws {
         let events = CallRecord<String>()

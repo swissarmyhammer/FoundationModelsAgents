@@ -28,6 +28,8 @@ struct RestoredRunFixture {
     let child: RecordedChild
     let mails: CallRecord<String>
     let claims: CallRecord<ClaimCall>
+    /// The detail of each call of the claim completion closure, in the order of ``claims``.
+    let claimDetails: CallRecord<String>
     let marks: CallRecord<SessionEndReason>
 
     /// Restores a run of a finished first life.
@@ -75,8 +77,9 @@ struct RestoredRunFixture {
             "markFails and markGate only shape the recording mark closure")
         let mails = CallRecord<String>()
         let marks = CallRecord<SessionEndReason>()
+        let claimDetails = CallRecord<String>()
         let built = Self.makeRunner(
-            harness, maxDepth: maxDepth, claimResult: claimResult,
+            harness, maxDepth: maxDepth, claimResult: claimResult, claimDetails: claimDetails,
             callerMail: callerMail ?? { message, _, _ in mails.add(message); return MailID() },
             sessionEnding: sessionEnding ?? { _, reason in
                 try await Self.markRecording(reason, gate: markGate, fails: markFails, into: marks)
@@ -88,7 +91,8 @@ struct RestoredRunFixture {
             parentToolCallId: "restored-fixture-token", ended: nil, firstPrompt: originalKey)
         let run = try await runner.restore(child, deferStart: deferStart)
         return RestoredRunFixture(
-            harness: harness, runner: runner, run: run, child: child, mails: mails, claims: claims, marks: marks)
+            harness: harness, runner: runner, run: run, child: child, mails: mails, claims: claims,
+            claimDetails: claimDetails, marks: marks)
     }
 
     /// Makes a runner whose claim completion closure records each call.
@@ -97,6 +101,8 @@ struct RestoredRunFixture {
     ///   - harness: The harness that holds the registry.
     ///   - maxDepth: The depth limit of the runner.
     ///   - claimResult: What the claim completion closure answers, or `nil` for no closure.
+    ///   - claimDetails: The record of the detail of each claim call, or `nil` for no record. A
+    ///     claim call with no detail adds nothing.
     ///   - callerMail: The mail closure, or `nil` for none.
     ///   - sessionEnding: The mark closure, or `nil` for none.
     ///   - instructionsPreamble: The preamble of the instructions of each run, or `nil` for none.
@@ -104,7 +110,7 @@ struct RestoredRunFixture {
     /// - Returns: The runner and the record of the claim calls.
     static func makeRunner(
         _ harness: AgentRunHarness, maxDepth: Int = AgentEnvironment.defaultMaxDepth, claimResult: Bool? = true,
-        callerMail: AgentEnvironment.CallerMail? = nil,
+        claimDetails: CallRecord<String>? = nil, callerMail: AgentEnvironment.CallerMail? = nil,
         sessionEnding: AgentEnvironment.SessionEnding? = { _, _ in }, instructionsPreamble: String? = nil,
         runTemplateContext: AgentEnvironment.RunTemplateContext? = nil
     ) -> (runner: AgentRunner, claims: CallRecord<ClaimCall>) {
@@ -114,8 +120,9 @@ struct RestoredRunFixture {
             sessionEnding: sessionEnding, instructionsPreamble: instructionsPreamble,
             runTemplateContext: runTemplateContext)
         if let claimResult {
-            environment = environment.withClaimCompletion { caller, key, outcome, _ in
+            environment = environment.withClaimCompletion { caller, key, outcome, detail in
                 claims.add(ClaimCall(caller: caller, key: key, outcome: outcome))
+                if let detail { claimDetails?.add(detail) }
                 return claimResult
             }
         }

@@ -665,7 +665,9 @@ public final class AgentRun: Sendable {
     /// cancelled posts no mark and no result, thus a later start of the host restores it. A mark
     /// that the Router refuses for a suspended session posts no result of a restored run, for the
     /// same reason. A mark that fails, for example on a full disk, is logged, and the result goes
-    /// to the caller all the same: a caller must not lose the result. When the caller claimed
+    /// to the caller all the same: a caller must not lose the result. The result then has the
+    /// reason, ``AgentRunEndError/notSaved(reason:)``, after its text, and the run writes no mark,
+    /// thus the session stays unended on disk and a later restore finds it. When the caller claimed
     /// the call, its journal has the completed call, and the next restore marks the run ended and
     /// does not restore it (``AgentRunner/restoreInterrupted(of:caller:directory:prompts:)``). A
     /// result that went only as mail has no such record, thus that run can be restored again and
@@ -683,7 +685,7 @@ public final class AgentRun: Sendable {
     ) async {
         let mark = await markEnded(for: final, wasShutdown: wasShutdown, environment: environment)
         if mark != .suspended, !wasShutdown {
-            await resultMail?(final, report(of: final))
+            await resultMail?(final, callerReport(of: final, mark: mark))
         }
         guard resultMail != nil else {
             end(in: final)
@@ -692,6 +694,21 @@ public final class AgentRun: Sendable {
         await idleHooks.afterResultMail()
         end(in: final)
         storage.withLock { $0.siblings }?.childDidEnd()
+    }
+
+    /// Gives the text that a restored run sends to its caller at its end: the text of the final
+    /// state, and after a failed mark also the `toolAnswer` of ``AgentRunEndError/notSaved(reason:)``
+    /// after a blank line. Thus the caller gets the end and the reason, and the session stays
+    /// unended on disk.
+    ///
+    /// - Parameters:
+    ///   - final: The final state of the run.
+    ///   - mark: The result of the mark of the end.
+    /// - Returns: The text for the caller.
+    private func callerReport(of final: AgentRunState, mark: SessionEndMark) -> String {
+        let result = report(of: final)
+        guard case .failed(let reason) = mark else { return result }
+        return result + "\n\n" + AgentRunEndError.notSaved(reason: reason).toolAnswer
     }
 
     /// Marks the session of the run as ended, when the run reached a real

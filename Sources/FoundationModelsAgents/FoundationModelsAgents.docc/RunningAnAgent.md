@@ -323,7 +323,9 @@ A run marks its session as ended with the host closure
 ``AgentEnvironment/withSessionEnding(_:)``. It does this when it reaches a real
 end: it finished, it failed, or a user cancelled it. The mark is durable
 before the result goes anywhere. If the mark fails, for example on a full disk, the run logs the
-error and gives its result all the same, so that the caller does not lose it. A
+error and gives its result all the same, so that the caller does not lose it. The reason, a
+two-part error with the code `INTERNAL`, comes after the result, after a blank line. The run
+writes no mark, thus its session stays unended on disk and the next restore finds it. A
 mark that the Router refuses for a session that the host suspended for a shutdown
 is not a failure: the run posts no result, and the next start restores it. When the caller
 claimed the call, its journal has the completed call, and the next restore marks

@@ -165,6 +165,11 @@ enum TwoPartErrorSamples {
             id: id, place: ScheduleState.moveToThisMac(id: id)),
     ]
 
+    /// The samples of the errors of a run, by name.
+    static let runs: [String: any Error] = [
+        "AgentRunEndError.notSaved": AgentRunEndError.notSaved(reason: reason)
+    ]
+
     /// Each sample of this enum, by name.
     static var all: [String: any Error] {
         agentWriter.mapValues { $0 as any Error }
@@ -172,6 +177,7 @@ enum TwoPartErrorSamples {
             .merging(endpoints) { first, _ in first }
             .merging(work) { first, _ in first }
             .merging(tools) { first, _ in first }
+            .merging(runs) { first, _ in first }
     }
 
     /// The name of each sample, sorted.

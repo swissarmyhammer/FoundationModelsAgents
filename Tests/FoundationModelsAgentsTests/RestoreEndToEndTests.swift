@@ -852,14 +852,18 @@ struct RestoreEndToEndTests {
 
     // MARK: - A failed end mark
 
-    @Test("a restored child whose end mark fails gives its result, and the journal of its caller has the completed call")
-    func aFailedMarkStillGivesTheResult() async throws {
-        struct MarkFailed: Error {}
-        let cut = try await Self.cutChain(continuing: true)
-        defer {
-            try? cut.harness.delete()
-            try? cut.layer.delete()
-        }
+    /// The error of the mark of the middle session in the tests of a failed end mark.
+    private struct MarkFailed: Error {}
+
+    /// Restores the cut chain with a runner whose mark of the middle session throws
+    /// ``MarkFailed``, resumes the runs, and lets the restored leaf finish.
+    ///
+    /// - Parameter cut: The cut chain.
+    /// - Returns: The restored caller and middle, started.
+    /// - Throws: The error of `#require` when the restore gives no caller.
+    private static func restoreWithFailedMiddleMark(_ cut: Cut) async throws
+        -> (caller: AgentRun, middle: AgentRun)
+    {
         let directory = cut.directory
         let middleID = cut.middleID
         let runHarness = cut.harness.runHarness
@@ -871,17 +875,66 @@ struct RestoreEndToEndTests {
             })
         let runner = AgentRunner(
             registry: runHarness.registry, environment: environment.withRecordingRoot(cut.recordingRoot))
-
         let report = await runner.restoreInterrupted(of: cut.rootID, caller: nil, directory: directory)
-        let callerRun = try #require(report.restored.first)
+        let callerRun = try #require(report.restored.first { $0.id == cut.callerID })
+        let middleRun = try #require(report.restored.first { $0.id == middleID })
         report.resumeAll()
         cut.leafGate.open()
-        let result = try await callerRun.result()
-        _ = try await report.restored[1].result()
-        let callerStatuses = try await directory.runStatuses(of: cut.callerID)
+        return (callerRun, middleRun)
+    }
+
+    @Test("a restored child whose end mark fails gives its result, and the journal of its caller has the completed call")
+    func aFailedMarkStillGivesTheResult() async throws {
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+
+        let restored = try await Self.restoreWithFailedMiddleMark(cut)
+        let result = try await restored.caller.result()
+        _ = try await restored.middle.result()
+        let callerStatuses = try await cut.directory.runStatuses(of: cut.callerID)
 
         #expect(result.contains("e2e-middle"), "got: \(result)")
         #expect(callerStatuses.values.contains(.completed(.succeeded)), "\(callerStatuses)")
+    }
+
+    @Test("the caller of a restored child whose end mark fails gets the reason with the result")
+    func aFailedMarkGivesTheReasonToTheCaller() async throws {
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let reason = AgentRunEndError.notSaved(reason: String(describing: MarkFailed()))
+
+        let restored = try await Self.restoreWithFailedMiddleMark(cut)
+        let result = try await restored.caller.result()
+        _ = await restored.middle.finalState()
+
+        #expect(result.contains(reason.message), "got: \(result)")
+    }
+
+    @Test("a restored child whose end mark fails stays unended on disk, and a later restore finds it and ends it")
+    func aFailedMarkLeavesTheRunForALaterRestore() async throws {
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let restored = try await Self.restoreWithFailedMiddleMark(cut)
+        _ = await restored.caller.finalState()
+        _ = await restored.middle.finalState()
+        let unended = try await Self.selected(under: cut.callerID, in: cut.directory).map(\.sessionID)
+
+        let later = await Self.secondRunner(cut).restoreInterrupted(
+            of: cut.callerID, caller: nil, directory: cut.directory)
+        let marker = try await cut.directory.endMarker(of: cut.middleID)
+
+        #expect(unended == [cut.middleID])
+        #expect(later.restored.isEmpty, "\(later.restored.map(\.id))")
+        #expect(marker?.reason == .finished, "\(String(describing: marker))")
     }
 
     // MARK: - The task prompt record

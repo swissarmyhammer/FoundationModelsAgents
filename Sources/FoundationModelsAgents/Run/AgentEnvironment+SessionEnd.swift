@@ -28,7 +28,7 @@ extension AgentEnvironment {
             var failed = metadata
             failed[AgentsTelemetry.LogMetadataKey.errorType] = .string(String(describing: type(of: error)))
             makeRunLogger().error("\(AgentsTelemetry.LogMessage.sessionEndMarkFailed)", metadata: failed)
-            return .failed
+            return .failed(reason: String(describing: error))
         }
     }
 }
@@ -42,6 +42,7 @@ enum SessionEndMark: Sendable, Equatable {
     /// session stays unended on purpose, so the next process restores it.
     case suspended
 
-    /// The mark failed, for example because the disk is full. The error is logged.
-    case failed
+    /// The mark failed, for example because the disk is full. The error is logged. `reason` is
+    /// the description of the error.
+    case failed(reason: String)
 }
