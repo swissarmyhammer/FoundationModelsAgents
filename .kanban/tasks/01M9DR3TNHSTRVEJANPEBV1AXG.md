@@ -1,8 +1,8 @@
 ---
 assignees:
 - claude-code
-position_column: todo
-position_ordinal: a480
+position_column: done
+position_ordinal: ffe580
 title: stop() waits for ever when a host claimCompletion or callerMail never returns
 ---
 From card 01M999ZNYW (2026-12-09). AgentRun.conclude awaits resultMail, which awaits the host closures `environment.claimCompletion` and `environment.callerMail`. If one of them never returns, the driver never ends. `runner.stop()` then waits for ever too: `cancelRuns(forShutdown:)` waits for each `finalState()` (driver.value) and does not cancel the driver.
