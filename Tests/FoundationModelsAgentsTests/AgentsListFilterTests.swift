@@ -46,7 +46,7 @@ struct AgentsListFilterTests {
         let (fixture, layer) = try await Self.agentsFixture()
         defer { try? layer.delete() }
 
-        let reply = try await fixture.run("{ agents(filter: \"(login\") { items { id } } }")
+        let reply = try await fixture.run("{ agents(filter: \"login ) screen\") { items { id } } }")
 
         #expect(reply.codes == ["INVALID_QUERY"], "\(reply.text)")
     }

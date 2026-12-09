@@ -531,8 +531,7 @@ The registry has one change
 log, thus each endpoint over the registry gives the same cursor, and a
 `reload()` returns after its change is in the log. A cursor of another run of
 the host, a cursor that is too old for the log, or a cursor after the newest
-change gives `RESYNC_REQUIRED`. `agentChanges` and `agentsChanges` name
-`changes`, and `since` names `after`.
+change gives `RESYNC_REQUIRED`.
 
 `addAgent`, `updateAgent`, `trashAgent`, `restoreAgent` and `emptyTrash`
 change the agent files (see "Writing agents" and "The Trash" below).
@@ -566,26 +565,29 @@ caller, and nothing is mailed; it sees each run of each ``AgentRunner``. The
 first runner of the registry starts each run, and a lookup reads each runner. `send caller` has
 no field, because only a run has a caller.
 
-The fields have these aliases:
+A document is strict: the endpoint has one name for each field, and it
+rewrites no name. The aliases of the tool are not names of the endpoint. A
+wrong field, argument or `input` field fails validation with
+`GRAPHQL_VALIDATION_FAILED`. The `message` is for a person, and
+`extensions.correction` is for a model: it names the wrong name, the real
+names near to it, and the real names of its place. For a name that the
+endpoint took before, the correction gives the real name:
 
-| Field | Aliases |
+| Wrong name | Real name |
 |---|---|
-| `agents` | `listAgents`, `allAgents` |
-| `searchAgents` | `findAgents` |
-| `agent` | `getAgent`, `showAgent` |
-| `diagnostics` | `listDiagnostics` |
-| `addAgent` | `createAgent` |
-| `updateAgent` | `editAgent` |
-| `trashAgent` | `removeAgent`, `deleteAgent` |
-| `restoreAgent` | `untrashAgent`, `putBackAgent` |
-| `startAgent` | `runAgent` |
-| `cancelAgent` | `stopAgent` |
-
-The `name` of `StartAgentInput` has the aliases of the `name` of
-`start agent`, for example `subagentType`. The `id` of `agentRun`,
-`SendAgentInput` and `CancelAgentInput` has the aliases of the id of a run in
-the tool: `agent`, `agentId` and `agentID`. A name of an agent only, for
-example `subagentType`, is not the id of a run.
+| `listAgents`, `allAgents` | `agents` |
+| `findAgents` | `searchAgents` |
+| `getAgent` | `agent` |
+| `listDiagnostics` | `diagnostics` |
+| `createAgent` | `addAgent` |
+| `editAgent` | `updateAgent` |
+| `removeAgent`, `deleteAgent` | `trashAgent` |
+| `runAgent` | `startAgent` |
+| `stopAgent` | `cancelAgent` |
+| `name` and `agent` of `agent(id:)`, `agent` of `agentRun(id:)` and of a `Diagnostic` | `id` |
+| `since` of `changes` | `after` |
+| `text`, `source` and `target` of `AddAgentInput` and `UpdateAgentInput` | `content`, `layer` |
+| `document` and `file` of `UpdateAgentInput` | `path` |
 
 The errors of the agents:
 
@@ -611,8 +613,7 @@ its runs.
 The endpoint has no schedule fields: the schedules are in the `schedules`
 endpoint (``SchedulesGraph``). `schedules`, `schedule`, `scheduleCursor`,
 `scheduleChanges`, `addSchedule`, `updateSchedule` and `removeSchedule` moved
-there. A name that moved to another endpoint is not an alias here, thus each
-of these names gives `GRAPHQL_VALIDATION_FAILED`, the error of an unknown
+there. Each of these names gives `GRAPHQL_VALIDATION_FAILED`, the error of an unknown
 field. Send the call to the `schedules` endpoint (see "Schedules" below).
 
 The model sends no GraphQL text to the tool. The name, the description, and

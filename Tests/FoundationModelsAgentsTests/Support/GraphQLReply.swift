@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 import Testing
 
 /// One GraphQL response that a test reads.
@@ -18,10 +19,6 @@ struct GraphQLReply {
     /// model, or `nil` for an error with no correction.
     let corrections: [String?]
 
-    /// The `from` and `to` names of each rewrite in `extensions.rewrites`,
-    /// in order.
-    let rewrites: [(from: String, to: String)]
-
     /// The `message` of each warning in `extensions.warnings`, in order.
     let warnings: [String]
 
@@ -39,13 +36,23 @@ struct GraphQLReply {
         let extensions = object["extensions"] as? [String: Any]
         let warningList = extensions?["warnings"] as? [[String: Any]] ?? []
         warnings = warningList.compactMap { warning in warning["message"] as? String }
-        let rewriteList = extensions?["rewrites"] as? [[String: Any]] ?? []
-        rewrites = rewriteList.compactMap { rewrite in
-            guard let from = rewrite["from"] as? String, let to = rewrite["to"] as? String else {
-                return nil
-            }
-            return (from, to)
-        }
+    }
+
+    /// The code of a document that names a field, an argument or an `input`
+    /// field that the schema does not have: `GRAPHQL_VALIDATION_FAILED`.
+    static let validationFailedCode = GraphQLToolkitError.unknownName(correction: "").code
+
+    /// Tells if the response refuses a wrong name: the endpoint rewrites no
+    /// name, thus the document fails validation, and the correction offers
+    /// the real name in its "Did you mean" sentence, in quotes.
+    ///
+    /// - Parameter realName: The real name that the correction must offer.
+    /// - Returns: `true` when an error has ``validationFailedCode`` and a
+    ///   correction that offers `realName`, and the response has no data.
+    func refusesWrongName(offering realName: String) -> Bool {
+        data == nil && codes.contains(Self.validationFailedCode)
+            && corrections.contains { correction in correction?.contains("Did you mean") == true
+                && correction?.contains("\"\(realName)\"") == true }
     }
 
     /// Reads one text key of the `extensions` of each error.

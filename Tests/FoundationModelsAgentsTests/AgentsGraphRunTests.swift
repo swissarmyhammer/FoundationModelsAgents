@@ -483,38 +483,7 @@ struct AgentsGraphRunTests {
         #expect(reply.codes == [Self.runnerNotAvailableCode])
     }
 
-    // MARK: - Aliases
-
-    @Test("runAgent names startAgent, and an agent id alias names the name of the input")
-    func runAgentAndSubagentTypeStart() async throws {
-        let harness = try await AgentsToolHarness.make(
-            script: ScriptedAgentScript([ScriptedAgentPlay(key: Self.prompt, steps: [.finalText(Self.finalText)])]))
-        defer { try? harness.delete() }
-
-        let reply = try await Self.run(
-            "mutation { runAgent(input: {subagentType: \"\(Self.reviewer)\", prompt: \"\(Self.prompt)\"}) { id agentId } }",
-            on: harness)
-        let run = try await Self.run(in: reply, field: "runAgent", of: harness)
-        _ = await run.finalState()
-
-        #expect(try reply.object("runAgent")["agentId"] as? String == Self.reviewer)
-        #expect(reply.rewrites.map { $0.to }.contains("startAgent"))
-    }
-
-    @Test("stopAgent names cancelAgent, and agentId names the id of the run")
-    func stopAgentCancels() async throws {
-        let gate = ScriptedGate()
-        let harness = try await Self.harness(gate: gate)
-        defer { try? harness.delete() }
-
-        let run = try await Self.startGatedRun(gate: gate, on: harness)
-        let reply = try await Self.run(
-            "mutation { stopAgent(input: {agentId: \"\(run.id)\"}) { id } }", on: harness)
-        let final = await run.finalState()
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(final == .cancelled)
-    }
+    // MARK: - A strict document
 
     @Test("subagentType names an agent, never the id of a run")
     func subagentTypeIsNoRunID() async throws {

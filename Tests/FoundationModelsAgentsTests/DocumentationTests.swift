@@ -213,7 +213,7 @@ struct DocumentationTests {
         [
             "/// Lists the agents.",
             "@Operation(",
-            "    verb: \"list\", noun: \"agents\",",
+            "    verb: \"list\", noun: \"agents\", exposure: .both,",
             "    description: \"List each agent.\")",
             "public struct ListAgents {}"
         ],

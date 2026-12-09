@@ -533,203 +533,34 @@ struct AgentsAliasesTests {
         #expect(answer.hasPrefix("Edited"), "\(answer)")
     }
 
-    // MARK: - The endpoint: root fields
+    // MARK: - The endpoint: a strict document
 
-    /// Each alias of `agents` gives the list.
-    @Test(arguments: ["listAgents", "allAgents"])
-    func aliasOfAgentsGivesTheList(_ alias: String) async throws {
+    /// The aliases of the tool are not names of the endpoint: the endpoint
+    /// rewrites no name. A root field, an argument or an `input` field that
+    /// the endpoint took before fails validation, and the correction offers
+    /// the real name.
+    @Test(
+        "a name of the tool that the endpoint took before fails with a correction that offers the real name",
+        arguments: [
+            ("{ listAgents { items { id } } }", "agents"),
+            ("{ allAgents { items { id } } }", "agents"),
+            ("{ findAgents(query: \"\(id)\") { items { item { id } } } }", "searchAgents"),
+            ("{ getAgent(id: \"\(id)\") { id } }", "agent"),
+            ("{ listDiagnostics { items { code } } }", "diagnostics"),
+            ("{ agent(name: \"\(id)\") { id } }", "id"),
+            ("mutation { createAgent(input: {id: \"\(id)\"}) { id } }", "addAgent"),
+            ("mutation { removeAgent(input: {id: \"\(id)\"}) { id } }", "trashAgent"),
+            ("mutation { addAgent(input: {id: \"\(id)\", text: \"x\"}) { id } }", "content"),
+            ("mutation { addAgent(input: {id: \"\(id)\", source: PROJECT}) { id } }", "layer"),
+            ("mutation { updateAgent(input: {id: \"\(id)\", document: \"x.md\"}) { id } }", "path")
+        ])
+    func anEndpointAliasFailsWithACorrection(document: String, realName: String) async throws {
         let fixture = try await ToolFixture.make(holding: [Self.id])
         defer { fixture.delete() }
 
-        let reply = try await fixture.run("{ \(alias) { items { id } } }")
+        let reply = try await fixture.run(document)
 
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.pageItems(alias).map { $0["id"] as? String } == [Self.id])
-    }
-
-    /// `findAgents` is a name of the search `searchAgents`, not of the list:
-    /// `find` is the search verb of the catalog contract.
-    @Test func findAgentsIsTheSearch() async throws {
-        let fixture = try await ToolFixture.make(holding: [Self.id])
-        defer { fixture.delete() }
-
-        let reply = try await fixture.run("{ findAgents(query: \"^\(Self.id)\", first: 1) { items { item { id } } } }")
-
-        #expect(try reply.pageItems("findAgents").map { ($0["item"] as? [String: Any])?["id"] as? String } == [Self.id])
-    }
-
-    /// `findAgent` in the singular is not a name of `agent`: `find` is a name
-    /// of the search only.
-    @Test func findAgentIsNotTheAgent() async throws {
-        let fixture = try await ToolFixture.make(holding: [Self.id])
-        defer { fixture.delete() }
-
-        let reply = try await fixture.run("{ findAgent(id: \"\(Self.id)\") { id } }")
-
-        #expect(!reply.codes.isEmpty, "\(reply.text)")
-    }
-
-    /// Each alias of `agent` gives one agent.
-    @Test(arguments: ["getAgent", "showAgent"])
-    func aliasOfAgentGivesOneAgent(_ alias: String) async throws {
-        let fixture = try await ToolFixture.make(holding: [Self.id])
-        defer { fixture.delete() }
-
-        let reply = try await fixture.run("{ \(alias)(id: \"\(Self.id)\") { id } }")
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.object(alias)["id"] as? String == Self.id)
-    }
-
-    /// `listDiagnostics` gives the diagnostics.
-    @Test func listDiagnosticsGivesTheDiagnostics() async throws {
-        let fixture = try await ToolFixture.make(holding: [Self.id])
-        defer { fixture.delete() }
-
-        let reply = try await fixture.run("{ listDiagnostics { items { code } } }")
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.pageItems("listDiagnostics").isEmpty)
-    }
-
-    /// `createAgent`, `editAgent` and `deleteAgent` give the three mutations.
-    @Test func aliasesOfTheMutationsWrite() async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-
-        for (alias, fields) in [
-            ("createAgent", ", description: \"\(AgentFolderFixture.description)\""), ("editAgent", ""),
-            ("deleteAgent", "")
-        ] {
-            let reply = try await fixture.run("mutation { \(alias)(input: {id: \"\(Self.id)\"\(fields)}) { id } }")
-
-            #expect(reply.codes.isEmpty, "\(reply.text)")
-            #expect(try reply.object(alias)["id"] as? String == Self.id)
-        }
-    }
-
-    // MARK: - The endpoint: arguments and input fields
-
-    /// `agent(id:)` takes each name of the id, and `name`.
-    @Test(arguments: ["name"] + agentIDAliases)
-    func agentQueryTakesEachIDName(_ key: String) async throws {
-        let fixture = try await ToolFixture.make(holding: [Self.id])
-        defer { fixture.delete() }
-
-        let reply = try await fixture.run("{ agent(\(key): \"\(Self.id)\") { id } }")
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.object("agent")["id"] as? String == Self.id)
-    }
-
-    /// Each input takes each name of the id.
-    @Test(arguments: agentIDAliases)
-    func inputsTakeEachIDName(_ key: String) async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-
-        for (mutation, fields) in [
-            ("addAgent", ", description: \"\(AgentFolderFixture.description)\""), ("updateAgent", ""),
-            ("removeAgent", "")
-        ] {
-            let reply = try await fixture.run("mutation { \(mutation)(input: {\(key): \"\(Self.id)\"\(fields)}) { id } }")
-
-            #expect(reply.codes.isEmpty, "\(reply.text)")
-            #expect(try reply.object(mutation)["id"] as? String == Self.id)
-        }
-    }
-
-    /// The input of `removeAgent` has no display name, thus it takes `name`
-    /// for the id.
-    @Test func removeAgentTakesName() async throws {
-        let fixture = try await ToolFixture.make(holding: [Self.id])
-        defer { fixture.delete() }
-
-        let reply = try await fixture.run("mutation { removeAgent(input: {name: \"\(Self.id)\"}) { id } }")
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.object("removeAgent")["id"] as? String == Self.id)
-    }
-
-    /// `name` is the display name in the input of `updateAgent`, next to an
-    /// alias of the id.
-    @Test func nameIsTheDisplayNameInUpdateAgent() async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-        try fixture.user.write(Self.agentText, at: AgentDocumentPath.documentName)
-        try await fixture.harness.runHarness.registry.reload()
-
-        let reply = try await fixture.run(
-            """
-            mutation { updateAgent(input: {agentName: "\(AgentFolderFixture.defaultAgentID)", \
-            name: "\(Self.displayName)"}) { id name } }
-            """)
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(try reply.object("updateAgent")["id"] as? String == AgentFolderFixture.defaultAgentID)
-        #expect(try reply.object("updateAgent")["name"] as? String == Self.displayName)
-    }
-
-    /// `name` is not an alias of `id` in the inputs that have a display name.
-    @Test(arguments: [("AddAgentInput", "Mutation.addAgent"), ("UpdateAgentInput", "Mutation.updateAgent")])
-    func nameIsNotAnIDWhereItIsTheDisplayName(type: String, coordinate: String) {
-        let aliases = AgentsGraph.rules.aliases.aliases(of: "id", in: .inputField(type: type, coordinate: coordinate))
-
-        #expect(!aliases.contains("name"))
-    }
-
-    /// The input of a mutation takes `source` and `target` for `layer`.
-    @Test(arguments: layerAliases)
-    func inputTakesTheLayerAliases(_ key: String) async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-
-        let reply = try await fixture.run(
-            """
-            mutation { addAgent(input: {id: "\(Self.id)", description: "\(AgentFolderFixture.description)", \
-            \(key): PROJECT}) { layer { name } } }
-            """)
-        let layer = try #require(try reply.object("addAgent")["layer"] as? [String: Any])
-
-        #expect(reply.codes.isEmpty, "\(reply.text)")
-        #expect(layer["name"] as? String == "PROJECT")
-    }
-
-    /// The inputs of `addAgent` and `updateAgent` take `text` for `content`,
-    /// and the input of `updateAgent` takes `document` and `file` for `path`.
-    @Test func inputsTakeTheContentAndPathAliases() async throws {
-        let fixture = try await ToolFixture.make()
-        defer { fixture.delete() }
-
-        let added = try await AgentsGraphFixture.run(
-            "mutation($text: String) { addAgent(input: {id: \"\(Self.id)\", text: $text}) { id } }",
-            variables: ["text": .string(Self.agentText)], on: try fixture.harness.runHarness.registry.agentsGraph())
-        #expect(added.codes.isEmpty, "\(added.text)")
-
-        for key in ["path", "document", "file"] {
-            let reply = try await fixture.run(
-                """
-                mutation { updateAgent(input: {id: "\(Self.id)", \(key): "\(key).md", text: "\(Self.prompt)"}) { id } }
-                """)
-
-            #expect(reply.codes.isEmpty, "\(reply.text)")
-        }
-        for key in ["path", "document", "file"] {
-            let file = AgentFolderFixture.documentPath(of: Self.id)
-                .replacingOccurrences(of: AgentDocumentPath.documentName, with: "\(key).md")
-            #expect(try fixture.user.text(at: file) == Self.prompt)
-        }
-    }
-
-    // MARK: - The endpoint: the fields of the agents
-
-    /// `changes` has only the aliases of the agents, and takes `since` for
-    /// `after`. The suite `AgentsGraphChangesTests` runs the subscription.
-    @Test func changesHasOnlyTheAliasesOfTheAgents() {
-        let aliases = AgentsGraph.rules.aliases
-
-        #expect(aliases.aliases(of: "changes", in: .selection(type: "Subscription")) == ["agentChanges", "agentsChanges"])
-        #expect(aliases.aliases(of: "after", in: .argument(coordinate: "Subscription.changes")) == ["since"])
+        #expect(reply.refusesWrongName(offering: realName), "\(reply.text)")
     }
 }
 

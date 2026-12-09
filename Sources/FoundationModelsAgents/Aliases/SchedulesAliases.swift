@@ -42,8 +42,8 @@ enum SchedulesAliases {
     /// breaks (D86).
     static let taskIDNames = ["taskID", "taskId", "jobID", "jobId"]
 
-    /// The other names of the `id` of `show schedule` and of
-    /// `schedule(id:)`, whose only field is the `id`: `schedule` and `task`.
+    /// The other names of the `id` of `show schedule`, whose only field is
+    /// the `id`: `schedule` and `task`.
     static let loneScheduleIDNames = ["schedule", "task"]
 
     /// The aliases of the prompt of a schedule.
@@ -60,25 +60,12 @@ enum SchedulesAliases {
     /// The parameter of a schedule that holds the id of its agent.
     private static let agentParameter = "agent"
 
-    /// The root query of the cursor of the change feed of an endpoint.
-    private static let cursorField = "cursor"
-
-    /// The root fields of the `schedules` endpoint that the catalog table of
-    /// Extras does not have: `scheduleCursor` for `cursor`, the name of the
-    /// cursor of the schedules in the old `agents` endpoint, and `startSchedule`,
-    /// with `runSchedule`, the alias of the verb `run`. A root field with no
-    /// alias of its own is in the table too, so that the aliases of the
-    /// parameters reach its `input`.
-    private static let endpointRootFields: [String: [String: [String]]] = [
-        "Query": [cursorField: ["scheduleCursor"]],
-        "Mutation": ["startSchedule": ["runSchedule"]]
-    ]
-
-    /// The table of the noun `schedule` of the `schedules` tool and of the
-    /// `schedules` endpoint: the fields of a schedule file, the prompt and the
-    /// agent get their names, the `id` keeps the names of the scheduled
-    /// tasks, and the `id` of `show schedule` and of `schedule(id:)` also
-    /// takes `schedule` and `task`, its only field.
+    /// The table of the noun `schedule` of the `schedules` tool: the fields
+    /// of a schedule file, the prompt and the agent get their names, the `id`
+    /// keeps the names of the scheduled tasks, and the `id` of
+    /// `show schedule` also takes `schedule` and `task`, its only field. The
+    /// `schedules` endpoint reads no alias: a document is strict
+    /// (``SchedulesGraph/nameHints``).
     static let schedule = NounAliasTable.makeCatalog(singular: "schedule", plural: "schedules", trash: true)
         .adding(
             verbs: scheduleVerbs,
@@ -86,9 +73,7 @@ enum SchedulesAliases {
                 "prompt": promptNames, agentParameter: agentNames,
                 NounAliasTable.idParameter: taskIDNames
             ]) { $1 },
-            operationParameters: ["show": [NounAliasTable.idParameter: loneScheduleIDNames]],
-            rootFields: endpointRootFields,
-            arguments: ["Query.schedule": [NounAliasTable.idParameter: loneScheduleIDNames]])
+            operationParameters: ["show": [NounAliasTable.idParameter: loneScheduleIDNames]])
 
     /// The aliases of the `ids` of `empty trash` in ``schedule``: `id`. The
     /// noun of the operation is `trash`, which has no table in the resolver,

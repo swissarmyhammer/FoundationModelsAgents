@@ -29,35 +29,30 @@ struct AgentsGraphStoredResponses {
 
     /// Reads the root field and the cursor of a subscription document.
     ///
-    /// The name rewrite of the endpoint runs first, thus an alias such as
-    /// `agentChanges` gives the canonical field `changes`.
+    /// The endpoint rewrites no name, thus the document names the field of
+    /// the schema.
     ///
     /// - Parameters:
     ///   - query: The subscription document.
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document, or `nil`.
-    ///   - schema: The schema of the endpoint.
-    ///   - rules: The rules of the name rewrite of the endpoint.
     ///   - changeLogs: The change log of each subscription field, by its
     ///     canonical name.
     /// - Returns: `nil` when the document does not parse, is not one
     ///   subscription with one root field of `changeLogs`, or gives a cursor
     ///   that is not a text: the endpoint then does not know the count.
     init?(
-        query: String, variables: [String: Map], operationName: String?, schema: GraphQLSchema,
-        rules: GraphQLNameRules, changeLogs: [String: ChangeLog<ChangedIDs>]
+        query: String, variables: [String: Map], operationName: String?,
+        changeLogs: [String: ChangeLog<ChangedIDs>]
     ) {
         guard
-            let rewritten = try? DocumentRewriter(for: schema, rules: rules)
-                .rewrittenDocument(from: query, variables: variables, operationName: operationName),
-            rewritten.ties.isEmpty,
-            let document = try? parse(source: rewritten.text),
+            let document = try? parse(source: query),
             let operation = Self.operation(named: operationName, in: document),
             operation.operation == .subscription,
             operation.selectionSet.selections.count == 1,
             let field = operation.selectionSet.selections.first as? Field,
             let changeLog = changeLogs[field.name.value],
-            let start = Self.start(of: field, in: operation, variables: rewritten.variables)
+            let start = Self.start(of: field, in: operation, variables: variables)
         else {
             return nil
         }

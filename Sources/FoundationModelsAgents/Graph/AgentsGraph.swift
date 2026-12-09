@@ -21,8 +21,7 @@ import GraphQL
 ///   `UPPER_SNAKE` `code` (``AgentDiagnostic/Code``), a `severity`, the `id`
 ///   of the agent or `null`, the `path` of the file, and a `message`. The
 ///   severity is `ERROR` for an agent that does not load
-///   (``AgentDiagnostic/Severity/skip``), `WARNING` or `ADVISORY`. `agent` is
-///   an alias of `id`. The `list diagnostics` operation of the `agents` tool
+///   (``AgentDiagnostic/Severity/skip``), `WARNING` or `ADVISORY`. The `list diagnostics` operation of the `agents` tool
 ///   gives the same findings.
 /// - `Agent.conflicts` gives each unresolved conflict version of the file of
 ///   one agent, for example a sync service version from a different device
@@ -37,8 +36,7 @@ import GraphQL
 ///   adds, changes or removes an agent, with the ids in `added`, `changed`
 ///   and `removed`. A client queries `agent(id:)` again for each added or
 ///   changed id. A cursor that the change log cannot resume after gives
-///   `RESYNC_REQUIRED`. `agentChanges` and `agentsChanges` are aliases of
-///   `changes`, and `since` is an alias of `after`. `AgentRegistry.onReload`
+///   `RESYNC_REQUIRED`. `AgentRegistry.onReload`
 ///   publishes a catalog before the change log has its change, thus a
 ///   `cursor` that a reader of `onReload` reads at once can come before that
 ///   change: the change then comes again after the cursor, and no change is
@@ -74,13 +72,18 @@ import GraphQL
 ///   work mutation gives ``AgentsGraphError/runnerNotAvailable``.
 ///   `send caller` has no field: only a run has a caller.
 ///
+/// A document is strict: the endpoint rewrites no name. A wrong field,
+/// argument or `input` field fails validation with
+/// `GRAPHQL_VALIDATION_FAILED`, and `extensions.correction` names the nearest
+/// real names and the real name of a name hint (``nameHints``).
+///
 /// Before the first `load()` of the registry, each query field of the
 /// catalog and each mutation gives ``AgentsGraphError/catalogNotLoaded``. The
 /// queries of the runs do not read the catalog.
 ///
 /// The schedules are not in this endpoint: the `schedules` endpoint
 /// (``SchedulesGraph``) has them. They moved to a different endpoint, thus a
-/// name of the old schedule fields is not an alias here: `schedules`,
+/// name of the old schedule fields is not here: `schedules`,
 /// `schedule`, `scheduleCursor`, `scheduleChanges`, `addSchedule`,
 /// `updateSchedule` and `removeSchedule` give `GRAPHQL_VALIDATION_FAILED`,
 /// the error of an unknown field.
@@ -96,18 +99,49 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// The name of the endpoint.
     public static let endpointName = "agents"
 
-    /// The other names that a call can write for the names of the schema
-    /// (D86): the alias tables that the `agents` tool reads too
-    /// (``AgentsAliases``).
+    /// The name hints of the endpoint, for the correction of a wrong name
+    /// (`GraphQLNameCorrection` of Extras). A hint gives the real name of a
+    /// wrong name that is too far by spelling for the nearest search. It only
+    /// adds text to `extensions.correction`: the wrong name still fails.
     ///
-    /// The rules take the standard query verbs of Extras. `find` is not one
-    /// of them: it is the search verb of the catalog contract, thus
-    /// `findAgents` names `searchAgents`, and `findAgent` names no field. The
-    /// `id` of a `Diagnostic` takes `agent`.
-    static let rules = GraphQLNameRules(
-        aliases: GraphQLAliasTable(byType: ["Diagnostic": ["id": ["agent"]]]),
-        nouns: AgentsAliases.endpointNouns
-    )
+    /// The hints are the names that the endpoint rewrote before: the verbs
+    /// `get`, `list`, `all`, `find`, `create`, `edit`, `remove`, `delete`,
+    /// `run` and `stop`, `name` and `agent` for the `id` of an agent, `since`
+    /// for `after`, and the names of the tool for `content`, `layer` and
+    /// `path` (``inputHints``).
+    static let nameHints: [String: String] = inputHints.merging([
+        "Query.getAgent": "agent",
+        "Query.listAgents": "agents",
+        "Query.allAgents": "agents",
+        "Query.findAgents": "searchAgents",
+        "Query.listDiagnostics": "diagnostics",
+        "Query.agent.name": AgentsAliases.idParameter,
+        "Query.agent.agent": AgentsAliases.idParameter,
+        "Query.agentRun.agent": AgentsAliases.idParameter,
+        "Diagnostic.agent": AgentsAliases.idParameter,
+        "Subscription.changes.since": "after",
+        "Mutation.createAgent": "addAgent",
+        "Mutation.editAgent": "updateAgent",
+        "Mutation.removeAgent": "trashAgent",
+        "Mutation.deleteAgent": "trashAgent",
+        "Mutation.runAgent": "startAgent",
+        "Mutation.stopAgent": "cancelAgent"
+    ]) { input, _ in input }
+
+    /// The hints of the `input` fields: the names that the tool takes for
+    /// `content` (`text`), for `layer` (`source` and `target`) and for `path`
+    /// (`document` and `file`).
+    static let inputHints: [String: String] = {
+        var hints: [String: String] = [:]
+        for input in ["AddAgentInput", "UpdateAgentInput"] {
+            hints["\(input).text"] = "content"
+            hints["\(input).source"] = "layer"
+            hints["\(input).target"] = "layer"
+        }
+        hints["UpdateAgentInput.document"] = "path"
+        hints["UpdateAgentInput.file"] = "path"
+        return hints
+    }()
 
     /// The name of the endpoint.
     public let name = endpointName
@@ -201,7 +235,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     ) async throws -> String {
         let context = await AgentsGraphContext(reading: build)
         return try await api.respond(
-            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: context)
     }
 
@@ -227,8 +261,8 @@ public final class AgentsGraph: GraphQLEndpoint {
         ofSubscription query: String, variables: [String: Map], operationName: String?
     ) async -> Int? {
         let subscription = AgentsGraphStoredResponses(
-            query: query, variables: variables, operationName: operationName, schema: api.schema.schema,
-            rules: Self.rules, changeLogs: [AgentsGraphAPI.changesFieldName: build.changeLog])
+            query: query, variables: variables, operationName: operationName,
+            changeLogs: [AgentsGraphAPI.changesFieldName: build.changeLog])
         return await subscription?.count()
     }
 
@@ -250,7 +284,7 @@ public final class AgentsGraph: GraphQLEndpoint {
     ) async throws -> AsyncThrowingStream<String, Error> {
         let context = await AgentsGraphContext(reading: build)
         return try await api.subscribe(
-            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: context)
     }
 }
