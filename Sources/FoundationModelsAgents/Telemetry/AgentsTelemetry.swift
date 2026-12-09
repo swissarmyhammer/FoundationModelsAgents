@@ -228,6 +228,10 @@ enum AgentsTelemetry {
         /// the Trash.
         static let scheduleRecordNotDeleted = prefix + "schedule record not deleted"
 
+        /// The message of the record of the machines file of this Mac that the scheduler could not write at its
+        /// start. The scheduler starts, and the list of the Macs has this Mac from the scheduler.
+        static let scheduleMachineFileNotWritten = prefix + "schedule machine file not written"
+
         /// The message of the record of a firing whose `notify` session was not open, thus that
         /// session did not get the mail of the result. The session id is in the metadata.
         static let scheduleNotifyClosed = prefix + "schedule notify session not open"

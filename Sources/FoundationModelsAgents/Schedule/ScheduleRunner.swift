@@ -74,6 +74,11 @@ public actor ScheduleRunner {
     /// The computer name is a display name only.
     public nonisolated let machine: String
 
+    /// The display name of this Mac, for example its computer name, as the
+    /// host gives it. ``start()`` writes it into the machines file of this
+    /// Mac, thus each Mac of the user can show it. It is a display name only.
+    public nonisolated let machineName: String
+
     /// The store of the records of this machine.
     private let store: any ScheduleStateStore
 
@@ -127,15 +132,19 @@ public actor ScheduleRunner {
     ///     computer name or a plain hardware id, because a schedule of a
     ///     project layer can go into git. The computer name is a display
     ///     name only.
+    ///   - machineName: The display name of this Mac, for example its
+    ///     computer name. ``start()`` writes it into the machines file of
+    ///     this Mac.
     ///   - store: The store of the records of this machine.
     ///   - starter: The seam of the host that starts each firing.
     ///   - clock: The time source. The default is the clock of the system.
     public init(
-        registry: AgentRegistry, machine: String, store: any ScheduleStateStore,
+        registry: AgentRegistry, machine: String, machineName: String, store: any ScheduleStateStore,
         starter: any ScheduleFiringStarter, clock: any AgentScheduleClock = SystemScheduleClock()
     ) {
         self.registry = registry
         self.machine = machine
+        self.machineName = machineName
         self.store = store
         self.starter = starter
         self.clock = clock
@@ -155,9 +164,16 @@ public actor ScheduleRunner {
 
     // MARK: - Life
 
-    /// Reads the records of the last process, follows the reloads of the
-    /// registry, and makes the first pass. A firing that was due while the
-    /// process was down fires in this pass. A second call does nothing.
+    /// Reads the records of the last process, writes the machines file of
+    /// this Mac, follows the reloads of the registry, and makes the first
+    /// pass. A firing that was due while the process was down fires in this
+    /// pass. A second call does nothing.
+    ///
+    /// The machines file of this Mac is `<user layer root>/machines/<id>.json`
+    /// with ``machineName`` (``ScheduleMachineFiles``). A write that fails
+    /// writes a log record, and the runner starts: the list of the Macs then
+    /// has this Mac from the runner, and each other Mac from its own file and
+    /// from the schedule files.
     ///
     /// - Throws: The error of the store. The runner then does not start.
     public func start() async throws {
@@ -165,6 +181,7 @@ public actor ScheduleRunner {
         let saved = try await store.load()
         records = Dictionary(saved.map { ($0.id, $0) }) { _, last in last }
         phase = .started
+        writeMachineFile()
         let (catalogs, reloads) = AsyncStream<AgentCatalog>.makeStream()
         registry.followReloads(into: reloads)
         self.reloads = reloads
@@ -196,6 +213,18 @@ public actor ScheduleRunner {
         runWatchers.removeAll()
         await step { runner in await runner.markUnrecordedRuns() }
         broadcaster.finishAll()
+    }
+
+    /// Writes the machines file of this Mac. A failure writes a log record,
+    /// and the runner goes on.
+    private func writeMachineFile() {
+        do {
+            try ScheduleMachineFiles.write(id: machine, name: machineName, in: registry.localLayers)
+        } catch {
+            logger.error(
+                "\(AgentsTelemetry.LogMessage.scheduleMachineFileNotWritten)",
+                metadata: [AgentsTelemetry.LogMetadataKey.errorType: .string(String(describing: type(of: error)))])
+        }
     }
 
     // MARK: - State

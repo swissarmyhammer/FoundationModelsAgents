@@ -70,7 +70,9 @@ struct SchedulesToolHarness {
         let starter = RecordingFiringStarter()
         let store = InMemoryScheduleStateStore(records: records)
         let clock = ManualScheduleClock(start: start)
-        let runner = ScheduleRunner(registry: registry, machine: machine, store: store, starter: starter, clock: clock)
+        let runner = ScheduleRunner(
+            registry: registry, machine: machine, machineName: machineName, store: store, starter: starter,
+            clock: clock)
         try await runner.start()
         let tool = try SchedulesTool.make(runner: runner, machineName: machineName, sessionFolder: sessionFolder)
         return SchedulesToolHarness(

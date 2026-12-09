@@ -196,8 +196,9 @@ struct SchedulesGraphTests {
         defer { try? layer.delete() }
         let registry = AgentRegistry(layers: [layer.userLayer])
         let runner = ScheduleRunner(
-            registry: registry, machine: SchedulesToolHarness.machine, store: InMemoryScheduleStateStore(records: []),
-            starter: RecordingFiringStarter(), clock: ManualScheduleClock(start: SchedulesToolHarness.start))
+            registry: registry, machine: SchedulesToolHarness.machine, machineName: SchedulesToolHarness.machineName,
+            store: InMemoryScheduleStateStore(records: []), starter: RecordingFiringStarter(),
+            clock: ManualScheduleClock(start: SchedulesToolHarness.start))
         let graph = try SchedulesGraph(runner: runner, machineName: SchedulesToolHarness.machineName)
 
         let reply = try GraphQLReply(

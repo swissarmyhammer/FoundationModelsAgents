@@ -441,13 +441,19 @@ calls ``ScheduleRunner/start()`` after the first `load()` of the registry.
 
 ```swift
 let runner = ScheduleRunner(
-    registry: agents, machine: machineID, store: stateStore, starter: firingStarter)
+    registry: agents, machine: machineID, machineName: computerName, store: stateStore,
+    starter: firingStarter)
 try await runner.start()
 ```
 
 - The runner reads ``AgentRegistry/scheduleCatalog()`` at each pass, and makes
   one pass for each catalog of ``AgentRegistry/onReload``. Thus a reload adds,
   changes and drops schedules.
+- At ``ScheduleRunner/start()``, the runner writes the machines file of this
+  Mac: `<user layer root>/machines/<id>.json`, which holds
+  `{ "name": "<machineName>" }`, with an atomic write. Each Mac writes only its
+  own file, and the sync of the user layer gives each Mac the files of the
+  other Macs. A write that fails writes a log record, and the runner starts.
 - The runner fires only a schedule whose `machine` key is the id of this
   machine. A schedule with no `machine` key fires on no machine: its state is
   `unassigned`, and ``ScheduleState/machineReason`` names the one call that
@@ -480,7 +486,7 @@ that is open. The starter does the other steps of each firing:
 ```swift
 let starter = ScheduleSessionStarter(registry: agents, host: sessionHost)
 let runner = ScheduleRunner(
-    registry: agents, machine: machineID, store: stateStore, starter: starter)
+    registry: agents, machine: machineID, machineName: computerName, store: stateStore, starter: starter)
 ```
 
 - It reads the agent of the schedule from the current catalog with

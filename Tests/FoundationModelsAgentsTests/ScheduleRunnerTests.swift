@@ -18,6 +18,9 @@ struct ScheduleRunnerTests {
     /// The id of this machine.
     static let machine = "this-mac"
 
+    /// The display name of this machine.
+    static let machineName = "Studio"
+
     /// The start time of the clock: 2027-01-15T08:00:00Z.
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
@@ -75,7 +78,8 @@ struct ScheduleRunnerTests {
         /// - Returns: The scheduler.
         func restarted() -> ScheduleRunner {
             ScheduleRunner(
-                registry: registry, machine: ScheduleRunnerTests.machine, store: store, starter: starter, clock: clock)
+                registry: registry, machine: ScheduleRunnerTests.machine, machineName: ScheduleRunnerTests.machineName,
+                store: store, starter: starter, clock: clock)
         }
 
         /// Stops the scheduler, ends each run, and removes the layer.
@@ -106,7 +110,8 @@ struct ScheduleRunnerTests {
         let store = InMemoryScheduleStateStore(records: records)
         let clock = ManualScheduleClock(start: start)
         let runner = ScheduleRunner(
-            registry: registry, machine: machine, store: store, starter: starter, clock: clock)
+            registry: registry, machine: machine, machineName: machineName, store: store, starter: starter,
+            clock: clock)
         return Setup(layer: layer, registry: registry, store: store, starter: starter, clock: clock, runner: runner)
     }
 
@@ -299,8 +304,8 @@ struct ScheduleRunnerTests {
         let setup = try await Self.makeSetup()
         let starter = RecordingFiringStarter()
         let runner = ScheduleRunner(
-            registry: setup.registry, machine: Self.machine, store: FailingScheduleStateStore(), starter: starter,
-            clock: setup.clock)
+            registry: setup.registry, machine: Self.machine, machineName: Self.machineName,
+            store: FailingScheduleStateStore(), starter: starter, clock: setup.clock)
         try await runner.start()
 
         setup.clock.advance(by: Self.minute)
