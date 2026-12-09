@@ -167,9 +167,9 @@ public struct SchedulesTool: Tool {
 /// `perform(_:)`, through `operationTool`.
 ///
 /// The shared `OperationLookup` of Extras finds the tool through this
-/// conformance. A rule gate then gets the declared operation of a call, for
-/// example `start schedule` for the short model form `start` and the synonym
-/// `run schedule`.
+/// conformance. It classifies a model call, and each operation of the tool is
+/// in GraphQL only, thus a model call gives no operation. `perform(_:)` runs
+/// each operation, as the resolver of a field of the group `schedules` does.
 extension SchedulesTool: OperationDescribing {
     /// One descriptor for each operation, in tool order.
     public var operationDescriptors: [OperationDescriptor] {
@@ -189,8 +189,8 @@ extension SchedulesTool: OperationDescribing {
 
     /// The descriptor of the operation that `call(arguments:)` runs for
     /// `arguments`: the descriptor that the resolver of `operationTool`
-    /// gives, with the aliases of ``SchedulesAliases`` and the verb families
-    /// of Extras.
+    /// gives through the model view, as Extras' rule is. Each operation is in
+    /// GraphQL only, thus a model call gives `nil`.
     ///
     /// - Parameter arguments: The payload of the model call.
     /// - Returns: The descriptor, or `nil` when the tool refuses the call.

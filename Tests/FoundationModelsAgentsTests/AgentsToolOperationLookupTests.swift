@@ -99,9 +99,9 @@ struct AgentsToolOperationLookupTests {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let answer = try await harness.tool.perform(GeneratedContent(properties: ["op": "list agents"]))
+        let answer = try await harness.tool.perform(GeneratedContent(properties: ["op": "check agent"]))
 
-        #expect(try await answer == harness.call("list agents"))
+        #expect(try await answer == harness.call("check agent"))
     }
 
     @Test("perform throws the corrective that a call gives for two agents")

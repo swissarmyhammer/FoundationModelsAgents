@@ -703,7 +703,10 @@ each verb synonym, and the verb families (`start` = `run` = `use`; `read` =
 and `run` each give `start agent`. A rule gate and the delegation hint of the
 Router read this operation, not the raw `op` text. A call that the tool
 refuses gives no operation: an unknown op, an op on a schedule in the
-`agents` tool, and a call that names two agents.
+`agents` tool, and a call that names two agents. The tool resolves a call
+through its model view, as Extras' `OperationTool.operationDescriptor(for:)`
+does, thus an operation in GraphQL only gives no operation, and each
+operation of ``SchedulesTool`` gives none.
 
 ### Slash commands
 

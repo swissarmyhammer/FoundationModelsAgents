@@ -48,7 +48,7 @@ struct TwoPartErrorTests {
             try? layer.delete()
         }
 
-        let answer = try await harness.call("add agent", ["id": Self.invalidID, "description": "Reviews."])
+        let answer = try await harness.perform("add agent", ["id": Self.invalidID, "description": "Reviews."])
 
         #expect(try Self.keys(of: answer) == Self.answerKeys, "\(answer)")
     }
@@ -57,7 +57,7 @@ struct TwoPartErrorTests {
     func schedulesToolRefusalHasThreeKeys() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        let answer = try await harness.call(
+        let answer = try await harness.perform(
             "add schedule", ["id": Self.invalidID, "schedule": ScheduleFixture.cron, "prompt": "Review."])
 
         #expect(try Self.keys(of: answer) == Self.answerKeys, "\(answer)")
@@ -88,7 +88,7 @@ struct TwoPartErrorTests {
     func notLoadedScheduleIsInvalid() async throws {
         let harness = try await SchedulesToolHarness.make(holding: [Self.scheduleWithNoSchedule])
 
-        let answer = try await harness.call("show schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("show schedule", ["id": ScheduleFixture.id])
 
         #expect(ToolErrorAnswer(answer)?.code == SchedulesAliases.schedule.errorCodes.invalid, "\(answer)")
         await harness.tearDown()

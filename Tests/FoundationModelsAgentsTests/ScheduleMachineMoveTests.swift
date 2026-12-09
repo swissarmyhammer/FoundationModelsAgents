@@ -44,7 +44,7 @@ struct ScheduleMachineMoveTests {
     func addWritesTheNameOfThisMac() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        _ = try await harness.call("add schedule", Self.newFields)
+        _ = try await harness.perform("add schedule", Self.newFields)
         let text = try harness.userText()
         await harness.tearDown()
 
@@ -96,7 +96,7 @@ struct ScheduleMachineMoveTests {
     func removingMachineRemovesTheName() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines + [Self.thisNameLine])
 
-        _ = try await harness.call("edit schedule", ["id": ScheduleFixture.id, "removing": ["machine"]])
+        _ = try await harness.perform("edit schedule", ["id": ScheduleFixture.id, "removing": ["machine"]])
         let text = try harness.userText()
         await harness.tearDown()
 
