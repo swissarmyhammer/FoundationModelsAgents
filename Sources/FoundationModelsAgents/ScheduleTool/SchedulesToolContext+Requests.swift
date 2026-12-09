@@ -32,7 +32,7 @@ extension SchedulesToolContext {
         case .invalid(let name): throw .invalidLayer(name)
         }
         var fields = fields
-        fields.machine = try machine(given: fields.machine) ?? machine
+        fields.move(to: try machine(given: fields.machine) ?? thisMac)
         let sessionFolder = target == .user ? sessionFolder?.path : nil
         fields.folder = fields.folder ?? sessionFolder
         let now = now
@@ -47,8 +47,13 @@ extension SchedulesToolContext {
     ///
     /// An edit never turns a schedule on by itself: only `enabled: true`
     /// does. `machine: "this"` writes the id of this Mac, thus one call moves
-    /// a schedule of another Mac, or of no Mac, here. An edit of `until`,
-    /// `count` or `schedule` can make an ended schedule active again.
+    /// a schedule of another Mac, or of no Mac, here. The id of a Mac of the
+    /// query `machines` moves the schedule to that Mac. Each write of
+    /// `machine` also writes `machineName`, the display name of the target
+    /// Mac, or removes it when no source names that Mac. A removal of
+    /// `machine` also removes `machineName`. A run that works on the old Mac
+    /// goes on to its end there. An edit of `until`, `count` or `schedule` can
+    /// make an ended schedule active again.
     ///
     /// - Parameters:
     ///   - id: The id of the schedule.
@@ -62,8 +67,16 @@ extension SchedulesToolContext {
         id: String, fields: ScheduleFileFields, removing: [String]?, tags: TagEdit? = nil
     ) throws(ScheduleInputRefusal) -> ScheduleWriteRequest {
         var fields = fields
-        fields.machine = try machine(given: fields.machine)
-        let keys = Set(removing ?? [])
+        var keys = Set(removing ?? [])
+        if let target = try machine(given: fields.machine) {
+            fields.move(to: target)
+            if target.name == nil {
+                keys.insert(ScheduleFieldChanges.machineNameKey)
+            }
+        }
+        if keys.contains(ScheduleFieldChanges.machineKey) {
+            keys.insert(ScheduleFieldChanges.machineNameKey)
+        }
         let now = now
         return ScheduleWriteRequest(
             id: id, sentence: .edited, unchanged: SchedulesToolText.unchanged(id, already: "has each value")

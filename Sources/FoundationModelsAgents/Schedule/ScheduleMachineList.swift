@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 
 /// One Mac of the user, as the list of the Macs gives it.
 struct ScheduleMachine: Equatable, Sendable {
@@ -15,6 +16,17 @@ struct ScheduleMachine: Equatable, Sendable {
     /// The modification time of the machines file of the Mac, or `nil` for a
     /// Mac with no machines file.
     let lastSeen: Date?
+
+    /// Makes this Mac.
+    ///
+    /// - Parameters:
+    ///   - id: The id of this Mac.
+    ///   - name: The display name that the host gives.
+    ///   - lastSeen: The modification time of its machines file, or `nil`.
+    /// - Returns: The Mac.
+    static func thisMac(id: String, name: String, lastSeen: Date? = nil) -> ScheduleMachine {
+        ScheduleMachine(id: id, name: name, isThisMac: true, lastSeen: lastSeen)
+    }
 }
 
 /// The list of the Macs of the user: this Mac, each Mac of a machines file of
@@ -44,7 +56,7 @@ struct ScheduleMachineList: Equatable, Sendable {
         let filesByID = Dictionary(files.entries.map { ($0.id, $0) }) { first, _ in first }
         let scheduleNames = Self.newestNames(of: definitions)
         let otherIDs = Set(filesByID.keys).union(definitions.compactMap(\.machine)).subtracting([id])
-        let thisMac = ScheduleMachine(id: id, name: name, isThisMac: true, lastSeen: filesByID[id]?.modified)
+        let thisMac = ScheduleMachine.thisMac(id: id, name: name, lastSeen: filesByID[id]?.modified)
         let others = otherIDs.map { other in
             ScheduleMachine(
                 id: other, name: filesByID[other]?.name ?? scheduleNames[other], isThisMac: false,
@@ -72,7 +84,7 @@ struct ScheduleMachineList: Equatable, Sendable {
             guard let id = definition.machine, let name = definition.machineName else {
                 return nil
             }
-            let modified = ScheduleMachineFiles.modificationDate(of: definition.url) ?? .distantPast
+            let modified = FileDates(of: definition.url).updated ?? .distantPast
             return (id, name, modified)
         }
         return Dictionary(grouping: named, by: \.id).compactMapValues { pairs in

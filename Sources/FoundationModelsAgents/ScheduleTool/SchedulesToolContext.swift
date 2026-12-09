@@ -26,6 +26,11 @@ public struct SchedulesToolContext: Sendable {
         runner.machine
     }
 
+    /// This Mac, with the display name that the host gives.
+    var thisMac: ScheduleMachine {
+        .thisMac(id: machine, name: machineName)
+    }
+
     /// The current time of the clock of the scheduler.
     var now: Date {
         runner.clock.now

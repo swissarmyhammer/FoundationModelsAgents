@@ -54,7 +54,8 @@ struct ScheduleItemView {
     let state: ScheduleState?
 
     /// The Mac that fires the schedule, as a person reads it: the display
-    /// name of this Mac, `on another Mac`, or why no Mac fires it. The tool
+    /// name of this Mac, `on another Mac (<name>)` or `on another Mac`, or
+    /// why no Mac fires it. The tool
     /// adds the one call that moves a schedule of another Mac here
     /// (``SchedulesToolText/machine(of:)``).
     let machine: String
@@ -100,7 +101,8 @@ struct ScheduleItemView {
         self.state = state
         isOnAnotherMac = definition.machine.map { $0 != context.machine } ?? false
         onMachine = definition.machine.flatMap(machines.machine(id:))
-        machine = Self.machineText(of: definition, state: state, isOnAnotherMac: isOnAnotherMac, in: context)
+        machine = Self.machineText(
+            of: definition, state: state, isOnAnotherMac: isOnAnotherMac, onMachine: onMachine, in: context)
     }
 
     /// Gives the text of the Mac that fires a schedule.
@@ -109,13 +111,16 @@ struct ScheduleItemView {
     ///   - definition: The schedule.
     ///   - state: The state of the scheduler of this Mac, or `nil`.
     ///   - isOnAnotherMac: Whether another Mac fires the schedule.
+    ///   - onMachine: The Mac that the `machine` key names, or `nil`. Its
+    ///     name, from the list of the Macs, is in the text of another Mac.
     ///   - context: The shared context of the tool.
     /// - Returns: The text. It never holds the id of a Mac.
     private static func machineText(
-        of definition: ScheduleDefinition, state: ScheduleState?, isOnAnotherMac: Bool, in context: SchedulesToolContext
+        of definition: ScheduleDefinition, state: ScheduleState?, isOnAnotherMac: Bool, onMachine: ScheduleMachine?,
+        in context: SchedulesToolContext
     ) -> String {
         if isOnAnotherMac {
-            return state?.machineReason ?? ScheduleState.otherMachineReason
+            return ScheduleState.otherMachineReason(named: onMachine?.name)
         }
         guard definition.machine != nil else {
             return state?.machineReason ?? ScheduleState.unassignedReason

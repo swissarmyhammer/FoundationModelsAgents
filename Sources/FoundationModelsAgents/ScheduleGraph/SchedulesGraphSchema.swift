@@ -315,7 +315,10 @@ struct SchedulesGraphAPI: API {
             Value(.paused).description("The enabled key is false: the schedule does not fire until it is enabled.")
             Value(.ended).description("The schedule does not fire again: its until, its count or its one time is past.")
             Value(.unassigned).description("The schedule names no Mac, thus no Mac fires it.")
-            Value(.otherMachine).description("The schedule names another Mac, thus this Mac does not fire it.")
+            Value(.otherMachine)
+                .description(
+                    "The schedule names another Mac, thus this Mac does not fire it. A run that worked when the "
+                        + "schedule moved goes on to its end on the old Mac.")
         }
         .description("The state of a schedule on this Mac.")
     }
@@ -371,7 +374,8 @@ struct SchedulesGraphAPI: API {
                 .description("The folder that each firing of a schedule of the user layer starts in, or null.")
             Field("machine", at: \.machine)
                 .description(
-                    "The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac, "
+                    "The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac "
+                        + "with the name of that Mac when it is known, "
                         + "or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.")
             Field("onMachine", at: \.onMachine)
                 .description(

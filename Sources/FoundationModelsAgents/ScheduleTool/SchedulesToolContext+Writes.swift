@@ -68,26 +68,25 @@ extension SchedulesToolContext {
         return .corrective(ScheduleWriterError.notFound(id: id, layer: nil, existsIn: []).toolAnswer)
     }
 
-    /// Reads the `machine` value of a call. The word `this` is the id of this
-    /// Mac. An id that a schedule of the catalog has, or the id of this Mac,
-    /// stays: it moves a schedule to that Mac. Each other value is refused,
-    /// because a model cannot know the id of a Mac.
+    /// Reads the `machine` value of a call: the Mac that the call moves a
+    /// schedule to. The word `this` is this Mac. The id of a Mac of the list
+    /// of the Macs (``machineList(of:)``, the query `machines`) is that Mac.
+    /// Each other value is refused, because a model cannot know the id of a
+    /// Mac.
     ///
     /// - Parameter value: The value of the call, or `nil`.
-    /// - Returns: The id to write, or `nil` for no value.
-    /// - Throws: The corrective of a value that names no known Mac.
-    func machine(given value: String?) throws(ScheduleInputRefusal) -> String? {
+    /// - Returns: The Mac, with its id to write as `machine` and its name to
+    ///   write as `machineName`, or `nil` for no value.
+    /// - Throws: The corrective of a value that names no Mac of the list.
+    func machine(given value: String?) throws(ScheduleInputRefusal) -> ScheduleMachine? {
         guard let value = ScheduleDefinitionRules.given(value) else {
             return nil
         }
-        if value.lowercased() == ScheduleDefinitionRules.thisMachineWord {
-            return machine
-        }
-        let known = Set(catalog.definitions.compactMap(\.machine)).union([machine])
-        guard known.contains(value) else {
+        let id = value.lowercased() == ScheduleDefinitionRules.thisMachineWord ? machine : value
+        guard let target = machineList().machine(id: id) else {
             throw .unknownMachine(value)
         }
-        return value
+        return target
     }
 
     /// Runs the write of a request, then reloads the registry and makes a

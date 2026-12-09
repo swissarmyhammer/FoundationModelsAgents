@@ -30,8 +30,8 @@ enum ScheduleFrontmatterField: Sendable {
         "count": .wholeNumber(\.count),
         "tags": .list(\.tags),
         "folder": .text(\.folder),
-        "machine": .text(\.machine),
-        "machineName": .text(\.machineName),
+        ScheduleFieldChanges.machineKey: .text(\.machine),
+        ScheduleFieldChanges.machineNameKey: .text(\.machineName),
         "notify": .text(\.notify)
     ]
 

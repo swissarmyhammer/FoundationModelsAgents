@@ -37,9 +37,21 @@ struct ScheduleFileFields: Sendable, Equatable {
     /// The `machine` key: the id of the one Mac that fires the schedule.
     var machine: String?
 
+    /// The `machineName` key: the display name of the Mac of `machine`.
+    var machineName: String?
+
     /// The `notify` key: the id of a session that gets the result as mail.
     var notify: String?
 
     /// The body: the prompt of each firing.
     var prompt: String?
+
+    /// Sets `machine` and `machineName` to a Mac: its id, and its display
+    /// name, or `nil` when no source names it.
+    ///
+    /// - Parameter target: The Mac.
+    mutating func move(to target: ScheduleMachine) {
+        machine = target.id
+        machineName = target.name
+    }
 }

@@ -15,8 +15,14 @@ enum ScheduleFieldChanges {
     /// The keys of a new file, in their order.
     private static let keyOrder = [
         "title", ScheduleFrontmatterField.scheduleKey, "scheduleText", "timeZone", "agent", untilKey, "count",
-        FrontmatterEnablement.key, "tags", "folder", "machine", "notify"
+        FrontmatterEnablement.key, "tags", "folder", machineKey, machineNameKey, "notify"
     ]
+
+    /// The `machine` key: the id of the Mac that fires the schedule.
+    static let machineKey = "machine"
+
+    /// The `machineName` key: the display name of the Mac of `machine`.
+    static let machineNameKey = "machineName"
 
     /// The keys that an edit can remove: each key of a schedule file but
     /// `schedule` (``checkRemovable(_:besides:)``).
@@ -28,7 +34,7 @@ enum ScheduleFieldChanges {
     /// Each text key that is written as it is given, with its field.
     private static let textKeys: [(key: String, value: KeyPath<ScheduleFileFields, String?>)] = [
         ("title", \.title), ("scheduleText", \.scheduleText), ("timeZone", \.timeZone), ("agent", \.agent),
-        ("folder", \.folder), ("machine", \.machine), ("notify", \.notify)
+        ("folder", \.folder), (machineKey, \.machine), (machineNameKey, \.machineName), ("notify", \.notify)
     ]
 
     /// Gives the key changes of the fields of a write.

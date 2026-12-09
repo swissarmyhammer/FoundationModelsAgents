@@ -146,6 +146,14 @@ struct LoadingBoundaryTests {
     /// does not reach it. Neither Extras nor the Router has an API that writes or reads it.
     private static let taskPromptRecordFile = "\(sourcesPath)/Run/AgentTaskPromptRecord.swift"
 
+    /// The file of the machines files of the user layer
+    /// (`<user layer root>/machines/<id>.json`). A machines file is not a
+    /// file of an agent or of a schedule: the stack of Extras does not load
+    /// it, and Extras has no API that writes or reads it. Extras advised a
+    /// plain atomic write of the file of each Mac and a list of the folder,
+    /// with nothing from Extras (card ^hg814f5, 2026-12-08).
+    private static let machineFilesFile = "\(sourcesPath)/Schedule/ScheduleMachineFiles.swift"
+
     /// Every rule of the loading boundary, with the reason of each one.
     static let rules: [Rule] = [
         Rule(
@@ -157,10 +165,12 @@ struct LoadingBoundaryTests {
             // writer reads no file this way: it finds each item with the
             // scan of the catalog build. The task prompt record of a run is
             // a file of a recording, not of an agent
-            // (``taskPromptRecordFile``).
+            // (``taskPromptRecordFile``). A machines file is not a file of an
+            // agent (``machineFilesFile``).
             exemptFiles: [
                 "Sources/FoundationModelsAgents/Registry/FileCoordination.swift",
                 taskPromptRecordFile,
+                machineFilesFile,
             ]),
         fileHandleRule,
         Rule(
@@ -170,7 +180,7 @@ struct LoadingBoundaryTests {
         Rule(
             name: "Data(contentsOf",
             reason: "the stack of Extras loads each file, thus this package loads no whole file",
-            exemptFiles: [taskPromptRecordFile]),
+            exemptFiles: [taskPromptRecordFile, machineFilesFile]),
         Rule(
             name: "resourceValues",
             reason: "the stack of Extras reads the attributes of a file",
@@ -178,7 +188,7 @@ struct LoadingBoundaryTests {
         Rule(
             name: "contentsOfDirectory",
             reason: "the stack of Extras gives the union of the paths of the layers",
-            exemptFiles: []),
+            exemptFiles: [machineFilesFile]),
         Rule(
             name: "DispatchSource",
             reason: "DotfolderWatcher of Extras holds the watch of each layer root",

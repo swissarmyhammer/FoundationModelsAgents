@@ -159,21 +159,12 @@ enum ScheduleMachineFiles {
         }
         do {
             let content = try JSONDecoder().decode(Content.self, from: Data(contentsOf: file))
-            return .read(Entry(id: id, name: content.name, modified: modificationDate(of: file)))
+            return .read(Entry(id: id, name: content.name, modified: FileDates(of: file).updated))
         } catch {
             return .failed(
                 "The machines file \(file.path) does not read as { \"name\": text }, thus the list does not use it: "
                     + error.localizedDescription)
         }
-    }
-
-    /// Gives the modification time of a file. It reads the file system each
-    /// time, because a `URL` keeps the resource values that it read.
-    ///
-    /// - Parameter file: The file.
-    /// - Returns: The time, or `nil` when the file system gives none.
-    static func modificationDate(of file: URL) -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
 
     /// Gives whether an id can be the name of a file in the folder: it holds

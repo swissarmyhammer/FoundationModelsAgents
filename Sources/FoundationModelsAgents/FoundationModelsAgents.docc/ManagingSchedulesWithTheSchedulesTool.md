@@ -75,18 +75,26 @@ id of a Mac:
 
 - A schedule of this Mac shows `on <name> (this Mac)`.
 - A schedule of another Mac has the state `OTHER_MACHINE` and shows
-  `on another Mac`, with the one call that moves it here: `edit schedule`
-  with its id and `machine: "this"`.
+  `on another Mac (<name>)`, or `on another Mac` when no source names that
+  Mac, with the one call that moves it here: `edit schedule` with its id and
+  `machine: "this"`.
 - A schedule with no `machine` shows why no Mac fires it, with the same call.
 
-### The word this
+### The word this, and the id of another Mac
 
 `machine: "this"` is the one word for this Mac: the tool writes the id of
-this Mac in its place. `add schedule` with no `machine` gives this Mac too. A
-model cannot know the id of a Mac, thus the tool refuses each other value,
-except an id that a schedule of the catalog has. A file never holds the
-word: a hand-written `machine: this` does not load, and its diagnostic says to
-call `edit schedule` with `machine: "this"`.
+this Mac in its place. `add schedule` with no `machine` gives this Mac too. To
+move a schedule to another Mac, give the id of a Mac of the query `machines`
+of the group `schedules`. A model cannot know the id of a Mac, thus the tool
+refuses each other value, and the correction names `machines`. A file never
+holds the word: a hand-written `machine: this` does not load, and its
+diagnostic says to call `edit schedule` with `machine: "this"`.
+
+Each write of `machine` also writes `machineName`, the display name of the
+target Mac, so that each Mac can show it. An id whose Mac no source names
+removes `machineName`, and an edit that removes `machine` removes
+`machineName` too. The id stays an opaque hash. A move does not cancel a run
+that works: the run goes on to its end on the old Mac.
 
 ### Adding and editing
 
@@ -150,6 +158,12 @@ same work: the queries `schedules`, `schedule(id:)`, `searchSchedules` and
 `addTags` and `removeTags` tag and untag it. `cursor` and `changes(after:)`
 give one change for each change of a schedule file, of its tags, of its
 diagnostics, or of its state on this Mac.
+`machines` gives the Macs of the user, this Mac first: this Mac, each Mac of a
+machines file of the user layer (`<user layer root>/machines/<id>.json`, which
+the scheduler of each Mac writes at its start), and each Mac that a schedule
+file names. Each `Machine` has its `id`, its `name`, `isThisMac` and
+`lastSeen`. `Schedule.onMachine` gives the Mac of one schedule. The tool has
+no operation for `machines`: only the endpoint has it.
 `searchSchedules` takes an optional `filter` that keeps only the matches that
 pass each of its terms. `search schedules` of the tool has no `filter` yet.
 

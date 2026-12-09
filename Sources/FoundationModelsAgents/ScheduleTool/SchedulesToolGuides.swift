@@ -58,8 +58,9 @@ enum SchedulesToolGuides {
 
     /// The guide of `machine`.
     static let machine =
-        "Optional. The Mac that fires the schedule. \"this\" is the only word: it means this Mac, and the tool "
-        + "writes the id of this Mac. add schedule gives this Mac. Do not give the name of a Mac."
+        "Optional. The Mac that fires the schedule: \"this\" for this Mac, or the id of a Mac of the query machines "
+        + "of the group schedules. The tool writes the id and the name of that Mac. add schedule gives this Mac. Do "
+        + "not give the name of a Mac."
 
     /// The guide of `notify`.
     static let notify = "Optional. The id of a session that also gets the result of each firing as mail."

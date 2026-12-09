@@ -29,7 +29,8 @@ public struct ScheduleState: Sendable, Equatable {
 
         /// The schedule names another machine, thus this Mac does not fire
         /// it. ``ScheduleState/machineReason`` tells that another Mac fires
-        /// it.
+        /// it. A run that worked here when the schedule moved goes on to its
+        /// end on this Mac: the move only pauses the record.
         case otherMachine
     }
 
@@ -109,12 +110,15 @@ public struct ScheduleState: Sendable, Equatable {
     /// Reads a schedule that names another machine. This Mac does not fire
     /// it, thus this Mac has no record of it.
     ///
-    /// The reason is ``otherMachineReason``. The id of a machine is opaque,
-    /// thus the text never shows it.
+    /// The reason is ``otherMachineReason(named:)`` with the `machineName`
+    /// of the file. The id of a machine is opaque, thus the text never shows
+    /// it.
     ///
     /// - Parameter definition: The schedule.
     init(otherMachine definition: ScheduleDefinition) {
-        self.init(notFiredHere: definition, state: .otherMachine, reason: Self.otherMachineReason)
+        self.init(
+            notFiredHere: definition, state: .otherMachine,
+            reason: Self.otherMachineReason(named: definition.machineName))
     }
 
     /// Reads a schedule that this Mac does not fire: it has no record here,
@@ -161,10 +165,21 @@ public struct ScheduleState: Sendable, Equatable {
     }
 
     /// Why this Mac does not fire a schedule that names another machine, as
-    /// a person reads it. A user interface shows it, thus it holds no hint
-    /// for a model. The id of a machine is opaque, and this package knows no
-    /// display name of another Mac, thus the text shows neither.
+    /// a person reads it, when the name of that Mac is not known. A user
+    /// interface shows it, thus it holds no hint for a model. The id of a
+    /// machine is opaque, thus the text never shows it.
     static let otherMachineReason = "on another Mac"
+
+    /// Gives why this Mac does not fire a schedule that names another
+    /// machine, as a person reads it: ``otherMachineReason``, with the
+    /// display name of that Mac when it is known. The text holds nothing
+    /// more (decided 2026-12-08).
+    ///
+    /// - Parameter name: The display name of the other Mac, or `nil`.
+    /// - Returns: `on another Mac (<name>)`, or `on another Mac`.
+    static func otherMachineReason(named name: String?) -> String {
+        name.map { "\(otherMachineReason) (\($0))" } ?? otherMachineReason
+    }
 
     /// Gives whether a schedule fires. An end wins over the `enabled` key.
     ///

@@ -125,14 +125,15 @@ enum SchedulesToolText {
     }
 
     /// Gives the corrective of a `machine` value that is not the word of the
-    /// tool or a known Mac.
+    /// tool or the id of a Mac of the query `machines`.
     ///
     /// - Parameter value: The value of the call.
     /// - Returns: The text.
     static func unknownMachine(_ value: String) -> String {
-        "The machine '\(value)' is not known. \"\(ScheduleDefinitionRules.thisMachineWord)\" is the only word: it "
-            + "means this Mac, and the tool writes the id of this Mac. Do not give the name of a Mac. Leave machine "
-            + "out to keep the Mac of the schedule."
+        "The machine '\(value)' is not known. Give \"\(ScheduleDefinitionRules.thisMachineWord)\" for this Mac, or "
+            + "the id of a Mac that the query `\(SchedulesGraph.machinesField)` gives; to read the ids, "
+            + GroupCorrection.use("`\(SchedulesGraph.machinesField) { id name }`", in: GroupCorrection.schedules)
+            + " Do not give the name of a Mac. Leave machine out to keep the Mac of the schedule."
     }
 
     /// Gives the line of a schedule that loaded.

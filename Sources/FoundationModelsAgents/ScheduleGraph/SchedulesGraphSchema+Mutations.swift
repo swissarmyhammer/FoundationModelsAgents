@@ -67,7 +67,9 @@ extension SchedulesGraphAPI {
             InputField("folder", at: \.folder).description(SchedulesToolGuides.folder)
             InputField("machine", at: \.machine)
                 .description(
-                    SchedulesToolGuides.machine + " To move a schedule of another Mac to this Mac, give `this`.")
+                    SchedulesToolGuides.machine + " To move a schedule of another Mac to this Mac, give `this`. To "
+                        + "move it to another Mac, give the id of that Mac from machines. A run that works on the old "
+                        + "Mac goes on to its end there.")
             InputField("notify", at: \.notify).description(SchedulesToolGuides.notify)
             InputField("removing", at: \.removing).description(SchedulesToolGuides.removing)
             InputField("addTags", at: \.addTags).description("The tags to add.")

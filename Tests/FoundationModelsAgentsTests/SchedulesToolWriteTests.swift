@@ -64,13 +64,13 @@ struct SchedulesToolWriteTests {
         await harness.tearDown()
     }
 
-    @Test("a machine that is not the word this is refused, and no file is written")
+    @Test("a machine that is not the word this or the id of a Mac is refused, and no file is written")
     func addWithAMacName() async throws {
         let harness = try await SchedulesToolHarness.make()
 
         let answer = try await harness.call("add schedule", Self.newFields.merging(["machine": "my laptop"]) { $1 })
 
-        #expect(ToolErrorAnswer(answer)?.correction?.contains("\"this\" is the only word") == true, "\(answer)")
+        #expect(ToolErrorAnswer(answer)?.correction?.contains("Give \"this\" for this Mac") == true, "\(answer)")
         #expect(!FileManager.default.fileExists(atPath: harness.user.root.appending(path: "schedules").path))
         await harness.tearDown()
     }

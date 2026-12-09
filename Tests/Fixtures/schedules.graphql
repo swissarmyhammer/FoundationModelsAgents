@@ -158,7 +158,9 @@ enum ScheduleState {
   """The schedule names no Mac, thus no Mac fires it."""
   UNASSIGNED
 
-  """The schedule names another Mac, thus this Mac does not fire it."""
+  """
+  The schedule names another Mac, thus this Mac does not fire it. A run that worked when the schedule moved goes on to its end on the old Mac.
+  """
   OTHER_MACHINE
 }
 
@@ -232,7 +234,7 @@ type Schedule {
   folder: String
 
   """
-  The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac, or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.
+  The Mac that fires the schedule, as a person reads it: the name of this Mac, on another Mac with the name of that Mac when it is known, or why no Mac fires it. Never the id of a Mac. Null for a copy in the Trash.
   """
   machine: String
 
@@ -440,7 +442,7 @@ input AddScheduleInput {
   folder: String
 
   """
-  Optional. The Mac that fires the schedule. "this" is the only word: it means this Mac, and the tool writes the id of this Mac. add schedule gives this Mac. Do not give the name of a Mac.
+  Optional. The Mac that fires the schedule: "this" for this Mac, or the id of a Mac of the query machines of the group schedules. The tool writes the id and the name of that Mac. add schedule gives this Mac. Do not give the name of a Mac.
   """
   machine: String
 
@@ -505,7 +507,7 @@ input UpdateScheduleInput {
   folder: String
 
   """
-  Optional. The Mac that fires the schedule. "this" is the only word: it means this Mac, and the tool writes the id of this Mac. add schedule gives this Mac. Do not give the name of a Mac. To move a schedule of another Mac to this Mac, give `this`.
+  Optional. The Mac that fires the schedule: "this" for this Mac, or the id of a Mac of the query machines of the group schedules. The tool writes the id and the name of that Mac. add schedule gives this Mac. Do not give the name of a Mac. To move a schedule of another Mac to this Mac, give `this`. To move it to another Mac, give the id of that Mac from machines. A run that works on the old Mac goes on to its end there.
   """
   machine: String
 
@@ -515,7 +517,7 @@ input UpdateScheduleInput {
   notify: String
 
   """
-  Optional, for edit schedule. The keys to remove from the file: title, scheduleText, timeZone, agent, until, count, enabled, tags, folder, machine, notify. schedule cannot be removed, nor a key that the same edit gives a value.
+  Optional, for edit schedule. The keys to remove from the file: title, scheduleText, timeZone, agent, until, count, enabled, tags, folder, machine, machineName, notify. schedule cannot be removed, nor a key that the same edit gives a value.
   """
   removing: [String!]
 
