@@ -6,94 +6,13 @@ import GraphQL
 import Operations
 import Testing
 
-/// Runs the conformance check of the catalog contract (D250, D251) on the
-/// `agents` tool and the `agents` endpoint for the noun `agent`, and on the
-/// `schedules` tool and the `schedules` endpoint for the noun `schedule`. It
-/// also pins that each catalog operation of an agent gives the same result
-/// on the two sides for the same input.
+/// Runs the group check of the catalog contract (D250, D251) on the
+/// `agents` group and tool for the noun `agent`, and on the `schedules`
+/// group and tool for the noun `schedule`. It also pins that each catalog
+/// operation of an agent gives the same result on the two sides for the same
+/// input.
 @Suite("Catalog conformance")
 struct CatalogConformanceTests {
-    // MARK: - The check of Extras
-
-    /// The open problems of the noun `agent` that are work of other cards:
-    /// the tool side of the tags column, and the tool side of the `filter`
-    /// of the search (``KnownProblem/Card/toolSurface``).
-    private static let knownAgentProblems: [KnownProblem] = [
-        KnownProblem(text: "The operation edit agent has no parameter addTags.", card: KnownProblem.Card.toolSurface),
-        KnownProblem(text: "The operation edit agent has no parameter removeTags.", card: KnownProblem.Card.toolSurface),
-        KnownProblem(
-            text: "The argument filter of Query.searchAgents has no parameter of the same name in search agents.",
-            card: KnownProblem.Card.toolSurface)
-    ]
-
-    /// The open problems of the noun `schedule` that are work of other
-    /// cards. The check reads the `schedules` tool (S5) against the
-    /// `schedules` endpoint (S6). Each problem is the row of the noun
-    /// `schedule` in the table of the catalog contract of Extras, which gives
-    /// the noun no `layer` and no `diagnostics` column: the accepted design
-    /// puts a schedule in the user or the project layer, thus `add schedule`,
-    /// `addSchedule` and the item take `layer`, and a schedule file that did
-    /// not load has its findings in `list diagnostics` and `diagnostics`.
-    private static let knownScheduleProblems: [KnownProblem] = [
-        KnownProblem(
-            text: "The noun schedule states that diagnostics applies, but the catalog contract says that it does not apply.",
-            card: KnownProblem.Card.scheduleDiagnosticsColumn),
-        KnownProblem(
-            text: "The operation add schedule has the parameter layer, which does not apply to the noun schedule.",
-            card: KnownProblem.Card.scheduleLayerColumn),
-        KnownProblem(
-            text: "The field Mutation.addSchedule has the input field layer, which does not apply to the noun schedule.",
-            card: KnownProblem.Card.scheduleLayerColumn),
-        KnownProblem(
-            text: "The item type Schedule has the field layer, which does not apply to the noun schedule.",
-            card: KnownProblem.Card.scheduleLayerColumn),
-        KnownProblem(text: "The operation edit schedule has no parameter addTags.", card: KnownProblem.Card.toolSurface),
-        KnownProblem(text: "The operation edit schedule has no parameter removeTags.", card: KnownProblem.Card.toolSurface),
-        KnownProblem(text: SchedulesGraphMutationTests.searchFilterProblem, card: KnownProblem.Card.toolSurface)
-    ]
-
-    /// The names that the article on the tool does not name yet, because
-    /// they are work of other cards. None is open.
-    private static let knownMissingArticleNames: [KnownProblem] = []
-
-    /// Gives the problems of one noun.
-    ///
-    /// - Parameters:
-    ///   - noun: The alias table of the noun.
-    ///   - columns: The columns that apply to the noun.
-    ///   - operations: The operations that the tool gives its own name. The
-    ///     default has none.
-    ///   - hostMakesKey: `true` when the add takes no `id`.
-    /// - Returns: The problems.
-    /// - Throws: The error of the harness, or of the endpoint.
-    private static func problems(
-        of noun: NounAliasTable, columns: Set<GraphQLCatalogColumn>, operations: [String: String] = [:], hostMakesKey: Bool = false
-    ) async throws -> [String] {
-        let harness = try await AgentsToolHarness.make()
-        defer { try? harness.delete() }
-        return await GraphQLCatalogConformance.problems(
-            tool: harness.tool.operationTool, endpoint: try harness.runHarness.registry.agentsGraph(),
-            rules: AgentsGraph.rules, noun: noun, columns: columns, operations: operations, hostMakesKey: hostMakesKey)
-    }
-
-    @Test("the noun agent conforms")
-    func theAgentConforms() async throws {
-        let problems = try await Self.problems(of: AgentsAliases.agent, columns: AgentsGraph.catalogColumns)
-
-        KnownProblem.expect(problems, known: Self.knownAgentProblems)
-    }
-
-    @Test("the noun schedule of the schedules tool conforms")
-    func theScheduleConforms() async throws {
-        let fixture = try await SchedulesGraphFixture.make()
-        let problems = await GraphQLCatalogConformance.problems(
-            tool: fixture.harness.tool.operationTool, endpoint: fixture.graph, rules: SchedulesGraph.rules,
-            noun: SchedulesAliases.schedule, columns: SchedulesGraph.catalogColumns)
-        await fixture.tearDown()
-
-        KnownProblem.expect(problems, known: Self.knownScheduleProblems)
-    }
-
     // MARK: - The group check of Extras
 
     /// The open problems of the group `agents` and its tool that are work of
@@ -147,6 +66,10 @@ struct CatalogConformanceTests {
     }
 
     // MARK: - The article
+
+    /// The names that the article on the tool does not name yet, because
+    /// they are work of other cards. None is open.
+    private static let knownMissingArticleNames: [KnownProblem] = []
 
     @Test("the article on the tool names each operation, alias and code")
     func theArticleNamesEachName() async throws {

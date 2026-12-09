@@ -25,20 +25,6 @@ struct KnownProblem: Sendable, Hashable {
         /// `search agents` and `search schedules` get no `filter` during the
         /// hold.
         static let toolSurface = "01M9ASB9A6RRE8QBBW4HBD7YHF"
-
-        /// The accepted design of the noun `schedule`: a schedule is in the
-        /// user or the project layer, thus `add schedule` and `addSchedule`
-        /// take `layer`, and the item has `layer`. At
-        /// Extras 418e1fd, the table of the catalog contract gives the noun
-        /// `schedule` no `layer` column; Extras must add it.
-        static let scheduleLayerColumn = "01M98GH6T7Y2SSYXH546E1SVBP"
-
-        /// The accepted design of the noun `schedule`: the findings of a
-        /// schedule file are in `list diagnostics` and in the query
-        /// `diagnostics`, and the item has `diagnostics`. At Extras 418e1fd,
-        /// the table of the catalog contract gives the noun `schedule` no
-        /// `diagnostics` column; Extras must add it.
-        static let scheduleDiagnosticsColumn = "01M98GH6T7Y2SSYXH546E1SVBP"
     }
 
     /// The text of the problem, exactly as the check gives it.
