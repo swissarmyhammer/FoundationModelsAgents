@@ -207,7 +207,8 @@ struct GroupFieldMarksTests {
 
         let denial = await GraphQLGate.check(
             query: document, variables: [:], operationName: nil, endpoint: endpoint,
-            viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false)
+            viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false,
+            nameHints: [:])
 
         #expect(denial == nil)
     }
@@ -218,7 +219,8 @@ struct GroupFieldMarksTests {
 
         let denial = await GraphQLGate.check(
             query: "{ machines { id name isThisMac lastSeen } }", variables: [:], operationName: nil,
-            endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false)
+            endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false,
+            nameHints: [:])
 
         #expect(denial == nil)
     }
@@ -277,7 +279,7 @@ struct GroupFieldMarksTests {
         let check = { (viewer: GraphQLViewer?, isChildRun: Bool) in
             await GraphQLGate.check(
                 query: document, variables: [:], operationName: nil, endpoint: endpoint, viewer: viewer,
-                checks: [], isChildRun: isChildRun, refusesUnknownCaller: true)
+                checks: [], isChildRun: isChildRun, refusesUnknownCaller: true, nameHints: [:])
         }
 
         let denial: GraphQLFieldDenial? =
@@ -300,7 +302,8 @@ struct GroupFieldMarksTests {
 
         _ = await GraphQLGate.check(
             query: document, variables: [:], operationName: nil, endpoint: endpoint,
-            viewer: GraphQLViewer(clientId: "phone"), checks: [check], refusesUnknownCaller: false)
+            viewer: GraphQLViewer(clientId: "phone"), checks: [check], refusesUnknownCaller: false,
+            nameHints: [:])
 
         #expect(check.events.withLock { $0 } == [.withOperations])
     }
