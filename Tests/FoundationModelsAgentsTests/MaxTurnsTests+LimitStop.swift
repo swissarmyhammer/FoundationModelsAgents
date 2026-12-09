@@ -29,6 +29,18 @@ extension MaxTurnsTests {
                     tokensIn: 1, tokensOut: 1, finishReason: .completed, entryKind: kind, contextFill: 0))
         }
 
+        /// The events of a submission of two tool passes and one text pass,
+        /// in the order of the Router. The open of each tool reports the
+        /// generation call of its pass. At the end of the submission the
+        /// Router records the entries, and then reports the generation call of
+        /// the text pass. Thus the `.response` entry comes before the
+        /// generation call of its pass.
+        private static let twoToolPassesAndTextPass: [SessionEvent] = [
+            generationCall(.toolCall), generationCall(.toolCall),
+            Counter.entry(.toolCalls), Counter.entry(.toolCalls), Counter.entry(.response),
+            generationCall(.text)
+        ]
+
         /// Gives each event to `turns` and then to `rule`, as the follower of
         /// a run does.
         ///
@@ -57,6 +69,33 @@ extension MaxTurnsTests {
             #expect(turns.isLimitHit)
             #expect(callActions == [.none, .none, .none])
             #expect(signalAction == .stop)
+        }
+
+        @Test("a response entry above the limit stops the session at the limitHit signal of its answer, not at the entry")
+        func responseEntryStopsAtAnswerEnd() {
+            let turns = AgentRunTurns(limit: Self.turnLimit)
+            var rule = AgentRunLimitStop()
+            turns.startSubmission()
+
+            let eventActions = Self.actions(after: Self.twoToolPassesAndTextPass, turns: turns, rule: &rule)
+            let signalAction = rule.action(at: .limitHit(partial: Self.reply))
+
+            #expect(eventActions == [.none, .none, .none, .none, .none, .none])
+            #expect(signalAction == .stop)
+        }
+
+        @Test("after a response entry above the limit, a tool of a later pass of that answer stops the session at once")
+        func toolAfterResponseEntryStopsAtOnce() {
+            let turns = AgentRunTurns(limit: Self.turnLimit)
+            var rule = AgentRunLimitStop()
+            turns.startSubmission()
+            _ = Self.actions(after: Self.twoToolPassesAndTextPass, turns: turns, rule: &rule)
+
+            let toolActions = Self.actions(after: [Counter.toolOpen()], turns: turns, rule: &rule)
+            let signalAction = rule.action(at: .limitHit(partial: Self.reply))
+
+            #expect(toolActions == [.stop])
+            #expect(signalAction == .none)
         }
 
         @Test("a tool call above the limit stops the session at once, and its limitHit signal stops nothing more")

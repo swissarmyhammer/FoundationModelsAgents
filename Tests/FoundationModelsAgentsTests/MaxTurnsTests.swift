@@ -171,27 +171,89 @@ struct MaxTurnsTests {
         try await finishedRun(of: agent, prompt: taskKey, plays: [ScriptedAgentPlay(key: taskKey, steps: steps)])
     }
 
-    /// Starts a host-driven run of `lead`. The lead starts ``flashHelper``
+    /// The plays of a lead and its helper. The lead starts ``flashHelper``
     /// in its task answer, answers, then answers the mail of the helper with
     /// the prompts that it read.
+    private static let leadPlays = [
+        ScriptedAgentPlay(
+            key: leadKey,
+            steps: [
+                NestedRunTests.startStep(flashHelper, prompt: helperKey),
+                .finalText(leadText),
+                .finalTextOfLaterPrompts
+            ]),
+        ScriptedAgentPlay(key: helperKey, steps: [.finalText(helperText)])
+    ]
+
+    /// The number of the response of a lead that ends its answer to the mail
+    /// of its helper. The answer of the task prompt gives the first response.
+    private static let mailReplyNumber = 2
+
+    /// Starts a host-driven run of `lead` that plays ``leadPlays``.
     ///
     /// - Parameter lead: ``limitedLead`` or ``countingLead``.
     /// - Returns: The run and its final state.
     /// - Throws: The error of ``finishedRun(of:prompt:plays:)``.
     private static func finishedLead(_ lead: String) async throws -> (run: AgentRun, final: AgentRunState) {
-        try await finishedRun(
-            of: lead,
-            prompt: leadKey,
-            plays: [
-                ScriptedAgentPlay(
-                    key: leadKey,
-                    steps: [
-                        NestedRunTests.startStep(flashHelper, prompt: helperKey),
-                        .finalText(leadText),
-                        .finalTextOfLaterPrompts
-                    ]),
-                ScriptedAgentPlay(key: helperKey, steps: [.finalText(helperText)])
-            ])
+        try await finishedRun(of: lead, prompt: leadKey, plays: leadPlays)
+    }
+
+    /// Starts a host-driven run of ``limitedLead`` that plays ``leadPlays``,
+    /// and puts a stop of the run before the end of its answer to the mail
+    /// of the helper, if the run sends one. Then waits for the run to end.
+    ///
+    /// The Router records the response of that answer, then the generation
+    /// call of the pass, then ends the answer. An ``AnswerEndHoldingRecorder``
+    /// holds the record of the generation call. The run then uses the
+    /// `entryRecorded` event of the response, and the idle hook of the run
+    /// releases the hold (``releaseAnswerEnd(after:of:from:)``). Thus each
+    /// stop that the run sends at that event runs before the answer ends.
+    ///
+    /// - Returns: The run and its final state.
+    /// - Throws: The error of the file system, of the harness, or of
+    ///   `harness.request`.
+    private static func finishedLeadStoppedBeforeMailAnswerEnd() async throws -> (
+        run: AgentRun, final: AgentRunState
+    ) {
+        let layer = try makeLayer()
+        defer { try? layer.delete() }
+        let recorder = AnswerEndHoldingRecorder(holdingAfterResponse: mailReplyNumber)
+        let harness = try await AgentRunHarness.make(
+            script: ScriptedAgentScript(leadPlays), registry: AgentRegistry(layers: [layer.layer]),
+            recorder: recorder)
+        defer { try? harness.delete() }
+        let request = try harness.request(
+            limitedLead, prompt: leadKey, agentsTool: AgentRun.agentsTool(of: harness.makeRunner()))
+        let run = await harness.makeRun(request)
+        run.install(
+            AgentRunIdleHooks(afterEvent: { [weak run] event in
+                await releaseAnswerEnd(after: event, of: run, from: recorder)
+            }))
+        run.begin(request, environment: harness.environment)
+        return (run, await run.finalState())
+    }
+
+    /// Releases the hold of `recorder` after the run used the
+    /// `entryRecorded` event of the held response.
+    ///
+    /// Before the release, a signal that does nothing goes to the session of
+    /// the run, and the hook waits for its end. The session runs its signals
+    /// one at a time, in arrival order. Thus a stop signal that the run sent
+    /// at the event ran before the release.
+    ///
+    /// - Parameters:
+    ///   - event: An event that the run used.
+    ///   - run: The run, or `nil` after it was freed.
+    ///   - recorder: The recorder that holds the end of the answer.
+    private static func releaseAnswerEnd(
+        after event: SessionEvent, of run: AgentRun?, from recorder: AnswerEndHoldingRecorder
+    ) async {
+        if recorder.isHeldResponse(event) {
+            if let session = run?.heldSession {
+                _ = try? await session.awaitTerminal(of: session.cancel(MailID()))
+            }
+            recorder.gate.open()
+        }
     }
 
     /// Gives the partial text of a ``AgentRunFailure/hitMaxTurns(partial:)``
@@ -252,7 +314,7 @@ struct MaxTurnsTests {
 
     @Test("a lead with maxTurns 2 fails in its answer to the mail of its child with the text of that answer")
     func mailPassAboveLimitFails() async throws {
-        let ended = try await Self.finishedLead(Self.limitedLead)
+        let ended = try await Self.finishedLeadStoppedBeforeMailAnswerEnd()
         let partial = Self.partialText(of: ended.final)
 
         #expect(partial?.contains(Self.helperText) == true)

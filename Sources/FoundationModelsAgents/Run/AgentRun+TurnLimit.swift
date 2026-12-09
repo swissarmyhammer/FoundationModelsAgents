@@ -15,10 +15,10 @@ import Synchronization
 ///
 /// When the count goes above the limit, the follower of the run stops its
 /// session with `cancelAll()`, and the run ends as
-/// ``AgentRunFailure/hitMaxTurns(partial:)``. When a generation call that
-/// ended with response text makes the count go above the limit, the stop
-/// comes at the end of that answer: no more pass can start in it, and the
-/// partial text is its reply. Each other event that makes the count go above
+/// ``AgentRunFailure/hitMaxTurns(partial:)``. When the response text of a
+/// pass makes the count go above the limit, the stop comes at the end of
+/// that answer, and the partial text is its reply
+/// (``AgentRunLimitStop``). Each other event that makes the count go above
 /// the limit stops the session at once. The open answer then ends with
 /// ``SessionEvent/answerFailed(_:)``. The session sends no more events of
 /// the stopped answer, also not its ``SessionEvent/submissionEnded(_:)``.
@@ -185,14 +185,20 @@ final class AgentRunTurns: Sendable {
 /// The follower of the run gives the rule each event, and each signal of an
 /// event. The rule has no other part beside it.
 ///
-/// - A generation call that ended with response text ended its attempt, thus
-///   no more pass can start in that answer. When that call makes the count go
-///   above the limit, the stop comes with the
+/// - The response text of a pass ends its attempt. At the end of the
+///   submission, the Router records the `.response` entry
+///   (``SessionEvent/entryRecorded(id:kind:)``), then reports the generation
+///   call of the pass, and then sends `answered`. When one of these two
+///   events makes the count go above the limit, the stop comes with the
 ///   ``AgentRunSignal/limitHit(partial:)`` signal at the end of that answer.
-///   The partial text is then the reply of that answer. The Router sends the
-///   generation call before `answered`, thus a stop at the generation call can
-///   drop the reply, and the partial text is then the reply of an earlier
-///   answer.
+///   The partial text is then the reply of that answer. A stop at the event
+///   is a signal of the session, and it can run before `answered`. The answer
+///   then fails and drops the reply. An answer to mail streams no text, thus
+///   the partial text is then the reply of an earlier answer.
+/// - While the stop waits for the end of the answer, a tool of a later pass
+///   of that answer stops the session at once. A continuation submission of
+///   the answer can run more passes after a response (for example after a
+///   stop at the output ceiling), and its tools must not run.
 /// - Each other event that makes the count go above the limit stops the
 ///   session at once, for example a generation call that ended with a tool
 ///   call: the tool and the next pass must not run.
@@ -206,8 +212,8 @@ struct AgentRunLimitStop: Sendable {
         case stop
     }
 
-    /// `true` after a generation call that ended with response text made the
-    /// count go above the limit, until the end of its answer.
+    /// `true` after the response text of a pass made the count go above the
+    /// limit, until the end of its answer.
     private var isStopAtAnswerEnd = false
 
     /// Gives the action after the count of passes applied one event.
@@ -216,9 +222,15 @@ struct AgentRunLimitStop: Sendable {
     ///   - event: The event.
     ///   - wentAboveLimit: `true` when this event made the count go above the
     ///     limit the first time (``AgentRunTurns/apply(_:)``).
-    /// - Returns: ``Action/stop`` for an event above the limit that is not a
-    ///   generation call with response text, else ``Action/none``.
+    /// - Returns: ``Action/stop`` for an event above the limit that does not
+    ///   end an attempt with response text, and for a tool of a later pass
+    ///   while the stop waits for the end of the answer. Else
+    ///   ``Action/none``.
     mutating func action(after event: SessionEvent, wentAboveLimit: Bool) -> Action {
+        if isStopAtAnswerEnd, Self.opensTool(event) {
+            isStopAtAnswerEnd = false
+            return .stop
+        }
         guard wentAboveLimit else {
             return .none
         }
@@ -233,8 +245,8 @@ struct AgentRunLimitStop: Sendable {
     ///
     /// - Parameter signal: The signal of an event.
     /// - Returns: ``Action/stop`` for the ``AgentRunSignal/limitHit(partial:)``
-    ///   signal after a generation call with response text went above the
-    ///   limit, else ``Action/none``.
+    ///   signal after the response text of a pass went above the limit, else
+    ///   ``Action/none``.
     mutating func action(at signal: AgentRunSignal) -> Action {
         guard case .limitHit = signal, isStopAtAnswerEnd else {
             return .none
@@ -243,14 +255,34 @@ struct AgentRunLimitStop: Sendable {
         return .stop
     }
 
-    /// Tells if `event` is a generation call that ended with response text.
+    /// Tells if `event` ends an attempt with response text.
     ///
     /// - Parameter event: A session event.
-    /// - Returns: `true` for a ``SessionEvent/generationCall(_:)`` whose entry
-    ///   kind is `.text`.
+    /// - Returns: `true` for the recorded `.response` entry
+    ///   (``SessionEvent/entryRecorded(id:kind:)``), and for a
+    ///   ``SessionEvent/generationCall(_:)`` whose entry kind is `.text`.
     static func endsAttemptWithText(_ event: SessionEvent) -> Bool {
+        if case .entryRecorded(_, .response) = event {
+            return true
+        }
         if case .generationCall(let usage) = event {
             return usage.entryKind == .text
+        }
+        return false
+    }
+
+    /// Tells if `event` shows a pass that calls a tool.
+    ///
+    /// - Parameter event: A session event.
+    /// - Returns: `true` for an open
+    ///   ``SessionEvent/toolInvocation(_:toolCallID:)`` record, and for a
+    ///   ``SessionEvent/generationCall(_:)`` whose entry kind is `.toolCall`.
+    static func opensTool(_ event: SessionEvent) -> Bool {
+        if case .toolInvocation(let record, _) = event {
+            return record.closedAt == nil
+        }
+        if case .generationCall(let usage) = event {
+            return usage.entryKind == .toolCall
         }
         return false
     }

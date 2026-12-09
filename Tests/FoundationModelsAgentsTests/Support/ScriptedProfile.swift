@@ -33,6 +33,9 @@ enum ScriptedProfile {
     ///   - script: The script that each generation slot plays.
     ///   - recordingsDir: The durable transcripts root, or `nil` (the
     ///     default) to record nothing to disk.
+    ///   - recorder: The transcript recorder of the router, or `nil` (the
+    ///     default) for the recorder of the Router over `recordingsDir`. A
+    ///     test that holds a session at a record gives its recorder here.
     ///   - standard: The model of the `standard` slot. The default is
     ///     ``standardModel``.
     ///   - flash: The model of the `flash` slot. The default is
@@ -53,6 +56,7 @@ enum ScriptedProfile {
     static func make(
         script: ScriptedAgentScript,
         recordingsDir: URL? = nil,
+        recorder: (any TranscriptRecorder)? = nil,
         standard: ModelRef = standardModel,
         flash: ModelRef = flashModel,
         tracer: (any Tracer)? = nil,
@@ -61,6 +65,7 @@ enum ScriptedProfile {
         let router = Router(
             cacheDir: FileManager.default.temporaryDirectory.appending(path: "ScriptedProfile-\(UUID().uuidString)"),
             recordingsDir: recordingsDir,
+            recorder: recorder,
             tracer: tracer,
             probe: ScriptedMachine(),
             metadataSource: ScriptedMetadata(),

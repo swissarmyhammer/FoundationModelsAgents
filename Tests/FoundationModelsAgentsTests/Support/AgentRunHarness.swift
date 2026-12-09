@@ -245,6 +245,11 @@ struct AgentRunHarness {
     ///   - runClock: The clock of the run plane of each session of the
     ///     router. The default is the real time. A test that ends a settle
     ///     period with an advance of a `ManualRunClock` gives that clock here.
+    ///   - recorder: The transcript recorder of the router, or `nil` (the
+    ///     default) for the recorder of the Router over the recordings folder
+    ///     of the harness. A test that holds a session at a record gives its
+    ///     recorder here. A copy of the harness
+    ///     (``withStandardModel(_:)``) uses the recorder of the Router.
     /// - Returns: The harness.
     /// - Throws: The error of the file system, of the profile, or of
     ///   `registry.load()`.
@@ -258,14 +263,15 @@ struct AgentRunHarness {
         logger: Logger? = nil,
         metricsFactory: (any MetricsFactory)? = nil,
         runEventObserver: AgentEnvironment.RunEventObserver? = nil,
-        runClock: any RunClock = ContinuousRunClock()
+        runClock: any RunClock = ContinuousRunClock(),
+        recorder: (any TranscriptRecorder)? = nil
     ) async throws -> AgentRunHarness {
         let scratch = try TemporaryLayer.makeEmpty()
         try scratch.write(agentsMdText, at: agentsMdName)
         let (router, profile) = try await ScriptedProfile.make(
             script: script,
             recordingsDir: scratch.container.appendingPathComponent(recordingsFolderName, isDirectory: true),
-            tracer: tracer, runClock: runClock)
+            recorder: recorder, tracer: tracer, runClock: runClock)
         try await registry.load()
         let skillsTool = try await AgentEnvironment.makeSkillsTool(
             skills: skills, selectionModel: nil, catalogCharacterLimit: nil,

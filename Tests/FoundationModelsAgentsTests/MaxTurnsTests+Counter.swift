@@ -45,7 +45,7 @@ extension MaxTurnsTests {
         /// Gives the open record of one tool call.
         ///
         /// - Returns: The event.
-        private static func toolOpen() -> SessionEvent {
+        static func toolOpen() -> SessionEvent {
             .toolInvocation(
                 ToolInvocationRecord(
                     tool: ToolVocabulary.agentsToolName, op: "list agents", correlationID: ULID().ulidString,
@@ -56,7 +56,7 @@ extension MaxTurnsTests {
         ///
         /// - Parameter kind: The kind of the entry.
         /// - Returns: The event.
-        private static func entry(_ kind: RecordedEntryKind) -> SessionEvent {
+        static func entry(_ kind: RecordedEntryKind) -> SessionEvent {
             .entryRecorded(id: "entry", kind: kind)
         }
 
