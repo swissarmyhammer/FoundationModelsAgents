@@ -19,7 +19,7 @@ typealias AgentsToolAnswer = CorrectiveOutcome<String>
 @Operation(
     verb: "list", noun: "agents",
     description: "List each agent, with its description. An agent with enabled: false is off and cannot start.",
-    isReadOnly: true)
+    isReadOnly: true, exposure: .graphQL)
 struct ListAgents {
     /// The query that each agent of the list must pass, or `nil` for each
     /// agent.
@@ -65,7 +65,7 @@ extension ListAgents {
 @Operation(
     verb: "show", noun: "agent",
     description: "Show one agent: its settings, its file, its diagnostics and its full instructions.",
-    isReadOnly: true)
+    isReadOnly: true, exposure: .graphQL)
 struct ShowAgent {
     /// The id of the agent. `name` is an alias, because the operation has no
     /// display name. The other aliases are those of the `id` of
@@ -108,7 +108,7 @@ extension ShowAgent {
 @Operation(
     verb: "list", noun: "diagnostics",
     description: "List each problem of the agent files, with its severity, its agent and its file. You get one page, and the cursor of the next page.",
-    isReadOnly: true)
+    isReadOnly: true, exposure: .graphQL)
 struct ListDiagnostics {
     /// The most diagnostics of the page, or `nil` for
     /// `ListPaging.defaultSize`. `first`, the name of the endpoint, is an
@@ -155,17 +155,17 @@ extension ListDiagnostics {
 @Operation(
     verb: "start", noun: "agent",
     description: "Start an agent on a task. A run that ends fast gives its final message; a longer run works in the background.",
-    mount: ToolMount(mode: .background), facts: [.delegate])
+    mount: ToolMount(mode: .background), facts: [.delegate], exposure: .both)
 struct StartAgent {
     /// The name of the agent to start. The other names are those of the
     /// `agent` field of the `schedules` tool and of other agent tools, thus a
     /// model that mixes them still starts the agent
     /// (``AgentsAliases/agentNames``).
     ///
-    /// The fused schema has one `name` field, and this operation declares it
-    /// first. Thus the guide also tells the use in `add agent` and
-    /// `edit agent`.
-    @Guide(description: AgentsToolGuides.name)
+    /// The fused schema of the model view has one `name` field, and this
+    /// operation declares it. `add agent` and `edit agent`, which also have a
+    /// `name`, are in GraphQL only, thus the guide names only this operation.
+    @Guide(description: AgentsToolGuides.startName)
     @OperationParam(aliases: AgentsAliases.agentIDAliases)
     var name: String
 
@@ -247,7 +247,9 @@ extension StartAgent {
 
 /// Gives the state of a run (`check agent`).
 @Generable
-@Operation(verb: "check", noun: "agent", description: "Get the state of a run. The call never waits.", facts: [.read])
+@Operation(
+    verb: "check", noun: "agent", description: "Get the state of a run. The call never waits.", facts: [.read],
+    exposure: .both)
 struct CheckAgent {
     /// The id of the run, or `nil` for each run of the caller.
     @Guide(description: AgentsToolGuides.id)
@@ -283,7 +285,7 @@ extension CheckAgent {
 @Generable
 @Operation(
     verb: "cancel", noun: "agent", description: "Stop a run and the runs that it started, before their work is done.",
-    facts: [.change])
+    facts: [.change], exposure: .both)
 struct CancelAgent {
     /// The id of the run to cancel.
     @Guide(description: AgentsToolGuides.id)
@@ -311,7 +313,8 @@ extension CancelAgent {
 @Generable
 @Operation(
     verb: "send", noun: "agent",
-    description: "Send a message to a run that you started. The run answers it before it ends.", facts: [.delegate])
+    description: "Send a message to a run that you started. The run answers it before it ends.", facts: [.delegate],
+    exposure: .both)
 struct SendAgent {
     /// The id of the run that gets the message.
     @Guide(description: AgentsToolGuides.id)
@@ -370,7 +373,7 @@ extension SendAgent {
         Send a message to the session that started you, while you go on working. \
         When your work is done, your last message goes to it as your result.
         """,
-    facts: [.delegate])
+    facts: [.delegate], exposure: .tool)
 struct SendCaller {
     /// The text of the message.
     @Guide(description: AgentsToolGuides.message)

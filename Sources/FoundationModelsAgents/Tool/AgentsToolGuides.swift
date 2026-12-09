@@ -32,7 +32,13 @@ enum AgentsToolGuides {
         "Optional, for empty trash. The agents to delete for good: the id of an agent deletes each of its copies "
         + "in the Trash, and a trash id one copy. Leave it out to delete each agent in the Trash."
 
-    /// The guide of `name`.
+    /// The guide of `name` of `start agent`. The model view has `start agent`
+    /// and no other operation with `name`, thus the guide names no other
+    /// operation.
+    static let startName = "The name of the agent to start."
+
+    /// The guide of `name` of `add agent` and `edit agent`, which are in
+    /// GraphQL only.
     static let name =
         "For start agent: the name of the agent to start. For add agent and edit agent, optional: "
         + "the name to show. add agent with no name uses the id."

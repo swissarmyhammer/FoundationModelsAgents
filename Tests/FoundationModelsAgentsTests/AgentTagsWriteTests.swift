@@ -48,7 +48,7 @@ struct AgentTagsWriteTests {
         let fixture = try await Fixture.make(user: [Self.path: Self.text("tags: [a]")])
         defer { fixture.delete() }
 
-        let answer = try await fixture.call(op, #""tags": ["b"]"#)
+        let answer = try await fixture.perform(op, #""tags": ["b"]"#)
 
         #expect(Self.tags(in: try fixture.user.text(at: Self.path)) == ["a", "b"], "\(answer)")
         #expect(fixture.registry.catalog().tags(of: Self.id) == ["a", "b"])
@@ -60,7 +60,7 @@ struct AgentTagsWriteTests {
             user: [Self.path: Self.text("tags: [a, b]"), Self.factsPath: "\(Self.id):\n  tags: [b, c]\n"])
         defer { fixture.delete() }
 
-        let answer = try await fixture.call(op, #""tags": ["b", "c"]"#)
+        let answer = try await fixture.perform(op, #""tags": ["b", "c"]"#)
 
         #expect(Self.tags(in: try fixture.user.text(at: Self.path)) == ["a"], "\(answer)")
         #expect(fixture.registry.catalog().tags(of: Self.id) == ["a"])
@@ -72,7 +72,7 @@ struct AgentTagsWriteTests {
         defer { fixture.delete() }
         let defaultsBefore = try TemporaryLayer.snapshot(of: [fixture.defaults])
 
-        let answer = try await fixture.call("tag agent", #""tags": ["urgent"]"#)
+        let answer = try await fixture.perform("tag agent", #""tags": ["urgent"]"#)
 
         #expect(try fixture.user.text(at: Self.factsPath).contains("urgent"), "\(answer)")
         #expect(try TemporaryLayer.snapshot(of: [fixture.defaults]) == defaultsBefore)
@@ -86,7 +86,7 @@ struct AgentTagsWriteTests {
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
-        let answer = try await fixture.call("untag agent", #""tags": ["core"]"#)
+        let answer = try await fixture.perform("untag agent", #""tags": ["core"]"#)
 
         #expect(answer == AgentWriterError.readOnlyFileTag(id: Self.id, tag: "core").toolAnswer)
         #expect(try fixture.snapshot() == before)
@@ -98,7 +98,7 @@ struct AgentTagsWriteTests {
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
-        let answer = try await fixture.call("untag agent", #""tags": ["old"]"#)
+        let answer = try await fixture.perform("untag agent", #""tags": ["old"]"#)
 
         #expect(ToolErrorAnswer(answer)?.code == "INVALID_AGENT", "\(answer)")
         #expect(ToolErrorAnswer(answer)?.correction?.hasPrefix("Move the tags of ") == true, "\(answer)")
@@ -111,7 +111,7 @@ struct AgentTagsWriteTests {
         let fixture = try await Fixture.make(user: [Self.path: Self.text()])
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("tag agent", #""tags": [" "]"#)
+        let answer = try await fixture.perform("tag agent", #""tags": [" "]"#)
 
         #expect(answer == AgentWriterError.invalidTags(.empty(tag: " ")).toolAnswer)
     }
@@ -121,7 +121,7 @@ struct AgentTagsWriteTests {
         let fixture = try await Fixture.make(user: [Self.path: Self.flowText])
         defer { fixture.delete() }
 
-        let answer = try await fixture.call(op, #""tags": ["a"], "description": "New.""#)
+        let answer = try await fixture.perform(op, #""tags": ["a"], "description": "New.""#)
 
         #expect(ToolErrorAnswer(answer)?.code == CatalogTags.Code.uneditableFile, "\(answer)")
     }
@@ -229,15 +229,17 @@ private struct Fixture {
             harness: try await AgentsToolHarness.make(registry: registry))
     }
 
-    /// Calls the tool with the `id` of the agent and more JSON fields.
+    /// Runs an operation with the `id` of the agent and more JSON fields
+    /// through `OperationTool.perform(_:)` (``AgentsToolHarness/perform(arguments:)``):
+    /// the tag and edit operations are in GraphQL only.
     ///
     /// - Parameters:
     ///   - op: The op.
     ///   - fields: The other fields, as JSON members.
-    /// - Returns: The answer of the tool.
-    /// - Throws: The error of the tool.
-    func call(_ op: String, _ fields: String) async throws -> String {
-        try await harness.tool.call(
+    /// - Returns: The answer of the operation, or the text of the refusal.
+    /// - Throws: The error of the operation.
+    func perform(_ op: String, _ fields: String) async throws -> String {
+        try await harness.perform(
             arguments: GeneratedContent(json: #"{"op": "\#(op)", "id": "reviewer", \#(fields)}"#))
     }
 

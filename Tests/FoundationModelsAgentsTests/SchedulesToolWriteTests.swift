@@ -24,7 +24,7 @@ struct SchedulesToolWriteTests {
     func addGivesThisMacAndTheFolder() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        _ = try await harness.call("add schedule", Self.newFields)
+        _ = try await harness.perform("add schedule", Self.newFields)
 
         let text = try harness.userText()
         #expect(text.contains(Self.thisMachineLine), "\(text)")
@@ -36,7 +36,7 @@ struct SchedulesToolWriteTests {
     func addAnswerNamesTheMac() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        let answer = try await harness.call("add schedule", Self.newFields)
+        let answer = try await harness.perform("add schedule", Self.newFields)
 
         #expect(answer.contains("on \(SchedulesToolHarness.machineName) (this Mac)"), "\(answer)")
         #expect(!answer.contains(SchedulesToolHarness.machine), "\(answer)")
@@ -47,7 +47,7 @@ struct SchedulesToolWriteTests {
     func addToTheProjectLayer() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        _ = try await harness.call("add schedule", Self.newFields.merging(["layer": "project"]) { $1 })
+        _ = try await harness.perform("add schedule", Self.newFields.merging(["layer": "project"]) { $1 })
 
         let text = try harness.project.text(at: ScheduleFixture.documentPath())
         #expect(!text.contains("folder:"), "\(text)")
@@ -58,7 +58,7 @@ struct SchedulesToolWriteTests {
     func addWithTheWordThis() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        _ = try await harness.call("add schedule", Self.newFields.merging(["machine": "this"]) { $1 })
+        _ = try await harness.perform("add schedule", Self.newFields.merging(["machine": "this"]) { $1 })
 
         #expect(try harness.userText().contains(Self.thisMachineLine))
         await harness.tearDown()
@@ -68,7 +68,7 @@ struct SchedulesToolWriteTests {
     func addWithAMacName() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        let answer = try await harness.call("add schedule", Self.newFields.merging(["machine": "my laptop"]) { $1 })
+        let answer = try await harness.perform("add schedule", Self.newFields.merging(["machine": "my laptop"]) { $1 })
 
         #expect(ToolErrorAnswer(answer)?.correction?.contains("Give \"this\" for this Mac") == true, "\(answer)")
         #expect(!FileManager.default.fileExists(atPath: harness.user.root.appending(path: "schedules").path))
@@ -81,7 +81,7 @@ struct SchedulesToolWriteTests {
     func editMovesToThisMac() async throws {
         let harness = try await SchedulesToolHarness.make(holding: [ScheduleFixture.scheduleLine, "machine: other"])
 
-        let answer = try await harness.call("edit schedule", ["id": ScheduleFixture.id, "machine": "this"])
+        let answer = try await harness.perform("edit schedule", ["id": ScheduleFixture.id, "machine": "this"])
 
         #expect(try harness.userText().contains(Self.thisMachineLine))
         #expect(answer.contains("on \(SchedulesToolHarness.machineName) (this Mac)"), "\(answer)")
@@ -92,7 +92,7 @@ struct SchedulesToolWriteTests {
     func editCorrectsTheWord() async throws {
         let harness = try await SchedulesToolHarness.make(holding: [ScheduleFixture.scheduleLine, "machine: this"])
 
-        _ = try await harness.call("edit schedule", ["id": ScheduleFixture.id, "machine": "this"])
+        _ = try await harness.perform("edit schedule", ["id": ScheduleFixture.id, "machine": "this"])
 
         #expect(harness.registry.scheduleCatalog().definition(named: ScheduleFixture.id)?.machine
             == SchedulesToolHarness.machine)
@@ -103,7 +103,7 @@ struct SchedulesToolWriteTests {
     func editRemovesAKey() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines + ["count: 4"])
 
-        _ = try await harness.call("edit schedule", ["id": ScheduleFixture.id, "removing": ["count"]])
+        _ = try await harness.perform("edit schedule", ["id": ScheduleFixture.id, "removing": ["count"]])
 
         #expect(!(try harness.userText().contains("count:")))
         await harness.tearDown()
@@ -113,7 +113,7 @@ struct SchedulesToolWriteTests {
     func editCannotRemoveTheSchedule() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("edit schedule", ["id": ScheduleFixture.id, "removing": ["schedule"]])
+        let answer = try await harness.perform("edit schedule", ["id": ScheduleFixture.id, "removing": ["schedule"]])
 
         #expect(answer.contains("The key 'schedule' cannot be removed"), "\(answer)")
         await harness.tearDown()
@@ -123,7 +123,7 @@ struct SchedulesToolWriteTests {
     func editKeepsAPausedSchedulePaused() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines + ["enabled: false"])
 
-        _ = try await harness.call("edit schedule", ["id": ScheduleFixture.id, "title": "New title"])
+        _ = try await harness.perform("edit schedule", ["id": ScheduleFixture.id, "title": "New title"])
 
         #expect(try harness.userText().contains("enabled: false"))
         await harness.tearDown()
@@ -135,7 +135,7 @@ struct SchedulesToolWriteTests {
     func enableTurnsOn() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines + ["enabled: false"])
 
-        let answer = try await harness.call("enable schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("enable schedule", ["id": ScheduleFixture.id])
 
         #expect(try harness.userText().contains("enabled: true"))
         #expect(answer.contains("state: ACTIVE"), "\(answer)")
@@ -151,7 +151,7 @@ struct SchedulesToolWriteTests {
             [ScheduleFixture.documentPath(): ScheduleFixture.text(lines)], records: [record])
         let before = try harness.userText()
 
-        let answer = try await harness.call("enable schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("enable schedule", ["id": ScheduleFixture.id])
 
         #expect(answer.contains("it ran its 'count' of 1 firing"), "\(answer)")
         #expect(answer.contains("give a larger 'count', or remove 'count'"), "\(answer)")
@@ -163,7 +163,7 @@ struct SchedulesToolWriteTests {
     func resumeIsEnable() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines + ["enabled: false"])
 
-        _ = try await harness.call("resume schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("resume schedule", ["id": ScheduleFixture.id])
 
         #expect(try harness.userText().contains("enabled: true"))
         await harness.tearDown()
@@ -173,7 +173,7 @@ struct SchedulesToolWriteTests {
     func disableTurnsOff() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("pause schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("pause schedule", ["id": ScheduleFixture.id])
 
         #expect(try harness.userText().contains("enabled: false"))
         #expect(answer.contains("state: PAUSED"), "\(answer)")
@@ -186,7 +186,7 @@ struct SchedulesToolWriteTests {
     func tagAddsATag() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        _ = try await harness.call("label schedule", ["id": ScheduleFixture.id, "tags": ["report"]])
+        _ = try await harness.perform("label schedule", ["id": ScheduleFixture.id, "tags": ["report"]])
 
         #expect(harness.registry.scheduleCatalog().tags(of: ScheduleFixture.id) == ["report"])
         await harness.tearDown()
@@ -196,7 +196,7 @@ struct SchedulesToolWriteTests {
     func untagRemovesATag() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines + ["tags: [report]"])
 
-        _ = try await harness.call("unlabel schedule", ["id": ScheduleFixture.id, "tag": ["report"]])
+        _ = try await harness.perform("unlabel schedule", ["id": ScheduleFixture.id, "tag": ["report"]])
 
         #expect(harness.registry.scheduleCatalog().tags(of: ScheduleFixture.id).isEmpty)
         await harness.tearDown()
@@ -208,7 +208,7 @@ struct SchedulesToolWriteTests {
     func startFiresNow() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("run schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("run schedule", ["id": ScheduleFixture.id])
 
         #expect(harness.starter.firings == [RecordingFiringStarter.Firing(id: ScheduleFixture.id, number: 1)])
         #expect(answer.contains("firing 1"), "\(answer)")
@@ -219,7 +219,7 @@ struct SchedulesToolWriteTests {
     func startOfAnotherMac() async throws {
         let harness = try await SchedulesToolHarness.make(holding: [ScheduleFixture.scheduleLine, "machine: other"])
 
-        let answer = try await harness.call("start schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("start schedule", ["id": ScheduleFixture.id])
 
         #expect(harness.starter.firings.isEmpty)
         #expect(ToolErrorAnswer(answer)?.correction?.contains("machine: \"this\"") == true, "\(answer)")
@@ -232,7 +232,7 @@ struct SchedulesToolWriteTests {
     func noOpWritesNothing() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        _ = try await harness.callWithNoOp(Self.newFields.merging(["layer": "user"]) { $1 })
+        _ = try await harness.performWithNoOp(Self.newFields.merging(["layer": "user"]) { $1 })
 
         #expect(!FileManager.default.fileExists(atPath: harness.user.root.appending(path: "schedules").path))
         await harness.tearDown()

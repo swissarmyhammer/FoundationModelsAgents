@@ -46,7 +46,7 @@ struct AgentsToolEnableTests {
         defer { fixture.delete() }
         let start = try await fixture.cursor()
 
-        let answer = try await fixture.harness.call(op, ["id": Self.id])
+        let answer = try await fixture.harness.perform(op, ["id": Self.id])
 
         let action = state ? "Enabled" : "Disabled"
         #expect(answer.hasPrefix("\(action) the agent `\(Self.id)` in the user layer: "), "\(answer)")
@@ -77,7 +77,7 @@ struct AgentsToolEnableTests {
         let before = try fixture.snapshot()
         let start = try await fixture.cursor()
 
-        let answer = try await fixture.harness.call(op, ["id": Self.id])
+        let answer = try await fixture.harness.perform(op, ["id": Self.id])
 
         #expect(answer == "The agent `\(Self.id)` is already \(state). No file changed.")
         #expect(try fixture.snapshot() == before)
@@ -94,9 +94,9 @@ struct AgentsToolEnableTests {
         let fixture = try await Fixture.make(user: [Self.path: text])
         defer { fixture.delete() }
 
-        let disabled = try await fixture.harness.call("disable agent", ["id": Self.id])
+        let disabled = try await fixture.harness.perform("disable agent", ["id": Self.id])
         let isOff = fixture.registry.catalog().definition(named: Self.id)?.isEnabled == false
-        let enabled = try await fixture.harness.call("enable agent", ["id": Self.id])
+        let enabled = try await fixture.harness.perform("enable agent", ["id": Self.id])
 
         #expect(isOff, "\(disabled)")
         #expect(fixture.registry.catalog().definition(named: Self.id)?.isEnabled == true, "\(enabled)")
@@ -110,7 +110,7 @@ struct AgentsToolEnableTests {
         let fixture = try await Fixture.make(user: [Self.path: text], project: [Self.path: text])
         defer { fixture.delete() }
 
-        let answer = try await fixture.harness.call("disable agent", ["id": Self.id])
+        let answer = try await fixture.harness.perform("disable agent", ["id": Self.id])
 
         #expect(answer.hasPrefix("Disabled the agent `\(Self.id)` in the project layer: "), "\(answer)")
         #expect(try fixture.project.text(at: Self.path) != text)
@@ -125,7 +125,7 @@ struct AgentsToolEnableTests {
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
-        let answer = try await fixture.harness.call(op, ["id": Self.id])
+        let answer = try await fixture.harness.perform(op, ["id": Self.id])
 
         #expect(answer == AgentWriterError.readOnly(Self.id).toolAnswer)
         #expect(try fixture.snapshot() == before)
@@ -136,7 +136,7 @@ struct AgentsToolEnableTests {
         let fixture = try await Fixture.make()
         defer { fixture.delete() }
 
-        let answer = try await fixture.harness.call(op, ["id": Self.id])
+        let answer = try await fixture.harness.perform(op, ["id": Self.id])
 
         #expect(answer == AgentWriterError.notFound(id: Self.id, layer: .user, existsIn: []).toolAnswer)
     }
@@ -150,7 +150,7 @@ struct AgentsToolEnableTests {
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
-        let answer = try await fixture.harness.call(op, ["id": Self.id])
+        let answer = try await fixture.harness.perform(op, ["id": Self.id])
 
         #expect(ToolErrorAnswer(answer)?.code == "UNEDITABLE_FILE", "\(answer)")
         #expect(
@@ -169,7 +169,7 @@ struct AgentsToolEnableTests {
         defer { fixture.delete() }
         let before = try fixture.snapshot()
 
-        let answer = try await fixture.harness.call(op, ["id": Self.id])
+        let answer = try await fixture.harness.perform(op, ["id": Self.id])
 
         #expect(answer == AgentWriterError.unreadableFrontmatter(Self.id).toolAnswer)
         #expect(try fixture.snapshot() == before)
@@ -184,7 +184,7 @@ struct AgentsToolEnableTests {
         let fixture = try await Fixture.make(user: [Self.path: Self.body])
         defer { fixture.delete() }
 
-        _ = try await fixture.harness.call(op, ["id": Self.id])
+        _ = try await fixture.harness.perform(op, ["id": Self.id])
 
         #expect(try fixture.user.text(at: Self.path) == "---\nenabled: \(state)\n---\n\(Self.body)")
     }

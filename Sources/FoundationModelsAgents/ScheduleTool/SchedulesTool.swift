@@ -7,6 +7,11 @@ import Operations
 /// turn on and off, tag, start, and move to the Trash the schedules of the
 /// user layer and the project layers (`<layer>/schedules/<id>/SCHEDULE.md`).
 ///
+/// Each operation is in GraphQL only (`exposure: .graphQL`): the model view
+/// of the tool is empty, and `operationTool.hasModelOperations` is `false`.
+/// A host does not mount the tool for a model. The group `schedules` has
+/// each operation.
+///
 /// The tool is not a direct tool of a session by default: a host that wants
 /// it registers it. A host makes it with ``make(runner:machineName:sessionFolder:)``
 /// over the one ``ScheduleRunner`` of its process, the display name of this
@@ -46,8 +51,12 @@ public struct SchedulesTool: Tool {
     /// The tool that resolves and dispatches each call.
     public let operationTool: OperationTool<SchedulesToolContext>
 
-    /// The fused schema of the operations.
-    public let parameters: GenerationSchema
+    /// The fused schema of the model view of the operations. Each operation
+    /// is in GraphQL only, thus the schema is an empty object, with no `op`.
+    /// The same value as `operationTool`.
+    public var parameters: GenerationSchema {
+        operationTool.parameters
+    }
 
     /// The `schedules` endpoint of the host, or `nil` when the host gave
     /// none. The group `schedules` delegates to it.
@@ -69,16 +78,14 @@ public struct SchedulesTool: Tool {
         operationTool.includesSchemaInInstructions
     }
 
-    /// Wraps `operationTool` and builds the schema of its operations.
+    /// Wraps `operationTool`.
     ///
     /// - Parameters:
     ///   - operationTool: The tool that resolves and dispatches each call.
     ///   - graph: The `schedules` endpoint of the host, or `nil`.
-    /// - Throws: The error of `SchemaFusion.fuse`.
-    private init(operationTool: OperationTool<SchedulesToolContext>, graph: SchedulesGraph?) throws {
+    private init(operationTool: OperationTool<SchedulesToolContext>, graph: SchedulesGraph?) {
         self.operationTool = operationTool
         self.graph = graph
-        parameters = try SchemaFusion.fuse(operationTool.operations, name: operationTool.name)
     }
 
     /// Makes the `schedules` tool of one session.
@@ -107,8 +114,8 @@ public struct SchedulesTool: Tool {
         runner: ScheduleRunner, machineName: String, sessionFolder: URL?, graph: SchedulesGraph? = nil
     ) throws -> SchedulesTool {
         let context = SchedulesToolContext(runner: runner, machineName: machineName, sessionFolder: sessionFolder)
-        return try SchedulesTool(
-            operationTool: OperationTool(
+        return SchedulesTool(
+            operationTool: try OperationTool(
                 name: toolName, description: toolDescription, context: context, operations: operations,
                 resolver: OperationResolver(nouns: [SchedulesAliases.schedule], inferOp: { _ in noProposedOp })),
             graph: graph)

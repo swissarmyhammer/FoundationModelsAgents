@@ -72,8 +72,8 @@ struct LocalMarketplaceFolderTests {
             registry: registry)
         defer { try? harness.delete() }
 
-        let listed = try await harness.call("list agents")
-        let shown = try await harness.call("show agent", ["id": Self.agent])
+        let listed = try await harness.perform("list agents")
+        let shown = try await harness.perform("show agent", ["id": Self.agent])
         _ = try await harness.call("start agent", ["name": Self.agent, "prompt": Self.prompt])
         let run = try #require(await harness.runner.runs(caller: nil).first)
 

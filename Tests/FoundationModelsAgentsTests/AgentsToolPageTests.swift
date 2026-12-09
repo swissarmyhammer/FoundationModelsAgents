@@ -33,7 +33,8 @@ struct AgentsToolPageTests {
         return (harness, layer)
     }
 
-    /// Calls an operation with a page size and a cursor.
+    /// Runs an operation with a page size and a cursor through
+    /// `OperationTool.perform(_:)`: `list agents` is in GraphQL only.
     ///
     /// - Parameters:
     ///   - harness: The tool harness.
@@ -41,13 +42,13 @@ struct AgentsToolPageTests {
     ///   - limit: The page size, or `nil` for none.
     ///   - cursor: The cursor, or `nil` for none.
     /// - Returns: The answer.
-    private static func call(
+    private static func perform(
         _ harness: AgentsToolHarness, _ op: String, limit: Int? = nil, cursor: String? = nil
     ) async throws -> String {
         var fields: [(String, any ConvertibleToGeneratedContent)] = [("op", op)]
         if let limit { fields.append(("limit", limit)) }
         if let cursor { fields.append(("cursor", cursor)) }
-        return try await harness.tool.call(
+        return try await harness.perform(
             arguments: GeneratedContent(properties: fields, uniquingKeysWith: { _, last in last }))
     }
 
@@ -84,7 +85,7 @@ struct AgentsToolPageTests {
         var pages: [[String]] = []
         var cursor: String?
         repeat {
-            let answer = try await call(harness, op, cursor: cursor)
+            let answer = try await perform(harness, op, cursor: cursor)
             pages.append(Self.ids(ids, in: answer))
             cursor = nextCursor(of: answer)
         } while cursor != nil
@@ -114,7 +115,7 @@ struct AgentsToolPageTests {
             try? layer.delete()
         }
 
-        let cursor = try #require(Self.nextCursor(of: try await Self.call(harness, "list agents", limit: 1)))
+        let cursor = try #require(Self.nextCursor(of: try await Self.perform(harness, "list agents", limit: 1)))
         let reply = try await AgentsGraphFixture.run(
             "{ agents(first: 1, after: \"\(cursor)\") { items { id } } }",
             on: harness.runHarness.registry.agentsGraph())
@@ -140,8 +141,8 @@ struct AgentsToolPageTests {
             modelTextBudget: ModelTextBudget(tokensLeft: { room }, countTokens: countTokens))
 
         let (first, next) = try await ToolContext.$current.withValue(call) {
-            let first = try await Self.call(harness, "list agents")
-            return (first, try await Self.call(harness, "list agents", limit: 1, cursor: Self.nextCursor(of: first)))
+            let first = try await Self.perform(harness, "list agents")
+            return (first, try await Self.perform(harness, "list agents", limit: 1, cursor: Self.nextCursor(of: first)))
         }
 
         #expect(Self.ids(Self.agentIDs, in: first) == Array(Self.agentIDs.prefix(room)))
@@ -159,7 +160,7 @@ struct AgentsToolPageTests {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let answer = try await Self.call(harness, op, limit: limit, cursor: cursor)
+        let answer = try await Self.perform(harness, op, limit: limit, cursor: cursor)
 
         #expect(ToolErrorAnswer(answer)?.code == code, "\(answer)")
     }

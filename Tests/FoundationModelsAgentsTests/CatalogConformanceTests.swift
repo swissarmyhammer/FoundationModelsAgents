@@ -284,16 +284,18 @@ struct CatalogConformanceTests {
         /// The text in place of a trash id in a path.
         private static let trashIDMark = "<trash id>"
 
-        /// Calls the tool with a JSON payload.
+        /// Runs an operation with a JSON payload through
+        /// `OperationTool.perform(_:)`, the path of a GraphQL resolver: each
+        /// catalog operation of the noun `agent` is in GraphQL only.
         ///
         /// - Parameters:
         ///   - op: The op.
         ///   - fields: The other fields.
-        /// - Returns: The answer.
-        /// - Throws: The error of the tool.
-        func call(_ op: String, _ fields: [String: Map]) async throws -> String {
+        /// - Returns: The answer, or the text of the refusal.
+        /// - Throws: The error of the operation.
+        func perform(_ op: String, _ fields: [String: Map]) async throws -> String {
             let payload = try JSONEncoder().encode(fields.merging(["op": .string(op)]) { _, op in op })
-            return try await harness.tool.call(
+            return try await harness.perform(
                 arguments: GeneratedContent(json: try #require(String(data: payload, encoding: .utf8))))
         }
 
@@ -327,7 +329,7 @@ struct CatalogConformanceTests {
         let before = try tool.files()
         let type = write.mutation.prefix(1).uppercased() + write.mutation.dropFirst()
 
-        let answer = try await tool.call(write.op, write.fields)
+        let answer = try await tool.perform(write.op, write.fields)
         let reply = try await endpoint.run(
             "mutation($input: \(type)Input!) { \(write.mutation)(input: $input) { id } }",
             variables: AgentsGraphMutationTests.input(write.fields.merging(write.mutationFields) { $1 }))
@@ -342,7 +344,7 @@ struct CatalogConformanceTests {
         let side = try await Side.make(isEnabled: !isEnabled)
         defer { side.delete() }
 
-        _ = try await side.call(isEnabled ? "enable agent" : "disable agent", ["name": .string(Self.agent)])
+        _ = try await side.perform(isEnabled ? "enable agent" : "disable agent", ["name": .string(Self.agent)])
         let agent = try await side.run("{ agent(id: \"\(Self.agent)\") { name enabled } }").object("agent")
 
         #expect(agent["enabled"] as? Bool == isEnabled)
@@ -359,9 +361,9 @@ struct CatalogConformanceTests {
             { agents { items { id description enabled } } agent(id: "\(Self.agent)") { id description path } \
             diagnostics { items { code severity message } } }
             """)
-        let listed = try await side.call("list agents", [:])
-        let shown = try await side.call("show agent", ["id": .string(Self.agent)])
-        let findings = try await side.call("list diagnostics", [:])
+        let listed = try await side.perform("list agents", [:])
+        let shown = try await side.perform("show agent", ["id": .string(Self.agent)])
+        let findings = try await side.perform("list diagnostics", [:])
 
         let agents = try reply.pageItems("agents")
         let diagnostics = try reply.pageItems("diagnostics")

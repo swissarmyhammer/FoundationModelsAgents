@@ -186,7 +186,7 @@ struct EnabledAgentTests {
         let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
         defer { try? harness.delete() }
 
-        let listed = try await harness.call("list agents")
+        let listed = try await harness.perform("list agents")
         let found = try await harness.call("search agents", ["query": "enabled:true \(Self.description)"])
 
         #expect(!harness.tool.description.contains(Self.offAgent))

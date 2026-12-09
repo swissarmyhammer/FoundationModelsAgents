@@ -111,7 +111,7 @@ struct DefaultAgentTests {
         let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
         defer { try? harness.delete() }
 
-        let listed = try await harness.call("list agents")
+        let listed = try await harness.perform("list agents")
         let started = try await harness.call(
             "start agent", ["name": AgentCatalog.defaultAgentID, "prompt": "do the task"])
 

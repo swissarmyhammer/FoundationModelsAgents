@@ -59,13 +59,13 @@ extension AgentsTool {
 
     /// The ops of the old `schedule agent`, as
     /// ``compactOps(ofVerbs:nouns:in:)`` gives them, with the verb alone: the
-    /// work of `add schedule` of the `schedules` tool.
+    /// work of `add schedule`.
     private static let scheduleAgentOps = compactOps(
         ofVerbs: [scheduleVerb], nouns: AgentsAliases.agent.allNouns + [""])
 
-    /// The op of the `schedules` tool for each op on a schedule that a model
+    /// The schedule operation for each op on a schedule that a model
     /// writes, as ``compactOps(ofVerbs:nouns:in:)`` gives it: each operation
-    /// of that tool on the noun `schedule`, with the verb aliases and the
+    /// of the `schedules` tool on the noun `schedule`, with the verb aliases and the
     /// noun names of ``SchedulesAliases/schedule``. For example
     /// `cancelschedule` gives `trash schedule`, and `pauseschedule` gives
     /// `disable schedule`.
@@ -77,15 +77,16 @@ extension AgentsTool {
         return Dictionary(pairs) { first, _ in first }
     }()
 
-    /// Gives the corrective of an op on a schedule: the schedules are in the
-    /// `schedules` tool, and this tool has no schedule operation.
+    /// Gives the corrective of an op on a schedule: each schedule operation is
+    /// in GraphQL only, in the group `schedules`, and this tool has no
+    /// schedule operation.
     ///
     /// The op names the noun `schedule` in each number, with each separator
     /// or none and in each word order, or it is the old `schedule agent`.
-    /// The corrective names the operation of the `schedules` tool that does
-    /// the work of the call (``schedulesToolOps``): `schedule agent` gives
-    /// `add schedule`. An op on a schedule that the `schedules` tool does not
-    /// have gives the corrective with no operation.
+    /// The corrective is the GraphQL-only text of Extras for the schedule
+    /// operation that does the work of the call (``schedulesToolOps``):
+    /// `schedule agent` gives `add schedule`. An op on a schedule that no
+    /// schedule operation does gives the corrective with no operation.
     ///
     /// - Parameter arguments: The payload of the model.
     /// - Returns: The corrective, or `nil` when the op does not name a
@@ -97,16 +98,16 @@ extension AgentsTool {
             return nil
         }
         if scheduleAgentOps.contains(op) {
-            return .unknownOperation(AgentsToolText.useTheSchedulesTool(op: SchedulesAdd.opString))
+            return .unknownOperation(AgentsToolText.onASchedule(op: SchedulesAdd.opString))
         }
         if let scheduleOp = schedulesToolOps[op] {
-            return .unknownOperation(AgentsToolText.useTheSchedulesTool(op: scheduleOp))
+            return .unknownOperation(AgentsToolText.onASchedule(op: scheduleOp))
         }
         let nouns = SchedulesAliases.schedule.allNouns
         guard nouns.contains(where: { op.hasPrefix($0) || op.hasSuffix($0) }) else {
             return nil
         }
-        return .unknownOperation(AgentsToolText.useTheSchedulesTool(op: nil))
+        return .unknownOperation(AgentsToolText.onASchedule(op: nil))
     }
 
     /// The ops of the verb `show` with the noun `diagnostics`, in the two

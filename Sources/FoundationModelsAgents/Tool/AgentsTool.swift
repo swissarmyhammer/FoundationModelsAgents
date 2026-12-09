@@ -9,10 +9,15 @@ import Operations
 /// agent, add, edit and trash agents, and send messages to a run and to its
 /// caller.
 ///
+/// Each operation states its exposure. A model sees the model view of the
+/// tool: `search agents`, `start agent`, `check agent`, `cancel agent`,
+/// `send agent` and `send caller`. Each other operation is in GraphQL only:
+/// the group `agents` has it, and the tool does not resolve it.
+///
 /// A model reads the name, the description, and the schema of a tool before
 /// it plans. `description` holds the fixed sentences on delegation, then the
 /// agents that the tool can start (`AgentsToolDescription`). `parameters` is
-/// the fused schema of the operations (`SchemaFusion` of `Operations`). Its
+/// the fused schema of the model view (`SchemaFusion` of `Operations`). Its
 /// `name` field is a plain string, not an enum of the agent names: an enum is
 /// fixed when the tool is made, thus the model could not start an agent that a
 /// reload adds. The schema has no root description, because `description`
@@ -76,8 +81,11 @@ public struct AgentsTool: Tool {
     /// The tool that resolves and dispatches each call.
     public let operationTool: OperationTool<AgentsToolContext>
 
-    /// The fused schema of the operations.
-    public let parameters: GenerationSchema
+    /// The fused schema of the model view of the operations: each operation
+    /// whose exposure includes the tool. The same value as `operationTool`.
+    public var parameters: GenerationSchema {
+        operationTool.parameters
+    }
 
     /// The shared context of the operations.
     let context: AgentsToolContext
@@ -88,7 +96,7 @@ public struct AgentsTool: Tool {
     /// The one `agents` endpoint of the registry of `context.runner`.
     let endpoint: AgentsGraph
 
-    /// Wraps `operationTool` and builds the schema of its operations.
+    /// Wraps `operationTool`.
     ///
     /// - Parameters:
     ///   - operationTool: The tool that resolves and dispatches each call.
@@ -98,16 +106,14 @@ public struct AgentsTool: Tool {
     ///     made.
     ///   - endpoint: The one `agents` endpoint of the registry of
     ///     `context.runner`.
-    /// - Throws: The error of `SchemaFusion.fuse`.
     init(
         operationTool: OperationTool<AgentsToolContext>, context: AgentsToolContext, notices: AgentCatalogNotices,
         endpoint: AgentsGraph
-    ) throws {
+    ) {
         self.operationTool = operationTool
         self.context = context
         self.notices = notices
         self.endpoint = endpoint
-        parameters = try SchemaFusion.fuse(operationTool.operations, name: operationTool.name)
     }
 
     /// The model-facing name of the tool: `agents`.
@@ -135,7 +141,8 @@ public struct AgentsTool: Tool {
     /// - `full`: each operation. The tool reads the catalog of
     ///   `context.runner` one time, here. It keeps the model-visible agents
     ///   that `context.allowedNames` permits, in catalog order. These agents
-    ///   go into the description. The tool subscribes to the reloads of the
+    ///   go into the description, after the guidance of the group `agents`,
+    ///   which names the management of the agents in GraphQL. The tool subscribes to the reloads of the
     ///   registry before that read, and posts a notice for each later change.
     /// - `messagingOnly`: only the message operations. The tool does not
     ///   read the catalog, its short description names no agent, and it
@@ -168,8 +175,11 @@ public struct AgentsTool: Tool {
             }
             let reloads = context.runner.registry.onReload
             let agents = context.startableAgents()
+            // The group `agents` marks no field with an operation of the tool, thus the guidance names each
+            // standard field of the group, with or without the operations of the tool.
             let description = AgentsToolDescription.make(
-                agents: agents.map(AgentsToolDescription.Entry.init), characterLimit: catalogCharacterLimit)
+                agents: agents.map(AgentsToolDescription.Entry.init), characterLimit: catalogCharacterLimit,
+                groupGuidance: try context.runner.registry.agentsGraph().catalogGroup.toolGuidance())
             let notices = AgentCatalogNotices(context: context, known: agents, reloads: reloads)
             return try make(context: context, description: description, notices: notices)
         case .messagingOnly:
@@ -207,9 +217,9 @@ public struct AgentsTool: Tool {
             operations: operations(of: context.grant),
             resolver: operationResolver
         )
-        return try AgentsTool(
+        return AgentsTool(
             operationTool: operationTool, context: context, notices: notices,
-            endpoint: context.runner.registry.agentsGraph())
+            endpoint: try context.runner.registry.agentsGraph())
     }
 
     /// Gives the operations of a tool with `grant`, in tool order.

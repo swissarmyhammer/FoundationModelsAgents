@@ -114,14 +114,60 @@ struct SchedulesToolHarness {
         try await send(fields)
     }
 
+    /// Runs an operation through `OperationTool.perform(_:)`, the path of a
+    /// GraphQL resolver. Each operation of the tool is in GraphQL only, thus a
+    /// model call does not run it.
+    ///
+    /// - Parameters:
+    ///   - op: The op.
+    ///   - fields: The other fields: texts, numbers, flags and lists.
+    /// - Returns: The plain-text answer of the operation, or the text of the
+    ///   refusal (``OperationRefusal``).
+    /// - Throws: The error of the operation.
+    func perform(_ op: String, _ fields: [String: Any] = [:]) async throws -> String {
+        try await performPayload(fields.merging(["op": op]) { _, op in op })
+    }
+
+    /// Runs a payload with no `op` through `OperationTool.perform(_:)`.
+    ///
+    /// - Parameter fields: The fields.
+    /// - Returns: The plain-text answer of the operation, or the text of the
+    ///   refusal (``OperationRefusal``).
+    /// - Throws: The error of the operation.
+    func performWithNoOp(_ fields: [String: Any]) async throws -> String {
+        try await performPayload(fields)
+    }
+
     /// Encodes a payload as JSON, and calls the tool with it.
     ///
     /// - Parameter payload: The fields of the call.
     /// - Returns: The answer.
     /// - Throws: The error of the encoder or of the tool.
     private func send(_ payload: [String: Any]) async throws -> String {
+        try await tool.call(arguments: Self.content(of: payload))
+    }
+
+    /// Encodes a payload as JSON, and runs it through
+    /// `OperationTool.perform(_:)`. The JSON string of the answer is decoded,
+    /// as `SchedulesTool.call(arguments:)` decodes it.
+    ///
+    /// - Parameter payload: The fields of the call.
+    /// - Returns: The plain-text answer, or the text of the refusal.
+    /// - Throws: The error of the encoder, or the error of the operation.
+    private func performPayload(_ payload: [String: Any]) async throws -> String {
+        let content = try Self.content(of: payload)
+        let answer = try await OperationRefusal.text { try await tool.operationTool.perform(content) }
+        return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
+    }
+
+    /// Encodes a payload as JSON content.
+    ///
+    /// - Parameter payload: The fields of the call.
+    /// - Returns: The content.
+    /// - Throws: The error of the encoder.
+    private static func content(of payload: [String: Any]) throws -> GeneratedContent {
         let data = try JSONSerialization.data(withJSONObject: payload)
-        return try await tool.call(arguments: GeneratedContent(json: String(decoding: data, as: UTF8.self)))
+        return try GeneratedContent(json: String(decoding: data, as: UTF8.self))
     }
 
     /// The text of the file of a schedule in the user layer.

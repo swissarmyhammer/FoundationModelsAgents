@@ -23,7 +23,7 @@ struct AgentsToolDiagnosticsTests {
         let harness = try await AgentsToolHarness.make(registry: AgentRegistry(layers: [layer.layer]))
         defer { try? harness.delete() }
 
-        let answer = try await harness.call(Self.operation)
+        let answer = try await harness.perform(Self.operation)
         let diagnostic = try #require(harness.runHarness.registry.catalog().diagnostics.first)
 
         #expect(
@@ -43,7 +43,7 @@ struct AgentsToolDiagnosticsTests {
         let setup = try await Self.setup(frontmatter: "", body: body)
         defer { setup.delete() }
 
-        let answer = try await setup.harness.call(Self.operation)
+        let answer = try await setup.harness.perform(Self.operation)
         let page = try await setup.harness.runHarness.registry.agentsGraph().execute(
             query: "{ diagnostics { items { code severity id path message } } }", variables: [:], operationName: nil,
             viewer: nil)
@@ -69,7 +69,7 @@ struct AgentsToolDiagnosticsTests {
         let setup = try await Self.setup(frontmatter: frontmatter, body: body)
         defer { setup.delete() }
 
-        #expect(try await !setup.harness.call(Self.operation).contains("FAILED_RENDER"))
+        #expect(try await !setup.harness.perform(Self.operation).contains("FAILED_RENDER"))
     }
 
     @Test("edit agent refuses a body whose template does not parse, and corrects a body that is broken")
@@ -78,16 +78,15 @@ struct AgentsToolDiagnosticsTests {
         defer { setup.delete() }
         let broken = Self.text(frontmatter: "", body: "{% if tools %}")
 
-        let refusal = try await setup.harness.call(
-            "edit agent", ["id": AgentFolderFixture.helperID, "body": "{% if tools %}"])
+        let refusal = try await setup.harness.perform("edit agent", ["id": AgentFolderFixture.helperID, "body": "{% if tools %}"])
         #expect(refusal.contains("the agent does not start"), "\(refusal)")
-        #expect(try await !setup.harness.call(Self.operation).contains("FAILED_RENDER"), "the file did not change")
+        #expect(try await !setup.harness.perform(Self.operation).contains("FAILED_RENDER"), "the file did not change")
 
         try setup.layer.write(broken, at: setup.path)
         try await setup.harness.runHarness.registry.reload()
-        #expect(try await setup.harness.call(Self.operation).contains("FAILED_RENDER"))
-        _ = try await setup.harness.call("edit agent", ["id": AgentFolderFixture.helperID, "body": "Do the task."])
-        #expect(try await !setup.harness.call(Self.operation).contains("FAILED_RENDER"))
+        #expect(try await setup.harness.perform(Self.operation).contains("FAILED_RENDER"))
+        _ = try await setup.harness.perform("edit agent", ["id": AgentFolderFixture.helperID, "body": "Do the task."])
+        #expect(try await !setup.harness.perform(Self.operation).contains("FAILED_RENDER"))
     }
 
     /// The tool over a layer with one agent.
@@ -142,7 +141,7 @@ struct AgentsToolDiagnosticsTests {
         defer { try? harness.delete() }
         let file = layer.root.appendingPathComponent(AgentDocumentPath.of(AgentsGraphDiagnosticTests.invalidID)).path
 
-        let answer = try await harness.call(Self.operation)
+        let answer = try await harness.perform(Self.operation)
         let diagnostic = try #require(harness.runHarness.registry.catalog().diagnostics.first)
 
         #expect(answer == "- ERROR INVALID_ID: \(diagnostic.message) (file `\(file)`)")
@@ -161,7 +160,7 @@ struct AgentsToolDiagnosticsTests {
             registry: AgentRegistry(layers: [lower.userLayer, higher.layer]))
         defer { try? harness.delete() }
 
-        let lines = try await harness.call(Self.operation).split(separator: "\n")
+        let lines = try await harness.perform(Self.operation).split(separator: "\n")
         let codes = harness.runHarness.registry.catalog().diagnostics.map(\.code.rawValue)
 
         #expect(lines.count == codes.count)
@@ -178,7 +177,7 @@ struct AgentsToolDiagnosticsTests {
             try? layer.delete()
         }
 
-        #expect(try await harness.call(Self.operation) == "The catalog has no diagnostics.")
+        #expect(try await harness.perform(Self.operation) == "The catalog has no diagnostics.")
     }
 
     // MARK: - Pages
@@ -215,7 +214,7 @@ struct AgentsToolDiagnosticsTests {
         var fields: [(String, any ConvertibleToGeneratedContent)] = [("op", operation)]
         if let limit { fields.append(("limit", limit)) }
         if let cursor { fields.append(("cursor", cursor)) }
-        return try await harness.tool.call(
+        return try await harness.perform(
             arguments: GeneratedContent(properties: fields, uniquingKeysWith: { _, last in last }))
     }
 

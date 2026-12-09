@@ -18,9 +18,14 @@ import ULID
 ///    that fits the limit. The ellipsis marks each cut.
 /// 3. The names only, on one comma-separated line.
 /// 4. As many names as fit, then a line with the count of the names that are
-///    not listed and the `list agents` call that shows them.
+///    not listed and the `search agents` call that finds them.
 ///
 /// An empty catalog gives the no-agents line in place of the list.
+///
+/// The text names only the operations of the model view of the tool. The
+/// management of the agents is in GraphQL only: the guidance of the group
+/// `agents` (`GraphQLCatalogGroup.toolGuidance(operations:)` of Extras)
+/// follows the fixed sentences.
 ///
 /// A tool with only the message operations has the short ``messaging``
 /// text in place of the fixed sentences and the list.
@@ -46,8 +51,10 @@ enum AgentsToolDescription {
     /// does not call an op name as a tool.
     private static let callPrefix = "call \(toolReference) with the arguments"
 
-    /// The JSON arguments of a `list agents` call with no filter.
-    private static let listCall = #"{"op": "list agents"}"#
+    /// The JSON arguments of a `search agents` call. `list agents` is in
+    /// GraphQL only, thus the model finds the agents that the list does not
+    /// show with a search.
+    private static let searchCall = #"{"op": "search agents", "query": "<the work>"}"#
 
     /// The sentence that tells that the value of `op` is not a tool name.
     private static let opSentence = #"The value of "op" is an operation of \#(toolReference), not the name of a tool."#
@@ -76,7 +83,7 @@ enum AgentsToolDescription {
     ///
     /// The model gives the work to the agent whose description matches it.
     /// When the list is cut or no listed agent matches, the model calls
-    /// `list agents`. When no agent matches after that, the model does the
+    /// `search agents`. When no agent matches after that, the model does the
     /// work itself.
     ///
     /// The list of the tool of a run does not hold the agent of that run
@@ -88,7 +95,7 @@ enum AgentsToolDescription {
         a whole unit of work: work that needs many reads, a long output, or a loop of fixes and tests. Do a \
         task of one step yourself. Give the work to the agent whose description matches it. When the list \
         does not show all the agents or their descriptions, or when no agent in the list matches the work, \
-        \(callPrefix) \(listCall). When no agent matches the work after that, do the work yourself.
+        \(callPrefix) \(searchCall). When no agent matches the work after that, do the work yourself.
         """
 
     /// The sentence that tells the model to ask an agent that changes files
@@ -98,21 +105,8 @@ enum AgentsToolDescription {
         each commit is a point to undo to.
         """
 
-    /// The sentence that names the write operations and the `layer` option
-    /// (AG-9). The values of `layer` are the values of the `layer` option of
-    /// the `skills` tool. The sentence does not hold the word "default": the
-    /// description never names the default agent.
-    private static let writeSentence = """
-        To make or change an agent, use the op "add agent" or "edit agent". "trash agent" (or "remove agent") \
-        moves an agent to the Trash, "restore agent" puts it back, and only "empty trash" deletes it for good. \
-        Each takes the optional "layer" user (for all projects) or project (for this project only). With no \
-        "layer", "add agent" writes user, and "edit agent" and "trash agent" write the highest layer that holds \
-        the agent: project before user.
-        """
-
     /// The fixed sentences: what an agent is, which work to give to which
-    /// agent, what to put in the prompt, how to write an agent, and how to
-    /// delegate.
+    /// agent, what to put in the prompt, and how to delegate.
     ///
     /// The sentences end with `PendingRunEnvelope.pendingWorkInstruction` of
     /// FoundationModelsExtras, which the pending text of `start agent` also
@@ -127,9 +121,8 @@ enum AgentsToolDescription {
     private static let fixedSentences = """
         An agent is a model session that works in the background. \(matchSentences) Each agent starts with \
         an empty context and sees only the prompt that you give it, so put the full task and all that the \
-        agent needs in the prompt. \(commitSentence) \(writeSentence) \
-        \(delegationSentence) When the agent finishes in a few seconds, the call gives its final \
-        message. Else the call gives a pending answer, and the agent works in the background. \
+        agent needs in the prompt. \(commitSentence) \(delegationSentence) When the agent finishes in a few \
+        seconds, the call gives its final message. Else the call gives a pending answer, and the agent works in the background. \
         \(PendingRunEnvelope.pendingWorkInstruction)
         """
 
@@ -144,9 +137,9 @@ enum AgentsToolDescription {
     /// The line that replaces the list when no agent is visible.
     private static let noAgentsLine = "No agents are installed now."
 
-    /// The words after the count on the last line of form 4: the `list
-    /// agents` call that shows the agents that are not listed.
-    private static let notListedNote = "more agents are not listed. To see them, \(callPrefix) \(listCall)."
+    /// The words after the count on the last line of form 4: the
+    /// `search agents` call that finds the agents that are not listed.
+    private static let notListedNote = "more agents are not listed. To find them, \(callPrefix) \(searchCall)."
 
     /// The character at the end of a cut description.
     private static let ellipsis = "…"
@@ -168,11 +161,16 @@ enum AgentsToolDescription {
     ///   - characterLimit: The most characters that the list can have, or
     ///     `nil` for the full list. The fixed sentences do not count against
     ///     it.
-    /// - Returns: The fixed sentences, then the list, or the no-agents line
-    ///   for an empty `agents`.
-    static func make(agents: [Entry], characterLimit: Int?) -> String {
+    ///   - groupGuidance: The lines of the group `agents` for a model tool
+    ///     (`GraphQLCatalogGroup.toolGuidance(operations:)` of Extras): the
+    ///     management of the agents, which is in GraphQL only. The lines do
+    ///     not count against `characterLimit`.
+    /// - Returns: The fixed sentences, then the lines of the group, then the
+    ///   list, or the no-agents line for an empty `agents`.
+    static func make(agents: [Entry], characterLimit: Int?, groupGuidance: [String]) -> String {
         let list = agents.isEmpty ? noAgentsLine : list(for: agents, characterLimit: characterLimit)
-        return fixedSentences + listSeparator + list
+        let guidance = groupGuidance.isEmpty ? [] : [groupGuidance.joined(separator: lineBreak)]
+        return ([fixedSentences] + guidance + [list]).joined(separator: listSeparator)
     }
 
     /// Adds the caller sentence to `description` when the run has a caller.

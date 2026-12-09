@@ -138,7 +138,7 @@ struct SchedulesGraphTests {
     @Test("schedules with is:trashed gives the copy in the Trash, with its trash id and time")
     func trashedCopyIsInTheTrashList() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: Self.titledLines)
-        _ = try await fixture.harness.call("trash schedule", ["id": ScheduleFixture.id])
+        _ = try await fixture.harness.perform("trash schedule", ["id": ScheduleFixture.id])
 
         let reply = try await fixture.run(
             #"{ schedules(filter: "is:trashed") { items { id title trashID trashedAt state } } }"#)

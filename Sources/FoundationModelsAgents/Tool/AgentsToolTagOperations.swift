@@ -16,7 +16,7 @@ import Operations
 @Operation(
     verb: "tag", noun: "agent",
     description: "Add tags to an agent, thus #tag in a search or a filter finds it. An agent of the user or the project layer keeps its tags in its AGENT.md, and a read-only agent keeps them in the facts file of the user layer.",
-    mount: ToolMount(mode: .runToCompletion))
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct TagAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
@@ -51,7 +51,7 @@ extension TagAgent {
 @Operation(
     verb: "untag", noun: "agent",
     description: "Remove tags from an agent: from its AGENT.md and from its entry in the facts file of the user layer.",
-    mount: ToolMount(mode: .runToCompletion))
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct UntagAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.

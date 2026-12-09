@@ -80,7 +80,7 @@ struct AgentsToolSelfRuleTests {
         let harness = try await Self.makeRunToolHarness()
         defer { try? harness.delete() }
 
-        let answer = try await harness.call("list agents")
+        let answer = try await harness.perform("list agents")
 
         #expect(!answer.contains("- \(Self.ownAgent)"))
         #expect(answer.contains("- \(Self.otherAgent): "))
@@ -90,7 +90,7 @@ struct AgentsToolSelfRuleTests {
         let harness = try await Self.makeRunToolHarness()
         defer { try? harness.delete() }
 
-        let answer = try await harness.call("show agent", ["id": Self.ownAgent])
+        let answer = try await harness.perform("show agent", ["id": Self.ownAgent])
 
         #expect(answer.hasPrefix("id: \(Self.ownAgent)\n"), "\(answer)")
     }

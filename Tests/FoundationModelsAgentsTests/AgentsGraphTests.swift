@@ -470,7 +470,7 @@ struct AgentsGraphTests {
             AgentFolderFixture.agentText(name: Self.reviewerID), at: AgentFolderFixture.documentPath(of: Self.reviewerID))
 
         try await registry.reload()
-        let listing = try await harness.call(Self.listOperation)
+        let listing = try await harness.perform(Self.listOperation)
         let reply = try await AgentsGraphFixture.run("{ agents { items { id } } }", on: graph)
         let ids = try reply.pageItems("agents").map { $0["id"] as? String }
 

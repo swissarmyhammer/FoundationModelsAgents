@@ -7,7 +7,7 @@ import Operations
 @Operation(
     verb: "add", noun: "schedule",
     description: "Make a new schedule: write its SCHEDULE.md in the user or the project layer. It fires on this Mac.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change])
+    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
 struct SchedulesAdd {
     /// The id of the new schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -99,7 +99,7 @@ extension SchedulesAdd {
 @Operation(
     verb: "edit", noun: "schedule",
     description: "Change the given fields of a schedule in its SCHEDULE.md, and remove the keys of removing. A field that you leave out does not change.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change])
+    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
 struct SchedulesEdit {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)

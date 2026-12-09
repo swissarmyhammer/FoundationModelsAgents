@@ -145,8 +145,8 @@ enum TwoPartErrorSamples {
     /// The samples of the refusals of a tool that have no error type of their
     /// own, by name.
     static let tools: [String: any Error] = [
-        "AgentsToolRefusal.useTheSchedulesTool": AgentsToolRefusal.unknownOperation(
-            AgentsToolText.useTheSchedulesTool(op: "add schedule")),
+        "AgentsToolRefusal.onASchedule": AgentsToolRefusal.unknownOperation(
+            AgentsToolText.onASchedule(op: "add schedule")),
         "AgentsToolRefusal.conflictingAgentNames": AgentsToolRefusal.invalid(
             AgentsToolText.conflictingAgentNames(id, otherID)),
         "AgentsToolRefusal.otherAgentOfRun": AgentsToolRefusal.invalid(

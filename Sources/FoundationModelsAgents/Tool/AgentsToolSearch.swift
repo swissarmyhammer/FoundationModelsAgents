@@ -15,7 +15,7 @@ import Operations
 @Operation(
     verb: "search", noun: "agents",
     description: "Search the agents with a query. You get one page, the best matches first, and the cursor of the next page.",
-    isReadOnly: true)
+    isReadOnly: true, exposure: .both)
 struct SearchAgents {
     /// The text of the query. The metadata registry gives the guide, and
     /// ``AgentsToolGuides/query`` adds the key that keeps the agents that can

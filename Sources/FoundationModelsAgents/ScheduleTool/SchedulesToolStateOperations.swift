@@ -7,7 +7,7 @@ import Operations
 @Operation(
     verb: "enable", noun: "schedule",
     description: "Enable a schedule in its SCHEDULE.md, so that it fires on its schedule again. An ended schedule cannot be enabled.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change])
+    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
 struct SchedulesEnable {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -40,7 +40,7 @@ extension SchedulesEnable {
 @Operation(
     verb: "disable", noun: "schedule",
     description: "Pause a schedule in its SCHEDULE.md: it does not fire until you enable it. The firings of the pause do not run.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change])
+    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
 struct SchedulesDisable {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -67,7 +67,7 @@ extension SchedulesDisable {
 @Operation(
     verb: "tag", noun: "schedule",
     description: "Add tags to a schedule in its SCHEDULE.md, thus #tag in a search or a filter finds it.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change])
+    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
 struct SchedulesTag {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -103,7 +103,7 @@ extension SchedulesTag {
 @Operation(
     verb: "untag", noun: "schedule",
     description: "Remove tags from a schedule: from its SCHEDULE.md and from its entry in the facts file of the user layer.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change])
+    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
 struct SchedulesUntag {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -140,7 +140,7 @@ extension SchedulesUntag {
 @Operation(
     verb: "start", noun: "schedule",
     description: "Start a run of the agent of a schedule of this Mac now, one time. The schedule does not move.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.delegate])
+    mount: ToolMount(mode: .runToCompletion), facts: [.delegate], exposure: .graphQL)
 struct SchedulesStart {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)

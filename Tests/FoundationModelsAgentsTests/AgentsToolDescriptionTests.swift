@@ -7,7 +7,8 @@ import ULID
 /// Pins the description of the `agents` tool.
 ///
 /// The description has the fixed sentences, which are never cut, then the
-/// model-visible agents. With no character limit, the list is the full list.
+/// guidance of the group `agents`, then the model-visible agents. The text
+/// names only the operations of the model view. With no character limit, the list is the full list.
 /// With a limit, the list has the first form that fits: full lines,
 /// descriptions cut to the longest length that fits, names only, and as many
 /// names as fit with a count of the other names. An empty catalog gives one
@@ -26,16 +27,11 @@ struct AgentsToolDescriptionTests {
         + "many reads, a long output, or a loop of fixes and tests. Do a task of one step yourself. Give "
         + "the work to the agent whose description matches it. When the list does not show all the agents or "
         + "their descriptions, or when no agent in the list matches the work, call the tool \"agents\" with "
-        + #"the arguments {"op": "list agents"}. When no agent matches the work after that, do the work "#
-        + "yourself. Each agent starts with an empty context and sees only the prompt "
+        + #"the arguments {"op": "search agents", "query": "<the work>"}. When no agent matches the work after "#
+        + "that, do the work yourself. Each agent starts with an empty context and sees only the prompt "
         + "that you give it, so put the full task and all that the agent needs in the prompt. When the agent "
         + "changes files, tell it in the prompt to commit after each step that works, so that each commit "
         + "is a point to undo to. "
-        + #"To make or change an agent, use the op "add agent" or "edit agent". "trash agent" (or "remove agent") "#
-        + #"moves an agent to the Trash, "restore agent" puts it back, and only "empty trash" deletes it for good. "#
-        + #"Each takes the optional "layer" user (for all projects) or project (for this project only). With no "#
-        + #""layer", "add agent" writes user, and "edit agent" and "trash agent" write the highest layer that holds "#
-        + #"the agent: project before user. "#
         + #"To give a task to an agent, call the tool "agents" with the arguments {"op": "start agent", "#
         + #""name": "<name>", "prompt": "<the full task>"}. The value of "op" is an operation of the tool "#
         + #""agents", not the name of a tool. When the agent finishes in a few seconds, the call gives its "#
@@ -56,7 +52,8 @@ struct AgentsToolDescriptionTests {
     /// The words after the count on the count line of the partial form,
     /// word for word.
     private static let notListedNote =
-        #"more agents are not listed. To see them, call the tool "agents" with the arguments {"op": "list agents"}."#
+        #"more agents are not listed. To find them, call the tool "agents" with the arguments "#
+        + #"{"op": "search agents", "query": "<the work>"}."#
 
     /// The line of an empty catalog.
     private static let noAgentsLine = "No agents are installed now."
@@ -95,7 +92,7 @@ struct AgentsToolDescriptionTests {
 
     @Test func theFullFormGivesOneLineForEachAgent() {
         let description = AgentsToolDescription.make(
-            agents: [Self.alpha, Self.beta, Self.gamma], characterLimit: Self.largeLimit)
+            agents: [Self.alpha, Self.beta, Self.gamma], characterLimit: Self.largeLimit, groupGuidance: [])
 
         #expect(
             description
@@ -106,7 +103,8 @@ struct AgentsToolDescriptionTests {
     @Test func theFullFormPutsAMultiLineDescriptionOnOneLine() {
         let spread = AgentsToolDescription.Entry(name: "spread", description: "Reads\n  the   code.")
 
-        let description = AgentsToolDescription.make(agents: [spread], characterLimit: Self.largeLimit)
+        let description = AgentsToolDescription.make(
+            agents: [spread], characterLimit: Self.largeLimit, groupGuidance: [])
 
         #expect(description.hasSuffix(Self.listSeparator + "- spread: Reads the code."))
     }
@@ -119,7 +117,8 @@ struct AgentsToolDescriptionTests {
         let limit = listStart.count + Self.longDescriptionLength - missing
         let cutDescription = String(repeating: "x", count: Self.longDescriptionLength - missing - 1) + "…"
 
-        let description = AgentsToolDescription.make(agents: [Self.alpha, Self.verbose], characterLimit: limit)
+        let description = AgentsToolDescription.make(
+            agents: [Self.alpha, Self.verbose], characterLimit: limit, groupGuidance: [])
 
         #expect(description == Self.fixedSentences + Self.listSeparator + listStart + cutDescription)
     }
@@ -128,7 +127,7 @@ struct AgentsToolDescriptionTests {
         let nameLine = "alpha, beta, gamma"
 
         let description = AgentsToolDescription.make(
-            agents: [Self.alpha, Self.beta, Self.gamma], characterLimit: nameLine.count)
+            agents: [Self.alpha, Self.beta, Self.gamma], characterLimit: nameLine.count, groupGuidance: [])
 
         #expect(description == Self.fixedSentences + Self.listSeparator + nameLine)
     }
@@ -138,7 +137,8 @@ struct AgentsToolDescriptionTests {
         let countLine = "2 " + Self.notListedNote
         let list = firstName + "\n" + countLine
 
-        let description = AgentsToolDescription.make(agents: Self.longNamedAgents, characterLimit: list.count)
+        let description = AgentsToolDescription.make(
+            agents: Self.longNamedAgents, characterLimit: list.count, groupGuidance: [])
 
         #expect(description == Self.fixedSentences + Self.listSeparator + list)
     }
@@ -146,7 +146,8 @@ struct AgentsToolDescriptionTests {
     @Test func thePartialFormGivesOnlyTheCountLineWhenNoNameFits() {
         let countLine = "3 " + Self.notListedNote
 
-        let description = AgentsToolDescription.make(agents: Self.longNamedAgents, characterLimit: countLine.count)
+        let description = AgentsToolDescription.make(
+            agents: Self.longNamedAgents, characterLimit: countLine.count, groupGuidance: [])
 
         #expect(description == Self.fixedSentences + Self.listSeparator + countLine)
     }
@@ -154,7 +155,7 @@ struct AgentsToolDescriptionTests {
     // MARK: - The empty catalog
 
     @Test func anEmptyCatalogGivesTheNoAgentsLine() {
-        let description = AgentsToolDescription.make(agents: [], characterLimit: Self.largeLimit)
+        let description = AgentsToolDescription.make(agents: [], characterLimit: Self.largeLimit, groupGuidance: [])
 
         #expect(description == Self.fixedSentences + Self.listSeparator + Self.noAgentsLine)
     }
@@ -164,7 +165,7 @@ struct AgentsToolDescriptionTests {
     @Test(arguments: [largeLimit, 1, 0])
     func theFixedSentencesAreCompleteAtEachLimit(limit: Int) {
         let description = AgentsToolDescription.make(
-            agents: [Self.alpha, Self.beta, Self.verbose], characterLimit: limit)
+            agents: [Self.alpha, Self.beta, Self.verbose], characterLimit: limit, groupGuidance: [])
 
         #expect(description.hasPrefix(Self.fixedSentences + Self.listSeparator))
     }
@@ -178,7 +179,7 @@ struct AgentsToolDescriptionTests {
     /// apart. `AgentsToolMountTests` checks the same composition for the
     /// pending text of `start agent`.
     @Test func theFixedSentencesAreTheAgentsSentencesThenThePendingWorkInstruction() {
-        let description = AgentsToolDescription.make(agents: [], characterLimit: Self.largeLimit)
+        let description = AgentsToolDescription.make(agents: [], characterLimit: Self.largeLimit, groupGuidance: [])
 
         #expect(
             description
@@ -192,7 +193,7 @@ struct AgentsToolDescriptionTests {
     @Test func theFixedSentencesSayHowTheResultArrivesOneTime() {
         let arrives = "will arrive"
 
-        let description = AgentsToolDescription.make(agents: [], characterLimit: Self.largeLimit)
+        let description = AgentsToolDescription.make(agents: [], characterLimit: Self.largeLimit, groupGuidance: [])
 
         #expect(PendingRunEnvelope.pendingWorkInstruction.contains(arrives))
         #expect(description.components(separatedBy: arrives).count == 2)
@@ -250,14 +251,28 @@ struct AgentsToolDescriptionTests {
         let harness = try await AgentsToolHarness.make(catalogCharacterLimit: nameLine.count)
         defer { try? harness.delete() }
 
-        #expect(harness.tool.description == Self.fixedSentences + Self.listSeparator + nameLine)
+        #expect(
+            harness.tool.description
+                == Self.fixedSentences + Self.listSeparator + (try Self.groupBlock(of: harness)) + Self.listSeparator
+                + nameLine)
+    }
+
+    @Test func theGroupGuidanceIsBetweenTheFixedSentencesAndTheList() {
+        let guidance = ["Agents are managed through GraphQL, in the group agents.", "Queries: list."]
+
+        let description = AgentsToolDescription.make(agents: [Self.alpha], characterLimit: nil, groupGuidance: guidance)
+
+        #expect(
+            description
+                == Self.fixedSentences + Self.listSeparator + guidance.joined(separator: "\n") + Self.listSeparator
+                + "- alpha: Reads the code.")
     }
 
     @Test func withNoLimitTheListIsTheFullList() throws {
         let description = String(repeating: "x", count: Self.largeLimit)
         let agent = AgentsToolDescription.Entry(name: "large", description: description)
 
-        let text = AgentsToolDescription.make(agents: [agent, Self.alpha], characterLimit: nil)
+        let text = AgentsToolDescription.make(agents: [agent, Self.alpha], characterLimit: nil, groupGuidance: [])
 
         #expect(text.hasSuffix(Self.listSeparator + "- large: \(description)\n- alpha: Reads the code."))
     }
@@ -269,7 +284,21 @@ struct AgentsToolDescriptionTests {
             try? layer.delete()
         }
 
-        #expect(harness.tool.description == Self.fixedSentences + Self.listSeparator + Self.noAgentsLine)
+        #expect(
+            harness.tool.description
+                == Self.fixedSentences + Self.listSeparator + (try Self.groupBlock(of: harness)) + Self.listSeparator
+                + Self.noAgentsLine)
+    }
+
+    /// Gives the block of the guidance of the group `agents` in the
+    /// description of a tool: the lines of
+    /// `GraphQLCatalogGroup.toolGuidance(operations:)` of Extras.
+    ///
+    /// - Parameter harness: The harness of the tool.
+    /// - Returns: The block.
+    /// - Throws: The error of the endpoint.
+    private static func groupBlock(of harness: AgentsToolHarness) throws -> String {
+        try harness.runHarness.registry.agentsGraph().catalogGroup.toolGuidance().joined(separator: "\n")
     }
 
     // MARK: - The caller sentence

@@ -26,7 +26,7 @@ struct SchedulesToolReadTests {
     func emptyList() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(answer.contains("No schedules"))
         await harness.tearDown()
@@ -36,7 +36,7 @@ struct SchedulesToolReadTests {
     func ownScheduleShowsTheMac() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(answer.contains("- \(ScheduleFixture.id)"), "\(answer)")
         #expect(answer.contains("state: ACTIVE"), "\(answer)")
@@ -48,7 +48,7 @@ struct SchedulesToolReadTests {
     func listHidesTheMachineID() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(!answer.contains(SchedulesToolHarness.machine))
         await harness.tearDown()
@@ -58,7 +58,7 @@ struct SchedulesToolReadTests {
     func otherMacShowsTheMove() async throws {
         let harness = try await SchedulesToolHarness.make(holding: Self.otherLines)
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(answer.contains("on another Mac"), "\(answer)")
         #expect(answer.contains(Self.moveCall), "\(answer)")
@@ -69,7 +69,7 @@ struct SchedulesToolReadTests {
     func otherMacShowsItsState() async throws {
         let harness = try await SchedulesToolHarness.make(holding: Self.otherLines)
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(answer.contains("state: OTHER_MACHINE"), "\(answer)")
         await harness.tearDown()
@@ -82,7 +82,7 @@ struct SchedulesToolReadTests {
             ScheduleFixture.documentPath(of: "here"): ScheduleFixture.text(SchedulesToolHarness.ownLines)
         ])
 
-        let answer = try await harness.call("list schedules", ["filter": "state:OTHER_MACHINE"])
+        let answer = try await harness.perform("list schedules", ["filter": "state:OTHER_MACHINE"])
 
         #expect(answer.contains("- elsewhere"), "\(answer)")
         #expect(!answer.contains("- here"), "\(answer)")
@@ -93,7 +93,7 @@ struct SchedulesToolReadTests {
     func unassignedShowsTheReason() async throws {
         let harness = try await SchedulesToolHarness.make(holding: Self.unassignedLines)
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(answer.contains(ScheduleState.unassignedReason), "\(answer)")
         await harness.tearDown()
@@ -103,7 +103,7 @@ struct SchedulesToolReadTests {
     func failedFileStaysInTheList() async throws {
         let harness = try await SchedulesToolHarness.make(holding: ["title: no schedule key"])
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(answer.contains("- \(ScheduleFixture.id): this file did not load, because "), "\(answer)")
         await harness.tearDown()
@@ -118,7 +118,7 @@ struct SchedulesToolReadTests {
             })
         let harness = try await SchedulesToolHarness.make(files)
 
-        let answer = try await harness.call("list schedules")
+        let answer = try await harness.perform("list schedules")
 
         #expect(answer.components(separatedBy: "\n- ").count == 10, "\(answer)")
         #expect(answer.contains("nextCursor:"), "\(answer)")
@@ -132,7 +132,7 @@ struct SchedulesToolReadTests {
             ScheduleFixture.documentPath(of: "plain"): ScheduleFixture.text(SchedulesToolHarness.ownLines)
         ])
 
-        let answer = try await harness.call("list schedules", ["filter": "#report"])
+        let answer = try await harness.perform("list schedules", ["filter": "#report"])
 
         #expect(answer.contains("- tagged"), "\(answer)")
         #expect(!answer.contains("- plain"), "\(answer)")
@@ -153,7 +153,7 @@ struct SchedulesToolReadTests {
     func filterFindsTheAgentOfASchedule(filter: String) async throws {
         let harness = try await SchedulesToolHarness.make(Self.agentReferenceFiles)
 
-        let answer = try await harness.call("list schedules", ["filter": filter])
+        let answer = try await harness.perform("list schedules", ["filter": filter])
 
         #expect(answer.contains("- review"), "\(answer)")
         #expect(!answer.contains("- plain"), "\(answer)")
@@ -164,7 +164,7 @@ struct SchedulesToolReadTests {
     func filterFindsAScheduleByIDAndName(filter: String) async throws {
         let harness = try await SchedulesToolHarness.make(Self.agentReferenceFiles)
 
-        let answer = try await harness.call("list schedules", ["filter": filter])
+        let answer = try await harness.perform("list schedules", ["filter": filter])
 
         #expect(answer.contains("- review"), "\(answer)")
         #expect(!answer.contains("- plain"), "\(answer)")
@@ -177,7 +177,7 @@ struct SchedulesToolReadTests {
     func showGivesTheState() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("show schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("show schedule", ["id": ScheduleFixture.id])
 
         for line in [
             "state: ACTIVE", "nextFiring: 2027-01-15T09:00:00Z", "lastFiring: none", "lastResult: none",
@@ -196,7 +196,7 @@ struct SchedulesToolReadTests {
             [ScheduleFixture.documentPath(): ScheduleFixture.text(SchedulesToolHarness.ownLines + ["count: 1"])],
             records: [record])
 
-        let answer = try await harness.call("show schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("show schedule", ["id": ScheduleFixture.id])
 
         #expect(answer.contains("state: ENDED"), "\(answer)")
         #expect(answer.contains("endReason: it ran its 'count' of 1 firing"), "\(answer)")
@@ -207,7 +207,7 @@ struct SchedulesToolReadTests {
     func showGivesTheLoadFailure() async throws {
         let harness = try await SchedulesToolHarness.make(holding: ["title: no schedule key"])
 
-        let answer = try await harness.call("show schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("show schedule", ["id": ScheduleFixture.id])
 
         #expect(answer.contains("this file did not load, because "), "\(answer)")
         await harness.tearDown()
@@ -217,7 +217,7 @@ struct SchedulesToolReadTests {
     func showUnknownID() async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        let answer = try await harness.call("show schedule", ["id": "nothing"])
+        let answer = try await harness.perform("show schedule", ["id": "nothing"])
 
         #expect(answer.contains("The schedule 'nothing' does not exist"), "\(answer)")
         await harness.tearDown()
@@ -227,7 +227,7 @@ struct SchedulesToolReadTests {
     func showBlankID() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("show schedule", ["id": "  "])
+        let answer = try await harness.perform("show schedule", ["id": "  "])
 
         #expect(answer == AgentsToolText.blankID)
         await harness.tearDown()
@@ -240,9 +240,9 @@ struct SchedulesToolReadTests {
             ScheduleFixture.documentPath(of: "second"): ScheduleFixture.text(SchedulesToolHarness.ownLines)
         ])
 
-        let shown = try await harness.call("show schedule")
+        let shown = try await harness.perform("show schedule")
 
-        #expect(try await shown == harness.call("list schedules"))
+        #expect(try await shown == harness.perform("list schedules"))
         await harness.tearDown()
     }
 
@@ -256,8 +256,8 @@ struct SchedulesToolReadTests {
             ScheduleFixture.documentPath(of: "other"): ScheduleFixture.text(SchedulesToolHarness.ownLines)
         ])
 
-        let searched = try await harness.call("search schedules", ["query": "invoices"])
-        let found = try await harness.call("find schedules", ["query": "invoices"])
+        let searched = try await harness.perform("search schedules", ["query": "invoices"])
+        let found = try await harness.perform("find schedules", ["query": "invoices"])
 
         #expect(searched.contains("- report"), "\(searched)")
         #expect(found == searched)
@@ -268,7 +268,7 @@ struct SchedulesToolReadTests {
     func searchOfTheTrash() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("search schedules", ["query": "is:trashed"])
+        let answer = try await harness.perform("search schedules", ["query": "is:trashed"])
 
         #expect(answer.contains(Trash.searchCorrective(nouns: "schedules")), "\(answer)")
         await harness.tearDown()
@@ -280,7 +280,7 @@ struct SchedulesToolReadTests {
     func diagnosticsNameTheSchedule() async throws {
         let harness = try await SchedulesToolHarness.make(holding: ["title: no schedule key"])
 
-        let answer = try await harness.call("list diagnostics")
+        let answer = try await harness.perform("list diagnostics")
 
         #expect(answer.contains("- ERROR MISSING_SCHEDULE:"), "\(answer)")
         #expect(answer.contains("schedule `\(ScheduleFixture.id)`"), "\(answer)")

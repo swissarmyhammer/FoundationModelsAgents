@@ -52,7 +52,7 @@ struct AgentsToolShowTests {
             registry: AgentRegistry(layers: [layer.layer]), allowedNames: allowedNames)
         defer { try? harness.delete() }
 
-        let answer = try await harness.call(operation, fields)
+        let answer = try await harness.perform(operation, fields)
 
         try check(answer, harness.runHarness.registry.catalog(), layer)
     }

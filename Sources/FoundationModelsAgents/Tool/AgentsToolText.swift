@@ -486,22 +486,29 @@ enum AgentsToolText {
                 + "field.")
     }
 
-    /// The first sentence of the corrective of an op on a schedule
-    /// (``useTheSchedulesTool(op:)``).
-    private static let noScheduleOperations =
-        "The agents tool has no schedule operations. Use the tool \(SchedulesTool.toolName)"
+    /// The corrective of an op on a schedule that no schedule operation does
+    /// (``onASchedule(op:)``).
+    static let noScheduleOperations = "The agents tool has no schedule operations."
 
     /// Gives the corrective of an op with the noun `schedule`, and of
-    /// `schedule agent`: the `schedules` tool has the schedules now.
+    /// `schedule agent`: each schedule operation is in GraphQL only, in the
+    /// group `schedules`.
     ///
-    /// - Parameter op: The op of the `schedules` tool that does the work of
-    ///   the call, for example `add schedule`, or `nil` when that tool has no
-    ///   such operation.
+    /// The correction is the shared text of Extras for a GraphQL-only
+    /// operation (`OperationError.graphQLOnlyOperation(opString:group:)`),
+    /// the text that `OperationTool` gives for a call of such an operation.
+    /// The message for a person names no operation.
+    ///
+    /// - Parameter op: The schedule operation that does the work of the call,
+    ///   for example `add schedule`, or `nil` when no schedule operation does
+    ///   it.
     /// - Returns: The two texts.
-    static func useTheSchedulesTool(op: String?) -> TwoPartText {
+    static func onASchedule(op: String?) -> TwoPartText {
         TwoPartText(
             message: "Schedules aren’t managed with agents.",
-            correction: noScheduleOperations + (op.map { ", with the op \"\($0)\"." } ?? "."))
+            correction: op.map { op in
+                OperationError.graphQLOnlyOperation(opString: op, group: GroupCorrection.schedules).description
+            } ?? noScheduleOperations)
     }
 
     /// Gives the corrective of `start agent`, and of the agent of a session

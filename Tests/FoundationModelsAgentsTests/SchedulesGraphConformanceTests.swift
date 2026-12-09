@@ -82,7 +82,7 @@ struct SchedulesGraphConformanceTests {
         let endpoint = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
         let before = try Self.files(of: tool)
 
-        let answer = try await tool.harness.call(write.op, write.fields)
+        let answer = try await tool.harness.perform(write.op, write.fields)
         let reply = try await endpoint.mutate(write.mutation, write.input)
 
         #expect(reply.codes.isEmpty, "\(reply.text)")
@@ -98,7 +98,7 @@ struct SchedulesGraphConformanceTests {
             holding: SchedulesToolHarness.ownLines + ["title: Morning report"])
 
         let reply = try await fixture.run("{ schedule(id: \"\(Self.id)\") { id title agent state machine } }")
-        let shown = try await fixture.harness.call("show schedule", ["id": Self.id])
+        let shown = try await fixture.harness.perform("show schedule", ["id": Self.id])
 
         for value in try reply.object("schedule").values {
             let text = try #require(value as? String)

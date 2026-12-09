@@ -182,7 +182,7 @@ struct ReloadDuringRunTests {
 
         try Self.writeFirstVersions(of: [Self.addedAgent], in: layer)
         try await harness.runHarness.registry.reload()
-        let listed = try await harness.call("list agents")
+        let listed = try await harness.perform("list agents")
         _ = try await harness.call("start agent", Self.startFields(Self.addedAgent))
         let run = try #require(await harness.runner.runs(caller: nil).first)
         let result = try await run.result()

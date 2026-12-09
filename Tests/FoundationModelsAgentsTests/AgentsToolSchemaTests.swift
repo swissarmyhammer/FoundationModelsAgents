@@ -20,12 +20,10 @@ struct AgentsToolSchemaTests {
     private static let messageOpStrings = ["send agent", "send caller"]
 
     /// The op choices of the schema, in tool order: the model form of each
-    /// operation (Extras `ModelOperationName`), the verb alone for the noun
-    /// of the tool, and the verb and the noun for another noun.
-    private static let opChoices = [
-        "list", "show", "search", "start", "check", "cancel", "add", "edit", "trash", "restore", "empty trash",
-        "enable", "disable", "tag", "untag", "list diagnostics", "send", "send caller"
-    ]
+    /// operation of the model view (Extras `ModelOperationName`), the verb
+    /// alone for the noun of the tool, and the verb and the noun for another
+    /// noun. Each other operation is in GraphQL only.
+    private static let opChoices = ["search", "start", "check", "cancel", "send", "send caller"]
 
     /// The op choices of the schema of a tool with the messaging grant, in
     /// tool order.
@@ -53,14 +51,14 @@ struct AgentsToolSchemaTests {
 
     // MARK: - The operations
 
-    @Test("the schema of the tool is the fusion of the Operations runtime")
+    @Test("the schema of the tool is the fusion of the model view of the Operations runtime")
     func theSchemaIsTheFusionOfTheOperations() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
 
-        let fused = try SchemaFusion.fuse(harness.tool.operationTool.operations, name: "agents")
+        let fused = try SchemaFusion.fuse(harness.tool.operationTool.modelOperations, name: "agents")
 
         #expect(try encoder.encode(harness.tool.parameters) == encoder.encode(fused))
     }
@@ -128,20 +126,19 @@ struct AgentsToolSchemaTests {
         #expect(
             Set(properties.keys)
                 == [
-                    OperationKeys.opFieldName, "filter", "query", "limit", "cursor", "name", "prompt", "workingDirectory", "id",
-                    "message", "enabled", "description", "model", "color", "background", "body", "content", "path",
-                    "layer", "trashID", "ids", "tags"
+                    OperationKeys.opFieldName, "query", "limit", "cursor", "name", "prompt", "workingDirectory", "id",
+                    "message"
                 ])
     }
 
-    @Test("the layer field tells the default layer of each write operation")
+    @Test("the layer parameter of add agent tells the default layer of each write operation")
     func theLayerFieldTellsTheDefaultLayers() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let layerProperty = try Self.property(named: "layer", in: harness.tool.parameters)
+        let guide = try Self.guide(of: "layer", in: "add agent", of: harness)
 
-        #expect(layerProperty["description"] as? String == Self.layerGuide)
+        #expect(guide == Self.layerGuide)
     }
 
     @Test(
@@ -156,14 +153,24 @@ struct AgentsToolSchemaTests {
         #expect((property["description"] as? String)?.hasSuffix(sentence) == true, "\(property)")
     }
 
-    @Test("each query field has the text of the metadata registry", arguments: ["query", "filter"])
-    func theQueryFieldsHaveTheTextOfTheRegistry(name: String) async throws {
+    @Test("the query field has the text of the metadata registry")
+    func theQueryFieldHasTheTextOfTheRegistry() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let property = try Self.property(named: name, in: harness.tool.parameters)
+        let property = try Self.property(named: "query", in: harness.tool.parameters)
 
         #expect((property["description"] as? String)?.hasPrefix(SearchQuery.syntaxSummary) == true)
+    }
+
+    @Test("the filter of list agents has the text of the metadata registry")
+    func theFilterHasTheTextOfTheRegistry() async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let guide = try Self.guide(of: "filter", in: "list agents", of: harness)
+
+        #expect(guide.hasPrefix(SearchQuery.syntaxSummary))
     }
 
     @Test("the guide of the query field tells that enabled:true keeps only the agents that can start")
@@ -176,13 +183,12 @@ struct AgentsToolSchemaTests {
         #expect((property["description"] as? String)?.hasSuffix(Self.startableQuerySentence) == true, "\(property)")
     }
 
-    @Test("the guide of the one enabled field names add agent and edit agent")
-    func theEnabledFieldNamesEachUse() async throws {
+    @Test("the guide of enabled of add agent and edit agent names each use", arguments: ["add agent", "edit agent"])
+    func theEnabledFieldNamesEachUse(op: String) async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let property = try Self.property(named: "enabled", in: harness.tool.parameters)
-        let guide = try #require(property["description"] as? String)
+        let guide = try Self.guide(of: "enabled", in: op, of: harness)
 
         #expect(guide.contains("For add agent, false makes a disabled agent, and the default is true"))
         #expect(guide.contains("For edit agent, false disables the agent, and true enables it"))
@@ -202,15 +208,23 @@ struct AgentsToolSchemaTests {
 
     // MARK: - The name field
 
-    @Test("the guide of the one name field names its use in start agent, add agent and edit agent")
-    func theNameFieldNamesEachUse() async throws {
+    @Test("the guide of the name field of the schema names only its use in start agent")
+    func theNameFieldNamesItsUseInStart() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
         let nameProperty = try Self.property(named: Self.nameFieldName, in: harness.tool.parameters)
-        let guide = try #require(nameProperty["description"] as? String)
 
-        #expect(guide.contains("the name of the agent to start"))
+        #expect(nameProperty["description"] as? String == "The name of the agent to start.")
+    }
+
+    @Test("the guide of name of add agent and edit agent names the name to show", arguments: ["add agent", "edit agent"])
+    func theNameOfAWriteIsTheNameToShow(op: String) async throws {
+        let harness = try await AgentsToolHarness.make()
+        defer { try? harness.delete() }
+
+        let guide = try Self.guide(of: Self.nameFieldName, in: op, of: harness)
+
         #expect(guide.contains("For add agent and edit agent, optional: the name to show"))
     }
 
@@ -278,6 +292,22 @@ struct AgentsToolSchemaTests {
     }
 
     // MARK: - Support
+
+    /// Reads the guide of one parameter of one operation of the tool, from
+    /// its descriptor. A GraphQL-only operation is not in the schema, and its
+    /// descriptor keeps its guides.
+    ///
+    /// - Parameters:
+    ///   - parameter: The name of the parameter.
+    ///   - op: The op string of the operation.
+    ///   - harness: The harness of the tool.
+    /// - Returns: The guide.
+    /// - Throws: A `#require` failure when the operation or the parameter is
+    ///   absent.
+    private static func guide(of parameter: String, in op: String, of harness: AgentsToolHarness) throws -> String {
+        let descriptor = try #require(harness.tool.operationTool.operationDescriptors.first { $0.opString == op })
+        return try #require(descriptor.parameters.first { $0.name == parameter }).description
+    }
 
     /// Reads the top-level properties of `schema` from its JSON form.
     ///

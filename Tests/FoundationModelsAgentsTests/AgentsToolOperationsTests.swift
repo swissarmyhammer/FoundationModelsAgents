@@ -151,7 +151,7 @@ struct AgentsToolOperationsTests {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let answer = try await harness.call("list agents")
+        let answer = try await harness.perform("list agents")
         let parts = answer.components(separatedBy: Self.paragraphBreak)
         let lineNames = parts.first?.split(separator: "\n").map { line in
             String(line.dropFirst(Self.linePrefix.count).prefix { $0 != ":" })
@@ -168,7 +168,7 @@ struct AgentsToolOperationsTests {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let answer = try await harness.call("list agents", ["filter": Self.qualityFilter])
+        let answer = try await harness.perform("list agents", ["filter": Self.qualityFilter])
 
         #expect(answer == Self.reviewerLine + Self.paragraphBreak + AgentsToolDescription.delegationSentence)
     }
@@ -183,8 +183,8 @@ struct AgentsToolOperationsTests {
             try? layer.delete()
         }
 
-        #expect(try await harness.call("list agents", ["filter": Self.unmatchedFilter]) == AgentsToolText.noMatchingAgents)
-        #expect(try await emptyHarness.call("list agents") == "No agents are available.")
+        #expect(try await harness.perform("list agents", ["filter": Self.unmatchedFilter]) == AgentsToolText.noMatchingAgents)
+        #expect(try await emptyHarness.perform("list agents") == "No agents are available.")
     }
 
     @Test("the answer is plain text, not the JSON string that OperationTool makes")
@@ -192,7 +192,7 @@ struct AgentsToolOperationsTests {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        let answer = try await harness.call("list agents")
+        let answer = try await harness.perform("list agents")
 
         #expect(!answer.hasPrefix("\""))
         #expect(answer.contains("\n"))
@@ -336,7 +336,7 @@ struct AgentsToolOperationsTests {
         let harness = try await AgentsToolHarness.make(script: Self.script([.wait(gate), .finalText(Self.finalText)]))
         defer { try? harness.delete() }
 
-        let listed = try await harness.call("all agents")
+        let listed = try await harness.perform("all agents")
         let (started, run) = try await Self.startGatedRun(in: harness, gate: gate, operation: "run agent")
         let status = try await harness.call("status agent", Self.idFields(run))
         let stopped = try await harness.call("stop agent", Self.idFields(run))
@@ -344,7 +344,7 @@ struct AgentsToolOperationsTests {
         // not get the cancel finishes, thus the wait ends also then.
         gate.open()
 
-        #expect(listed == (try await harness.call("list agents")))
+        #expect(listed == (try await harness.perform("list agents")))
         #expect(started.hasPrefix("Agent code-reviewer started with the id \(run.id)."))
         #expect(status == Self.gatedReport(of: run))
         #expect(stopped.hasPrefix("The cancel of Agent code-reviewer (\(run.id)) was sent"))

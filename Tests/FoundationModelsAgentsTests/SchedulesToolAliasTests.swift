@@ -30,7 +30,7 @@ struct SchedulesToolAliasTests {
     func trashAlias(verb: String) async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        _ = try await harness.call("\(verb) schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("\(verb) schedule", ["id": ScheduleFixture.id])
 
         #expect(harness.registry.scheduleCatalog().definition(named: ScheduleFixture.id) == nil)
         await harness.tearDown()
@@ -39,9 +39,9 @@ struct SchedulesToolAliasTests {
     @Test("untrash schedule restores the schedule")
     func untrashRestores() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
-        _ = try await harness.call("trash schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("trash schedule", ["id": ScheduleFixture.id])
 
-        _ = try await harness.call("untrash schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("untrash schedule", ["id": ScheduleFixture.id])
 
         #expect(harness.registry.scheduleCatalog().definition(named: ScheduleFixture.id) != nil)
         await harness.tearDown()
@@ -52,9 +52,9 @@ struct SchedulesToolAliasTests {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
         let fields: [String: Any] = alias.value.hasPrefix("show") ? ["id": ScheduleFixture.id] : [:]
 
-        let aliased = try await harness.call(alias.key, fields)
+        let aliased = try await harness.perform(alias.key, fields)
 
-        #expect(try await aliased == harness.call(alias.value, fields))
+        #expect(try await aliased == harness.perform(alias.value, fields))
         await harness.tearDown()
     }
 
@@ -62,7 +62,7 @@ struct SchedulesToolAliasTests {
     func addAlias(verb: String) async throws {
         let harness = try await SchedulesToolHarness.make()
 
-        _ = try await harness.call(
+        _ = try await harness.perform(
             "\(verb) schedule", ["id": ScheduleFixture.id, "cron": ScheduleFixture.cron, "task": "Write it."])
 
         #expect(harness.registry.scheduleCatalog().definition(named: ScheduleFixture.id)?.prompt == "Write it.")
@@ -73,7 +73,7 @@ struct SchedulesToolAliasTests {
     func editAlias(verb: String) async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        _ = try await harness.call("\(verb) schedule", ["id": ScheduleFixture.id, "tz": "Europe/Paris"])
+        _ = try await harness.perform("\(verb) schedule", ["id": ScheduleFixture.id, "tz": "Europe/Paris"])
 
         #expect(
             harness.registry.scheduleCatalog().definition(named: ScheduleFixture.id)?.timeZone.identifier
@@ -85,7 +85,7 @@ struct SchedulesToolAliasTests {
     func taskIDNamesTheSchedule() async throws {
         let harness = try await SchedulesToolHarness.make(holding: SchedulesToolHarness.ownLines)
 
-        let answer = try await harness.call("show schedule", ["taskID": ScheduleFixture.id])
+        let answer = try await harness.perform("show schedule", ["taskID": ScheduleFixture.id])
 
         #expect(answer.contains("id: \(ScheduleFixture.id)"), "\(answer)")
         await harness.tearDown()

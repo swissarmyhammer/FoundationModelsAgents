@@ -100,7 +100,7 @@ struct SchedulesGraphChangesTests {
         let fixture = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
         let start = try await ChangeEvent.cursor(of: fixture.graph)
 
-        _ = try await fixture.harness.call("pause schedule", ["id": ScheduleFixture.id])
+        _ = try await fixture.harness.perform("pause schedule", ["id": ScheduleFixture.id])
         let events = try await Self.events(after: start, of: fixture)
 
         #expect(events.map(\.ids) == [ChangedIDs(added: [], changed: [ScheduleFixture.id], removed: [])])

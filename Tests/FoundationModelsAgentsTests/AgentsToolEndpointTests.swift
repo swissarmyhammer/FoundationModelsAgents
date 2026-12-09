@@ -112,7 +112,7 @@ struct AgentsToolEndpointTests {
         try await harness.runHarness.registry.reload()
 
         #expect(try await Self.agentIDs(through: endpoint) == [Self.coder, Self.extra])
-        #expect(try await harness.call("list agents").contains(Self.extra))
+        #expect(try await harness.perform("list agents").contains(Self.extra))
     }
 
     @Test("the endpoint of a registry does not keep the registry")

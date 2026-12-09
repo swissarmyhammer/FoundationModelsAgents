@@ -26,18 +26,18 @@ struct SchedulesToolTrashTests {
     func cancelTrashes() async throws {
         let harness = try await Self.fired()
 
-        _ = try await harness.call("cancel schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("cancel schedule", ["id": ScheduleFixture.id])
 
-        #expect(try await !harness.call("list schedules").contains("- \(ScheduleFixture.id)"))
+        #expect(try await !harness.perform("list schedules").contains("- \(ScheduleFixture.id)"))
         await harness.tearDown()
     }
 
     @Test("list schedules with is:trashed shows the schedule in the Trash, with its trash id")
     func trashedListShowsTheCopy() async throws {
         let harness = try await Self.fired()
-        _ = try await harness.call("remove schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("remove schedule", ["id": ScheduleFixture.id])
 
-        let answer = try await harness.call("list schedules", ["filter": "is:trashed"])
+        let answer = try await harness.perform("list schedules", ["filter": "is:trashed"])
 
         #expect(answer.contains("- \(ScheduleFixture.id) (in the Trash of the user layer, trash id"), "\(answer)")
         await harness.tearDown()
@@ -47,7 +47,7 @@ struct SchedulesToolTrashTests {
     func trashKeepsTheRecord() async throws {
         let harness = try await Self.fired()
 
-        _ = try await harness.call("trash schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("trash schedule", ["id": ScheduleFixture.id])
 
         #expect(await harness.store.record(of: ScheduleFixture.id) != nil)
         await harness.tearDown()
@@ -56,9 +56,9 @@ struct SchedulesToolTrashTests {
     @Test("restore schedule puts the schedule back with a new record")
     func restoreRenewsTheRecord() async throws {
         let harness = try await Self.fired()
-        _ = try await harness.call("trash schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("trash schedule", ["id": ScheduleFixture.id])
 
-        let answer = try await harness.call("putBack schedule", ["id": ScheduleFixture.id])
+        let answer = try await harness.perform("putBack schedule", ["id": ScheduleFixture.id])
 
         #expect(harness.registry.scheduleCatalog().definition(named: ScheduleFixture.id) != nil, "\(answer)")
         #expect(await harness.store.record(of: ScheduleFixture.id)?.runCount == 0)
@@ -68,9 +68,9 @@ struct SchedulesToolTrashTests {
     @Test("empty trash deletes the schedule for good, and its record")
     func emptyDeletesTheRecord() async throws {
         let harness = try await Self.fired()
-        _ = try await harness.call("trash schedule", ["id": ScheduleFixture.id])
+        _ = try await harness.perform("trash schedule", ["id": ScheduleFixture.id])
 
-        let answer = try await harness.call("empty trash")
+        let answer = try await harness.perform("empty trash")
 
         #expect(answer.contains("Deleted 1 item of the Trash for good"), "\(answer)")
         #expect(await harness.store.record(of: ScheduleFixture.id) == nil)

@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModels
 import FoundationModelsExtras
 import FoundationModelsRouter
@@ -97,6 +98,41 @@ struct AgentsToolHarness {
             .lazy.map { field -> (String, any ConvertibleToGeneratedContent) in (field.key, field.value) }
         return try await tool.call(
             arguments: GeneratedContent(properties: Array(properties), uniquingKeysWith: { _, last in last }))
+    }
+
+    /// Runs the op `operation` with the fields `fields` through
+    /// `OperationTool.perform(_:)`, the path of a GraphQL resolver: a
+    /// GraphQL-only operation runs, and a model call does not run it. The op
+    /// is read as `AgentsTool.call(arguments:)` reads it
+    /// (`AgentsTool.resolvingOp(in:)`), the JSON string of the answer is
+    /// decoded, as that call decodes it, and a refusal gives its text
+    /// (``OperationRefusal``).
+    ///
+    /// - Parameters:
+    ///   - operation: The `op` of the payload, for example `add agent`.
+    ///   - fields: The other fields of the payload.
+    /// - Returns: The plain-text answer of the operation, or the text of the
+    ///   refusal.
+    /// - Throws: The error of the operation.
+    func perform(_ operation: String, _ fields: [String: String] = [:]) async throws -> String {
+        let properties = fields.merging(["op": operation]) { _, operation in operation }
+            .lazy.map { field -> (String, any ConvertibleToGeneratedContent) in (field.key, field.value) }
+        return try await perform(
+            arguments: GeneratedContent(properties: Array(properties), uniquingKeysWith: { _, last in last }))
+    }
+
+    /// Runs a payload through `OperationTool.perform(_:)`, as
+    /// ``perform(_:_:)`` does.
+    ///
+    /// - Parameter arguments: The payload.
+    /// - Returns: The plain-text answer of the operation, or the text of the
+    ///   refusal.
+    /// - Throws: The error of the operation.
+    func perform(arguments: GeneratedContent) async throws -> String {
+        let answer = try await OperationRefusal.text {
+            try await tool.operationTool.perform(AgentsTool.resolvingOp(in: arguments))
+        }
+        return (try? JSONDecoder().decode(String.self, from: Data(answer.utf8))) ?? answer
     }
 
     /// Calls the tool with the fields `fields` and no `op`, as a model does

@@ -15,7 +15,7 @@ import Operations
 @Operation(
     verb: "add", noun: "agent",
     description: "Make a new agent: write its AGENT.md in the user or the project layer. Give its id, and its description and body, or the full text of its AGENT.md as content.",
-    mount: ToolMount(mode: .runToCompletion))
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct AddAgent {
     /// The id of the new agent: the name of its folder. The other names are
     /// the aliases of the `id` of ``AgentsAliases/agent``.
@@ -100,7 +100,7 @@ extension AddAgent {
 @Operation(
     verb: "edit", noun: "agent",
     description: "Change the given fields of an agent, or replace the full text of one file of its folder with content. An AGENT.md with no frontmatter gets the fences and the keys, and its text stays as the body.",
-    mount: ToolMount(mode: .runToCompletion))
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct EditAgent {
     /// The id of the agent. The other names are the aliases of the `id` of
     /// ``AgentsAliases/agent``.

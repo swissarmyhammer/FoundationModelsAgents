@@ -187,7 +187,7 @@ struct SearchAgentsTests {
         _ = try await setup.search("login")
         await search.index.searcher.waitForEmbeddings()
 
-        let answer = try await setup.harness.call("list agents", ["filter": filter])
+        let answer = try await setup.harness.perform("list agents", ["filter": filter])
 
         #expect(Self.ids(in: answer) == expected, "\(answer)")
     }
@@ -201,7 +201,7 @@ struct SearchAgentsTests {
         defer { setup.delete() }
 
         let searched = try await setup.search(query)
-        let listed = try await setup.harness.call("list agents", ["filter": query])
+        let listed = try await setup.harness.perform("list agents", ["filter": query])
         let response = try await setup.send(query)
 
         for answer in [searched, listed] {
@@ -251,9 +251,9 @@ struct SearchAgentsTests {
         let setup = try await Self.makeSetup()
         defer { setup.delete() }
 
-        let answer = try await setup.harness.call("list agents", ["filter": filter])
+        let answer = try await setup.harness.perform("list agents", ["filter": filter])
 
-        #expect(try await setup.harness.call("list agents") == answer)
+        #expect(try await setup.harness.perform("list agents") == answer)
         #expect(Self.ids(in: answer) == ["alpha", "beta", "delta", "gamma"])
     }
 
@@ -262,7 +262,7 @@ struct SearchAgentsTests {
         let setup = try await Self.makeSetup()
         defer { setup.delete() }
 
-        let answer = try await setup.harness.call("list agents", ["filter": "(tests"])
+        let answer = try await setup.harness.perform("list agents", ["filter": "(tests"])
 
         #expect(ToolErrorAnswer(answer)?.code == "INVALID_QUERY", "\(answer)")
     }
@@ -494,7 +494,7 @@ struct SearchAgentsTests {
         defer { setup.delete() }
 
         let answer = try await setup.search("flavor:sweet")
-        let listed = try await setup.harness.call("list agents", ["filter": "flavor:sweet"])
+        let listed = try await setup.harness.perform("list agents", ["filter": "flavor:sweet"])
         let page = try await setup.page("flavor:sweet")
 
         #expect(answer == AgentsToolText.noMatchingAgents(unknownKeys: ["flavor"]))

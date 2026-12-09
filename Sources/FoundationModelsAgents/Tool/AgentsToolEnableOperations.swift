@@ -10,7 +10,7 @@ import Operations
 @Operation(
     verb: "enable", noun: "agent",
     description: "Enable an agent in its AGENT.md, so that it can start. An AGENT.md with no frontmatter gets the fences and the enabled key, as in edit agent.",
-    mount: ToolMount(mode: .runToCompletion))
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct EnableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
@@ -38,7 +38,7 @@ extension EnableAgent {
 @Operation(
     verb: "disable", noun: "agent",
     description: "Disable an agent in its AGENT.md, so that it cannot start until you enable it. It stays in list agents. An AGENT.md with no frontmatter gets the fences and the enabled key, as in edit agent.",
-    mount: ToolMount(mode: .runToCompletion))
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct DisableAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.

@@ -26,7 +26,7 @@ struct AgentsToolTrashTests {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("\(verb) agent", ["id": Self.id])
+        let answer = try await fixture.perform("\(verb) agent", ["id": Self.id])
 
         #expect(answer.hasPrefix("Moved the agent `\(Self.id)` from the user layer to the Trash"), "\(answer)")
     }
@@ -36,7 +36,7 @@ struct AgentsToolTrashTests {
         let fixture = try await WriteFixture.make(user: Self.agentFiles, project: Self.agentFiles)
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("trash agent", ["id": Self.id])
+        let answer = try await fixture.perform("trash agent", ["id": Self.id])
 
         #expect(answer.contains(AgentsToolWriteText.uncovered(id: Self.id, layer: .user)), "\(answer)")
     }
@@ -47,9 +47,9 @@ struct AgentsToolTrashTests {
     func eachVerbRestoresTheAgent(verb: String) async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
-        _ = try await fixture.call("trash agent", ["id": Self.id])
+        _ = try await fixture.perform("trash agent", ["id": Self.id])
 
-        let answer = try await fixture.call("\(verb) agent", ["id": Self.id])
+        let answer = try await fixture.perform("\(verb) agent", ["id": Self.id])
 
         #expect(answer.hasPrefix("Restored the agent `\(Self.id)` to the user layer"), "\(answer)")
     }
@@ -58,10 +58,10 @@ struct AgentsToolTrashTests {
     func restoreOverALiveAgentGivesTheCorrective() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
-        _ = try await fixture.call("trash agent", ["id": Self.id])
-        _ = try await fixture.call("add agent", ["id": Self.id, "description": "Again."])
+        _ = try await fixture.perform("trash agent", ["id": Self.id])
+        _ = try await fixture.perform("add agent", ["id": Self.id, "description": "Again."])
 
-        let answer = try await fixture.call("restore agent", ["id": Self.id])
+        let answer = try await fixture.perform("restore agent", ["id": Self.id])
 
         #expect(answer == AgentWriterError.restoreBlocked(id: Self.id, layer: .user).toolAnswer)
     }
@@ -72,10 +72,10 @@ struct AgentsToolTrashTests {
     func emptyTrashDeletesEachCopy() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
-        _ = try await fixture.call("trash agent", ["id": Self.id])
+        _ = try await fixture.perform("trash agent", ["id": Self.id])
 
-        _ = try await fixture.call("empty trash", [:])
-        let answer = try await fixture.call("restore agent", ["id": Self.id])
+        _ = try await fixture.perform("empty trash", [:])
+        let answer = try await fixture.perform("restore agent", ["id": Self.id])
 
         #expect(answer == AgentWriterError.notInTrash(ids: [Self.id]).toolAnswer)
     }
@@ -84,9 +84,9 @@ struct AgentsToolTrashTests {
     func emptyTrashTakesID() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
-        _ = try await fixture.call("trash agent", ["id": Self.id])
+        _ = try await fixture.perform("trash agent", ["id": Self.id])
 
-        let answer = try await fixture.harness.tool.call(
+        let answer = try await fixture.harness.perform(
             arguments: GeneratedContent(json: #"{"op": "empty trash", "id": ["\#(Self.id)"]}"#))
 
         #expect(answer.hasPrefix("Deleted 1 item of the Trash for good"), "\(answer)")
@@ -98,9 +98,9 @@ struct AgentsToolTrashTests {
     func theTrashIsAList() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
-        _ = try await fixture.call("trash agent", ["id": Self.id])
+        _ = try await fixture.perform("trash agent", ["id": Self.id])
 
-        let answer = try await fixture.call("list agents", ["filter": Self.trashFilter])
+        let answer = try await fixture.perform("list agents", ["filter": Self.trashFilter])
 
         #expect(answer.contains("- \(Self.id) (in the Trash of the user layer, trash id `"), "\(answer)")
     }
@@ -109,9 +109,9 @@ struct AgentsToolTrashTests {
     func thePlainListHidesTheTrash() async throws {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
-        _ = try await fixture.call("trash agent", ["id": Self.id])
+        _ = try await fixture.perform("trash agent", ["id": Self.id])
 
-        let answer = try await fixture.call("list agents", [:])
+        let answer = try await fixture.perform("list agents", [:])
 
         #expect(!answer.contains("- \(Self.id)"), "\(answer)")
     }
@@ -121,7 +121,7 @@ struct AgentsToolTrashTests {
         let fixture = try await WriteFixture.make(user: Self.agentFiles)
         defer { fixture.delete() }
 
-        let answer = try await fixture.call("search agents", ["query": Self.trashFilter])
+        let answer = try await fixture.harness.call("search agents", ["query": Self.trashFilter])
 
         #expect(answer.contains(Trash.searchCorrective(nouns: "agents")), "\(answer)")
     }
