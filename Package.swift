@@ -103,7 +103,7 @@ let package = Package(
         .library(name: packageName, targets: [packageName])
     ],
     dependencies: [
-        .package(url: "\(swissArmyHammerOrg)FoundationModelsRouter.git", branch: "inbox-folderwatch"),
+        .package(url: "\(swissArmyHammerOrg)FoundationModelsRouter.git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)FoundationModelsExtras.git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)FoundationModelsMarketplaces.git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)FoundationModelsSkills.git", branch: "main"),

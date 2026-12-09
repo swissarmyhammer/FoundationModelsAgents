@@ -81,7 +81,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: ".."),
-        .package(url: "\(swissArmyHammerOrg)\(routerPackageName).git", branch: "inbox-folderwatch"),
+        .package(url: "\(swissArmyHammerOrg)\(routerPackageName).git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)\(extrasPackageName).git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)\(marketplacesPackageName).git", branch: "main"),
         .package(url: "\(swissArmyHammerOrg)\(skillsPackageName).git", branch: "main"),
