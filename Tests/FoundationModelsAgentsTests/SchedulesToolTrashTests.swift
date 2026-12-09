@@ -47,9 +47,17 @@ struct SchedulesToolTrashTests {
     func trashKeepsTheRecord() async throws {
         let harness = try await Self.fired()
 
-        _ = try await harness.perform("trash schedule", ["id": ScheduleFixture.id])
+        let before = await harness.store.record(of: ScheduleFixture.id)
 
-        #expect(await harness.store.record(of: ScheduleFixture.id) != nil)
+        let answer = try await harness.perform("trash schedule", ["id": ScheduleFixture.id])
+
+        #expect(answer.contains("Moved"), "\(answer)")
+        #expect(harness.registry.scheduleCatalog().definition(named: ScheduleFixture.id) == nil, "\(answer)")
+        let after = await harness.store.record(of: ScheduleFixture.id)
+        #expect(before?.runCount == 1)
+        #expect(after?.created == before?.created)
+        #expect(after?.runCount == before?.runCount)
+        #expect(after?.lastFiring == before?.lastFiring)
         await harness.tearDown()
     }
 

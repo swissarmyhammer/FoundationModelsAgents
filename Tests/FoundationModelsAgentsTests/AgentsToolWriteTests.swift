@@ -806,8 +806,10 @@ struct AgentsToolWriteTests {
         defer { fixture.delete() }
         let start = try await fixture.cursor()
 
-        _ = try await fixture.perform("edit agent", ["id": Self.id, "content": Self.editedText, "layer": Self.userLayer])
+        let answer = try await fixture.perform(
+            "edit agent", ["id": Self.id, "content": Self.editedText, "layer": Self.userLayer])
 
+        #expect(answer.hasSuffix("The catalog did not change: the copy in the project layer wins."), "\(answer)")
         #expect(try await fixture.cursor() == start)
     }
 
