@@ -116,7 +116,22 @@ public final class AgentsGraph: GraphQLEndpoint {
     public let version = "3"
 
     /// The scope of the endpoint: the session folder.
-    public let scope = GraphQLEndpointScope.sessionFolder
+    static let endpointScope = GraphQLEndpointScope.sessionFolder
+
+    /// The scope of the endpoint: the session folder.
+    public let scope = endpointScope
+
+    /// The marks of the root fields: the operations of the `agents` tool that
+    /// do the work of each one (``derivedFieldMarks(sdl:)``), thus each mark
+    /// has the facts that its operations declare.
+    ///
+    /// `updateAgent` has `edit`, `enable`, `disable`, `tag` and
+    /// `untag agent`, each with the fact `change`. `startAgent` and
+    /// `sendAgent` have `delegate`, `emptyTrash` has `delete`, and
+    /// `agentRun` and `agentRuns` have `check agent` (`read`). The feed
+    /// `changes` and the `cursor` read and run no operation, and have a mark
+    /// with no operation.
+    public let fieldMarks: GraphQLFieldMarks
 
     /// The current build of the registry: the catalog and the change log
     /// that each call reads.
@@ -159,6 +174,7 @@ public final class AgentsGraph: GraphQLEndpoint {
         api = try AgentsGraphAPI(
             changeLog: build.changeLog, runners: registry.runners,
             registryReference: AgentsGraphRegistryReference(registry))
+        fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
     }
 
     /// The schema of the endpoint in SDL.

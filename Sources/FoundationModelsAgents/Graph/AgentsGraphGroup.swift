@@ -1,4 +1,5 @@
 import FoundationModelsExtras
+import Operations
 
 /// The group `agents` of the unified GraphQL namespace of a host (Extras
 /// `docs/SHARED-SURFACES.md`, "The unified namespace", parts 3 to 5).
@@ -43,17 +44,84 @@ extension AgentsGraph {
     /// its own map from a session to the endpoint of its folder
     /// (`GraphQLCatalogGroup.with(endpoint:)`).
     public var catalogGroup: GraphQLCatalogGroup {
+        Self.catalogGroup(sdl: schema, fieldMarks: fieldMarks) { [self] _ in self }
+    }
+
+    /// The group of the endpoint, with the given SDL, marks and endpoint.
+    ///
+    /// ``catalogGroup`` and the derivation of ``fieldMarks`` use this one
+    /// form of the group.
+    ///
+    /// - Parameters:
+    ///   - sdl: The schema of the endpoint in SDL.
+    ///   - fieldMarks: The marks of the root fields.
+    ///   - endpoint: Gives the endpoint for the id of a session, or for `nil`.
+    /// - Returns: The group.
+    static func catalogGroup(
+        sdl: String, fieldMarks: GraphQLFieldMarks, endpoint: @escaping @Sendable (String?) -> any GraphQLEndpoint
+    ) -> GraphQLCatalogGroup {
         GraphQLCatalogGroup(
-            name: Self.endpointName,
-            owner: Self.groupOwner,
+            name: endpointName,
+            owner: groupOwner,
             noun: AgentsAliases.agent,
-            scope: scope,
-            sdl: schema,
-            standardFields: GraphQLCatalogGroup.standardFields(of: AgentsAliases.agent, columns: Self.catalogColumns),
-            declaredExtraFields: Self.declaredExtraFields,
-            feeds: GraphQLCatalogGroup.feeds(ofGroup: Self.endpointName),
+            scope: endpointScope,
+            sdl: sdl,
+            standardFields: GraphQLCatalogGroup.standardFields(of: AgentsAliases.agent, columns: catalogColumns),
+            declaredExtraFields: declaredExtraFields,
+            feeds: GraphQLCatalogGroup.feeds(ofGroup: endpointName),
             fieldMarks: fieldMarks,
-            endpoint: { [self] _ in self })
+            endpoint: endpoint)
+    }
+
+    /// The operations of the `agents` tool that do the work of each field of
+    /// the group, by the name of the field in the group.
+    ///
+    /// The map states each field with an operation. `agentRuns` is not a verb
+    /// and a noun, thus only this map gives it `check agent`, the operation
+    /// that reads the runs. `update` does the work of `edit`, `enable`,
+    /// `disable`, `tag` and `untag agent`.
+    static let fieldOperations: [String: [String]] = [
+        "list": [ListAgents.opString],
+        "show": [ShowAgent.opString],
+        "search": [SearchAgents.opString],
+        "diagnostics": [ListDiagnostics.opString],
+        "add": [AddAgent.opString],
+        "update": [
+            EditAgent.opString, EnableAgent.opString, DisableAgent.opString, TagAgent.opString,
+            UntagAgent.opString
+        ],
+        "trash": [TrashAgent.opString],
+        "restore": [RestoreAgent.opString],
+        "emptyTrash": [EmptyTrash.opString],
+        "check": [CheckAgent.opString],
+        "agentRuns": [CheckAgent.opString],
+        "start": [StartAgent.opString],
+        "send": [SendAgent.opString],
+        "cancel": [CancelAgent.opString]
+    ]
+
+    /// The coordinate of the cursor of the changes: a read that runs no
+    /// operation of the tool, and that the group derives no mark for.
+    static let cursorField = "Query.cursor"
+
+    /// Derives the marks of the root fields from the declarations of the
+    /// operations of the full `agents` tool (``AgentsTool/operations(of:)``),
+    /// with no tool and no runner.
+    ///
+    /// The derivation reads only the fields of the group, thus its group has
+    /// an endpoint that it never calls.
+    ///
+    /// - Parameter sdl: The schema of the endpoint in SDL.
+    /// - Returns: The marks.
+    static func derivedFieldMarks(sdl: String) -> GraphQLFieldMarks {
+        let descriptors = OperationDescriptor.descriptors(
+            of: AgentsTool.operations(of: .full), resolver: AgentsTool.operationResolver)
+        let group = catalogGroup(sdl: sdl, fieldMarks: .none) { _ in
+            preconditionFailure("The derivation of the field marks calls no endpoint.")
+        }
+        let derived = group.derivedFieldMarks(
+            toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations)
+        return GraphQLFieldMarks(derived.merging([cursorField: GraphQLFieldMark(operations: [])]) { own, _ in own })
     }
 }
 

@@ -60,25 +60,6 @@ struct GroupFieldMarksTests {
         try await read(group) { endpoint, _ in endpoint.fieldMarks }
     }
 
-    /// The known issue of the cases of the group `agents`: the endpoint has
-    /// no marks until Extras gives a public derivation of the marks from the
-    /// declarations of the operations, with no tool (card 01M9C2DKDS).
-    private static let agentsMarksIssue: Comment = "01M9C2DKDS: the agents marks wait for an Extras API"
-
-    /// Runs the expectations of a case, as a known issue for the group
-    /// `agents` (``agentsMarksIssue``).
-    ///
-    /// - Parameters:
-    ///   - group: The group of the case.
-    ///   - body: The expectations.
-    private static func expect(of group: Group, _ body: () -> Void) {
-        withKnownIssue(agentsMarksIssue) {
-            body()
-        } when: {
-            group == .agents
-        }
-    }
-
     /// The ends of the problems of Extras' operation check that tell of a
     /// root field with no mark, or of an endpoint with no table of marks.
     private static let unmarkedProblemEnds = ["has no mark.", "has no table of field marks."]
@@ -89,9 +70,7 @@ struct GroupFieldMarksTests {
             GraphQLCatalogConformance.operationFieldProblems(tool: tool, endpoint: endpoint)
         }
 
-        Self.expect(of: group) {
-            #expect(problems.filter { problem in Self.unmarkedProblemEnds.contains { problem.hasSuffix($0) } } == [])
-        }
+        #expect(problems.filter { problem in Self.unmarkedProblemEnds.contains { problem.hasSuffix($0) } } == [])
     }
 
     @Test(
@@ -100,9 +79,7 @@ struct GroupFieldMarksTests {
     func plainEditOnlyChanges(group: Group, coordinate: String) async throws {
         let marks = try await Self.marks(of: group)
 
-        Self.expect(of: group) {
-            #expect(Set(marks[coordinate]?.operations.flatMap(\.facts) ?? []) == [.change])
-        }
+        #expect(Set(marks[coordinate]?.operations.flatMap(\.facts) ?? []) == [.change])
     }
 
     @Test(
@@ -114,11 +91,9 @@ struct GroupFieldMarksTests {
     func updateHasEachEditOperation(group: Group, coordinate: String, noun: String) async throws {
         let marks = try await Self.marks(of: group)
 
-        Self.expect(of: group) {
-            #expect(
-                Set(marks[coordinate]?.operations.map(\.op) ?? [])
-                    == Set(["edit", "enable", "disable", "tag", "untag"].map { verb in "\(verb) \(noun)" }))
-        }
+        #expect(
+            Set(marks[coordinate]?.operations.map(\.op) ?? [])
+                == Set(["edit", "enable", "disable", "tag", "untag"].map { verb in "\(verb) \(noun)" }))
     }
 
     @Test(
@@ -138,9 +113,7 @@ struct GroupFieldMarksTests {
     func contentFieldHasItsReadOperation(group: Group, coordinate: String, op: String) async throws {
         let marks = try await Self.marks(of: group)
 
-        Self.expect(of: group) {
-            #expect(marks[coordinate]?.operation?.op == op)
-        }
+        #expect(marks[coordinate]?.operation?.op == op)
     }
 
     @Test(
@@ -155,9 +128,7 @@ struct GroupFieldMarksTests {
     func workVerbHasItsFacts(group: Group, coordinate: String, facts: [OperationFact]) async throws {
         let marks = try await Self.marks(of: group)
 
-        Self.expect(of: group) {
-            #expect(marks[coordinate]?.operation?.facts == facts)
-        }
+        #expect(marks[coordinate]?.operation?.facts == facts)
     }
 
     @Test(
@@ -169,9 +140,7 @@ struct GroupFieldMarksTests {
     func feedAndCursorReadWithNoOperation(group: Group, coordinate: String) async throws {
         let marks = try await Self.marks(of: group)
 
-        Self.expect(of: group) {
-            #expect(marks[coordinate]?.operations == [])
-        }
+        #expect(marks[coordinate]?.operations == [])
     }
 
     // MARK: - The gate
@@ -213,8 +182,6 @@ struct GroupFieldMarksTests {
             query: document, variables: [:], operationName: nil, endpoint: endpoint,
             viewer: GraphQLViewer(clientId: "phone"), checks: [check])
 
-        Self.expect(of: .agents) {
-            #expect(check.events.withLock { $0 } == [.withOperations])
-        }
+        #expect(check.events.withLock { $0 } == [.withOperations])
     }
 }

@@ -205,8 +205,7 @@ public struct AgentsTool: Tool {
             description: AgentsToolDescription.addingCaller(to: description, callerID: callerID),
             context: context,
             operations: operations(of: context.grant),
-            resolver: OperationResolver(
-                nouns: AgentsAliases.toolNouns, nounAliases: nounAliases, inferOp: resolverProposal(of:))
+            resolver: operationResolver
         )
         return try AgentsTool(
             operationTool: operationTool, context: context, notices: notices,
@@ -214,6 +213,10 @@ public struct AgentsTool: Tool {
     }
 
     /// Gives the operations of a tool with `grant`, in tool order.
+    ///
+    /// The `agents` endpoint describes the full list too, for the marks of
+    /// its fields (``AgentsGraph/fieldMarks``), thus the marks and the tool
+    /// read one list.
     ///
     /// - Parameter grant: The grant of the tool.
     /// - Returns: The message operations for
@@ -225,7 +228,7 @@ public struct AgentsTool: Tool {
     ///   `Agent` grant has the full grant, thus it can write agents too: AG-9
     ///   and D87 put no gate on the writes. The schedules are in the
     ///   `schedules` tool (``SchedulesTool``).
-    private static func operations(of grant: AgentsToolContext.Grant) -> [AnyOperation<AgentsToolContext>] {
+    static func operations(of grant: AgentsToolContext.Grant) -> [AnyOperation<AgentsToolContext>] {
         let messageOperations = [AnyOperation(SendAgent.self), AnyOperation(SendCaller.self)]
         switch grant {
         case .full:
@@ -250,6 +253,14 @@ public struct AgentsTool: Tool {
         case .messagingOnly:
             return messageOperations
         }
+    }
+
+    /// The resolver of the operations of the tool: the noun tables of the
+    /// tool, its noun aliases, and its inference of an op. The `agents`
+    /// endpoint describes the operations with it too, thus the parameters
+    /// have the same aliases.
+    static var operationResolver: OperationResolver {
+        OperationResolver(nouns: AgentsAliases.toolNouns, nounAliases: nounAliases, inferOp: resolverProposal(of:))
     }
 
     /// The noun aliases of the tool that no table of
