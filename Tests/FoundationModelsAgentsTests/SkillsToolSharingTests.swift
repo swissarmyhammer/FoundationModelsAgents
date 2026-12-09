@@ -124,6 +124,13 @@ struct SkillsToolSharingTests {
     /// The tool catalog of the environment holds the skills tool that the
     /// host gave, not a second tool. Each made tool has its own
     /// catalog-notice board, thus the same board tells the same tool.
+    ///
+    /// This test checks the CATALOG entry, which only a `@testable` suite
+    /// can read (`ToolCatalog.makeTool` is internal).
+    /// `AgentEnvironmentTests.givenSkillsToolIsTheSkillsToolOfTheEnvironment`
+    /// checks `skillsTool` of the environment from a suite with no
+    /// `@testable`, which also proves that `makeSkillsTool` is public. The
+    /// two tests pin two different facts.
     @Test("the skills tool of the catalog is the skills tool that the host gave")
     func catalogHoldsTheGivenSkillsTool() async throws {
         let skills = SkillsRegistry.makeEmpty()

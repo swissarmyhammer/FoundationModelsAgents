@@ -375,7 +375,7 @@ public struct AgentEnvironment: Sendable {
     ///   - skillsVisibility: Tells if the `skills` tool shows a skill. The
     ///     `skills:` preload skips each skill that it hides. The default is
     ///     ``defaultSkillsVisibility``.
-    ///   - skillsTool: The `skills` tool that the host made first with
+    ///   - givenSkillsTool: The `skills` tool (label `skillsTool`) that the host made first with
     ///     ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``,
     ///     or `nil` (the default). When you give a tool, the environment uses
     ///     that tool and makes no second tool. When you give `nil`, the
