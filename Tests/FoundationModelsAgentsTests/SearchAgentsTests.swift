@@ -472,11 +472,15 @@ struct SearchAgentsTests {
             ("login", otherCursor, "INVALID_CURSOR", wrongCursor)
         ] as [(String, String?, String, String)] {
             let answer = try await setup.search(query, cursor: cursor)
-            let response = "\(try await setup.send(query, after: cursor))"
+            let reply = try await setup.send(query, after: cursor)
+            let response = "\(reply)"
+            // The description of the response escapes a character that is not ASCII, for example the ’ of the text
+            // of a person, thus the test reads each message as a string.
+            let messages = (reply["errors"] as? [[String: Any]] ?? []).compactMap { $0["message"] as? String }
             #expect(answer.hasPrefix("\(code): "), "\(query): \(answer)")
             #expect(answer.contains(message), "\(query): \(answer)")
             #expect(response.contains(code), "\(query): \(response)")
-            #expect(response.contains(message), "\(query): \(response)")
+            #expect(messages.contains { $0.contains(message) }, "\(query): \(response)")
         }
         #expect(try await setup.search("login", limit: 0).hasPrefix("INVALID_PAGE_SIZE: "))
         #expect(try await setup.search(" ").hasPrefix("INVALID_QUERY: "))
