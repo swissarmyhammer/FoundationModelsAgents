@@ -914,6 +914,7 @@ struct RestoreEndToEndTests {
         _ = await restored.middle.finalState()
 
         #expect(result.contains(reason.message), "got: \(result)")
+        #expect(result.contains(String(describing: MarkFailed())), "the mark error itself is missing: \(result)")
     }
 
     @Test("a restored child whose end mark fails stays unended on disk, and a later restore finds it and ends it")
