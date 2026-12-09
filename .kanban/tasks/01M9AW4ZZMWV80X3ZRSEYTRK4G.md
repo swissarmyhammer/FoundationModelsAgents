@@ -12,8 +12,8 @@ comments:
   timestamp: 2026-12-08T13:07:11.553958+00:00
 depends_on:
 - 01M9ANNXJE7JR2H3EPFE0Z0KG5
-position_column: todo
-position_ordinal: a180
+position_column: done
+position_ordinal: ffe080
 title: 'Move a schedule to any Mac: machineName key, `machines` query, move by id, live run kept'
 ---
 User decision 2026-12-08 (through the coordinator): a schedule moves to another Mac or to this Mac; a picker lists ALL Macs of the user. GraphQL only, no tool operation.
