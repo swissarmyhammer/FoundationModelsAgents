@@ -333,7 +333,7 @@ the child ended and does not restore it. When the caller is not live, it cannot 
 call. The runner then records the completed call in the journal of the caller with the host
 closure ``AgentEnvironment/withCallRecording(_:)``, before the result goes as mail, thus the
 next restore reads the same record. When that record also fails, or the host gives no closure,
-the person gets a notice: "The result of “<agent>” couldn’t be saved. It may run again when the
+the person gets a notice: "The result of the agent “<agent>” couldn’t be saved. It may run again when the
 app starts."
 
 ``AgentRunner/stop()`` is for the shutdown of the process. It marks nothing and

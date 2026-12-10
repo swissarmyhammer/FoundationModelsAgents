@@ -992,8 +992,10 @@ struct RestoreEndToEndTests {
         _ = await restored.caller.finalState()
         let notices = sink.notices.withLock { $0 }
 
+        #expect(notices.map(\.kind) == [.notSaved], "\(notices)")
         #expect(
-            notices.map(\.text) == [AgentRunner.unsavedResultNotice(agentName: Self.caller, agentID: Self.caller).text],
+            notices.map(\.text)
+                == ["The result of the agent “\(Self.caller)” couldn’t be saved. It may run again when the app starts."],
             "\(notices)")
         #expect(mails.all.count == 1, "\(mails.all)")
         #expect(mails.all.first != AgentsToolText.claimedResultWake, "\(mails.all)")

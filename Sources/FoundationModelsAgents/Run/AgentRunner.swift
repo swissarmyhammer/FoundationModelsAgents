@@ -360,8 +360,8 @@ public actor AgentRunner {
     /// - Returns: The notice.
     static func unsavedResultNotice(agentName: String, agentID: String) -> PersonNotice {
         PersonNotice(
-            text: "The result of “\(agentName)” couldn’t be saved. It may run again when the app starts.",
-            noun: "agent", itemID: agentID, kind: .changed)
+            noun: "agent", itemID: agentID, itemName: agentName, kind: .notSaved,
+            detail: "It may run again when the app starts.")
     }
 
     /// Ends the original `start agent` call of `child` as lost in the journal of its caller, thus
