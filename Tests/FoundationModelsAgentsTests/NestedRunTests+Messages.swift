@@ -271,12 +271,19 @@ extension NestedRunTests {
             let mailGate = ScriptedGate()
             let childGate = ScriptedGate()
             let messageArrived = ScriptedGate()
+            // The phase of the parent at the end of each of its answers. The run records each event after its
+            // observer gets it, thus at `.answered` the phase holds the `.submissionStarted` of that answer.
+            let phasesAtAnswerEnd = CallRecord<AgentRunPhase>()
             try await Self.withParent(
                 parentPlay: Self.parentPlay(holdingTaskAt: taskGate, holdingMailAt: mailGate),
                 childSteps: [Self.send(Self.firstMessage), .wait(childGate), .finalText(Self.childText)],
                 runEventObserver: { run, output in
-                    if run.agent.id == Self.parent, case .runMessage = output.event {
+                    guard run.agent.id == Self.parent else { return }
+                    if case .runMessage = output.event {
                         messageArrived.open()
+                    }
+                    if case .answered = output.event {
+                        phasesAtAnswerEnd.add(run.phase)
                     }
                 }
             ) { parent, script in
@@ -295,14 +302,14 @@ extension NestedRunTests {
                 let heldInTaskTurn = script.prompts.contains { $0.contains(line) }
                 taskGate.open()
                 await mailGate.waitForArrival()
-                let phaseInMailAnswer = parent.phase
                 let mailPrompt = script.prompts.last
                 mailGate.open()
                 childGate.open()
                 let result = try await parent.result()
 
                 #expect(!heldInTaskTurn)
-                #expect(phaseInMailAnswer == .answeringMail)
+                // The first answer is the task turn, the second the answer of the mail of the message.
+                #expect(Array(phasesAtAnswerEnd.all.prefix(2)) == [.taskTurn, .answeringMail])
                 #expect(mailPrompt?.contains(line) == true)
                 #expect(
                     try Self.position(ofPromptHolding: line, in: script)
