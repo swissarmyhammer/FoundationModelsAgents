@@ -103,7 +103,7 @@ struct LiveProfile: Sendable {
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry(roots: [], mode: .open, watch: .none),
             workingDirectory: workingDirectory, tools: tools,
-            inlineSettleGrace: inlineSettleGrace, personNoticeSink: DroppingPersonNoticeSink())
+            inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink())
         return AgentRunner(registry: registry, environment: environment)
     }
 

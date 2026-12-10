@@ -26,7 +26,7 @@ struct ScriptedProfileTests {
     ) -> any RoutedSession {
         model.makeSession(
             instructions: instructions, tools: tools, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
-            correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: DroppingPersonNoticeSink())
+            correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink())
     }
 
     /// The key that selects the play of each test by the first prompt.

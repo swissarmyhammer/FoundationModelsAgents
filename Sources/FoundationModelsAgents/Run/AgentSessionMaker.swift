@@ -97,7 +97,7 @@ struct AgentSessionMaker: Sendable {
                 agentSpawn: request.agentSpawn,
                 mailOnlyAnswerLimit: environment.mailOnlyAnswerLimit,
                 inlineSettleGrace: environment.inlineSettleGrace,
-                correctiveRetryCap: AgentEnvironment.correctiveRetryCap,
+                correctiveRetryCap: environment.correctiveRetryCap,
                 personNoticeSink: environment.personNoticeSink,
                 userPresence: request.questionTarget?.userPresence ?? environment.runUserPresence,
                 parentCall: request.context,

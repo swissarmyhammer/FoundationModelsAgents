@@ -171,7 +171,7 @@ struct LiveHarness {
         live.profile.standard.makeSession(
             configuration: SessionConfiguration(
                 instructions: Self.rootInstructions, workingDirectory: workingDirectory, tools: tools,
-                inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: AgentEnvironment.correctiveRetryCap,
+                inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: nil,
                 personNoticeSink: DroppingPersonNoticeSink(), userPresence: .headless))
     }
 

@@ -37,7 +37,7 @@ struct ChildSessionWorkTests {
                 tool: ToolVocabulary.agentsToolName, op: StartAgent.opString,
                 completionToken: ToolContext.makeCompletionToken(), isCancelled: { false },
                 inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
-                correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: DroppingPersonNoticeSink())
+                correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink())
         }
 
         /// The item of the lease of the child in the registry of the parent.

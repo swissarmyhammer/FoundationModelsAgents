@@ -179,7 +179,8 @@ let listing = registry.catalog().listing   // [AgentListing], one for each agent
 let skills = SkillsRegistry(marketplaces: market, stack: skillStack, mode: .open, watch: .none)
 let environment = try await AgentEnvironment.make(
     profile: profile, skills: skills, workingDirectory: projectDirectory,
-    inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, personNoticeSink: DroppingPersonNoticeSink())
+    inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+    personNoticeSink: DroppingPersonNoticeSink())
 let runner = AgentRunner(registry: registry, environment: environment)
 
 // Host-driven: start a run, then wait for its final text.
@@ -197,7 +198,7 @@ let root = profile.standard.makeSession(
         instructions: "You give work to agents with the agents tool.",
         workingDirectory: projectDirectory,
         tools: [agentsTool, environment.skillsTool],
-        inlineSettleGrace: 0, correctiveRetryCap: AgentEnvironment.correctiveRetryCap,
+        inlineSettleGrace: 0, correctiveRetryCap: nil,
         personNoticeSink: DroppingPersonNoticeSink(),
         userPresence: .headless))
 let events = await root.streamSessionEvents()   // subscribe before the first message
@@ -269,7 +270,9 @@ background. When it ends, the Router records the final message, sends a
 answers the mail with no call of the host. `0` sends each run to the background
 at once. The required `inlineSettleGrace:` of `AgentEnvironment.make(...)` sets
 the settle period of the session of each run, thus of the runs that a run
-starts.
+starts. The required `correctiveRetryCap:` sets how many corrective answers in
+a row an operation tool of each run gives, or `nil` for no cap, the same as for
+the root session of the host.
 
 `AgentRunner` is also a `SlashCommandProviding`: each agent that the user can
 start is one slash command. The run of a command works in the folder of the

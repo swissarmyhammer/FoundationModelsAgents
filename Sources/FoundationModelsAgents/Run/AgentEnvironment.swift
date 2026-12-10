@@ -21,7 +21,7 @@ import ULID
 /// ``skillsTool``, thus the host and the runs see the same skills. A host
 /// that must put the `skills` tool in its own tool registry first makes the
 /// tool with ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``,
-/// and gives it to ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
+/// and gives it to ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:correctiveRetryCap:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
 /// as `skillsTool`.
 ///
 /// ```swift
@@ -95,13 +95,6 @@ public struct AgentEnvironment: Sendable {
     /// audit of the safety defaults (2026-12-09), `ToolMount.defaultInlineSettleGrace`
     /// at Extras d694dea, thus no behavior changes.
     public static let defaultInlineSettleGrace: TimeInterval = 6
-
-    /// How many corrective answers in a row an operation tool of the session
-    /// of a run gives before it answers that the model must stop retrying: 2.
-    /// It is the value that Extras gave before the audit of the safety
-    /// defaults (2026-12-09), the default `retryCap` of `OperationTool` at
-    /// Extras d694dea, thus no behavior changes.
-    public static let correctiveRetryCap: Int? = 2
 
     /// The resolved profile. Each run makes its session on
     /// `profile.standard` or `profile.flash`.
@@ -195,6 +188,15 @@ public struct AgentEnvironment: Sendable {
     /// as mail. `0` gives the pending envelope at once. The session of each
     /// run gets this value as `SessionConfiguration.inlineSettleGrace`.
     public let inlineSettleGrace: TimeInterval
+
+    /// How many corrective answers in a row an operation tool of the session
+    /// of each run gives before it answers that the model must stop
+    /// retrying, or `nil` for no cap: each wrong call gets its corrective.
+    /// The session of each run, new or restored, gets this value as
+    /// `SessionConfiguration.correctiveRetryCap`, thus a run follows the cap
+    /// of its host, as a root session does. It has no default: the host
+    /// states its policy.
+    public let correctiveRetryCap: Int?
 
     /// The receiver of the host for the notices of a model's change (Extras
     /// `PersonNoticeSink`). The session of each run, and each tool that the
@@ -422,6 +424,9 @@ public struct AgentEnvironment: Sendable {
     ///     in seconds. It has no default: the host states its period, as the
     ///     Router asks of each session. ``defaultInlineSettleGrace`` is the
     ///     value that Extras gave before. A negative value acts as `0`.
+    ///   - correctiveRetryCap: How many corrective answers in a row an
+    ///     operation tool of the session of each run gives, or `nil` for no
+    ///     cap. It has no default. ``correctiveRetryCap`` tells the contract.
     ///   - runEventObserver: The observer of the session events of each run,
     ///     or `nil` (the default) for no observer. ``runEventObserver`` tells
     ///     the contract.
@@ -462,6 +467,7 @@ public struct AgentEnvironment: Sendable {
         logger: Logger? = nil,
         metricsFactory: (any MetricsFactory)? = nil,
         inlineSettleGrace: TimeInterval,
+        correctiveRetryCap: Int?,
         runEventObserver: RunEventObserver? = nil,
         callerMail: CallerMail? = nil,
         instructionsPreamble: String? = nil,
@@ -482,7 +488,8 @@ public struct AgentEnvironment: Sendable {
             profile: profile, skills: skills, skillsTool: skillsTool, skillsVisibility: skillsVisibility,
             selectionModel: skillsSelectionModel, workingDirectory: workingDirectory, tools: tools,
             defaultSlot: defaultSlot, maxDepth: maxDepth, budget: budget, tracer: tracer, logger: logger,
-            metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver,
+            metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace,
+            correctiveRetryCap: correctiveRetryCap, runEventObserver: runEventObserver,
             callerMail: callerMail, instructionsPreamble: instructionsPreamble,
             runTemplateContext: runTemplateContext, personNoticeSink: personNoticeSink)
     }
@@ -493,7 +500,7 @@ public struct AgentEnvironment: Sendable {
     /// Use this function when the host must put the `skills` tool in its own
     /// tool registry before it makes the environment. Make the tool one time,
     /// put it in the registry of the host, and give the same tool to
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:correctiveRetryCap:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
     /// as `skillsTool`. A second `skills` tool makes a second endpoint with
     /// its own change log.
     ///
@@ -580,7 +587,7 @@ public struct AgentEnvironment: Sendable {
 
     /// Makes an environment over a `skills` tool that is already made.
     ///
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:correctiveRetryCap:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
     /// tells each parameter. `skillsTool` must be the tool that
     /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
     /// made from `skills` and `skillsVisibility`. The init adds it to `tools`
@@ -605,6 +612,7 @@ public struct AgentEnvironment: Sendable {
         logger: Logger?,
         metricsFactory: (any MetricsFactory)?,
         inlineSettleGrace: TimeInterval,
+        correctiveRetryCap: Int?,
         runEventObserver: RunEventObserver? = nil,
         callerMail: CallerMail? = nil,
         instructionsPreamble: String? = nil,
@@ -634,6 +642,7 @@ public struct AgentEnvironment: Sendable {
         self.logger = logger
         self.metricsFactory = metricsFactory
         self.inlineSettleGrace = max(0, inlineSettleGrace)
+        self.correctiveRetryCap = correctiveRetryCap
         self.runEventObserver = runEventObserver
         self.callerMail = callerMail
         self.instructionsPreamble = instructionsPreamble

@@ -519,7 +519,7 @@ public final class AgentRun: Sendable {
             restored = try await ModelMatch.model(of: setup.slot, in: environment.profile).restoreSession(
                 id: sessionID, recordingRoot: environment.recordingRoot, instructions: setup.instructions, tools: setup.tools,
                 inlineSettleGrace: environment.inlineSettleGrace,
-                correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: environment.personNoticeSink,
+                correctiveRetryCap: environment.correctiveRetryCap, personNoticeSink: environment.personNoticeSink,
                 userPresence: environment.runUserPresence, claimingRuns: claims,
                 transcriptReader: environment.transcriptReader, acceptingResidentModel: true)
         } catch SessionDirectoryError.trashedSession(let id) where id == sessionID {

@@ -104,7 +104,8 @@ enum ReadmeExampleSource {
         let skills = SkillsRegistry(marketplaces: market, stack: skillStack, mode: .open, watch: .none)
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: skills, workingDirectory: projectDirectory,
-            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, personNoticeSink: DroppingPersonNoticeSink())
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
         let runner = AgentRunner(registry: registry, environment: environment)
 
         // Host-driven: start a run, then wait for its final text.
@@ -122,7 +123,7 @@ enum ReadmeExampleSource {
                 instructions: "You give work to agents with the agents tool.",
                 workingDirectory: projectDirectory,
                 tools: [agentsTool, environment.skillsTool],
-                inlineSettleGrace: 0, correctiveRetryCap: AgentEnvironment.correctiveRetryCap,
+                inlineSettleGrace: 0, correctiveRetryCap: nil,
                 personNoticeSink: DroppingPersonNoticeSink(),
                 userPresence: .headless))
         let events = await root.streamSessionEvents()   // subscribe before the first message

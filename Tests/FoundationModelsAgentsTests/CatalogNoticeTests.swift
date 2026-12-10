@@ -89,7 +89,7 @@ struct CatalogNoticeTests {
         let site = MountSite(
             sessionID: sessionID, runPlane: RunPlane(userPresence: .interactive, workRegistry: registry), sink: sink,
             inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
-            correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: DroppingPersonNoticeSink())
+            correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink())
         _ = ToolMounting.makeWrapped(tool: tool, site: site, configuration: .synchronous)
         try #require(tool.catalogNoticeBoard.sessionIDs == [sessionID])
         return (sink, registry)

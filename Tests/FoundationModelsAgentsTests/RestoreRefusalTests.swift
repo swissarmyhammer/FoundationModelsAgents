@@ -96,7 +96,7 @@ struct RestoreRefusalTests {
         let session = harness.profile.standard.makeSession(
             configuration: SessionConfiguration(
                 inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
-                correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: DroppingPersonNoticeSink()))
+                correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink()))
         let actor = try #require(session as? RoutedSessionActor)
         let gate = ScriptedGate()
         actor.submitSignal(SignalID()) { _ in try? await gate.wait() }

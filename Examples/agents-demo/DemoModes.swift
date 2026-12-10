@@ -338,7 +338,7 @@ enum AgentsDemoModes {
         try await registry.load()
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry(roots: [], mode: .open, watch: .none),
-            workingDirectory: workingDirectory, inlineSettleGrace: inlineSettleGrace,
+            workingDirectory: workingDirectory, inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: nil,
             personNoticeSink: DroppingPersonNoticeSink())
         return AgentRunner(registry: registry, environment: environment)
     }
@@ -421,7 +421,7 @@ enum AgentsDemoModes {
     ) -> SessionConfiguration {
         SessionConfiguration(
             instructions: instructions, workingDirectory: workingDirectory, tools: tools,
-            inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: AgentEnvironment.correctiveRetryCap,
+            inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: nil,
             personNoticeSink: DroppingPersonNoticeSink(), userPresence: .headless)
     }
 

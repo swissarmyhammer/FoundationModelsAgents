@@ -28,7 +28,7 @@ extension ToolContext {
             runPlane: RunPlane(userPresence: .interactive, workRegistry: WorkRegistry(sessionID: session)),
             sink: DroppingSink(), tool: tool, op: op, completionToken: completionToken, isCancelled: { false },
             attachmentSink: attachmentSink, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
-            correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: DroppingPersonNoticeSink(),
+            correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink(),
             modelTextBudget: modelTextBudget)
     }
 
