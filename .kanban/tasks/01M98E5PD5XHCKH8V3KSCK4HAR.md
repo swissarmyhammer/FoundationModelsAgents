@@ -18,8 +18,8 @@ comments:
   id: 01m9fsze6yhes5jzm8rv3446w3
   text: '2026-12-10: READY. Router main b39f5db4 has `recordCompletedCall(_:of:outcome:detail:) async throws`, the same record as a claimed call. It throws: liveSession (the caller is live, suspended, restoring or closing; use completeClaimedRun), unknownSession, trashedSession, heldByAnotherDirectory, CompletedCallRecordError.unopenedRun, alreadyEnded (a different outcome); the same outcome a second time writes nothing; and the write''s own error (a full disk) is the person-notice case. Next after 01M9AW7HC9 (b).'
   timestamp: 2026-12-10T11:03:52.798141+00:00
-position_column: todo
-position_ordinal: a480
+position_column: done
+position_ordinal: ffec80
 title: A result that goes only as mail needs a record that the restore can read
 ---
 ## What

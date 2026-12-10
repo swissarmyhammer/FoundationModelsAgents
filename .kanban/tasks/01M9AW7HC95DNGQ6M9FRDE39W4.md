@@ -14,6 +14,14 @@ comments:
   id: 01m9ftd835fm87pxmf47vkxvw9
   text: '2026-12-10: part (b) DONE. The shared add request gives `notify` = ToolContext.current?.sessionID when the input gives none; a stated notify wins; no ToolContext gives none. Tests for each door (tool as a model, composed group as a model, direct endpoint as a model, a person''s call). Full run 1647. Part (a), the folder default, waits for Extras'' ToolContext.workingDirectory: ToolContext has no session folder today (only sessionID, parent and root ids, and toolOutputFolder), and the endpoint builds its tool context with sessionFolder nil (SchedulesGraph.swift:140).'
   timestamp: 2026-12-10T11:11:25.285808+00:00
+- actor: claude-code
+  id: 01m9ftm089a3f82fbd1gx4md7z
+  text: '2026-12-10: Extras `working-directory` c4d09aa (on main 5a36391, held for the window): ToolContext.workingDirectory; `workingDirectory:` required on MountSite''s public inits, ToolContext(sessionID:...) and childSite(...). The Agents sites: Sources AgentRun.swift:421, AgentRunner+Endpoint.swift:13, and 12 test lines (the list is /tmp/sah-shared/extras-working-directory-breaks.md; skip its .build lines). Part (a): prepare on branch `working-directory` with the folder default from ToolContext.current?.workingDirectory, after 01M98E5PD5, and wait for the Router''s head.'
+  timestamp: 2026-12-10T11:15:06.633483+00:00
+- actor: claude-code
+  id: 01m9g09wvfbrp9hfd00etjpvz4
+  text: '2026-12-10: the Router''s side is ready: branch `working-directory` b64fd89e99db92525ca9d7502059cb5ace3414f1 (on Router main b39f5db4; Extras `working-directory` c4d09aa). Each ToolContext carries the session''s OWN folder; a child of a live call gets its own through childSite. SessionConfiguration(workingDirectory:), makeSession(...workingDirectory:...) and makeGuidedSession are REQUIRED (nil on purpose). Router''s list of Agents sites: Tests RestoreRefusalTests.swift:97, ScriptedProfileTests.swift:27, Support/AgentRunHarness.swift:218. Both heads ready: prepare branch `working-directory` after 01M98E5PD5.'
+  timestamp: 2026-12-10T12:54:26.927526+00:00
 position_column: doing
 position_ordinal: '80'
 title: addSchedule from a model gives notify and folder of the model's session by default
