@@ -88,13 +88,13 @@ struct LiveHarness {
     ///     ``LiveFolderWatch/service``.
     ///   - inlineSettleGrace: The settle period of each root session and of
     ///     each run, in seconds. The default is
-    ///     `ToolMount.defaultInlineSettleGrace`.
+    ///     `AgentEnvironment.defaultInlineSettleGrace`.
     ///   - body: The test.
     /// - Returns: The value of `body`.
     /// - Throws: The error of the setup, of the load, or of `body`.
     static func withHarness<Value>(
         agents: [String: String], tools: [any Tool] = [], watch: Bool = false,
-        inlineSettleGrace: TimeInterval = ToolMount.defaultInlineSettleGrace,
+        inlineSettleGrace: TimeInterval = AgentEnvironment.defaultInlineSettleGrace,
         _ body: (LiveHarness) async throws -> Value
     ) async throws -> Value {
         let layerRoot = try LiveSourceTree.writeTemporaryFolder(holding: agents)
@@ -171,7 +171,8 @@ struct LiveHarness {
         live.profile.standard.makeSession(
             configuration: SessionConfiguration(
                 instructions: Self.rootInstructions, workingDirectory: workingDirectory, tools: tools,
-                inlineSettleGrace: inlineSettleGrace, userPresence: .headless))
+                inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: AgentEnvironment.correctiveRetryCap,
+                personNoticeSink: DroppingPersonNoticeSink(), userPresence: .headless))
     }
 
     /// Calls `tool` as the host, outside of a Router session. The caller of

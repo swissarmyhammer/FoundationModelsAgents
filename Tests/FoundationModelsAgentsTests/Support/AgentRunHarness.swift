@@ -124,6 +124,8 @@ struct AgentRunHarness {
     ///     each run, or `nil` (the default) for none.
     ///   - runTemplateContext: The template context of the body of each run,
     ///     or `nil` (the default) for the context of the registry.
+    ///   - personNoticeSink: The receiver of the person notices of the
+    ///     session of each run. The default drops each notice.
     /// - Returns: The environment.
     func environment(
         maxDepth: Int = AgentEnvironment.defaultMaxDepth,
@@ -133,7 +135,8 @@ struct AgentRunHarness {
         callerMail: AgentEnvironment.CallerMail? = nil,
         sessionEnding: AgentEnvironment.SessionEnding? = { _, _ in },
         instructionsPreamble: String? = nil,
-        runTemplateContext: AgentEnvironment.RunTemplateContext? = nil
+        runTemplateContext: AgentEnvironment.RunTemplateContext? = nil,
+        personNoticeSink: any PersonNoticeSink = DroppingPersonNoticeSink()
     ) -> AgentEnvironment {
         var environment = AgentEnvironment(
             profile: profile, skills: skills, skillsTool: skillsTool,
@@ -142,7 +145,7 @@ struct AgentRunHarness {
             budget: budget, tracer: tracer, logger: logger,
             metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace,
             runEventObserver: runEventObserver, callerMail: callerMail, instructionsPreamble: instructionsPreamble,
-            runTemplateContext: runTemplateContext)
+            runTemplateContext: runTemplateContext, personNoticeSink: personNoticeSink)
         environment.sessionEnding = sessionEnding
         environment.mailOnlyAnswerLimit = mailOnlyAnswerLimit
         environment.runUserPresence = runUserPresence
@@ -210,6 +213,7 @@ struct AgentRunHarness {
         model.makeSession(
             configuration: SessionConfiguration(
                 instructions: instructions, tools: tools, inlineSettleGrace: inlineSettleGrace,
+                correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: DroppingPersonNoticeSink(),
                 userPresence: userPresence))
     }
 

@@ -93,17 +93,17 @@ struct LiveProfile: Sendable {
     ///   - workingDirectory: The working directory of each run.
     ///   - tools: The tools that an agent can name in its `tools` field.
     ///   - inlineSettleGrace: The settle period of the session of each run,
-    ///     in seconds. The default is `ToolMount.defaultInlineSettleGrace`.
+    ///     in seconds. The default is `AgentEnvironment.defaultInlineSettleGrace`.
     /// - Returns: The runner. The caller stops it at the end of the test.
     /// - Throws: The error of `AgentEnvironment.make`.
     func makeRunner(
         registry: AgentRegistry, workingDirectory: URL, tools: ToolCatalog = ToolCatalog(),
-        inlineSettleGrace: TimeInterval = ToolMount.defaultInlineSettleGrace
+        inlineSettleGrace: TimeInterval = AgentEnvironment.defaultInlineSettleGrace
     ) async throws -> AgentRunner {
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry(roots: [], mode: .open, watch: .none),
             workingDirectory: workingDirectory, tools: tools,
-            inlineSettleGrace: inlineSettleGrace)
+            inlineSettleGrace: inlineSettleGrace, personNoticeSink: DroppingPersonNoticeSink())
         return AgentRunner(registry: registry, environment: environment)
     }
 

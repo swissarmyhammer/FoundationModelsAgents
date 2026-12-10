@@ -18,7 +18,8 @@ extension GraphQLGate {
         checks: [any GraphQLFieldCheck] = []
     ) async -> GraphQLFieldDenial? {
         await check(
-            query: query, variables: variables, operationName: nil, endpoint: endpoint, viewer: viewer, checks: checks,
+            query: query, variables: variables, operationName: nil, endpoint: endpoint,
+            schema: GraphQLGateSchema(endpoint: endpoint), viewer: viewer, checks: checks,
             isChildRun: false, refusesUnknownCaller: false, nameHints: [:])
     }
 }

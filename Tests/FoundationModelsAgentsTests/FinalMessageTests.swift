@@ -44,7 +44,7 @@ struct FinalMessageTests {
     private static let oldDetailLimit = 4096
 
     /// The default settle period of a call, as a period of a run clock.
-    private static let defaultSettlePeriod = Duration.seconds(ToolMount.defaultInlineSettleGrace)
+    private static let defaultSettlePeriod = Duration.seconds(AgentEnvironment.defaultInlineSettleGrace)
 
     /// The mark of a pending envelope of the Router in a tool output.
     private static let pendingMark = #""pending":true"#
@@ -96,14 +96,14 @@ struct FinalMessageTests {
     }
 
     /// Makes a root session with the `agents` tool of `harness` and
-    /// `ToolMount.defaultInlineSettleGrace` as its settle period.
+    /// `AgentEnvironment.defaultInlineSettleGrace` as its settle period.
     ///
     /// - Parameter harness: The harness of the tool.
     /// - Returns: The session.
     private static func makeRootSessionWithDefaultSettlePeriod(in harness: AgentsToolHarness) -> any RoutedSession {
         AgentRunHarness.makeRootSession(
             on: harness.runHarness.profile.standard, instructions: rootKey, tools: [harness.tool],
-            inlineSettleGrace: ToolMount.defaultInlineSettleGrace)
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace)
     }
 
     /// Gives the detail of the final message of a code-reviewer run that

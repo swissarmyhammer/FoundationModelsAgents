@@ -314,7 +314,8 @@ struct GroupFieldMarksTests {
         let document = Self.trashDocument(of: group)
         let check = { (viewer: GraphQLViewer?, isChildRun: Bool) in
             await GraphQLGate.check(
-                query: document, variables: [:], operationName: nil, endpoint: endpoint, viewer: viewer,
+                query: document, variables: [:], operationName: nil, endpoint: endpoint,
+                schema: GraphQLGateSchema(endpoint: endpoint), viewer: viewer,
                 checks: [], isChildRun: isChildRun, refusesUnknownCaller: true, nameHints: [:])
         }
 

@@ -21,7 +21,7 @@ import ULID
 /// ``skillsTool``, thus the host and the runs see the same skills. A host
 /// that must put the `skills` tool in its own tool registry first makes the
 /// tool with ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``,
-/// and gives it to ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+/// and gives it to ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
 /// as `skillsTool`.
 ///
 /// ```swift
@@ -89,6 +89,19 @@ public struct AgentEnvironment: Sendable {
     /// The default visibility rule of the `skills` tool: it shows each skill
     /// that the model can see (`SkillMetadata.isModelVisible`).
     public static let defaultSkillsVisibility: SkillsVisibility = { $0.isModelVisible }
+
+    /// The settle period of the session of each run that the host does not
+    /// state, in seconds: 6. It is the value that Extras gave before the
+    /// audit of the safety defaults (2026-12-09), `AgentEnvironment.defaultInlineSettleGrace`
+    /// at Extras d694dea, thus no behavior changes.
+    public static let defaultInlineSettleGrace: TimeInterval = 6
+
+    /// How many corrective answers in a row an operation tool of the session
+    /// of a run gives before it answers that the model must stop retrying: 2.
+    /// It is the value that Extras gave before the audit of the safety
+    /// defaults (2026-12-09), the default `retryCap` of `OperationTool` at
+    /// Extras d694dea, thus no behavior changes.
+    public static let correctiveRetryCap: Int? = 2
 
     /// The resolved profile. Each run makes its session on
     /// `profile.standard` or `profile.flash`.
@@ -182,6 +195,14 @@ public struct AgentEnvironment: Sendable {
     /// as mail. `0` gives the pending envelope at once. The session of each
     /// run gets this value as `SessionConfiguration.inlineSettleGrace`.
     public let inlineSettleGrace: TimeInterval
+
+    /// The receiver of the host for the notices of a model's change (Extras
+    /// `PersonNoticeSink`). The session of each run, and each tool that the
+    /// runner mounts, sends its notices here, thus the person sees the change
+    /// of a model in a run as in a root session. It has no default: a host
+    /// that forgets it would lose a notice for the person. A host with no
+    /// person gives `DroppingPersonNoticeSink()`.
+    public let personNoticeSink: any PersonNoticeSink
 
     /// The observer of the session events of each run, or `nil` for no
     /// observer. `nil` is the default.
@@ -398,7 +419,7 @@ public struct AgentEnvironment: Sendable {
     ///     `nil` (the default) to read `MetricsSystem.factory` when each run
     ///     ends.
     ///   - inlineSettleGrace: The settle period of the session of each run,
-    ///     in seconds. The default is `ToolMount.defaultInlineSettleGrace`. A
+    ///     in seconds. The default is ``defaultInlineSettleGrace``. A
     ///     negative value acts as `0`.
     ///   - runEventObserver: The observer of the session events of each run,
     ///     or `nil` (the default) for no observer. ``runEventObserver`` tells
@@ -416,6 +437,9 @@ public struct AgentEnvironment: Sendable {
     ///     The environment gives it to `SkillsTool.make`. The default,
     ///     `SandboxProbe.live`, reads the current process. A test gives
     ///     `SandboxProbe.fixed(_:)`.
+    ///   - personNoticeSink: The receiver of the host for the notices of a
+    ///     model's change. It has no default. ``personNoticeSink`` tells the
+    ///     contract.
     /// - Returns: The environment.
     /// - Throws: Only when `skillsTool` is `nil`:
     ///   `ToolModeError.openModeInSandbox` when the mode of `skills` is
@@ -436,12 +460,13 @@ public struct AgentEnvironment: Sendable {
         tracer: (any Tracer)? = nil,
         logger: Logger? = nil,
         metricsFactory: (any MetricsFactory)? = nil,
-        inlineSettleGrace: TimeInterval = ToolMount.defaultInlineSettleGrace,
+        inlineSettleGrace: TimeInterval = defaultInlineSettleGrace,
         runEventObserver: RunEventObserver? = nil,
         callerMail: CallerMail? = nil,
         instructionsPreamble: String? = nil,
         runTemplateContext: RunTemplateContext? = nil,
-        sandboxProbe: SandboxProbe = .live
+        sandboxProbe: SandboxProbe = .live,
+        personNoticeSink: any PersonNoticeSink
     ) async throws -> AgentEnvironment {
         let skillsTool: SkillsCatalogTool
         if let givenSkillsTool {
@@ -458,7 +483,7 @@ public struct AgentEnvironment: Sendable {
             defaultSlot: defaultSlot, maxDepth: maxDepth, budget: budget, tracer: tracer, logger: logger,
             metricsFactory: metricsFactory, inlineSettleGrace: inlineSettleGrace, runEventObserver: runEventObserver,
             callerMail: callerMail, instructionsPreamble: instructionsPreamble,
-            runTemplateContext: runTemplateContext)
+            runTemplateContext: runTemplateContext, personNoticeSink: personNoticeSink)
     }
 
     /// Makes the `skills` tool from `skills`, with the rules of the
@@ -467,7 +492,7 @@ public struct AgentEnvironment: Sendable {
     /// Use this function when the host must put the `skills` tool in its own
     /// tool registry before it makes the environment. Make the tool one time,
     /// put it in the registry of the host, and give the same tool to
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
     /// as `skillsTool`. A second `skills` tool makes a second endpoint with
     /// its own change log.
     ///
@@ -554,7 +579,7 @@ public struct AgentEnvironment: Sendable {
 
     /// Makes an environment over a `skills` tool that is already made.
     ///
-    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:)``
+    /// ``make(profile:skills:skillsSelectionModel:skillsCatalogCharacterLimit:skillsVisibility:skillsTool:workingDirectory:tools:defaultSlot:maxDepth:budget:tracer:logger:metricsFactory:inlineSettleGrace:runEventObserver:callerMail:instructionsPreamble:runTemplateContext:sandboxProbe:personNoticeSink:)``
     /// tells each parameter. `skillsTool` must be the tool that
     /// ``makeSkillsTool(skills:selectionModel:catalogCharacterLimit:visibility:sandboxProbe:)``
     /// made from `skills` and `skillsVisibility`. The init adds it to `tools`
@@ -582,7 +607,8 @@ public struct AgentEnvironment: Sendable {
         runEventObserver: RunEventObserver? = nil,
         callerMail: CallerMail? = nil,
         instructionsPreamble: String? = nil,
-        runTemplateContext: RunTemplateContext? = nil
+        runTemplateContext: RunTemplateContext? = nil,
+        personNoticeSink: any PersonNoticeSink
     ) {
         precondition(
             ModelMatch.generationSlots.contains { $0.slot == defaultSlot },
@@ -611,6 +637,7 @@ public struct AgentEnvironment: Sendable {
         self.callerMail = callerMail
         self.instructionsPreamble = instructionsPreamble
         self.runTemplateContext = runTemplateContext
+        self.personNoticeSink = personNoticeSink
     }
 }
 

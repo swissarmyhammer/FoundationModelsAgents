@@ -27,7 +27,9 @@ extension ToolContext {
             sessionID: session,
             runPlane: RunPlane(userPresence: .interactive, workRegistry: WorkRegistry(sessionID: session)),
             sink: DroppingSink(), tool: tool, op: op, completionToken: completionToken, isCancelled: { false },
-            attachmentSink: attachmentSink, modelTextBudget: modelTextBudget)
+            attachmentSink: attachmentSink, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
+            correctiveRetryCap: AgentEnvironment.correctiveRetryCap, personNoticeSink: DroppingPersonNoticeSink(),
+            modelTextBudget: modelTextBudget)
     }
 
     /// Makes the context of a call of the `agents` tool by a model whose
