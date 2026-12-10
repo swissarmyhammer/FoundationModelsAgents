@@ -28,6 +28,39 @@ enum FileCoordination {
     /// does not run the access.
     private static let accessNotRunReason = "the file coordinator did not run the access"
 
+    /// The reason of a ``Failure`` when a cancel came before the access.
+    private static let cancelledReason = "the coordinated access was cancelled"
+
+    /// Makes the coordinator of each access. The default is a new
+    /// `NSFileCoordinator` with no presenter. A test gives a coordinator that
+    /// holds the access until a cancel.
+    @TaskLocal static var makeCoordinator: @Sendable () -> any FileCoordinating = {
+        NSFileCoordinator(filePresenter: nil)
+    }
+
+    /// The cancel of the accesses of the current task, or `nil` for none
+    /// (``cancellable(_:)``).
+    @TaskLocal static var cancel: FileCoordinationCancel?
+
+    /// Runs `body`, whose coordinated accesses a cancel of the task of the
+    /// caller cancels: the handler calls `cancel()` of each coordinator that
+    /// waits, thus a read that a file coordination holds ends at once. Then
+    /// the call throws `CancellationError`, and the value of `body` is dropped.
+    ///
+    /// - Parameter body: The work with the coordinated accesses.
+    /// - Returns: What `body` gave.
+    /// - Throws: `CancellationError` when the task of the caller is cancelled.
+    static func cancellable<Value>(_ body: () -> Value) async throws -> Value {
+        let cancel = FileCoordinationCancel()
+        return try await withTaskCancellationHandler {
+            let value = $cancel.withValue(cancel) { body() }
+            try Task.checkCancellation()
+            return value
+        } onCancel: {
+            cancel.cancel()
+        }
+    }
+
     /// Runs `body` in a coordinated access to the item at `url`.
     ///
     /// When the coordination fails, `body` does not run.
@@ -43,7 +76,11 @@ enum FileCoordination {
     ) -> Result<Value, Failure> {
         var value: Value?
         var coordinationError: NSError?
-        let coordinator = NSFileCoordinator(filePresenter: nil)
+        let coordinator = makeCoordinator()
+        if let cancel, !cancel.begin(coordinator) {
+            return .failure(Failure(reason: cancelledReason))
+        }
+        defer { cancel?.end(coordinator) }
         switch access {
         case .reading(let options):
             coordinator.coordinate(readingItemAt: url, options: options, error: &coordinationError) { value = body($0) }
@@ -57,6 +94,77 @@ enum FileCoordination {
             return .failure(Failure(reason: accessNotRunReason))
         }
         return .success(value)
+    }
+}
+
+/// One coordinator of a coordinated access: `NSFileCoordinator`, or the
+/// coordinator of a test that holds the access until a cancel.
+protocol FileCoordinating: AnyObject {
+    /// Runs `reader` in a coordinated read of the item at `url`.
+    func coordinate(
+        readingItemAt url: URL, options: NSFileCoordinator.ReadingOptions, error outError: NSErrorPointer,
+        byAccessor reader: (URL) -> Void)
+
+    /// Runs `writer` in a coordinated write of the item at `url`.
+    func coordinate(
+        writingItemAt url: URL, options: NSFileCoordinator.WritingOptions, error outError: NSErrorPointer,
+        byAccessor writer: (URL) -> Void)
+
+    /// Ends the access that waits, or the next one, with an error: the
+    /// accessor does not run.
+    func cancel()
+}
+
+extension NSFileCoordinator: FileCoordinating {}
+
+/// The coordinators of the accesses of one task, which a cancel of that task
+/// cancels (``FileCoordination/cancellable(_:)``).
+///
+/// `NSFileCoordinator.cancel()` is safe from any thread. A lock guards each
+/// access to the state, thus the type is `Sendable`.
+// The invariant: `lock` guards each read and write of `coordinators` and `isCancelled`, and the one
+// call on a stored coordinator, `cancel()`, is safe from any thread. A `Mutex` cannot hold the
+// coordinators, because `NSFileCoordinator` is not `Sendable`.
+// swiftlint:disable:next no_unchecked_sendable
+final class FileCoordinationCancel: @unchecked Sendable {
+    /// The lock of the state.
+    private let lock = NSLock()
+
+    /// The coordinator of each access that runs now.
+    private var coordinators: [ObjectIdentifier: any FileCoordinating] = [:]
+
+    /// `true` after ``cancel()``.
+    private var isCancelled = false
+
+    /// Adds the coordinator of an access that starts.
+    ///
+    /// - Parameter coordinator: The coordinator.
+    /// - Returns: `false` when the cancel came before: the access must not
+    ///   start.
+    func begin(_ coordinator: any FileCoordinating) -> Bool {
+        lock.withLock {
+            guard !isCancelled else { return false }
+            coordinators[ObjectIdentifier(coordinator)] = coordinator
+            return true
+        }
+    }
+
+    /// Removes the coordinator of an access that ended.
+    ///
+    /// - Parameter coordinator: The coordinator.
+    func end(_ coordinator: any FileCoordinating) {
+        lock.withLock { _ = coordinators.removeValue(forKey: ObjectIdentifier(coordinator)) }
+    }
+
+    /// Cancels each access that runs now, and each later one.
+    func cancel() {
+        let running = lock.withLock {
+            isCancelled = true
+            return Array(coordinators.values)
+        }
+        for coordinator in running {
+            coordinator.cancel()
+        }
     }
 }
 

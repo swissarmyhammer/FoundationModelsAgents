@@ -104,10 +104,15 @@ final class AgentReloadLoop: Sendable {
         fileprivate let conflictTask: Task<Void, Never>
 
         /// Cancels the two tasks. The release of this value then releases
-        /// the watch, which stops it.
-        fileprivate func stop() {
+        /// the watch, which stops it. The end of the task of the conflict
+        /// versions removes their file presenters.
+        ///
+        /// - Returns: The two tasks.
+        @discardableResult
+        fileprivate func stop() -> [Task<Void, Never>] {
             changeTask.cancel()
             conflictTask.cancel()
+            return [changeTask, conflictTask]
         }
     }
 
@@ -121,9 +126,13 @@ final class AgentReloadLoop: Sendable {
         fileprivate let updatesTask: Task<Void, Never>?
 
         /// Cancels the two tasks.
-        fileprivate func cancel() {
+        ///
+        /// - Returns: The two tasks.
+        @discardableResult
+        fileprivate func cancel() -> [Task<Void, Never>] {
             updatesTask?.cancel()
             requestTask.cancel()
+            return [requestTask] + (updatesTask.map { [$0] } ?? [])
         }
     }
 
@@ -159,11 +168,15 @@ final class AgentReloadLoop: Sendable {
         /// Stops the watch that runs, and changes to `next`.
         ///
         /// - Parameter next: The state after the stop.
-        fileprivate mutating func stopWatch(then next: WatchState) {
+        /// - Returns: The cancelled tasks of the watch, or none.
+        @discardableResult
+        fileprivate mutating func stopWatch(then next: WatchState) -> [Task<Void, Never>] {
+            var tasks: [Task<Void, Never>] = []
             if case .watching(let watch) = self {
-                watch.stop()
+                tasks = watch.stop()
             }
             self = next
+            return tasks
         }
     }
 
@@ -179,11 +192,22 @@ final class AgentReloadLoop: Sendable {
     /// The current watch.
     private let currentWatch = Mutex(WatchState.idle)
 
+    /// The work of one request: a reload of the registry. It gives `false`
+    /// when the request task must end.
+    typealias Reload = @Sendable (AgentRegistry?) async -> Bool
+
+    /// The work of one request.
+    private let reloadAction: Reload
+
     /// Makes a loop that does not follow the changes yet. It reads no file.
-    init() {
+    ///
+    /// - Parameter reload: The work of one request. The default reloads the
+    ///   registry (``reload(_:)``). A test gives a reload that it holds.
+    init(reload: @escaping Reload = AgentReloadLoop.reload) {
         let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         requests = continuation
         phase = Mutex(.waiting(requests: stream))
+        reloadAction = reload
     }
 
     /// Stops the watch, cancels the tasks, and finishes each `onReload`
@@ -199,30 +223,35 @@ final class AgentReloadLoop: Sendable {
         currentWatch.withLock { $0.layers != nil }
     }
 
-    /// Stops the watch and the tasks, and waits until the request task
-    /// ends. Thus a reload that a request started is complete when the call
-    /// returns. No later `follow` or `watch` call starts them again. A second
-    /// call does nothing.
+    /// Stops the watch and the tasks, and waits until each cancelled task
+    /// ends: a reload that a request started is complete, and the file
+    /// presenters of the watch are removed, when the call returns. No later
+    /// `follow` or `watch` call starts them again. A second call does nothing.
+    ///
+    /// The wait also ends on a cancel of the caller (``TaskEndWait``): a
+    /// reload that a cancel does not end, for example in a coordinated read,
+    /// does not hold a host that quits or closes a project.
     func stop() async {
-        await halt()?.requestTask.value
+        for task in halt() {
+            await TaskEndWait.wait(for: task)
+        }
     }
 
     /// Stops the watch, cancels the tasks, and changes the watch and
     /// the phase to `stopped`. It does not wait, thus `deinit` and `stop()`
     /// share it.
     ///
-    /// - Returns: The cancelled tasks, or `nil` when no build ran or the loop
-    ///   was stopped before.
+    /// - Returns: The cancelled tasks, none when no build ran or the loop was
+    ///   stopped before.
     @discardableResult
-    private func halt() -> Following? {
-        currentWatch.withLock { $0.stopWatch(then: .stopped) }
+    private func halt() -> [Task<Void, Never>] {
+        let watchTasks = currentWatch.withLock { $0.stopWatch(then: .stopped) }
         let following = phase.withLock { phase -> Following? in
             defer { phase = .stopped }
             guard case .following(let following) = phase else { return nil }
             return following
         }
-        following?.cancel()
-        return following
+        return (following?.cancel() ?? []) + watchTasks
     }
 
     /// Makes a new `onReload` stream.
@@ -260,7 +289,7 @@ final class AgentReloadLoop: Sendable {
             guard case .waiting(let stream) = phase else { return }
             phase = .following(
                 Following(
-                    requestTask: Self.startRequestTask(over: stream, reloading: registry),
+                    requestTask: Self.startRequestTask(over: stream, reloading: registry, with: reloadAction),
                     updatesTask: layerUpdates().map(startForwardingTask(over:))))
         }
     }
@@ -311,10 +340,11 @@ final class AgentReloadLoop: Sendable {
     ///   - stream: The request stream.
     ///   - registry: The registry to reload. The task keeps a weak
     ///     reference.
+    ///   - reload: The work of one request.
     /// - Returns: The task. It ends when the stream finishes, when the
     ///   registry is released, or when the task is cancelled.
     private static func startRequestTask(
-        over stream: AsyncStream<Void>, reloading registry: AgentRegistry
+        over stream: AsyncStream<Void>, reloading registry: AgentRegistry, with reload: @escaping Reload
     ) -> Task<Void, Never> {
         Task { [weak registry] in
             for await _ in stream {
@@ -328,7 +358,7 @@ final class AgentReloadLoop: Sendable {
     /// - Parameter registry: The registry, or `nil` when it was released.
     /// - Returns: `true` when the reload ran. `false` when the registry was
     ///   released or the task was cancelled, thus the request task ends.
-    private static func reload(_ registry: AgentRegistry?) async -> Bool {
+    static func reload(_ registry: AgentRegistry?) async -> Bool {
         guard let registry else { return false }
         do {
             try await registry.reload()

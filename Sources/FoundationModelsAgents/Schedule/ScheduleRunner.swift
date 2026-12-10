@@ -204,7 +204,11 @@ public actor ScheduleRunner {
     public func stop() async {
         guard phase != .stopped else { return }
         reloads?.finish()
-        await follow?.value
+        // The wait also ends on a cancel of the caller: a pass that a cancel does not end must not
+        // hold a host that quits.
+        if let follow {
+            await TaskEndWait.wait(for: follow)
+        }
         phase = .stopped
         timer?.cancel()
         for watcher in runWatchers.values {
