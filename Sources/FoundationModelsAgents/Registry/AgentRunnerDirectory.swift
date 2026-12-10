@@ -16,6 +16,10 @@ final class AgentRunnerDirectory: Sendable {
         weak var runner: AgentRunner?
     }
 
+    /// The change log of the runs of each runner of the registry: the source
+    /// of the subscription `runChanges(after:)` of the `agents` endpoint.
+    let runChanges = RunChangeFeed()
+
     /// The weak box of each registered runner, oldest first.
     private let references = Mutex<[WeakRunner]>([])
 

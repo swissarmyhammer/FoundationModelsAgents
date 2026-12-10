@@ -459,7 +459,7 @@ The codes of the diagnostics (``AgentDiagnostic/Code``):
 
 The tool is also `GraphQLEndpointTool` (FoundationModelsExtras). Its
 `graphQLEndpoints` is one endpoint, ``AgentsGraph``: the `agents` endpoint,
-version `3`, with the scope `sessionFolder`. The endpoint gives the
+version `4`, with the scope `sessionFolder`. The endpoint gives the
 `agents`, `agent(id:)`, and `diagnostics` queries over the catalog of the
 registry of the runner, the same catalog that `list agents` reads. Thus a
 reload shows in the endpoint and in `list agents`. A host finds the endpoint
@@ -489,8 +489,9 @@ The tool is also `GraphQLCatalogGroupProviding` (FoundationModelsExtras). Its
 one schema of a host. Each field of the group delegates to a root field of the
 endpoint: the standard fields `list`, `show`, `search`, `diagnostics`,
 `cursor`, `add`, `update`, `trash`, `restore` and `emptyTrash`, and the fields
-of the runs, `check` (`agentRun`), `agentRuns`, `start`, `send` and `cancel`.
-The feed is `agentsChanged`. `send caller` has no field. The endpoint keeps
+of the runs, `check` (`agentRun`), `agentRuns`, `runCursor`, `start`, `send`
+and `cancel`. The feeds are `agentsChanged` and `agentsRunChanges`
+(`runChanges`). `send caller` has no field. The endpoint keeps
 its own names.
 
 The `agents` query gives one `AgentPage` with `items` and `nextCursor`:
@@ -551,6 +552,12 @@ The endpoint also does the work of `start agent`, `send agent`,
   that the caller can see, oldest first. The two reads never wait, and they
   do not change the memory of `check agent`: the next `check agent` of the
   tool does not tell "nothing changed" because of a read of the endpoint.
+- `runChanges(after:)` gives one change for each run that starts (its id in
+  `added`), changes its status or ends (its id in `changed`), in the shared
+  form of the changes, with the visibility of `agentRuns`: a model sees the
+  runs of its session, a client of the host each run. `runCursor` gives the
+  cursor of the newest change of the runs. A cursor that the log cannot
+  resume after gives `RESYNC_REQUIRED`. A UI then does not poll `agentRun`.
 
 An `AgentRun` has `id`, `agentId`, `agent`, `caller`, `parentRunId`, `depth`,
 `state` (`RUNNING`, `FINISHED`, `FAILED` or `CANCELLED`), `startedAt`,

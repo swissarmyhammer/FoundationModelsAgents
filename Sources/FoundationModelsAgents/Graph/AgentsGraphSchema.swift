@@ -174,6 +174,12 @@ struct AgentsGraphAPI: API {
     /// The name of the subscription of the changes of the catalog.
     static let changesFieldName = "changes"
 
+    /// The name of the subscription of the changes of the runs.
+    static let runChangesFieldName = "runChanges"
+
+    /// The name of the query of the cursor of the changes of the runs.
+    static let runCursorFieldName = "runCursor"
+
     /// The argument of a change subscription that holds the cursor to resume
     /// after.
     static let cursorArgumentName = "after"
@@ -253,6 +259,7 @@ struct AgentsGraphAPI: API {
             .addQuery {
                 Self.agentRunField()
                 Self.agentRunsField()
+                Self.runCursorField()
             }
             .addMutation {
                 Self.addAgentField()
@@ -266,6 +273,7 @@ struct AgentsGraphAPI: API {
             }
             .addSubscription {
                 Self.changesField()
+                Self.runChangesField()
             }
             .build()
     }

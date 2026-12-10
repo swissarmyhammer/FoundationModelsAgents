@@ -75,7 +75,7 @@ struct AgentsGraphTests {
     /// none.
     private static let knownEndpointProblems: [KnownProblem] = []
 
-    /// The endpoint has the name `agents`, the version `3`, the scope of the
+    /// The endpoint has the name `agents`, the version `4`, the scope of the
     /// session folder, an SDL schema that builds, the response conventions
     /// of the toolkit and each rule of EXTRAS-9 but the known problems
     /// (``knownEndpointProblems``).
@@ -93,7 +93,7 @@ struct AgentsGraphTests {
 
         KnownProblem.expect(problems, known: Self.knownEndpointProblems)
         #expect(fixture.graph.name == "agents")
-        #expect(fixture.graph.version == "3")
+        #expect(fixture.graph.version == "4")
     }
 
     /// A subscription that resumes before one change of the catalog stored

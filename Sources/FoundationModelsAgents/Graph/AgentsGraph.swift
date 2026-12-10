@@ -147,7 +147,7 @@ public final class AgentsGraph: GraphQLEndpoint {
 
     /// The version of the schema, for the live endpoint and the schema-only
     /// group.
-    static let schemaVersion = "3"
+    static let schemaVersion = "4"
 
     /// The version of the schema.
     public let version = schemaVersion

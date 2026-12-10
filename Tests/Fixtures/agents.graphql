@@ -688,6 +688,11 @@ type Query {
     """The nextCursor of the page before. Leave it out for the first page."""
     after: String
   ): AgentRunPage!
+
+  """
+  The cursor of the newest change of the runs. Give it to runChanges(after:) to get only the later changes.
+  """
+  runCursor: String!
 }
 
 type Mutation {
@@ -765,6 +770,16 @@ type Subscription {
   changes(
     """
     The cursor to resume after, from cursor or a change. Omit it for the new changes only.
+    """
+    after: String
+  ): AgentChange!
+
+  """
+  One change for each run that starts (added), changes its status or ends (changed). A model sees the runs of its session. A client of the host sees each run. Query agentRun for the state. A cursor that cannot resume gives RESYNC_REQUIRED.
+  """
+  runChanges(
+    """
+    The cursor to resume after, from runCursor or a change. Omit it for the new changes only.
     """
     after: String
   ): AgentChange!

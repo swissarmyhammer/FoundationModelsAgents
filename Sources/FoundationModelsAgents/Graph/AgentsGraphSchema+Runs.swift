@@ -116,6 +116,41 @@ extension AgentsGraphAPI {
                 + "of the host sees each run.")
     }
 
+    /// The `Query.runCursor` field: the cursor of the newest change of the
+    /// runs.
+    ///
+    /// - Returns: The field.
+    static func runCursorField() -> QueryField {
+        Field(runCursorFieldName, at: AgentsGraphResolver.runCursor)
+            .description(
+                "The cursor of the newest change of the runs. Give it to runChanges(after:) to get only the later "
+                    + "changes.")
+    }
+
+    /// The `Subscription.runChanges(after:)` field: one change for each start
+    /// of a run, each change of its status, and its end.
+    ///
+    /// - Returns: The field.
+    static func runChangesField() -> QueryField {
+        SubscriptionField(
+            runChangesFieldName,
+            at: { (entry: ChangeLogEntry<RunChange>) in
+                { (_: AgentsGraphContext, _: AgentsGraphChangesArguments) async throws -> IDChange in
+                    IDChange(cursor: entry.cursor, at: entry.at, ids: entry.event.ids)
+                }
+            },
+            atSub: AgentsGraphResolver.runChanges
+        ) {
+            Argument(cursorArgumentName, at: \.after)
+                .description(
+                    "The cursor to resume after, from runCursor or a change. Omit it for the new changes only.")
+        }
+        .description(
+            "One change for each run that starts (added), changes its status or ends (changed). A model sees the "
+                + "runs of its session. A client of the host sees each run. Query agentRun for the state. A "
+                + "cursor that cannot resume gives RESYNC_REQUIRED.")
+    }
+
     // MARK: Mutation fields
 
     /// The `Mutation.startAgent` field.
