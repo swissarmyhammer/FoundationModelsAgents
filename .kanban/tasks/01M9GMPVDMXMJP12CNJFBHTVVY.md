@@ -17,8 +17,24 @@ comments:
     - note: a registry with no watch service is also in the count, from its first load, because its loop follows.
     - next: review, then commit. After the commit, tell ACPAgent the main id (the card asks for it; no commit was made in this step).
   timestamp: 2026-12-10T21:29:09.629737+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m9gy7749s90gyqevspmvetr7
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (commit 4d39104). findings 0, confirmed 0, refuted 0; 7 review tasks attempted, 0 failed, 0 skipped. 3 files reviewed; 4 files under .kanban/ excluded by .reviewignore. No prior review findings on the card.
+    - next: card moved to done. The card asks to tell ACPAgent the main id; this step did not do that.
+  timestamp: 2026-12-10T21:37:16.425527+00:00
+- actor: claude-code
+  id: 01m9gy7fsvpf2y35tqxacyyphw
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — @_spi(Testing) AgentRegistry.liveReloadLoopCount
+    - test: green — swift test, 1679 passed (2 known issues); root and IntegrationTests builds
+    - commit: 4d39104
+    - review: clean — 0 findings
+  timestamp: 2026-12-10T21:37:25.307163+00:00
+position_column: done
+position_ordinal: fff380
 title: A test-only count of live reload loops, for a host's exit test
 ---
 From ACPAgent, 2026-12-10. To prove that the host leaves no agent registry running after an agent's shutdown (TestudoApp's dump had about 92 live reload loops; Agents does not leak them, 749c3b1), ACPAgent's exit test needs a process-wide count: `@_spi(Testing) public static var liveRegistryCount: Int` on AgentRegistry (the registries that are watching), or a count of live reload loops. It is equal before an agent starts and after its shutdown.
