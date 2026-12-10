@@ -10,6 +10,10 @@ comments:
   id: 01m9fs07qr360j5g6vrzk6ve1c
   text: '2026-12-10, the coordinator: the Agents suite on the branch is enough. No Multitool build. Send Multitool, ACPAgent and testudoapp-a4 the list of each use of the old direct tools that goes; each package checks its own side at the release.'
   timestamp: 2026-12-10T10:46:50.360585+00:00
+- actor: claude-code
+  id: 01m9gc87dyac753an0fx2fsr1b
+  text: '2026-12-10: prepared on `step5-old-tools` c3ef86e (on main 10dff78), pushed and not merged. Full run 1655 tests; IntegrationTests builds; review clean. SchedulesTool is no longer a model Tool (the same change as Rules 87d892d); the operations and the group stay. AgentsTool needs no change. Host uses that go: none in Multitool 022118f6, ACPAgent ff2295dd or TestudoApp 341c675b; all three and the coordinator are told. Merge at the coordinator''s release of step 5.'
+  timestamp: 2026-12-10T16:23:15.134638+00:00
 position_column: todo
 position_ordinal: 9f80
 title: 'Step 5: the old direct agents and schedules tools go; docs follow'
