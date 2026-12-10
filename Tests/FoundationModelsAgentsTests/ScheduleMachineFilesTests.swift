@@ -4,7 +4,7 @@ import FoundationModelsExtras
 import Testing
 
 /// Pins the machines files of the user layer: at ``ScheduleRunner/start()``,
-/// each Mac writes only its own file `<user layer root>/machines/<id>.json`,
+/// each Mac writes only its own file `<user layer root>/_machines/<id>.json`,
 /// which holds `{ "name": "<display name>" }`, with an atomic write.
 @Suite("The machines files")
 struct ScheduleMachineFilesTests {
@@ -29,9 +29,9 @@ struct ScheduleMachineFilesTests {
     /// - Parameters:
     ///   - id: The id of the Mac.
     ///   - layer: The user layer.
-    /// - Returns: `<root>/machines/<id>.json`.
+    /// - Returns: `<root>/_machines/<id>.json`.
     private static func file(of id: String, in layer: TemporaryLayer) -> URL {
-        layer.root.appending(path: "machines/\(id).json", directoryHint: .notDirectory)
+        layer.root.appending(path: "\(ScheduleMachineFiles.folderName)/\(id).json", directoryHint: .notDirectory)
     }
 
     /// Gives the `name` of the JSON object of a file.
@@ -60,6 +60,13 @@ struct ScheduleMachineFilesTests {
             starter: RecordingFiringStarter(), clock: ManualScheduleClock(start: SchedulesToolHarness.start))
     }
 
+    @Test("the folder of the machines files is never an agent id, and `machines` is free for an agent (D98 (b))")
+    func folderIsNeverAnAgentID() {
+        #expect(!AgentDefinitionRules.isValidID(ScheduleMachineFiles.folderName))
+        #expect(AgentDefinitionRules.isValidID("machines"))
+        #expect(!AgentDefinitionRules.isReservedID("machines"))
+    }
+
     @Test("start writes the display name of this Mac into its own file of the user layer")
     func startWritesTheFileOfThisMac() async throws {
         let layer = try TemporaryLayer.makeEmpty()
@@ -74,7 +81,7 @@ struct ScheduleMachineFilesTests {
 
     @Test("start replaces the file of this Mac with an atomic write: a new file in place of the old one")
     func startReplacesTheFileAtomically() async throws {
-        let layer = try TemporaryLayer.make(holding: ["machines/\(Self.machine).json": Self.oldFileText])
+        let layer = try TemporaryLayer.make(holding: ["\(ScheduleMachineFiles.folderName)/\(Self.machine).json": Self.oldFileText])
         defer { try? layer.delete() }
         let file = Self.file(of: Self.machine, in: layer)
         let oldNumber = try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? Int

@@ -169,7 +169,7 @@ real name, for example `startSchedule` for `runSchedule`, `cursor` for
 give one change for each change of a schedule file, of its tags, of its
 diagnostics, or of its state on this Mac.
 `machines` gives the Macs of the user, this Mac first: this Mac, each Mac of a
-machines file of the user layer (`<user layer root>/machines/<id>.json`, which
+machines file of the user layer (`<user layer root>/_machines/<id>.json`, which
 the scheduler of each Mac writes at its start), and each Mac that a schedule
 file names. Each `Machine` has its `id`, its `name`, `isThisMac` and
 `lastSeen`. `Schedule.onMachine` gives the Mac of one schedule. The tool has

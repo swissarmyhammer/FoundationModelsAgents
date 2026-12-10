@@ -38,9 +38,9 @@ struct SchedulesGraphMachinesTests {
     /// The path of the machines file of a Mac in the user layer.
     ///
     /// - Parameter id: The id of the Mac.
-    /// - Returns: `machines/<id>.json`.
+    /// - Returns: `_machines/<id>.json`.
     private static func machinesPath(of id: String) -> String {
-        "machines/\(id).json"
+        "\(ScheduleMachineFiles.folderName)/\(id).json"
     }
 
     /// The text of a machines file.

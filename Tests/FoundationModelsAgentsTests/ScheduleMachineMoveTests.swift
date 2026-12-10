@@ -27,7 +27,7 @@ struct ScheduleMachineMoveTests {
 
     /// The machines file of the other Mac, by its path in the user layer.
     private static var otherMachinesFile: [String: String] {
-        ["machines/\(otherMachine).json": #"{ "name": "\#(otherName)" }"#]
+        ["\(ScheduleMachineFiles.folderName)/\(otherMachine).json": #"{ "name": "\#(otherName)" }"#]
     }
 
     /// The input of `updateSchedule` that moves the schedule of the fixture.

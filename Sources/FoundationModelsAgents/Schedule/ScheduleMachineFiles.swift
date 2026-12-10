@@ -2,7 +2,7 @@ import Foundation
 import FoundationModelsExtras
 
 /// The machines files of the user layer: one file for each Mac of the user,
-/// `<user layer root>/machines/<id>.json`, which holds
+/// `<user layer root>/_machines/<id>.json`, which holds
 /// `{ "name": "<display name>" }`.
 ///
 /// Each Mac writes only its own file, with an atomic write, at the start of
@@ -18,7 +18,12 @@ import FoundationModelsExtras
 /// file is the opaque id of the Mac, never its display name.
 enum ScheduleMachineFiles {
     /// The name of the folder of the machines files in the user layer root.
-    static let folderName = "machines"
+    ///
+    /// The name starts with `_`, thus it is never a valid agent id: a folder
+    /// of settings in the root settings folder is never an agent id (D98
+    /// (b), as `_rules/` and `_partials/`), and an agent with the id
+    /// `machines` stays free.
+    static let folderName = "_machines"
 
     /// The extension of a machines file.
     static let fileExtension = "json"

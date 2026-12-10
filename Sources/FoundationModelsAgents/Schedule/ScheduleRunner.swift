@@ -169,7 +169,7 @@ public actor ScheduleRunner {
     /// pass. A firing that was due while the process was down fires in this
     /// pass. A second call does nothing.
     ///
-    /// The machines file of this Mac is `<user layer root>/machines/<id>.json`
+    /// The machines file of this Mac is `<user layer root>/_machines/<id>.json`
     /// with ``machineName`` (``ScheduleMachineFiles``). A write that fails
     /// writes a log record, and the runner starts: the list of the Macs then
     /// has this Mac from the runner, and each other Mac from its own file and

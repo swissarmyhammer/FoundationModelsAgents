@@ -454,7 +454,7 @@ try await runner.start()
   one pass for each catalog of ``AgentRegistry/onReload``. Thus a reload adds,
   changes and drops schedules.
 - At ``ScheduleRunner/start()``, the runner writes the machines file of this
-  Mac: `<user layer root>/machines/<id>.json`, which holds
+  Mac: `<user layer root>/_machines/<id>.json`, which holds
   `{ "name": "<machineName>" }`, with an atomic write. Each Mac writes only its
   own file, and the sync of the user layer gives each Mac the files of the
   other Macs. A write that fails writes a log record, and the runner starts.
