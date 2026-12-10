@@ -179,7 +179,7 @@ let listing = registry.catalog().listing   // [AgentListing], one for each agent
 let skills = SkillsRegistry(marketplaces: market, stack: skillStack, mode: .open, watch: .none)
 let environment = try await AgentEnvironment.make(
     profile: profile, skills: skills, workingDirectory: projectDirectory,
-    personNoticeSink: DroppingPersonNoticeSink())
+    inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, personNoticeSink: DroppingPersonNoticeSink())
 let runner = AgentRunner(registry: registry, environment: environment)
 
 // Host-driven: start a run, then wait for its final text.
@@ -258,16 +258,18 @@ session. The message names the agent and the run, then holds the full text:
 "Agent `name` (`id`) finished.", a blank line, and the final text. Thus a
 model that started two agents can tell which result came from which.
 
-A `start agent` call waits for its run up to the settle period of the
-session, `SessionConfiguration.inlineSettleGrace`. The default is
-`AgentEnvironment.defaultInlineSettleGrace` (6 seconds). A run that ends in that
-time gives its final message as the output of the call, and no mail comes.
-A run that continues gives the pending envelope of the Router, and works in
-the background. When it ends, the Router records the final message, sends a
-`runSettled` event, and gives the message to the session as mail. The
-session answers the mail with no call of the host. `0` sends each run to the
-background at once. `AgentEnvironment.make(inlineSettleGrace:)` sets the settle
-period of the session of each run, thus of the runs that a run starts.
+A `start agent` call waits for its run up to the settle period of the session,
+`SessionConfiguration.inlineSettleGrace`. The host states it: it has no
+default. `AgentEnvironment.defaultInlineSettleGrace` (6 seconds) is the value
+for a host with no period of its own. A run that ends in that time gives its
+final message as the output of the call, and no mail comes. A run that
+continues gives the pending envelope of the Router, and works in the
+background. When it ends, the Router records the final message, sends a
+`runSettled` event, and gives the message to the session as mail. The session
+answers the mail with no call of the host. `0` sends each run to the background
+at once. The required `inlineSettleGrace:` of `AgentEnvironment.make(...)` sets
+the settle period of the session of each run, thus of the runs that a run
+starts.
 
 `AgentRunner` is also a `SlashCommandProviding`: each agent that the user can
 start is one slash command. The run of a command works in the folder of the

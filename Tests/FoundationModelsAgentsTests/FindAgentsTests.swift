@@ -140,7 +140,7 @@ struct FindAgentsTests {
         let environment = try await AgentEnvironment.make(
             profile: try await AgentEnvironmentTests.makeProfile(), skills: SkillsRegistry.makeEmpty(),
             skillsSelectionModel: SelectionProbeModel(calls: calls, answer: Self.reviewerSelection),
-            personNoticeSink: DroppingPersonNoticeSink())
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, personNoticeSink: DroppingPersonNoticeSink())
         let tool = try await AgentsTool.make(
             context: AgentsToolContext(runner: AgentRunner(registry: registry, environment: environment)))
 

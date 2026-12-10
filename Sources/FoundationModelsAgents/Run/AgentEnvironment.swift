@@ -90,9 +90,9 @@ public struct AgentEnvironment: Sendable {
     /// that the model can see (`SkillMetadata.isModelVisible`).
     public static let defaultSkillsVisibility: SkillsVisibility = { $0.isModelVisible }
 
-    /// The settle period of the session of each run that the host does not
-    /// state, in seconds: 6. It is the value that Extras gave before the
-    /// audit of the safety defaults (2026-12-09), `AgentEnvironment.defaultInlineSettleGrace`
+    /// A settle period of the session of each run for a host with no period
+    /// of its own, in seconds: 6. It is the value that Extras gave before the
+    /// audit of the safety defaults (2026-12-09), `ToolMount.defaultInlineSettleGrace`
     /// at Extras d694dea, thus no behavior changes.
     public static let defaultInlineSettleGrace: TimeInterval = 6
 
@@ -419,8 +419,9 @@ public struct AgentEnvironment: Sendable {
     ///     `nil` (the default) to read `MetricsSystem.factory` when each run
     ///     ends.
     ///   - inlineSettleGrace: The settle period of the session of each run,
-    ///     in seconds. The default is ``defaultInlineSettleGrace``. A
-    ///     negative value acts as `0`.
+    ///     in seconds. It has no default: the host states its period, as the
+    ///     Router asks of each session. ``defaultInlineSettleGrace`` is the
+    ///     value that Extras gave before. A negative value acts as `0`.
     ///   - runEventObserver: The observer of the session events of each run,
     ///     or `nil` (the default) for no observer. ``runEventObserver`` tells
     ///     the contract.
@@ -460,7 +461,7 @@ public struct AgentEnvironment: Sendable {
         tracer: (any Tracer)? = nil,
         logger: Logger? = nil,
         metricsFactory: (any MetricsFactory)? = nil,
-        inlineSettleGrace: TimeInterval = defaultInlineSettleGrace,
+        inlineSettleGrace: TimeInterval,
         runEventObserver: RunEventObserver? = nil,
         callerMail: CallerMail? = nil,
         instructionsPreamble: String? = nil,

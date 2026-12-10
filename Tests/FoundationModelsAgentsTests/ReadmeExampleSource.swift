@@ -104,7 +104,7 @@ enum ReadmeExampleSource {
         let skills = SkillsRegistry(marketplaces: market, stack: skillStack, mode: .open, watch: .none)
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: skills, workingDirectory: projectDirectory,
-            personNoticeSink: DroppingPersonNoticeSink())
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, personNoticeSink: DroppingPersonNoticeSink())
         let runner = AgentRunner(registry: registry, environment: environment)
 
         // Host-driven: start a run, then wait for its final text.
