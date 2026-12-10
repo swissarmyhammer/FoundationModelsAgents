@@ -77,8 +77,8 @@ comments:
   id: 01m9bxa1kjmxqhn95x8ep318bc
   text: '2026-12-08, coordinator decision (registry 9447702, Extras doc): SearchRow.noun is the SINGULAR noun of the tool''s noun table, so the rows use row(noun: "agent") and "schedule", read from the noun table. 8735b5e used the plurals; the fix is sent to the pin lane as its own commit.'
   timestamp: 2026-12-08T22:45:08.338829+00:00
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffe780
 title: 'Step 3: the `agents` and `schedules` groups (GraphQLCatalogGroup) with the standard names'
 ---
 Tool plan step 3 (HELD; needs Extras step-1 GraphQLCatalogGroup id). Give `agents` and `schedules` as groups: static SDL, scope sessionFolder, standard name map (list, show, search, diagnostics, add, update, enable, disable, trash, restore, emptyTrash) from the noun tables; the work verbs and the schedule's own fields beside them. Rename `EmptyTrashInput` to `EmptyTrashAgentsInput` / `EmptyTrashSchedulesInput`. New goldens only at the coordinator's go. Parent: 01M9AS4XQC. #surface

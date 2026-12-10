@@ -1,8 +1,8 @@
 ---
 assignees:
 - claude-code
-position_column: todo
-position_ordinal: '8680'
+position_column: done
+position_ordinal: ffe980
 title: HANDOFF 2026-12-07
 ---
 HANDOFF, FoundationModelsAgents (/Users/wballard/github/swissarmyhammer/FoundationModelsAgents). No build or test ran for this step.

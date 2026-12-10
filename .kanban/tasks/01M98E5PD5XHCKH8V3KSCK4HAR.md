@@ -1,8 +1,13 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9f0g90tcqnr18g9nwx5dwkm
+  text: '2026-12-09: recommendation sent to the coordinator. A Router API, `RouterSessionDirectory.recordCompletedCall(_:of:outcome:detail:)`, writes the completed call into the journal of a caller that is not live (the record that `runStatuses(of:)` reads). Agents calls it in place of the failed claim, before the mail. Rejected: reading the caller''s messages.jsonl for the child''s mail, because `send caller` mail and the result mail are told apart only by their text. Waiting for the coordinator, then the request to the Router.'
+  timestamp: 2026-12-10T03:38:41.562614+00:00
 position_column: todo
-position_ordinal: '8580'
+position_ordinal: a480
 title: A result that goes only as mail needs a record that the restore can read
 ---
 ## What

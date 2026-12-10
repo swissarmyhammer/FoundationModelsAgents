@@ -16,8 +16,8 @@ comments:
     - "Run it one time": a schedule that was due while the app was closed fires one time at the start, also after several missed firings; `missedCount` shows how many were missed (the rule of today).
     All three: `machine` (one Mac fires it), `folder`, missed firing runs one time.
   timestamp: 2026-12-07T15:23:18.565542+00:00
-position_column: todo
-position_ordinal: '8780'
+position_column: done
+position_ordinal: ffea80
 title: 'Schedule noun: the accepted design (2026-12-07)'
 ---
 The design of the top-level noun `schedule`, accepted by the coordinator on 2026-12-07. Cards S1 to S7 follow from it. Order: restore card 01M974KCEZ96XESQH2STXJB9HE first, then S1-S4, then point 3 (Extras 4f2922f cards), then S5-S6, then S7.
