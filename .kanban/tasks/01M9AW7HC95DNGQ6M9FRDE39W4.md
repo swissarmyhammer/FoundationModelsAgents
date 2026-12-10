@@ -22,8 +22,8 @@ comments:
   id: 01m9g09wvfbrp9hfd00etjpvz4
   text: '2026-12-10: the Router''s side is ready: branch `working-directory` b64fd89e99db92525ca9d7502059cb5ace3414f1 (on Router main b39f5db4; Extras `working-directory` c4d09aa). Each ToolContext carries the session''s OWN folder; a child of a live call gets its own through childSite. SessionConfiguration(workingDirectory:), makeSession(...workingDirectory:...) and makeGuidedSession are REQUIRED (nil on purpose). Router''s list of Agents sites: Tests RestoreRefusalTests.swift:97, ScriptedProfileTests.swift:27, Support/AgentRunHarness.swift:218. Both heads ready: prepare branch `working-directory` after 01M98E5PD5.'
   timestamp: 2026-12-10T12:54:26.927526+00:00
-position_column: doing
-position_ordinal: '80'
+position_column: done
+position_ordinal: ffee80
 title: addSchedule from a model gives notify and folder of the model's session by default
 ---
 Coordinator decision 2026-12-08: the tool operation `add schedule` goes at step 5, so its defaults must not be lost. When a MODEL calls addSchedule through `graphql` (ToolContext.current is set; Multitool confirmed it reaches the resolver), the schedules resolver gives `notify` = the session of the model and `folder` = the folder of that session by default (for a user-layer schedule), as the tool does (SchedulesToolContext sessionFolder / the session default). A call of the app or the tunnel (no ToolContext) gets no default, as today. A value in the input wins. Check what ToolContext gives for the folder of the session (working directory?) and use the same source as the tool. Tests: model call -> notify and folder default; no ToolContext -> none; stated input wins. Additive, so it can come before step 3. #schedule
