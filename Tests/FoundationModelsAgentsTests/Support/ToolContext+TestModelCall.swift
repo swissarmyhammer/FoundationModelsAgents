@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModelsExtras
 import ULID
 
@@ -17,18 +18,20 @@ extension ToolContext {
     ///     `nil` for no budget.
     ///   - attachmentSink: Gets each attachment of the call. The default
     ///     drops it.
+    ///   - workingDirectory: The working directory of the session of the
+    ///     model, or `nil` (the default) for a session with no folder.
     /// - Returns: The context.
     static func testModelCall(
         in session: ULID = ULID(), tool: String = "graphql", op: String = "query",
         completionToken: String = ToolContext.makeCompletionToken(), modelTextBudget: ModelTextBudget? = nil,
-        attachmentSink: @escaping @Sendable (ToolCallAttachment) -> Void = { _ in }
+        attachmentSink: @escaping @Sendable (ToolCallAttachment) -> Void = { _ in }, workingDirectory: URL? = nil
     ) -> ToolContext {
         ToolContext(
             sessionID: session,
             runPlane: RunPlane(userPresence: .interactive, workRegistry: WorkRegistry(sessionID: session)),
             sink: DroppingSink(), tool: tool, op: op, completionToken: completionToken, isCancelled: { false },
             attachmentSink: attachmentSink, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
-            correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink(),
+            correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink(), workingDirectory: workingDirectory,
             modelTextBudget: modelTextBudget)
     }
 
