@@ -244,6 +244,10 @@ enum AgentsTelemetry {
         /// because the host suspended the session. The session stays unended on purpose.
         static let sessionEndMarkSuspended = SpanName.run + " left its suspended session unended"
 
+        /// The message of the record that the runner writes when it cannot record a completed
+        /// call in the journal of a caller that is not live. The error is in the metadata.
+        static let callRecordFailed = SpanName.run + " could not record the completed call of its caller"
+
         /// The message of the record that the restore writes when it cannot read the journal
         /// or the children of a session. The restore claims nothing for that session.
         static let claimReadFailed = SpanName.run + " could not read the claims of a session"

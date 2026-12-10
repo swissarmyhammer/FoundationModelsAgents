@@ -693,9 +693,10 @@ public final class AgentRun: Sendable {
     /// reason, ``AgentRunEndError/notSaved(reason:)``, after its text, and the run writes no mark,
     /// thus the session stays unended on disk and a later restore finds it. When the caller claimed
     /// the call, its journal has the completed call, and the next restore marks the run ended and
-    /// does not restore it (``AgentRunner/restoreInterrupted(of:caller:directory:prompts:)``). A
-    /// result that went only as mail has no such record, thus that run can be restored again and
-    /// its work can run two times.
+    /// does not restore it (``AgentRunner/restoreInterrupted(of:caller:directory:prompts:)``). For
+    /// a caller that is not live, the runner records the completed call with
+    /// ``AgentEnvironment/callRecording``, and a record that fails gives the person a notice
+    /// (``AgentRunner/recordUnclaimedCall(of:agentName:outcome:detail:mark:)``).
     ///
     /// - Parameters:
     ///   - final: The final state of the answers.
@@ -705,12 +706,12 @@ public final class AgentRun: Sendable {
     ///   - resultMail: Sends the result of a restored run to its caller, or `nil`.
     private func conclude(
         _ final: AgentRunState, wasShutdown: Bool, environment: AgentEnvironment,
-        resultMail: (@Sendable (AgentRunState, String) async -> Void)?
+        resultMail: AgentRunRequest.ResultMail?
     ) async {
         let mark = await markEnded(for: final, wasShutdown: wasShutdown, environment: environment)
         if mark != .suspended, !wasShutdown, let resultMail {
             let report = callerReport(of: final, mark: mark)
-            await sendResult { await resultMail(final, report) }
+            await sendResult { await resultMail(final, report, mark) }
         }
         guard resultMail != nil else {
             end(in: final)
@@ -1085,7 +1086,7 @@ public final class AgentRun: Sendable {
     ///     the span and the logger of the records.
     private func startDriver(
         on session: any RoutedSession, prompt: String, questionTarget: SubagentQuestionTarget?,
-        environment: AgentEnvironment, resultMail: (@Sendable (AgentRunState, String) async -> Void)? = nil
+        environment: AgentEnvironment, resultMail: AgentRunRequest.ResultMail? = nil
     ) {
         let driver = Task {
             await self.traced(in: environment) { spanContext in

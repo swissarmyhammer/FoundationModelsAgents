@@ -91,10 +91,16 @@ struct AgentRunRequest: Sendable {
     /// restored run in its first life, or `nil`.
     var restoredToken: String? = nil
 
-    /// Sends the final state and report of a restored run to its caller, or
-    /// `nil`. A restored run has no live `start agent` call that gives its
-    /// result, thus the run mails the report when it ends.
-    var resultMail: (@Sendable (AgentRunState, String) async -> Void)? = nil
+    /// Sends the final state of a restored run, its report and the result of
+    /// its end mark to its caller. A restored run has no live `start agent`
+    /// call that gives its result, thus the run mails the report when it ends.
+    /// The mark tells if the session is saved as ended: a run whose mark
+    /// failed can run again at the next restore.
+    typealias ResultMail = @Sendable (AgentRunState, String, SessionEndMark) async -> Void
+
+    /// Sends the result of a restored run to its caller (``ResultMail``), or
+    /// `nil`.
+    var resultMail: ResultMail? = nil
 
     /// The link from the `agents` tool of the run to its caller: the call
     /// route when a `start agent` call started the run, the mail route for

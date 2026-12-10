@@ -539,10 +539,12 @@ Rules that the host must know:
   gives its result all the same, so that the caller does not lose it. The `toolAnswer` of the
   reason (`AgentRunEndError`, code `INTERNAL`) comes after the result, after a blank line. The
   session stays unended on disk, thus the next restore finds the run. The restore marks a child
-  ended, and does not run it again, when its call in the journal of its caller is completed. A
-  result that went only as mail has no such record, thus after a failed mark that child can be
-  restored again and its work can run two times. Treat a failing mark closure as an error of
-  the host.
+  ended, and does not run it again, when its call in the journal of its caller is completed. For
+  a caller that is not live, give `withCallRecording` to the environment:
+  `{ try await directory.recordCompletedCall($1, of: $0, outcome: $2, detail: $3) }`. The runner
+  then records the completed call before the result goes as mail. When that record also fails,
+  the person gets a notice through the person notice sink of the environment, because the work
+  can run again at the next start. Treat a failing mark closure as an error of the host.
 - A crash between the mark and the mail loses the result. This is at most once by design. The
   model sees that the call was interrupted, and it can run the agent again.
 - The quit path of the host calls `runner.stop()`, never `cancelRuns(caller:)`. `stop()` marks

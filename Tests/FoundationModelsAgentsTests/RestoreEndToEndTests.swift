@@ -855,8 +855,8 @@ struct RestoreEndToEndTests {
     /// The error of the mark of the middle session in the tests of a failed end mark.
     private struct MarkFailed: Error {}
 
-    /// Restores the cut chain with a runner whose mark of the middle session throws
-    /// ``MarkFailed``, resumes the runs, and lets the restored leaf finish.
+    /// Restores the chain with a runner whose end mark fails for the middle run, starts each
+    /// run, and lets the leaf finish.
     ///
     /// - Parameter cut: The cut chain.
     /// - Returns: The restored caller and middle, started.
@@ -864,17 +864,37 @@ struct RestoreEndToEndTests {
     private static func restoreWithFailedMiddleMark(_ cut: Cut) async throws
         -> (caller: AgentRun, middle: AgentRun)
     {
+        try await restoreWithFailedMark(of: cut.middleID, cut)
+    }
+
+    /// Restores the chain with a runner whose end mark fails for the session `failing`, starts
+    /// each run, and lets the leaf finish.
+    ///
+    /// - Parameters:
+    ///   - failing: The session whose end mark fails.
+    ///   - cut: The cut chain.
+    ///   - callerMail: The host mail route of the runner, or `nil` (the default) for none.
+    ///   - personNoticeSink: The sink of the notices for the person. The default drops each one.
+    ///   - callRecording: The host's record of a completed call, or `nil` (the default) for none.
+    /// - Returns: The restored caller and middle, started.
+    /// - Throws: The error of `#require` when the restore gives no caller.
+    private static func restoreWithFailedMark(
+        of failing: ULID, _ cut: Cut, callerMail: AgentEnvironment.CallerMail? = nil,
+        personNoticeSink: any PersonNoticeSink = DroppingPersonNoticeSink(),
+        callRecording: AgentEnvironment.CallRecording? = nil
+    ) async throws -> (caller: AgentRun, middle: AgentRun) {
         let directory = cut.directory
         let middleID = cut.middleID
         let runHarness = cut.harness.runHarness
         let environment = runHarness.environment(
-            maxDepth: 4,
+            maxDepth: 4, callerMail: callerMail,
             sessionEnding: { session, reason in
-                guard session != middleID else { throw MarkFailed() }
+                guard session != failing else { throw MarkFailed() }
                 try await directory.markEnded(session, reason: reason)
-            })
+            }, personNoticeSink: personNoticeSink)
         let runner = AgentRunner(
-            registry: runHarness.registry, environment: environment.withRecordingRoot(cut.recordingRoot))
+            registry: runHarness.registry,
+            environment: environment.withRecordingRoot(cut.recordingRoot).withCallRecording(callRecording))
         let report = await runner.restoreInterrupted(of: cut.rootID, caller: nil, directory: directory)
         let callerRun = try #require(report.restored.first { $0.id == cut.callerID })
         let middleRun = try #require(report.restored.first { $0.id == middleID })
@@ -915,6 +935,93 @@ struct RestoreEndToEndTests {
 
         #expect(result.contains(reason.message), "got: \(result)")
         #expect(result.contains(String(describing: MarkFailed())), "the mark error itself is missing: \(result)")
+    }
+
+    @Test("a restored run whose caller is not live and whose end mark fails is recorded as completed, and a second restore does not run it")
+    func anUnclaimedResultIsRecordedForTheNextRestore() async throws {
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let directory = cut.directory
+
+        let restored = try await Self.restoreWithFailedMark(
+            of: cut.callerID, cut,
+            callRecording: { caller, key, outcome, detail in
+                try await directory.recordCompletedCall(key, of: caller, outcome: outcome, detail: detail)
+            })
+        _ = await restored.middle.finalState()
+        _ = await restored.caller.finalState()
+        let rootStatuses = try await directory.runStatuses(of: cut.rootID)
+        let later = await Self.secondRunner(cut).restoreInterrupted(of: cut.rootID, caller: nil, directory: directory)
+
+        #expect(rootStatuses.values.contains(.completed(.succeeded)), "\(rootStatuses)")
+        #expect(later.restored.isEmpty, "\(later.restored.map(\.id))")
+    }
+
+    /// The failures of the record of a completed call that give the person a notice: a failed
+    /// write, and a refusal of the directory that does not prove an end of the call.
+    static let failuresWithNotice: [any Error & Sendable] = [
+        RecordFailed(), SessionDirectoryError.unknownSession(ULID())
+    ]
+
+    /// A failed write of the record of a completed call.
+    struct RecordFailed: Error {}
+
+    @Test(
+        "a record of the completed call that fails gives the person one notice, and the result still goes as mail",
+        arguments: 0..<failuresWithNotice.count)
+    func aFailedRecordGivesANotice(failure: Int) async throws {
+        let error = Self.failuresWithNotice[failure]
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let sink = RunPersonNoticeTests.RecordingSink()
+        let mails = CallRecord<String>()
+
+        let restored = try await Self.restoreWithFailedMark(
+            of: cut.callerID, cut,
+            callerMail: { message, _, _ in
+                mails.add(message)
+                return MailID()
+            }, personNoticeSink: sink, callRecording: { _, _, _, _ in throw error })
+        _ = await restored.middle.finalState()
+        _ = await restored.caller.finalState()
+        let notices = sink.notices.withLock { $0 }
+
+        #expect(
+            notices.map(\.text) == [AgentRunner.unsavedResultNotice(agentName: Self.caller, agentID: Self.caller).text],
+            "\(notices)")
+        #expect(mails.all.count == 1, "\(mails.all)")
+        #expect(mails.all.first != AgentsToolText.claimedResultWake, "\(mails.all)")
+    }
+
+    @Test("a record that the journal refuses because the call ended already gives no notice, and the result still goes as mail")
+    func anEndedCallGivesNoNotice() async throws {
+        let cut = try await Self.cutChain(continuing: true)
+        defer {
+            try? cut.harness.delete()
+            try? cut.layer.delete()
+        }
+        let sink = RunPersonNoticeTests.RecordingSink()
+        let mails = CallRecord<String>()
+        let ended = CompletedCallRecordError.alreadyEnded(
+            session: cut.rootID, run: RunKey(tool: "agents", correlationID: "ended"), outcome: .failed)
+
+        let restored = try await Self.restoreWithFailedMark(
+            of: cut.callerID, cut,
+            callerMail: { message, _, _ in
+                mails.add(message)
+                return MailID()
+            }, personNoticeSink: sink, callRecording: { _, _, _, _ in throw ended })
+        _ = await restored.middle.finalState()
+        _ = await restored.caller.finalState()
+
+        #expect(sink.notices.withLock { $0 }.isEmpty)
+        #expect(mails.all.count == 1, "\(mails.all)")
     }
 
     @Test("a restored child whose end mark fails stays unended on disk, and a later restore finds it and ends it")

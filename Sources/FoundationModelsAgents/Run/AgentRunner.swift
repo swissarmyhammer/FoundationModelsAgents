@@ -1,5 +1,7 @@
 import Foundation
+import FoundationModelsExtras
 import FoundationModelsRouter
+import Logging
 import ULID
 
 /// The actor that owns each agent run of one host.
@@ -260,10 +262,15 @@ public actor AgentRunner {
         request.parent = callerRun?.parentRun
         let childID = child.sessionID
         let claimKey = child.startCallKey
-        request.resultMail = { [weak self] final, report in
+        request.resultMail = { [weak self] final, report, mark in
             guard let self else { return }
+            let outcome = Self.outcome(of: final)
             let isClaimed = await self.completeClaim(
-                claimKey, of: child.parentSessionId, outcome: Self.outcome(of: final), detail: report)
+                claimKey, of: child.parentSessionId, outcome: outcome, detail: report)
+            if !isClaimed {
+                await self.recordUnclaimedCall(
+                    of: child, agentName: definition.name ?? definition.id, outcome: outcome, detail: report, mark: mark)
+            }
             // A completed claim is run mail in the transcript of the caller and starts no
             // answer. The short mail wakes the caller. Without a claim the mail holds the result.
             let text = isClaimed ? AgentsToolText.claimedResultWake : report
@@ -287,6 +294,74 @@ public actor AgentRunner {
             }
             return run
         }
+    }
+
+    /// Records the completed `start agent` call of a restored run in the journal of its caller,
+    /// when the caller did not claim the result: the caller is not a live run, and the host's
+    /// ``AgentEnvironment/claimCompletion`` gave `false` or is absent. The next restore then reads
+    /// the call as completed, and does not run the work again.
+    ///
+    /// When the end mark of the run failed, the run stays unended on disk, and only this record
+    /// keeps the next restore from a second run of the work. Thus, when the record also fails, or
+    /// the host gives no ``AgentEnvironment/callRecording``, the person gets a notice. This is
+    /// true for a refusal of the directory too, because the run can still run again. The one
+    /// exception is `CompletedCallRecordError.alreadyEnded`: the journal of the caller holds an
+    /// end of the call already, thus the next restore does not run the work again. Each failure
+    /// of the record is logged.
+    ///
+    /// - Parameters:
+    ///   - child: The recorded child of the run.
+    ///   - agentName: The name of the agent of the run, for the notice.
+    ///   - outcome: The outcome of the call.
+    ///   - detail: The text of the result.
+    ///   - mark: The result of the end mark of the run.
+    func recordUnclaimedCall(
+        of child: RecordedChild, agentName: String, outcome: OperationOutcome, detail: String?,
+        mark: SessionEndMark
+    ) async {
+        let isSaved = mark == .marked
+        guard let record = environment.callRecording else {
+            if !isSaved {
+                environment.personNoticeSink.post(Self.unsavedResultNotice(agentName: agentName, agentID: child.agentID))
+            }
+            return
+        }
+        do {
+            try await record(child.parentSessionId, child.startCallKey, outcome, detail)
+        } catch {
+            let metadata: Logger.Metadata = [
+                AgentsTelemetry.LogMetadataKey.callerSessionID: .string(child.parentSessionId.description),
+                AgentsTelemetry.LogMetadataKey.agentName: .string(child.agentID),
+                AgentsTelemetry.LogMetadataKey.errorType: .string(String(describing: type(of: error))),
+                "error": .string(String(describing: error))
+            ]
+            environment.makeRunLogger().warning("\(AgentsTelemetry.LogMessage.callRecordFailed)", metadata: metadata)
+            if !isSaved, !Self.isEndedCall(error) {
+                environment.personNoticeSink.post(Self.unsavedResultNotice(agentName: agentName, agentID: child.agentID))
+            }
+        }
+    }
+
+    /// Tells if `error` says that the journal of the caller holds an end of the call already.
+    ///
+    /// - Parameter error: The error of ``AgentEnvironment/callRecording``.
+    /// - Returns: `true` for `CompletedCallRecordError.alreadyEnded`.
+    private static func isEndedCall(_ error: any Error) -> Bool {
+        guard case .alreadyEnded = error as? CompletedCallRecordError else { return false }
+        return true
+    }
+
+    /// The notice for the person when the result of a restored run could not be saved, thus the
+    /// next start of the app can run its work again.
+    ///
+    /// - Parameters:
+    ///   - agentName: The name of the agent that the person sees.
+    ///   - agentID: The id of the agent.
+    /// - Returns: The notice.
+    static func unsavedResultNotice(agentName: String, agentID: String) -> PersonNotice {
+        PersonNotice(
+            text: "The result of “\(agentName)” couldn’t be saved. It may run again when the app starts.",
+            noun: "agent", itemID: agentID, kind: .changed)
     }
 
     /// Ends the original `start agent` call of `child` as lost in the journal of its caller, thus

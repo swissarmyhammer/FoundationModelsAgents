@@ -329,10 +329,12 @@ writes no mark, thus its session stays unended on disk and the next restore find
 mark that the Router refuses for a session that the host suspended for a shutdown
 is not a failure: the run posts no result, and the next start restores it. When the caller
 claimed the call, its journal has the completed call, and the next restore marks
-the child ended and does not restore it. A child whose result went only as mail has no such
-record: after a failed mark the next start can restore it again, and its work
-can run two times. This case stays until the mail has a record that the
-selection can read.
+the child ended and does not restore it. When the caller is not live, it cannot claim the
+call. The runner then records the completed call in the journal of the caller with the host
+closure ``AgentEnvironment/withCallRecording(_:)``, before the result goes as mail, thus the
+next restore reads the same record. When that record also fails, or the host gives no closure,
+the person gets a notice: "The result of “<agent>” couldn’t be saved. It may run again when the
+app starts."
 
 ``AgentRunner/stop()`` is for the shutdown of the process. It marks nothing and
 it posts no result, thus the next start of the host can restore the runs.

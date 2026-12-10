@@ -75,6 +75,17 @@ public struct AgentEnvironment: Sendable {
         _ caller: ULID, _ key: RunKey, _ outcome: OperationOutcome, _ detail: String?
     ) async -> Bool
 
+    /// Records a completed call in the journal of a caller session that is not live, for example
+    /// the root session of the host after a restart. It gets the caller session, the key of the
+    /// call, the outcome, and the text of the result. A host gives
+    /// `{ try await directory.recordCompletedCall($1, of: $0, outcome: $2, detail: $3) }` over
+    /// its `RouterSessionDirectory`. The runner calls it for a restored run whose caller could not
+    /// claim the result, thus the next restore reads the call as completed and does not run the
+    /// work again.
+    public typealias CallRecording = @Sendable (
+        _ caller: ULID, _ key: RunKey, _ outcome: OperationOutcome, _ detail: String?
+    ) async throws -> Void
+
     /// The default of ``maxDepth``.
     ///
     /// The source is decision D72 of the host app: the tree of the runs has a
@@ -284,6 +295,12 @@ public struct AgentEnvironment: Sendable {
     /// for none (``ClaimCompletion``).
     public internal(set) var claimCompletion: ClaimCompletion? = nil
 
+    /// The host closure that records a completed call in the journal of a caller that is not
+    /// live, or `nil` for none (``CallRecording``). With `nil`, the result of a restored run whose
+    /// caller could not claim it goes only as mail, and when its end mark also failed, the person
+    /// gets a notice that the work can run again.
+    public internal(set) var callRecording: CallRecording? = nil
+
     /// The recording root of the sessions of the runs, or `nil` for the default of the Router.
     /// A host sets the root of its own sessions, thus one `RouterSessionDirectory` finds the
     /// root session and its runs, and a restart can restore the runs.
@@ -334,6 +351,17 @@ public struct AgentEnvironment: Sendable {
     public func withClaimCompletion(_ claimCompletion: ClaimCompletion?) -> AgentEnvironment {
         var copy = self
         copy.claimCompletion = claimCompletion
+        return copy
+    }
+
+    /// Gives a copy of the environment with a host closure that records a completed call in the
+    /// journal of a caller that is not live (``CallRecording``).
+    ///
+    /// - Parameter callRecording: The closure, or `nil` for none.
+    /// - Returns: The copy.
+    public func withCallRecording(_ callRecording: CallRecording?) -> AgentEnvironment {
+        var copy = self
+        copy.callRecording = callRecording
         return copy
     }
 
