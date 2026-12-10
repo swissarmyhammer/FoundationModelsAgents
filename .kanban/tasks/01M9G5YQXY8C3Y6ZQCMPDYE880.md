@@ -6,8 +6,8 @@ comments:
   id: 01m9g6ajq063je38q1qs3m4xgj
   text: '2026-12-10: READY. Extras main 379c99a has `SchemaOnlyGraphQLEndpoint(name:version:scope:schema:fieldMarks:nameHints:)` (each parameter required; each call gets STORE_NOT_BOUND). Test each group with `#expect(await GraphQLSchemaOnlyGroupCheck.problems(schemaOnly: try X.schemaOnlyGroup(), live: X.catalogGroup).isEmpty)`. Start after the working-directory merge is pushed.'
   timestamp: 2026-12-10T14:39:40.768152+00:00
-position_column: todo
-position_ordinal: a280
+position_column: done
+position_ordinal: ffef80
 title: A schema-only form of the agents and schedules groups (step 5, additive)
 ---
 From the coordinator, 2026-12-10 (/tmp/sah-shared/schema-only-group.md). After step 5 there is one endpoint `sah`, and the agent composes its full schema one time at start, before a session exists.
