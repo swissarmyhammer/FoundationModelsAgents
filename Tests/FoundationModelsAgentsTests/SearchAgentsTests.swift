@@ -406,12 +406,7 @@ struct SearchAgentsTests {
         // One agent line is one token.
         let countTokens: @Sendable (String) -> Int = { Self.ids(in: $0).count }
         let room = 3
-        let session = ULID()
-        let call = ToolContext(
-            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
-            sink: DroppingSink(), tool: ToolVocabulary.agentsToolName, op: Self.searchOp,
-            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false },
-            modelTextBudget: ModelTextBudget(tokensLeft: { room }, countTokens: countTokens))
+        let call = ToolContext.testAgentsCall(op: Self.searchOp, room: room, countTokens: countTokens)
 
         let (first, rest) = try await ToolContext.$current.withValue(call) {
             let first = try await setup.search("layer:project")

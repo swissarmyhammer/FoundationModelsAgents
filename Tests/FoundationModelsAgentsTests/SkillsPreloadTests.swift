@@ -145,7 +145,7 @@ struct SkillsPreloadTests {
                 root: FixtureLibrary.defaultsDirectory.appendingPathComponent(skillsFolderName, isDirectory: true)),
             DotfolderStack.Layer(
                 source: .project, root: layer.root.appendingPathComponent(skillsFolderName, isDirectory: true))
-        ], mode: .open)
+        ], mode: .open, watch: .none)
         return Library(layer: layer, agents: AgentRegistry(layers: [layer.layer], watchService: nil), skills: skills)
     }
 

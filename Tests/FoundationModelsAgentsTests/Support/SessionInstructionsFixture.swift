@@ -65,7 +65,7 @@ enum SessionInstructionsFixture {
         return SkillsRegistry(layers: [
             DotfolderStack.Layer(
                 source: .project, root: layer.root.appendingPathComponent(skillsFolderName, isDirectory: true))
-        ], mode: .open)
+        ], mode: .open, watch: .none)
     }
 
     /// Makes a runner over `registry` and `skills`, with no play.

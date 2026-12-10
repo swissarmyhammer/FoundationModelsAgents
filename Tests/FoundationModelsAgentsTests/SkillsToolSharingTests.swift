@@ -57,6 +57,15 @@ struct SkillsToolSharingTests {
         "\(skill)/SKILL.md"
     }
 
+    /// Makes an open skills registry over the skills root `root`, with no
+    /// watch.
+    ///
+    /// - Parameter root: The skills root.
+    /// - Returns: The registry.
+    static func openSkills(over root: TemporaryLayer) -> SkillsRegistry {
+        SkillsRegistry(roots: [root.root], mode: .open, watch: .none)
+    }
+
     /// Makes a skills root that holds `skills`.
     ///
     /// - Parameter skills: The ids of the skills to write.
@@ -87,7 +96,8 @@ struct SkillsToolSharingTests {
         // grouping latency has no effect: it only must be more than zero (the precondition of `FolderWatcher`).
         let events = GivenFolderEvents()
         let watcher = FolderWatcher(events: events, groupingLatency: .nanoseconds(1), clock: GivenClock())
-        let skills = SkillsRegistry(roots: [root.root], mode: .open, folderWatcher: watcher)
+        let skills = SkillsRegistry(
+            roots: [root.root], mode: .open, watch: .service(DotfolderWatchService(folderWatcher: watcher)))
         // One value after the rebuild of each batch, also a rebuild that finds the same catalog. Thus each wait
         // ends, and a missing skill fails the expectations at once.
         var batches = skills.watchBatchesRead.makeAsyncIterator()
@@ -114,7 +124,7 @@ struct SkillsToolSharingTests {
         let root = try Self.makeSkillsRoot(holding: [Self.firstSkill])
         defer { try? root.delete() }
         let environment = try await AgentEnvironment.make(
-            profile: try await AgentEnvironmentTests.makeProfile(), skills: SkillsRegistry(roots: [root.root], mode: .open))
+            profile: try await AgentEnvironmentTests.makeProfile(), skills: Self.openSkills(over: root))
 
         let catalogTool = try #require(environment.tools.makeTool(named: Self.skillsToolName) as? SkillsCatalogTool)
 
@@ -150,7 +160,7 @@ struct SkillsToolSharingTests {
         let root = try Self.makeSkillsRoot(holding: [Self.firstSkill, Self.laterSkill])
         defer { try? root.delete() }
         let environment = try await AgentEnvironment.make(
-            profile: try await AgentEnvironmentTests.makeProfile(), skills: SkillsRegistry(roots: [root.root], mode: .open),
+            profile: try await AgentEnvironmentTests.makeProfile(), skills: Self.openSkills(over: root),
             skillsVisibility: { metadata in metadata.id != Self.laterSkill })
 
         let selection = environment.skillsPreload.selection(of: [Self.laterSkill, Self.firstSkill])
@@ -165,7 +175,7 @@ struct SkillsToolSharingTests {
         let root = try Self.makeSkillsRoot(holding: [Self.firstSkill])
         defer { try? root.delete() }
         let profile = try await AgentEnvironmentTests.makeProfile()
-        let skills = SkillsRegistry(roots: [root.root], mode: .open)
+        let skills = Self.openSkills(over: root)
 
         let full = try await AgentEnvironment.make(profile: profile, skills: skills)
         let limited = try await AgentEnvironment.make(
@@ -181,7 +191,7 @@ struct SkillsToolSharingTests {
         defer { try? root.delete() }
         let calls = SelectionProbeCalls()
         let environment = try await AgentEnvironment.make(
-            profile: try await AgentEnvironmentTests.makeProfile(), skills: SkillsRegistry(roots: [root.root], mode: .open),
+            profile: try await AgentEnvironmentTests.makeProfile(), skills: Self.openSkills(over: root),
             skillsSelectionModel: SelectionProbeModel(calls: calls))
 
         let answer = try await Self.call(environment.skillsTool, with: Self.searchCall)

@@ -171,10 +171,8 @@ struct SchedulesGraphMutationTests {
         let document = "mutation($input: StartScheduleInput!) { startSchedule(input: $input) { id } }"
         let viewer = GraphQLViewer(clientId: "phone")
 
-        let denial = await GraphQLGate.check(
-            query: document, variables: AgentsGraphMutationTests.input(Self.idInput), operationName: nil,
-            endpoint: fixture.graph, viewer: viewer, checks: [], refusesUnknownCaller: false,
-            nameHints: [:])
+        let denial = await GraphQLGate.testCheck(
+            document, variables: AgentsGraphMutationTests.input(Self.idInput), endpoint: fixture.graph, viewer: viewer)
         let reply = try await fixture.run(
             document, variables: AgentsGraphMutationTests.input(Self.idInput), viewer: viewer)
 

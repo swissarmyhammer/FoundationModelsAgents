@@ -133,12 +133,7 @@ struct AgentsToolPageTests {
         // One agent line is one token.
         let room = 3
         let countTokens: @Sendable (String) -> Int = { text in text.split(separator: "\n").filter { $0.hasPrefix("- ") }.count }
-        let session = ULID()
-        let call = ToolContext(
-            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
-            sink: DroppingSink(), tool: ToolVocabulary.agentsToolName, op: ListAgents.opString,
-            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false },
-            modelTextBudget: ModelTextBudget(tokensLeft: { room }, countTokens: countTokens))
+        let call = ToolContext.testAgentsCall(op: ListAgents.opString, room: room, countTokens: countTokens)
 
         let (first, next) = try await ToolContext.$current.withValue(call) {
             let first = try await Self.perform(harness, "list agents")

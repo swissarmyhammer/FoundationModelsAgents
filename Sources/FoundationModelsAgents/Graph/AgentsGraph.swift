@@ -237,14 +237,11 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        // A group resolver does not see the viewer, thus the gate makes the refusal of a mutation of a call
-        // whose origin is not known: no viewer, and no `ToolContext`. The name hints give the correction of a
-        // wrong name.
-        if let denial = await GraphQLGate.check(
+        if let denial = try await CatalogFieldMarks.gateDenial(
             query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
-            checks: [], refusesUnknownCaller: true, nameHints: Self.nameHints)
+            nameHints: Self.nameHints)
         {
-            return try denial.responseJSON()
+            return denial
         }
         let context = await AgentsGraphContext(reading: build)
         return try await api.respond(

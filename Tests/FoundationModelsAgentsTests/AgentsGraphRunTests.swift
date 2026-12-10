@@ -183,10 +183,7 @@ struct AgentsGraphRunTests {
     /// - Parameter session: The session of the model.
     /// - Returns: The context.
     private static func modelCall(in session: ULID) -> ToolContext {
-        ToolContext(
-            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
-            sink: DroppingSink(), tool: graphQLToolName, op: graphQLOperation,
-            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false })
+        ToolContext.testModelCall(in: session, tool: graphQLToolName, op: graphQLOperation)
     }
 
     // MARK: - startAgent and agentRun

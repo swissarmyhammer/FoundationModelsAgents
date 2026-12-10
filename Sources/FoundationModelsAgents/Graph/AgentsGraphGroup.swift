@@ -119,7 +119,8 @@ extension AgentsGraph {
             group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
             marks: { group in
                 group.derivedFieldMarks(
-                    toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations)
+                    toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations,
+                    personOnly: CatalogFieldMarks.restrictedFields, parentOnly: CatalogFieldMarks.restrictedFields)
             })
     }
 }

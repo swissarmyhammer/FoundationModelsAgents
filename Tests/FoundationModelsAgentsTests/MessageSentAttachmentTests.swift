@@ -98,9 +98,8 @@ struct MessageSentAttachmentTests {
             runner: runner, allowedNames: nil, parent: nil,
             callerLink: AgentsToolContext.CallerLink(sessionID: caller, route: .mail), grant: .full)
         let attached = CallRecord<ToolCallAttachment>()
-        let bound = ToolContext(
-            sessionID: sender, runPlane: RunPlane(), sink: DroppingSink(), tool: ToolVocabulary.agentsToolName,
-            op: "send caller", completionToken: "token", isCancelled: { false },
+        let bound = ToolContext.testModelCall(
+            in: sender, tool: ToolVocabulary.agentsToolName, op: "send caller", completionToken: "token",
             attachmentSink: { attached.add($0) })
 
         let answer = await ToolContext.$current.withValue(bound) {

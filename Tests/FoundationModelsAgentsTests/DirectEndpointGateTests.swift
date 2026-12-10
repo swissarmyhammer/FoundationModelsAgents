@@ -52,16 +52,6 @@ struct DirectEndpointGateTests {
     /// The id of the agent that the agents fixture holds.
     private static let agent = "reviewer"
 
-    /// Makes the context of a tool call of a model in a new session.
-    ///
-    /// - Returns: The context.
-    private static func makeModelCall() -> ToolContext {
-        let session = ULID()
-        return ToolContext(
-            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
-            sink: DroppingSink(), tool: "graphql", op: "query",
-            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false })
-    }
 
     /// Runs `document` from `origin` with `execute`.
     ///
@@ -79,7 +69,9 @@ struct DirectEndpointGateTests {
             switch origin {
             case .person: try await execute(document, GraphQLViewer(clientId: "phone"))
             case .rootModel, .childRun:
-                try await ToolContext.$current.withValue(Self.makeModelCall()) { try await execute(document, nil) }
+                try await ToolContext.$current.withValue(ToolContext.testModelCall()) {
+                    try await execute(document, nil)
+                }
             case .unknown: try await execute(document, nil)
             }
         return try GraphQLReply(text)
