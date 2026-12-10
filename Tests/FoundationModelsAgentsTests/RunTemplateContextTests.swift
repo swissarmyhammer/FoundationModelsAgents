@@ -43,7 +43,7 @@ struct RunTemplateContextTests {
     private static func skills(in layer: TemporaryLayer) -> SkillsRegistry {
         SkillsRegistry(
             roots: [layer.root.appendingPathComponent(SessionInstructionsFixture.skillsFolderName, isDirectory: true)],
-            mode: .open, templateContext: ShellGroupFixture.context(enabled: true))
+            mode: .open, watch: .none, templateContext: ShellGroupFixture.context(enabled: true))
     }
 
     /// The files of a layer whose agent has the gated body.

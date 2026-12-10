@@ -1,4 +1,5 @@
 import FoundationModelsExtras
+import GraphQL
 
 /// What the endpoints `agents` (``AgentsGraph``) and `schedules`
 /// (``SchedulesGraph``) share for their field marks.
@@ -14,6 +15,43 @@ enum CatalogFieldMarks {
     /// each property, thus the group of the derivation gets this closure.
     static let derivationEndpoint: @Sendable (String?) -> any GraphQLEndpoint = { _ in
         preconditionFailure("The derivation of the field marks calls no endpoint.")
+    }
+
+    /// The mutation fields of a group that only a person can select, or that
+    /// a child run cannot select, by their names in the group: none, for each
+    /// group of the package.
+    ///
+    /// A model, and a child run, can do each change that the user can (the
+    /// user's decision D100 (a); /tmp/sah-shared/model-change-rule.md). The
+    /// set states the behavior that the marks had before Extras made the
+    /// parameter required.
+    static let restrictedFields: Set<String> = []
+
+    /// Gives the denial of the gate of a direct call of an endpoint, as the
+    /// JSON text of the response, or `nil` when the call can run.
+    ///
+    /// A group resolver does not see the viewer, thus the gate makes the
+    /// refusal of a mutation of a call whose origin is not known: no viewer,
+    /// and no `ToolContext`. The name hints give the correction of a wrong
+    /// name. A denial is final: the endpoint gives it and runs no resolver.
+    ///
+    /// - Parameters:
+    ///   - query: The document.
+    ///   - variables: The values of the variables of the document.
+    ///   - operationName: The operation of the document to run, or `nil`.
+    ///   - endpoint: The endpoint of the call.
+    ///   - viewer: The client that makes the call, or `nil` for a model.
+    ///   - nameHints: The name hints of the endpoint.
+    /// - Returns: The response of the denial, or `nil`.
+    /// - Throws: The error of the encode of the denial.
+    static func gateDenial(
+        query: String, variables: [String: Map], operationName: String?, endpoint: any GraphQLEndpoint,
+        viewer: GraphQLViewer?, nameHints: [String: String]
+    ) async throws -> String? {
+        let denial = await GraphQLGate.check(
+            query: query, variables: variables, operationName: operationName, endpoint: endpoint, viewer: viewer,
+            checks: [], isChildRun: false, refusesUnknownCaller: true, nameHints: nameHints)
+        return try denial?.responseJSON()
     }
 
     /// Derives the marks of an endpoint from a group with no marks.

@@ -337,8 +337,8 @@ enum AgentsDemoModes {
     ) async throws -> AgentRunner {
         try await registry.load()
         let environment = try await AgentEnvironment.make(
-            profile: profile, skills: SkillsRegistry(roots: [], mode: .open), workingDirectory: workingDirectory,
-            inlineSettleGrace: inlineSettleGrace)
+            profile: profile, skills: SkillsRegistry(roots: [], mode: .open, watch: .none),
+            workingDirectory: workingDirectory, inlineSettleGrace: inlineSettleGrace)
         return AgentRunner(registry: registry, environment: environment)
     }
 

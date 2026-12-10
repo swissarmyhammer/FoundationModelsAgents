@@ -113,7 +113,8 @@ struct AgentEnvironmentTests {
         let profile = try await Self.makeProfile()
 
         let environment = try await AgentEnvironment.make(
-            profile: profile, skills: SkillsRegistry(roots: [], mode: .sandboxed), sandboxProbe: .fixed(true))
+            profile: profile, skills: SkillsRegistry(roots: [], mode: .sandboxed, watch: .none),
+            sandboxProbe: .fixed(true))
 
         #expect(environment.tools.names == [Self.skillsToolName])
     }

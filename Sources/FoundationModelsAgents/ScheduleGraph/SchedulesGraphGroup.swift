@@ -94,7 +94,8 @@ extension SchedulesGraph {
             group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
             marks: { group in
                 var marks = group.derivedFieldMarks(
-                    toolName: tool.name, descriptors: tool.fieldOperationDescriptors, operations: fieldOperations)
+                    toolName: tool.name, descriptors: tool.fieldOperationDescriptors, operations: fieldOperations,
+                    personOnly: CatalogFieldMarks.restrictedFields, parentOnly: CatalogFieldMarks.restrictedFields)
                 for coordinate in secondOperationFields {
                     guard let mark = marks[coordinate] else { continue }
                     marks[coordinate] = GraphQLFieldMark(

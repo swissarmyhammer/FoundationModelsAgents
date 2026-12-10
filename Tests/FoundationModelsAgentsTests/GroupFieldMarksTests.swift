@@ -205,10 +205,7 @@ struct GroupFieldMarksTests {
     func plainEditPassesTheGate(group: Group, document: String) async throws {
         let endpoint = try await Self.read(group) { endpoint, _ in endpoint }
 
-        let denial = await GraphQLGate.check(
-            query: document, variables: [:], operationName: nil, endpoint: endpoint,
-            viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false,
-            nameHints: [:])
+        let denial = await GraphQLGate.testCheck(document, endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"))
 
         #expect(denial == nil)
     }
@@ -217,12 +214,61 @@ struct GroupFieldMarksTests {
     func machinesQueryPassesTheGate() async throws {
         let endpoint = try await Self.read(.schedules) { endpoint, _ in endpoint }
 
-        let denial = await GraphQLGate.check(
-            query: "{ machines { id name isThisMac lastSeen } }", variables: [:], operationName: nil,
-            endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"), checks: [], refusesUnknownCaller: false,
-            nameHints: [:])
+        let denial = await GraphQLGate.testCheck(
+            "{ machines { id name isThisMac lastSeen } }", endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"))
 
         #expect(denial == nil)
+    }
+
+    // MARK: - What a model may change
+
+    /// Gives a value of the catalog group of a group, and then removes the
+    /// fixture.
+    ///
+    /// - Parameters:
+    ///   - group: The group.
+    ///   - body: Reads the catalog group.
+    /// - Returns: The value of `body`.
+    /// - Throws: The error of the fixture, or a failed requirement when the
+    ///   tool gives no group.
+    private static func readCatalogGroup<Value>(
+        _ group: Group, _ body: (GraphQLCatalogGroup) -> Value
+    ) async throws -> Value {
+        switch group {
+        case .agents:
+            let harness = try await AgentsToolHarness.make()
+            defer { try? harness.delete() }
+            return body(try #require(harness.tool.graphQLGroups.first))
+        case .schedules:
+            let fixture = try await SchedulesGraphFixture.make()
+            let catalogGroup = try fixture.toolWithGroup().graphQLGroups.first
+            await fixture.tearDown()
+            return body(try #require(catalogGroup))
+        }
+    }
+
+    @Test(
+        "a model and a child run can select each mutation, as before: no mark is person only or parent only",
+        arguments: Group.allCases)
+    func eachMutationIsOpenToAModelAndAChildRun(group: Group) async throws {
+        let restricted = try await Self.read(group) { endpoint, _ in
+            endpoint.fieldMarks.coordinates.filter { coordinate in
+                guard coordinate.hasPrefix("Mutation."), let mark = endpoint.fieldMarks[coordinate] else {
+                    return false
+                }
+                return mark.personOnly || mark.parentOnly
+            }
+        }
+        let lines = try await Self.readCatalogGroup(group) { catalogGroup in
+            GraphQLCatalogGroupConformance.modelChanges(of: catalogGroup)
+        }
+        // The coordinator copies the report of each group into its table of what a model may change, from the
+        // output of the test run.
+        // swiftlint:disable:next no_direct_standard_out_logs
+        print("modelChanges(of: \(group.rawValue)):\n" + lines.joined(separator: "\n"))
+
+        #expect(restricted == [])
+        #expect(!lines.isEmpty)
     }
 
     // MARK: - The origin of a call
@@ -259,16 +305,6 @@ struct GroupFieldMarksTests {
         }
     }
 
-    /// Makes the context of a tool call of the model of a root session.
-    ///
-    /// - Returns: The context.
-    private static func rootModelCall() -> ToolContext {
-        let session = ULID()
-        return ToolContext(
-            sessionID: session, runPlane: RunPlane(workRegistry: WorkRegistry(sessionID: session)),
-            sink: DroppingSink(), tool: "graphql", op: "query",
-            completionToken: ToolContext.makeCompletionToken(), isCancelled: { false })
-    }
 
     @Test(
         "the gate of a host refuses a mutation of an unknown caller with UNKNOWN_CALLER, and only that origin",
@@ -285,13 +321,15 @@ struct GroupFieldMarksTests {
         let denial: GraphQLFieldDenial? =
             switch origin {
             case .person: await check(GraphQLViewer(clientId: "phone"), false)
-            case .rootModel: await ToolContext.$current.withValue(Self.rootModelCall()) { await check(nil, false) }
+            case .rootModel:
+                await ToolContext.$current.withValue(ToolContext.testModelCall()) { await check(nil, false) }
             case .childRun: await check(nil, true)
             case .unknown: await check(nil, false)
             }
 
         let isUnknownCaller = denial?.code == GraphQLFieldDenial.unknownCallerCode
         #expect(isUnknownCaller == (origin == .unknown), "\(String(describing: denial))")
+        #expect((denial == nil) == (origin != .unknown), "\(String(describing: denial))")
     }
 
     @Test("the gate gives a person's plain edit of an agent to the check with its operations, not as unresolved")
@@ -300,10 +338,8 @@ struct GroupFieldMarksTests {
         let document = #"mutation { updateAgent(input: { id: "reviewer", enabled: false }) { id } }"#
         let endpoint = try await Self.read(.agents) { endpoint, _ in endpoint }
 
-        _ = await GraphQLGate.check(
-            query: document, variables: [:], operationName: nil, endpoint: endpoint,
-            viewer: GraphQLViewer(clientId: "phone"), checks: [check], refusesUnknownCaller: false,
-            nameHints: [:])
+        _ = await GraphQLGate.testCheck(
+            document, endpoint: endpoint, viewer: GraphQLViewer(clientId: "phone"), checks: [check])
 
         #expect(check.events.withLock { $0 } == [.withOperations])
     }

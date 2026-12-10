@@ -32,7 +32,8 @@ struct ChildSessionWorkTests {
             let parent = ULID()
             registry = WorkRegistry(sessionID: parent)
             call = ToolContext(
-                sessionID: parent, runPlane: RunPlane(workRegistry: registry), sink: DroppingSink(),
+                sessionID: parent, runPlane: RunPlane(userPresence: .interactive, workRegistry: registry),
+                sink: DroppingSink(),
                 tool: ToolVocabulary.agentsToolName, op: StartAgent.opString,
                 completionToken: ToolContext.makeCompletionToken(), isCancelled: { false })
         }

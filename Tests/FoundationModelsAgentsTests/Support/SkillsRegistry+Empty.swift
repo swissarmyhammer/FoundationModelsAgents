@@ -8,6 +8,6 @@ extension SkillsRegistry {
     ///
     /// - Returns: A registry that holds no skill.
     static func makeEmpty() -> SkillsRegistry {
-        SkillsRegistry(roots: [], mode: .open)
+        SkillsRegistry(roots: [], mode: .open, watch: .none)
     }
 }

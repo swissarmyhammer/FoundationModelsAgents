@@ -124,6 +124,15 @@ struct MarketplaceEndToEndTests {
         AgentRegistry(marketplaces: provider, stack: noLocalLayers, watchService: nil)
     }
 
+    /// Makes a skills registry over the marketplace layers of `provider`,
+    /// with no local layer and no watch.
+    ///
+    /// - Parameter provider: The provider of the marketplace layers.
+    /// - Returns: The registry. It is not loaded.
+    private static func skillsRegistry(over provider: some MarketplaceLayerProviding) -> SkillsRegistry {
+        SkillsRegistry(marketplaces: provider, stack: noLocalLayers, mode: .open, watch: .none)
+    }
+
     /// Makes a run harness whose agents and skills both come from the one
     /// store of `provider`.
     ///
@@ -133,7 +142,7 @@ struct MarketplaceEndToEndTests {
     private static func harness(over provider: FixtureMarketplaceProvider) async throws -> AgentRunHarness {
         try await AgentRunHarness.make(
             script: script, registry: agentRegistry(over: provider),
-            skills: SkillsRegistry(marketplaces: provider, stack: noLocalLayers, mode: .open))
+            skills: skillsRegistry(over: provider))
     }
 
     /// Tells if a file is at `path` in the folder `root`.
@@ -179,7 +188,7 @@ struct MarketplaceEndToEndTests {
         let provider = try await FixtureMarketplaceProvider.make()
         defer { try? provider.delete() }
 
-        let skills = SkillsRegistry(marketplaces: provider, stack: Self.noLocalLayers, mode: .open)
+        let skills = Self.skillsRegistry(over: provider)
         let catalog = try await Self.agentRegistry(over: provider).loadedCatalog()
 
         #expect(catalog.definitions.map(\.id) == FixtureMarketplaceProvider.agentIDs)
@@ -191,7 +200,7 @@ struct MarketplaceEndToEndTests {
         let provider = try await FixtureMarketplaceProvider.make(select: .skills([Self.reviewSkill]))
         defer { try? provider.delete() }
 
-        let skills = SkillsRegistry(marketplaces: provider, stack: Self.noLocalLayers, mode: .open)
+        let skills = Self.skillsRegistry(over: provider)
         let registry = Self.agentRegistry(over: provider)
         let catalog = try await registry.loadedCatalog()
 

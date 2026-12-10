@@ -86,7 +86,8 @@ struct CatalogNoticeTests {
         let sessionID = ULID()
         let registry = WorkRegistry(sessionID: sessionID)
         let sink = NoticeSink()
-        let site = MountSite(sessionID: sessionID, runPlane: RunPlane(workRegistry: registry), sink: sink)
+        let site = MountSite(
+            sessionID: sessionID, runPlane: RunPlane(userPresence: .interactive, workRegistry: registry), sink: sink)
         _ = ToolMounting.makeWrapped(tool: tool, site: site, configuration: .synchronous)
         try #require(tool.catalogNoticeBoard.sessionIDs == [sessionID])
         return (sink, registry)
