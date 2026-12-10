@@ -12,7 +12,11 @@ extension SchedulesToolContext {
     /// `machine`, the user layer when it gives no `layer`, and the folder of
     /// the session as the `folder` of a schedule of the user layer. A
     /// schedule of a project layer starts in its project folder, thus it gets
-    /// no folder.
+    /// no folder. A call of a model (`ToolContext.current` is set) that gives
+    /// no `notify` gets the session of the model as `notify`, thus the model
+    /// gets the result of each firing as mail. A call with no `ToolContext`,
+    /// for example of a person, gets no `notify`. The same is true for each
+    /// door: the tool, the composed namespace and the direct endpoint.
     ///
     /// - Parameters:
     ///   - id: The id of the new schedule.
@@ -35,6 +39,7 @@ extension SchedulesToolContext {
         fields.move(to: try machine(given: fields.machine) ?? thisMac)
         let sessionFolder = target == .user ? sessionFolder?.path : nil
         fields.folder = fields.folder ?? sessionFolder
+        fields.notify = fields.notify ?? ToolContext.current?.sessionID.description
         let now = now
         return ScheduleWriteRequest(id: id, sentence: .added, layer: target) { [fields] writer throws(ScheduleWriterError) in
             try writer.add(id: id, fields: fields, layer: target, now: now)
