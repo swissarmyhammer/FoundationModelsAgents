@@ -58,6 +58,25 @@ extension AgentRegistry {
     public func stopWatching() async {
         await reloads.stop()
     }
+
+    /// The count of the live reload loops of the process, for a test of a
+    /// host: for example, a test that a shutdown leaves no registry that
+    /// follows changes. Import it with
+    /// `@_spi(Testing) import FoundationModelsAgents`.
+    ///
+    /// A registry has one reload loop. The loop is live from the first
+    /// `load()` or `reload()`, which starts to follow the changes, until
+    /// ``stopWatching()`` or the release of the registry. This is true also
+    /// for a registry with no watch service. A registry that was not loaded,
+    /// or that was stopped before its first load, is not in the count.
+    ///
+    /// The count is for the whole process. Thus a test compares it with the
+    /// value that it read before it made its registries, and no other code of
+    /// the process makes or stops a registry between the two reads.
+    @_spi(Testing)
+    public static var liveReloadLoopCount: Int {
+        LiveReloadLoopCounter.process.count
+    }
 }
 
 /// Follows the changes of the layers of one `AgentRegistry`, and publishes
@@ -86,6 +105,10 @@ extension AgentRegistry {
 /// them again. The `deinit` stops the watch, cancels the tasks, and
 /// finishes each `onReload` stream. The task that calls `reload()` keeps a weak reference to
 /// the registry. Thus the registry is released when the host releases it.
+///
+/// The loop is in the count of the live loops (``LiveReloadLoopCounter``)
+/// from its first start of the follow or of a watch until `stop()` or the
+/// `deinit`.
 final class AgentReloadLoop: Sendable {
     /// The watch of the watched layers.
     private struct Watch {
@@ -192,6 +215,10 @@ final class AgentReloadLoop: Sendable {
     /// The current watch.
     private let currentWatch = Mutex(WatchState.idle)
 
+    /// The membership of the loop in the count of the live loops, in the
+    /// counter that was current when the loop was made.
+    private let membership = LiveReloadLoopCounter.current.makeMembership()
+
     /// The work of one request: a reload of the registry. It gives `false`
     /// when the request task must end.
     typealias Reload = @Sendable (AgentRegistry?) async -> Bool
@@ -237,9 +264,9 @@ final class AgentReloadLoop: Sendable {
         }
     }
 
-    /// Stops the watch, cancels the tasks, and changes the watch and
-    /// the phase to `stopped`. It does not wait, thus `deinit` and `stop()`
-    /// share it.
+    /// Stops the watch, cancels the tasks, changes the watch and the phase
+    /// to `stopped`, and removes the loop from the count of the live loops.
+    /// It does not wait, thus `deinit` and `stop()` share it.
     ///
     /// - Returns: The cancelled tasks, none when no build ran or the loop was
     ///   stopped before.
@@ -251,6 +278,7 @@ final class AgentReloadLoop: Sendable {
             guard case .following(let following) = phase else { return nil }
             return following
         }
+        membership.end()
         return (following?.cancel() ?? []) + watchTasks
     }
 
@@ -291,6 +319,7 @@ final class AgentReloadLoop: Sendable {
                 Following(
                     requestTask: Self.startRequestTask(over: stream, reloading: registry, with: reloadAction),
                     updatesTask: layerUpdates().map(startForwardingTask(over:))))
+            membership.start()
         }
     }
 
@@ -329,7 +358,10 @@ final class AgentReloadLoop: Sendable {
             current.stopWatch(then: .watching(started))
             return true
         }
-        if !isInstalled {
+        if isInstalled {
+            // After a stop that came since the install, this call does nothing.
+            membership.start()
+        } else {
             started.stop()
         }
     }

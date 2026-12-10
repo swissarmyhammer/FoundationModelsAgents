@@ -16,8 +16,24 @@ comments:
     - Other task of the same form: SchedulesGraph.follow (server scope), new card ^5y773p0.
     - next: review, commit, then tell ACPAgent the main id. Its session close calls `await agents?.tool.stopFollowing()`.
   timestamp: 2026-12-10T20:53:11.968119+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m9gwf3xwfe1wsvqzbvnrs2sx
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (commit d78f7f0): 0 findings, 0 confirmed, 0 refuted; 7 attempted, 0 failed. 7 files reviewed. Not reviewed: 6 `.kanban/` files (.reviewignore) and `Sources/FoundationModelsAgents/FoundationModelsAgents.docc/DelegatingWithTheAgentsTool.md` (no validator matches it). No prior findings on the card.
+    - next: card moved to done. Still open from the card work: tell ACPAgent the main id.
+  timestamp: 2026-12-10T21:06:38.140767+00:00
+- actor: claude-code
+  id: 01m9gwfdp2y24et54ygdcetsgk
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — AgentsTool.stopFollowing(); the follow tasks no longer hold the context
+    - test: green — swift test, 1672 passed (2 known issues); root and IntegrationTests builds
+    - commit: d78f7f0
+    - review: clean — 0 findings
+  timestamp: 2026-12-10T21:06:48.130197+00:00
+position_column: done
+position_ordinal: fff280
 title: 'AgentsTool.stopFollowing(): the follow tasks of the tool no longer hold a closed session''s graphs'
 ---
 From ACPAgent lane H, 2026-12-10. `Tool/AgentCatalogNotices.swift` `init(context:known:reloads:)` starts `following = Task { … context.canStart … }`, which holds the tool context STRONGLY: through it AgentRunner → AgentEnvironment → the run tools → the host's `sah` registry and each group graph. Its deinit only cancels the task and does not await it, so all of that stays alive until the task ends later. AgentSearch has a follow task of the same form. (ACPAgent's probe: the last release of the runner is the end of that task.) The same at a1b38b6 and at 749c3b1.
