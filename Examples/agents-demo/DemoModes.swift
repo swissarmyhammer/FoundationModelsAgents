@@ -164,12 +164,12 @@ enum AgentsDemoModes {
     ///   - output: The receiver of each line.
     ///   - inlineSettleGrace: The settle period of the root session and of
     ///     the session of each run, in seconds. The default is
-    ///     `ToolMount.defaultInlineSettleGrace`.
+    ///     `AgentEnvironment.defaultInlineSettleGrace`.
     /// - Throws: The error of `load()`, or of the `agents` tool.
     static func chat(
         profile: LanguageModelProfile, registry: AgentRegistry, workingDirectory: URL,
         input: AgentsDemoInput, output: @escaping AgentsDemoOutput,
-        inlineSettleGrace: TimeInterval = ToolMount.defaultInlineSettleGrace
+        inlineSettleGrace: TimeInterval = AgentEnvironment.defaultInlineSettleGrace
     ) async throws {
         let runner = try await makeRunner(
             profile: profile, registry: registry, workingDirectory: workingDirectory,
@@ -200,12 +200,12 @@ enum AgentsDemoModes {
     ///   - output: The receiver of each line.
     ///   - inlineSettleGrace: The settle period of the root session and of
     ///     the session of each run, in seconds. The default is
-    ///     `ToolMount.defaultInlineSettleGrace`.
+    ///     `AgentEnvironment.defaultInlineSettleGrace`.
     /// - Throws: The error of `load()`, or of the `agents` tool.
     static func fanOut(
         profile: LanguageModelProfile, registry: AgentRegistry, workingDirectory: URL,
         input: AgentsDemoInput, output: @escaping AgentsDemoOutput,
-        inlineSettleGrace: TimeInterval = ToolMount.defaultInlineSettleGrace
+        inlineSettleGrace: TimeInterval = AgentEnvironment.defaultInlineSettleGrace
     ) async throws {
         let runner = try await makeRunner(
             profile: profile, registry: registry, workingDirectory: workingDirectory,
@@ -338,7 +338,8 @@ enum AgentsDemoModes {
         try await registry.load()
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry(roots: [], mode: .open, watch: .none),
-            workingDirectory: workingDirectory, inlineSettleGrace: inlineSettleGrace)
+            workingDirectory: workingDirectory, inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
         return AgentRunner(registry: registry, environment: environment)
     }
 
@@ -420,7 +421,8 @@ enum AgentsDemoModes {
     ) -> SessionConfiguration {
         SessionConfiguration(
             instructions: instructions, workingDirectory: workingDirectory, tools: tools,
-            inlineSettleGrace: inlineSettleGrace, userPresence: .headless)
+            inlineSettleGrace: inlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink(), userPresence: .headless)
     }
 
     /// Writes the ``lines(for:)`` of each event of `events`, until the stream

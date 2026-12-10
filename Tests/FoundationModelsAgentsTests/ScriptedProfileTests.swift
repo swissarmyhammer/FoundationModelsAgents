@@ -1,4 +1,6 @@
 import FoundationModels
+@testable import FoundationModelsAgents
+import FoundationModelsExtras
 import FoundationModelsRouter
 import Synchronization
 import Testing
@@ -10,6 +12,23 @@ import Testing
 /// each test has its own router, its own model pool, and its own script.
 @Suite("Scripted profile")
 struct ScriptedProfileTests {
+    /// Makes a session of `model` with the settle period, the corrective cap
+    /// and the person notices of a run: the values of the Router before they
+    /// were required, and no person.
+    ///
+    /// - Parameters:
+    ///   - model: The model of the session.
+    ///   - instructions: The instructions of the session, or `nil` for none.
+    ///   - tools: The tools of the session. The default has none.
+    /// - Returns: The session.
+    private static func session(
+        of model: RoutedLLM, instructions: String? = nil, tools: [any Tool] = []
+    ) -> any RoutedSession {
+        model.makeSession(
+            instructions: instructions, tools: tools, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
+            correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink())
+    }
+
     /// The key that selects the play of each test by the first prompt.
     private static let promptKey = "scripted-prompt"
 
@@ -28,7 +47,7 @@ struct ScriptedProfileTests {
         ])
         let (_, profile) = try await ScriptedProfile.make(script: script)
 
-        let session = profile.flash.makeSession(instructions: "You are a scripted agent.")
+        let session = Self.session(of: profile.flash, instructions: "You are a scripted agent.")
         let answer = try await session.respond(to: Self.promptKey)
 
         #expect(answer == Self.finalText)
@@ -45,7 +64,7 @@ struct ScriptedProfileTests {
         ])
         let (_, profile) = try await ScriptedProfile.make(script: script)
 
-        let session = profile.standard.makeSession(instructions: "Agent \(instructionsKey).")
+        let session = Self.session(of: profile.standard, instructions: "Agent \(instructionsKey).")
         let answer = try await session.respond(to: "a prompt with no key")
 
         #expect(answer == Self.finalText)
@@ -65,7 +84,7 @@ struct ScriptedProfileTests {
         ])
         let (_, profile) = try await ScriptedProfile.make(script: script)
 
-        let session = profile.flash.makeSession(tools: [NoteTool()])
+        let session = Self.session(of: profile.flash, tools: [NoteTool()])
         let answer = try await session.respond(to: Self.promptKey)
         let outputs = Self.toolOutputTexts(in: await session.transcript, toolName: NoteTool.toolName)
 
@@ -82,7 +101,7 @@ struct ScriptedProfileTests {
             ScriptedAgentPlay(key: Self.promptKey, steps: [.wait(gate), .finalText(Self.finalText)])
         ])
         let (_, profile) = try await ScriptedProfile.make(script: script)
-        let session = profile.flash.makeSession()
+        let session = Self.session(of: profile.flash)
         let finished = TurnFlag()
 
         let turn = Task {
@@ -112,7 +131,7 @@ struct ScriptedProfileTests {
                 steps: [.finalText(Self.finalText), .finalTextOfLastPrompt, .finalTextOfLastPrompt])
         ])
         let (_, profile) = try await ScriptedProfile.make(script: script)
-        let session = profile.flash.makeSession()
+        let session = Self.session(of: profile.flash)
 
         let firstAnswer = try await session.respond(to: Self.promptKey)
         let secondAnswer = try await session.respond(to: secondPrompt)
@@ -136,8 +155,8 @@ struct ScriptedProfileTests {
             ScriptedAgentPlay(key: secondKey, steps: [.finalText(secondText)])
         ])
         let (_, profile) = try await ScriptedProfile.make(script: script)
-        let first = profile.flash.makeSession()
-        let second = profile.flash.makeSession()
+        let first = Self.session(of: profile.flash)
+        let second = Self.session(of: profile.flash)
         let firstFinished = TurnFlag()
 
         let firstAnswer = Task {
@@ -163,7 +182,7 @@ struct ScriptedProfileTests {
             ScriptedAgentPlay(key: Self.promptKey, steps: [.finalText(Self.finalText)])
         ])
         let (_, profile) = try await ScriptedProfile.make(script: script)
-        let session = profile.flash.makeSession()
+        let session = Self.session(of: profile.flash)
 
         let calls = try await (await session.streamEvents(to: Self.promptKey))
             .filter(Self.isGenerationCall)

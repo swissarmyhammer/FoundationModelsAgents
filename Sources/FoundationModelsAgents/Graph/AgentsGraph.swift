@@ -166,6 +166,10 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// with no operation.
     public let fieldMarks: GraphQLFieldMarks
 
+    /// The schema of the gate of each direct call, built one time at init
+    /// from the SDL of the endpoint (Extras `GraphQLGateSchema`).
+    let gateSchema: GraphQLGateSchema
+
     /// The current build of the registry: the catalog and the change log
     /// that each call reads.
     private let build: AgentRegistry.CurrentBuild
@@ -208,11 +212,19 @@ public final class AgentsGraph: GraphQLEndpoint {
             changeLog: build.changeLog, runners: registry.runners,
             registryReference: AgentsGraphRegistryReference(registry))
         fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
+        gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
     }
 
     /// The schema of the endpoint in SDL.
     public var schema: String {
         api.sdl
+    }
+
+    /// The name hints of the endpoint: the corrections of a wrong name that
+    /// the endpoint gives, the same hints that `respond` and
+    /// the gate get.
+    public var nameHints: [String: String] {
+        Self.nameHints
     }
 
     /// Runs one GraphQL document.
@@ -238,8 +250,8 @@ public final class AgentsGraph: GraphQLEndpoint {
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
         if let denial = try await CatalogFieldMarks.gateDenial(
-            query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
-            nameHints: Self.nameHints)
+            query: query, variables: variables, operationName: operationName, endpoint: self, schema: gateSchema,
+            viewer: viewer, nameHints: Self.nameHints)
         {
             return denial
         }

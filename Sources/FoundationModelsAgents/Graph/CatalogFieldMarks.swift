@@ -40,17 +40,18 @@ enum CatalogFieldMarks {
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document to run, or `nil`.
     ///   - endpoint: The endpoint of the call.
+    ///   - schema: The schema of the gate of the endpoint, built one time.
     ///   - viewer: The client that makes the call, or `nil` for a model.
     ///   - nameHints: The name hints of the endpoint.
     /// - Returns: The response of the denial, or `nil`.
     /// - Throws: The error of the encode of the denial.
     static func gateDenial(
         query: String, variables: [String: Map], operationName: String?, endpoint: any GraphQLEndpoint,
-        viewer: GraphQLViewer?, nameHints: [String: String]
+        schema: GraphQLGateSchema, viewer: GraphQLViewer?, nameHints: [String: String]
     ) async throws -> String? {
         let denial = await GraphQLGate.check(
-            query: query, variables: variables, operationName: operationName, endpoint: endpoint, viewer: viewer,
-            checks: [], isChildRun: false, refusesUnknownCaller: true, nameHints: nameHints)
+            query: query, variables: variables, operationName: operationName, endpoint: endpoint, schema: schema,
+            viewer: viewer, checks: [], isChildRun: false, refusesUnknownCaller: true, nameHints: nameHints)
         return try denial?.responseJSON()
     }
 

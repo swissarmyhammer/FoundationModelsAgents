@@ -16,7 +16,9 @@ struct AgentEnvironmentMarketplaceTests {
 
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry.makeEmpty(),
-            skillsSelectionModel: hasSelectionModel ? SelectionProbeModel(calls: SelectionProbeCalls()) : nil)
+            skillsSelectionModel: hasSelectionModel ? SelectionProbeModel(calls: SelectionProbeCalls()) : nil,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         let nouns = environment.skillsTool.operationDescriptors.map(\.noun)
         #expect(nouns.contains("skill"))

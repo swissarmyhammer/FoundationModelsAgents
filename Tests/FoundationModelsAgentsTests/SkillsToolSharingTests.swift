@@ -102,7 +102,9 @@ struct SkillsToolSharingTests {
         // ends, and a missing skill fails the expectations at once.
         var batches = skills.watchBatchesRead.makeAsyncIterator()
         let environment = try await AgentEnvironment.make(
-            profile: try await AgentEnvironmentTests.makeProfile(), skills: skills)
+            profile: try await AgentEnvironmentTests.makeProfile(), skills: skills,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
         // The watch is live when the event of its marker comes.
         _ = await events.nextMarker()
         events.give(markerOf: root.root)
@@ -124,7 +126,9 @@ struct SkillsToolSharingTests {
         let root = try Self.makeSkillsRoot(holding: [Self.firstSkill])
         defer { try? root.delete() }
         let environment = try await AgentEnvironment.make(
-            profile: try await AgentEnvironmentTests.makeProfile(), skills: Self.openSkills(over: root))
+            profile: try await AgentEnvironmentTests.makeProfile(), skills: Self.openSkills(over: root),
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         let catalogTool = try #require(environment.tools.makeTool(named: Self.skillsToolName) as? SkillsCatalogTool)
 
@@ -149,7 +153,9 @@ struct SkillsToolSharingTests {
         let given = try await AgentEnvironment.makeSkillsTool(skills: skills)
 
         let environment = try await AgentEnvironment.make(
-            profile: try await AgentEnvironmentTests.makeProfile(), skills: skills, skillsTool: given)
+            profile: try await AgentEnvironmentTests.makeProfile(), skills: skills, skillsTool: given,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         let catalogTool = try #require(environment.tools.makeTool(named: Self.skillsToolName) as? SkillsCatalogTool)
         #expect(catalogTool.catalogNoticeBoard === given.catalogNoticeBoard)
@@ -161,7 +167,9 @@ struct SkillsToolSharingTests {
         defer { try? root.delete() }
         let environment = try await AgentEnvironment.make(
             profile: try await AgentEnvironmentTests.makeProfile(), skills: Self.openSkills(over: root),
-            skillsVisibility: { metadata in metadata.id != Self.laterSkill })
+            skillsVisibility: { metadata in metadata.id != Self.laterSkill },
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         let selection = environment.skillsPreload.selection(of: [Self.laterSkill, Self.firstSkill])
 
@@ -177,9 +185,13 @@ struct SkillsToolSharingTests {
         let profile = try await AgentEnvironmentTests.makeProfile()
         let skills = Self.openSkills(over: root)
 
-        let full = try await AgentEnvironment.make(profile: profile, skills: skills)
+        let full = try await AgentEnvironment.make(profile: profile, skills: skills,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
         let limited = try await AgentEnvironment.make(
-            profile: profile, skills: skills, skillsCatalogCharacterLimit: Self.smallCatalogCharacterLimit)
+            profile: profile, skills: skills, skillsCatalogCharacterLimit: Self.smallCatalogCharacterLimit,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(full.skillsTool.description.contains(Self.firstSkill))
         #expect(limited.skillsTool.description != full.skillsTool.description)
@@ -192,7 +204,9 @@ struct SkillsToolSharingTests {
         let calls = SelectionProbeCalls()
         let environment = try await AgentEnvironment.make(
             profile: try await AgentEnvironmentTests.makeProfile(), skills: Self.openSkills(over: root),
-            skillsSelectionModel: SelectionProbeModel(calls: calls))
+            skillsSelectionModel: SelectionProbeModel(calls: calls),
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         let answer = try await Self.call(environment.skillsTool, with: Self.searchCall)
 
@@ -207,7 +221,8 @@ struct SkillsToolSharingTests {
             tools.register(Self.skillsToolName) { ProbeTool(name: Self.skillsToolName) }
             _ = try await AgentEnvironment.make(
                 profile: try await AgentEnvironmentTests.makeProfile(), skills: SkillsRegistry.makeEmpty(),
-                tools: tools)
+                tools: tools, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+                personNoticeSink: DroppingPersonNoticeSink())
         }
     }
 }

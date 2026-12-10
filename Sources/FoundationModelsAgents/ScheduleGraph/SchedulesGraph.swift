@@ -112,6 +112,10 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// mark with no operation.
     public let fieldMarks: GraphQLFieldMarks
 
+    /// The schema of the gate of each direct call, built one time at init
+    /// from the SDL of the endpoint (Extras `GraphQLGateSchema`).
+    let gateSchema: GraphQLGateSchema
+
     /// The feed of the change log.
     private let feed: SchedulesGraphFeed
 
@@ -138,6 +142,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
         api = try SchedulesGraphAPI(feed: feed)
         let tool = try SchedulesTool.make(runner: runner, machineName: machineName, sessionFolder: nil)
         fieldMarks = Self.derivedFieldMarks(sdl: api.sdl, tool: tool.operationTool)
+        gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
         let registry = runner.registry
         follow = Task {
             await withDiscardingTaskGroup { group in
@@ -168,6 +173,13 @@ public final class SchedulesGraph: GraphQLEndpoint {
         api.sdl
     }
 
+    /// The name hints of the endpoint: the corrections of a wrong name that
+    /// the endpoint gives, the same hints that `respond` and
+    /// the gate get.
+    public var nameHints: [String: String] {
+        Self.nameHints
+    }
+
     /// Runs one GraphQL document.
     ///
     /// The gate of Extras runs first, with `refusesUnknownCaller`: a mutation
@@ -186,8 +198,8 @@ public final class SchedulesGraph: GraphQLEndpoint {
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
         if let denial = try await CatalogFieldMarks.gateDenial(
-            query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
-            nameHints: Self.nameHints)
+            query: query, variables: variables, operationName: operationName, endpoint: self, schema: gateSchema,
+            viewer: viewer, nameHints: Self.nameHints)
         {
             return denial
         }

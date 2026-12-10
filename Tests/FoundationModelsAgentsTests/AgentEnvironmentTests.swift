@@ -41,7 +41,9 @@ struct AgentEnvironmentTests {
     func defaultsHaveTheirStatedValues() async throws {
         let profile = try await Self.makeProfile()
 
-        let environment = try await AgentEnvironment.make(profile: profile, skills: SkillsRegistry.makeEmpty())
+        let environment = try await AgentEnvironment.make(profile: profile, skills: SkillsRegistry.makeEmpty(),
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.profile === profile)
         #expect(environment.workingDirectory == URL.currentDirectory())
@@ -63,7 +65,8 @@ struct AgentEnvironmentTests {
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry.makeEmpty(), workingDirectory: directory,
             tools: tools, defaultSlot: .flash, maxDepth: Self.customLimit,
-            budget: { _ in nil })
+            budget: { _ in nil }, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.workingDirectory == directory)
         #expect(environment.tools.names == [Self.probeToolName, Self.skillsToolName])
@@ -78,7 +81,9 @@ struct AgentEnvironmentTests {
         let profile = try await Self.makeProfile()
 
         let environment = try await AgentEnvironment.make(
-            profile: profile, skills: SkillsRegistry.makeEmpty(), maxDepth: 1)
+            profile: profile, skills: SkillsRegistry.makeEmpty(), maxDepth: 1,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.maxDepth == 1)
     }
@@ -91,7 +96,10 @@ struct AgentEnvironmentTests {
 
         await #expect(throws: ToolModeError.openModeInSandbox) {
             _ = try await AgentEnvironment.make(
-                profile: profile, skills: SkillsRegistry.makeEmpty(), sandboxProbe: .fixed(true))
+                profile: profile, skills: SkillsRegistry.makeEmpty(),
+                inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+                sandboxProbe: .fixed(true),
+                personNoticeSink: DroppingPersonNoticeSink())
         }
     }
 
@@ -102,7 +110,10 @@ struct AgentEnvironmentTests {
         let profile = try await Self.makeProfile()
 
         let environment = try await AgentEnvironment.make(
-            profile: profile, skills: SkillsRegistry.makeEmpty(), sandboxProbe: .fixed(false))
+            profile: profile, skills: SkillsRegistry.makeEmpty(),
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            sandboxProbe: .fixed(false),
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.tools.names == [Self.skillsToolName])
     }
@@ -114,7 +125,9 @@ struct AgentEnvironmentTests {
 
         let environment = try await AgentEnvironment.make(
             profile: profile, skills: SkillsRegistry(roots: [], mode: .sandboxed, watch: .none),
-            sandboxProbe: .fixed(true))
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            sandboxProbe: .fixed(true),
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.tools.names == [Self.skillsToolName])
     }
@@ -125,7 +138,9 @@ struct AgentEnvironmentTests {
     func noProbeWithOpenRegistryMakesAnEnvironment() async throws {
         let profile = try await Self.makeProfile()
 
-        let environment = try await AgentEnvironment.make(profile: profile, skills: SkillsRegistry.makeEmpty())
+        let environment = try await AgentEnvironment.make(profile: profile, skills: SkillsRegistry.makeEmpty(),
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.tools.names == [Self.skillsToolName])
     }
@@ -139,7 +154,9 @@ struct AgentEnvironmentTests {
         let skills = SkillsRegistry.makeEmpty()
         let given = try await AgentEnvironment.makeSkillsTool(skills: skills)
 
-        let environment = try await AgentEnvironment.make(profile: profile, skills: skills, skillsTool: given)
+        let environment = try await AgentEnvironment.make(profile: profile, skills: skills, skillsTool: given,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.skillsTool.catalogNoticeBoard === given.catalogNoticeBoard)
     }
@@ -151,7 +168,9 @@ struct AgentEnvironmentTests {
         let skills = SkillsRegistry.makeEmpty()
         let other = try await AgentEnvironment.makeSkillsTool(skills: skills)
 
-        let environment = try await AgentEnvironment.make(profile: profile, skills: skills)
+        let environment = try await AgentEnvironment.make(profile: profile, skills: skills,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+            personNoticeSink: DroppingPersonNoticeSink())
 
         #expect(environment.skillsTool.catalogNoticeBoard !== other.catalogNoticeBoard)
     }
@@ -162,7 +181,9 @@ struct AgentEnvironmentTests {
         await #expect(processExitsWith: .failure) {
             let profile = try await Self.makeProfile()
             _ = try await AgentEnvironment.make(
-                profile: profile, skills: SkillsRegistry.makeEmpty(), defaultSlot: .embedding)
+                profile: profile, skills: SkillsRegistry.makeEmpty(), defaultSlot: .embedding,
+                inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+                personNoticeSink: DroppingPersonNoticeSink())
         }
     }
 
@@ -171,7 +192,9 @@ struct AgentEnvironmentTests {
     func zeroDepthStopsTheProcess() async {
         await #expect(processExitsWith: .failure) {
             let profile = try await Self.makeProfile()
-            _ = try await AgentEnvironment.make(profile: profile, skills: SkillsRegistry.makeEmpty(), maxDepth: 0)
+            _ = try await AgentEnvironment.make(profile: profile, skills: SkillsRegistry.makeEmpty(), maxDepth: 0,
+                inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace, correctiveRetryCap: nil,
+                personNoticeSink: DroppingPersonNoticeSink())
         }
     }
 }

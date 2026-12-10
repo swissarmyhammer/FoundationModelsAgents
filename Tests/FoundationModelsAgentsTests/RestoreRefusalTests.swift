@@ -93,7 +93,10 @@ struct RestoreRefusalTests {
     /// - Throws: The `#require` failure when the session is not a `RoutedSessionActor`, or when
     ///   the trash ended before it waited for its cancel.
     private static func startHeldTrash(in harness: AgentRunHarness) async throws -> HeldTrash {
-        let session = harness.profile.standard.makeSession(configuration: SessionConfiguration())
+        let session = harness.profile.standard.makeSession(
+            configuration: SessionConfiguration(
+                inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
+                correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink()))
         let actor = try #require(session as? RoutedSessionActor)
         let gate = ScriptedGate()
         actor.submitSignal(SignalID()) { _ in try? await gate.wait() }

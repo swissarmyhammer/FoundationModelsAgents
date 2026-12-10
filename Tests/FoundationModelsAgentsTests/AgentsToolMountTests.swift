@@ -121,13 +121,15 @@ struct AgentsToolMountTests {
     /// the settle period that the session configured: a run that ends in that
     /// time gives its final message in band, and a run that continues gives
     /// the pending envelope. Read outside a mount, the default of the
-    /// protocol gives `ToolMount.defaultInlineSettleGrace`.
+    /// protocol gives `0`: no site stated a period there, and Extras states
+    /// no number of its own. A tool with a period of its own gives that
+    /// period here.
     @Test("the tool uses the configured settle period, and states none of its own")
     func toolUsesTheConfiguredSettleGrace() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
 
-        #expect(harness.tool.inlineSettleGrace == ToolMount.defaultInlineSettleGrace)
+        #expect(harness.tool.inlineSettleGrace == 0)
     }
 
     /// The description of a `start agent` call: the agent and the start of
