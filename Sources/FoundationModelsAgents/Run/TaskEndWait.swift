@@ -8,6 +8,14 @@ import Synchronization
 /// coordinated read, waits for ever. A host quits, or closes a project,
 /// through such a stop.
 enum TaskEndWait {
+    /// Cancels `task`, then waits as ``wait(for:)`` does.
+    ///
+    /// - Parameter task: The task to cancel and to wait for.
+    static func cancelAndWait<Success: Sendable>(for task: Task<Success, Never>) async {
+        task.cancel()
+        await wait(for: task)
+    }
+
     /// Waits until `task` ends, or until the task of the caller is
     /// cancelled.
     ///

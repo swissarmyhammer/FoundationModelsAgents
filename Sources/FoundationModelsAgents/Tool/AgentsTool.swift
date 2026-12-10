@@ -33,7 +33,8 @@ import Operations
 /// The tool is `CatalogNoticing`: each session that mounts it joins its
 /// ``catalogNoticeBoard``. A reload that changes the agents that the tool can
 /// start posts one `CatalogChangeNotice` to each of those sessions
-/// (`AgentCatalogNotices`).
+/// (`AgentCatalogNotices`). A host that closes the session of the tool calls
+/// ``stopFollowing()``.
 ///
 /// The tool is also `AgentLaunching`: a host that casts it reads the agents
 /// that it can start now (``launchableAgents()``), for example to name one in
@@ -687,6 +688,33 @@ extension AgentsTool: BackgroundTool {
             }
             return .cancelled
         }
+    }
+}
+
+extension AgentsTool {
+    /// Stops the tasks that follow the reloads of the registry for the tool,
+    /// and waits until they end. A host calls it when it closes the session of
+    /// the tool. When the call returns, those tasks hold nothing of the
+    /// session: a release of the tool then releases its context and its
+    /// runner, if the host holds them no more.
+    ///
+    /// The call stops two tasks:
+    ///
+    /// - The task of the catalog notices of the tool. The
+    ///   ``catalogNoticeBoard`` then gets no later notice.
+    /// - The task of the agent search of the runner, which starts the embed of
+    ///   a new catalog at each reload. Each tool over the runner uses this one
+    ///   search. A later search still reads the current catalog.
+    ///
+    /// The call does not stop a run, and the tool still does each operation. A
+    /// second call does nothing. A release of the tool with no call also
+    /// releases the context and the runner, but the tasks then end later.
+    ///
+    /// The wait also ends on a cancel of the caller: a task that a cancel does
+    /// not end does not hold a host that quits or closes a session.
+    public func stopFollowing() async {
+        await notices.stop()
+        await context.runner.agentSearch.stop()
     }
 }
 

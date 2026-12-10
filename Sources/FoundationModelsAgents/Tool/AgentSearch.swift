@@ -139,7 +139,8 @@ struct ProfileEmbedding: PooledEmbedding {
 /// (``AgentSearchIndex``). Thus a search never misses an agent of the catalog,
 /// and it does not wait for the embed of that agent. One task also follows
 /// `AgentRegistry.onReload`, thus the embed starts at the reload. The task
-/// never holds `self`, and the `deinit` cancels it.
+/// never holds `self`, and holds the index only while it updates it.
+/// ``stop()`` cancels the task and waits for its end. The `deinit` cancels it.
 ///
 /// `final class ... Sendable`: each stored property is an immutable `let` of
 /// a `Sendable` type, thus the class needs no lock.
@@ -149,7 +150,7 @@ final class AgentSearch: Sendable {
 
     /// The task that brings the index up to date at each reload, or `nil` for
     /// a search over one catalog.
-    private let following: Task<Void, Never>?
+    let following: Task<Void, Never>?
 
     /// Makes the search over the agents of `registry`, and starts to follow
     /// its reloads.
@@ -171,9 +172,9 @@ final class AgentSearch: Sendable {
         let index = AgentSearchIndex(
             build: registry.currentBuild, selectionModel: selectionModel, embedder: embedder)
         self.index = index
-        following = Task {
+        following = Task { [weak index] in
             for await _ in reloads {
-                await index.update()
+                await index?.update()
             }
         }
     }
@@ -186,6 +187,15 @@ final class AgentSearch: Sendable {
     init(build: AgentRegistry.CurrentBuild) {
         index = AgentSearchIndex(build: build, selectionModel: nil, embedder: nil)
         following = nil
+    }
+
+    /// Cancels the task that follows the reloads, and waits until it ends.
+    /// The wait also ends on a cancel of the caller (``TaskEndWait``). A
+    /// later search still reads the current catalog, because each search
+    /// updates the index first. A search with no task does nothing.
+    func stop() async {
+        guard let following else { return }
+        await TaskEndWait.cancelAndWait(for: following)
     }
 
     /// Cancels the task that follows the reloads.

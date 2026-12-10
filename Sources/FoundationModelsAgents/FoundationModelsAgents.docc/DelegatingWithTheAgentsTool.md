@@ -394,6 +394,12 @@ only a body, or only an agent that the tool cannot start, posts nothing. Each
 tool compares its own agents, thus a tool with `Agent(a, b)` announces only
 `a` and `b`. A reload before a session mounts the tool reaches no session.
 
+A host that closes the session of a tool calls
+``AgentsTool/stopFollowing()``. The call stops the tasks that follow the
+reloads for the tool and for the agent search of its runner, and returns when
+they ended. Then a release of the tool and of the runner releases the whole
+graph of the session. The call also returns when its caller is cancelled.
+
 The tool is also `AgentLaunching` (FoundationModelsExtras). A host that casts
 a tool of a session to it reads ``AgentsTool/launchableAgents()``: the agents
 that the tool can start now, in catalog order, as `CatalogEntry` values with

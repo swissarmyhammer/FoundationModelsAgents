@@ -155,6 +155,11 @@ public struct AgentsToolContext: Sendable {
     /// `workingDirectory`, and the text names no folder.
     private static let noFolderTexts: Set<String> = ["nil", "null", "none", "undefined"]
 
+    /// The rule of the agents that the tool can start.
+    var startRule: AgentStartRule {
+        AgentStartRule(allowedNames: allowedNames, ownAgentID: parent?.agentID)
+    }
+
     /// Tells whether the tool can start `definition`.
     ///
     /// The tool of a run cannot start the agent of that run
@@ -166,7 +171,7 @@ public struct AgentsToolContext: Sendable {
     /// - Returns: `true` when the model can see the agent, the allowed names,
     ///   if any, hold its id, and it is not the agent of the run.
     func canStart(_ definition: AgentDefinition) -> Bool {
-        definition.isModelVisible && permits(definition)
+        startRule.canStart(definition)
     }
 
     /// Tells whether the tool shows `definition` as an agent that is off. The
@@ -177,7 +182,7 @@ public struct AgentsToolContext: Sendable {
     ///   allowed names, if any, hold its id, and it is not the agent of the
     ///   run.
     func showsAsDisabled(_ definition: AgentDefinition) -> Bool {
-        definition.isListedAsDisabled && permits(definition)
+        definition.isListedAsDisabled && startRule.permits(definition)
     }
 
     /// Gives the refusal texts for an agent that is off.
@@ -194,15 +199,6 @@ public struct AgentsToolContext: Sendable {
             return nil
         }
         return AgentsToolText.disabledAgent(name, available: startable)
-    }
-
-    /// Tells whether the grant of the tool holds `definition`.
-    ///
-    /// - Parameter definition: An agent of the catalog.
-    /// - Returns: `true` when the allowed names, if any, hold its id, and it
-    ///   is not the agent of the run.
-    private func permits(_ definition: AgentDefinition) -> Bool {
-        (allowedNames?.contains(definition.id) ?? true) && !isOwnAgent(definition.id)
     }
 
     /// Tells whether `name` is the agent of the run whose session holds the
