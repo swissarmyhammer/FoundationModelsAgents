@@ -86,8 +86,12 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// The name of the endpoint.
     public let name = endpointName
 
+    /// The version of the schema, for the live endpoint and the schema-only
+    /// group.
+    static let schemaVersion = "1"
+
     /// The version of the schema.
-    public let version = "1"
+    public let version = schemaVersion
 
     /// The scope of the endpoint: the server, because the scheduler is one
     /// for each process.
@@ -140,8 +144,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
             context: SchedulesToolContext(runner: runner, machineName: machineName, sessionFolder: nil))
         self.feed = feed
         api = try SchedulesGraphAPI(feed: feed)
-        let tool = try SchedulesTool.make(runner: runner, machineName: machineName, sessionFolder: nil)
-        fieldMarks = Self.derivedFieldMarks(sdl: api.sdl, tool: tool.operationTool)
+        fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
         gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
         let registry = runner.registry
         follow = Task {

@@ -47,6 +47,26 @@ extension AgentsGraph {
         Self.catalogGroup(sdl: schema, fieldMarks: fieldMarks) { [self] _ in self }
     }
 
+    /// The group `agents` with its schema and no store, for the one endpoint
+    /// that a host composes at its start, before a session exists.
+    ///
+    /// The group has the same SDL, field marks, fields, feeds and name hints
+    /// as ``catalogGroup``: the SDL comes from the same schema builder, and the
+    /// marks and the hints from the same static sources. It opens no
+    /// registry, starts no task and reads no file. Each call of its endpoint
+    /// gets `STORE_NOT_BOUND` (Extras `SchemaOnlyGraphQLEndpoint`): the host
+    /// binds the endpoint of a session at the call
+    /// (`GraphQLCatalogGroup.with(endpoint:)`).
+    ///
+    /// - Returns: The group.
+    /// - Throws: An error of the schema builder.
+    public static func schemaOnlyGroup() throws -> GraphQLCatalogGroup {
+        try SchemaOnlyCatalogGroup.make(
+            schema: AgentsGraphAPI.makeSchema, name: endpointName, version: schemaVersion, scope: endpointScope,
+            nameHints: nameHints, marks: derivedFieldMarks(sdl:),
+            catalogGroup: { sdl, marks, endpoint in catalogGroup(sdl: sdl, fieldMarks: marks, endpoint: endpoint) })
+    }
+
     /// The group of the endpoint, with the given SDL, marks and endpoint.
     ///
     /// ``catalogGroup`` and the derivation of ``fieldMarks`` use this one

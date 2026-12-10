@@ -117,8 +117,14 @@ public struct SchedulesTool: Tool {
         return SchedulesTool(
             operationTool: try OperationTool(
                 name: toolName, description: toolDescription, context: context, operations: operations,
-                resolver: OperationResolver(nouns: [SchedulesAliases.schedule], inferOp: { _ in noProposedOp })),
+                resolver: operationResolver),
             graph: graph)
+    }
+
+    /// The resolver of the `op` of a call: the noun `schedule`, and no
+    /// proposal for a call with no `op` (``noProposedOp``).
+    static var operationResolver: OperationResolver {
+        OperationResolver(nouns: [SchedulesAliases.schedule], inferOp: { _ in noProposedOp })
     }
 
     /// The operations of the tool, in tool order.

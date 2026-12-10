@@ -205,7 +205,17 @@ struct AgentsGraphAPI: API {
     ) throws {
         resolver = AgentsGraphResolver(
             changeLog: changeLog, directory: runners, registryReference: registryReference)
-        schema = try SchemaBuilder(AgentsGraphResolver.self, AgentsGraphContext.self)
+        schema = try Self.makeSchema()
+    }
+
+    /// Builds the schema of the endpoint. It needs no registry and no store:
+    /// the live endpoint and the schema-only group (``AgentsGraph/schemaOnlyGroup()``)
+    /// both use it, thus they give the same SDL.
+    ///
+    /// - Returns: The schema.
+    /// - Throws: An error of the schema builder.
+    static func makeSchema() throws -> Schema<AgentsGraphResolver, AgentsGraphContext> {
+        try SchemaBuilder(AgentsGraphResolver.self, AgentsGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
             .addUnifiedSearchTypes()

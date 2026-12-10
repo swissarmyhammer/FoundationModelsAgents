@@ -145,8 +145,12 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// The name of the endpoint.
     public let name = endpointName
 
+    /// The version of the schema, for the live endpoint and the schema-only
+    /// group.
+    static let schemaVersion = "3"
+
     /// The version of the schema.
-    public let version = "3"
+    public let version = schemaVersion
 
     /// The scope of the endpoint: the session folder.
     static let endpointScope = GraphQLEndpointScope.sessionFolder

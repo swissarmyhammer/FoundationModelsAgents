@@ -258,7 +258,18 @@ struct SchedulesGraphAPI: API {
     /// - Throws: An error of the schema builder.
     init(feed: SchedulesGraphFeed) throws {
         resolver = SchedulesGraphResolver(feed: feed)
-        schema = try SchemaBuilder(SchedulesGraphResolver.self, SchedulesGraphContext.self)
+        schema = try Self.makeSchema()
+    }
+
+    /// Builds the schema of the endpoint. It needs no scheduler and no
+    /// store: the live endpoint and the schema-only group
+    /// (``SchedulesGraph/schemaOnlyGroup()``) both use it, thus they give the
+    /// same SDL.
+    ///
+    /// - Returns: The schema.
+    /// - Throws: An error of the schema builder.
+    static func makeSchema() throws -> Schema<SchedulesGraphResolver, SchedulesGraphContext> {
+        try SchemaBuilder(SchedulesGraphResolver.self, SchedulesGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
             .addUnifiedSearchTypes()

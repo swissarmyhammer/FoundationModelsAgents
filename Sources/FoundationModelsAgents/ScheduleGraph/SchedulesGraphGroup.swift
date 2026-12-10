@@ -78,23 +78,45 @@ extension SchedulesGraph {
             endpoint: endpoint)
     }
 
+    /// The group `schedules` with its schema and no store, for the one
+    /// endpoint that a host composes at its start, before a session exists.
+    ///
+    /// The group has the same SDL, field marks, fields, feeds and name hints
+    /// as ``catalogGroup``: the SDL comes from the same schema builder, and the
+    /// marks and the hints from the same static sources. It needs no
+    /// scheduler: it opens no store, starts no task and reads no file. Each
+    /// call of its endpoint gets `STORE_NOT_BOUND` (Extras
+    /// `SchemaOnlyGraphQLEndpoint`): the host binds the endpoint at the call
+    /// (`GraphQLCatalogGroup.with(endpoint:)`).
+    ///
+    /// - Returns: The group.
+    /// - Throws: An error of the schema builder.
+    public static func schemaOnlyGroup() throws -> GraphQLCatalogGroup {
+        try SchemaOnlyCatalogGroup.make(
+            schema: SchedulesGraphAPI.makeSchema, name: endpointName, version: schemaVersion, scope: endpointScope,
+            nameHints: nameHints, marks: derivedFieldMarks(sdl:),
+            catalogGroup: { sdl, marks, endpoint in catalogGroup(sdl: sdl, fieldMarks: marks, endpoint: endpoint) })
+    }
+
     /// Derives the marks of the root fields from the declarations of the
-    /// operations of the `schedules` tool. The marks read the field view of
-    /// the tool: each operation whose exposure includes GraphQL.
+    /// operations of the `schedules` tool (``SchedulesTool/operations``),
+    /// with no tool and no scheduler. The marks read the field view: each
+    /// operation whose exposure includes GraphQL.
     ///
     /// The group of the derivation has an endpoint that it never calls
     /// (``CatalogFieldMarks/derivationEndpoint``).
     ///
-    /// - Parameters:
-    ///   - sdl: The schema of the endpoint in SDL.
-    ///   - tool: The `schedules` tool, whose declarations give the facts.
+    /// - Parameter sdl: The schema of the endpoint in SDL.
     /// - Returns: The marks.
-    static func derivedFieldMarks(sdl: String, tool: any OperationDescribing) -> GraphQLFieldMarks {
-        CatalogFieldMarks.derived(
+    static func derivedFieldMarks(sdl: String) -> GraphQLFieldMarks {
+        let descriptors = OperationDescriptor.descriptors(
+            of: SchedulesTool.operations, resolver: SchedulesTool.operationResolver
+        ).filter(\.exposure.includesGraphQL)
+        return CatalogFieldMarks.derived(
             group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
             marks: { group in
                 var marks = group.derivedFieldMarks(
-                    toolName: tool.name, descriptors: tool.fieldOperationDescriptors, operations: fieldOperations,
+                    toolName: SchedulesTool.toolName, descriptors: descriptors, operations: fieldOperations,
                     personOnly: CatalogFieldMarks.restrictedFields, parentOnly: CatalogFieldMarks.restrictedFields)
                 for coordinate in secondOperationFields {
                     guard let mark = marks[coordinate] else { continue }
