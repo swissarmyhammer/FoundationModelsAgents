@@ -48,8 +48,15 @@ import Synchronization
 /// `MarketplaceProvenance`.
 public final class AgentRegistry: Sendable {
     /// The local layers of the catalog, lowest precedence first. They are
-    /// above each marketplace layer.
-    public let localLayers: [DotfolderStack.Layer]
+    /// above each marketplace layer. ``addProjectLayer(_:)`` and
+    /// ``removeProjectLayer(_:)`` change the project layers at the end of
+    /// the list. This call does no I/O.
+    public var localLayers: [DotfolderStack.Layer] {
+        localLayerList.withLock { $0 }
+    }
+
+    /// The local layers, which the host can change.
+    private let localLayerList: Mutex<[DotfolderStack.Layer]>
 
     /// The values that the render of each body interpolates.
     public let variables: [String: String]
@@ -96,9 +103,12 @@ public final class AgentRegistry: Sendable {
     /// The layers of the last build, lowest precedence first: each
     /// marketplace layer, then each local layer in the order of the stack.
     /// The `layerIndex` of the provenance of a definition of the same build
-    /// is a position in this list.
+    /// is a position in this list. Before the first build, the local layers
+    /// are ``localLayers``.
     public var layers: [DotfolderStack.Layer] {
-        AgentCatalogLayer.ordered(marketplaceLayers: marketplaceLayers, localLayers: localLayers).map(\.layer)
+        AgentCatalogLayer.ordered(
+            marketplaceLayers: marketplaceLayers, localLayers: currentBuild.localLayers ?? localLayers
+        ).map(\.layer)
     }
 
     /// Makes a registry over the layers of a `DotfolderStack`. It reads no
@@ -231,7 +241,7 @@ public final class AgentRegistry: Sendable {
         conflictVersions: any AgentConflictVersionSource
     ) {
         self.marketplaces = marketplaces
-        self.localLayers = localLayers
+        localLayerList = Mutex(localLayers)
         self.variables = variables
         self.templateContext = templateContext
         self.watchService = watchService
@@ -286,6 +296,78 @@ public final class AgentRegistry: Sendable {
         try graphPort.endpoint(of: self)
     }
 
+    /// Adds the project layer at `root`, for example when the host opens a
+    /// project folder.
+    ///
+    /// The layer goes at the end of ``localLayers``: it has the highest
+    /// precedence. Its agents and its schedules then are in the catalogs, the
+    /// scheduler fires its schedules, and, with a `watchService`, the watch
+    /// covers its root. After the first `load()`, the call reloads the
+    /// registry and returns when the new catalog is in. Before it, the first
+    /// `load()` reads the layer. A root that ``localLayers`` holds already
+    /// changes nothing.
+    ///
+    /// - Parameter root: The root of the project layer, for example
+    ///   `<project>/.agents`.
+    /// - Throws: `CancellationError` when the task is cancelled before the
+    ///   reload. The layer then is in ``localLayers``, and the next build
+    ///   reads it.
+    public func addProjectLayer(_ root: URL) async throws {
+        let isAdded = localLayerList.withLock { layers -> Bool in
+            guard !layers.contains(where: { Self.isSameRoot($0.root, root) }) else { return false }
+            layers.append(DotfolderStack.Layer(source: .project, root: root))
+            return true
+        }
+        if isAdded {
+            try await reloadAfterLayerChange()
+        }
+    }
+
+    /// Removes the project layer at `root`, for example when the host closes
+    /// a project folder.
+    ///
+    /// Its agents and its schedules then leave the catalogs, the scheduler
+    /// stops to fire its schedules and keeps their records, and the watch
+    /// stops to cover its root. After the first `load()`, the call reloads
+    /// the registry and returns when the new catalog is in. A root that is
+    /// not a project layer of ``localLayers`` changes nothing.
+    ///
+    /// - Parameter root: The root of the project layer.
+    /// - Throws: `CancellationError` when the task is cancelled before the
+    ///   reload. The layer then is out of ``localLayers``, and the next build
+    ///   does not read it.
+    public func removeProjectLayer(_ root: URL) async throws {
+        let isRemoved = localLayerList.withLock { layers -> Bool in
+            let count = layers.count
+            layers.removeAll { $0.source == .project && Self.isSameRoot($0.root, root) }
+            return layers.count != count
+        }
+        if isRemoved {
+            try await reloadAfterLayerChange()
+        }
+    }
+
+    /// Reloads the registry after a change of ``localLayers``, when the host
+    /// called `load()` already. Before that, the first `load()` reads the
+    /// layers, after `market.start()`.
+    ///
+    /// - Throws: `CancellationError` when the task is cancelled before the
+    ///   reload.
+    private func reloadAfterLayerChange() async throws {
+        guard currentBuild.progress.hasBegun else { return }
+        try await reload()
+    }
+
+    /// Tells if two roots are the same folder.
+    ///
+    /// - Parameters:
+    ///   - first: A root.
+    ///   - second: Another root.
+    /// - Returns: `true` when the standard paths of the two are the same.
+    private static func isSameRoot(_ first: URL, _ second: URL) -> Bool {
+        first.standardizedFileURL.path == second.standardizedFileURL.path
+    }
+
     /// Asks the provider for its layers, reads the agent files, and swaps the
     /// catalog in. A host calls it one time, after `market.start()`.
     ///
@@ -335,9 +417,13 @@ public final class AgentRegistry: Sendable {
         defer { currentBuild.progress.end(number) }
         reloads.follow(registry: self) { [marketplaces] in marketplaces?.layerUpdates }
         let marketplaceLayers = marketplaces?.marketplaceLayers() ?? []
+        // One read of the local layers for the watch and for the files: a host can change the
+        // project layers during the build.
+        let localLayers = localLayers
         if let watchService {
             await reloads.watch(
-                layers: watchedLayers(marketplaceLayers: marketplaceLayers), service: watchService,
+                layers: watchedLayers(marketplaceLayers: marketplaceLayers, localLayers: localLayers),
+                service: watchService,
                 conflictVersions: conflictVersions)
         }
         let rebuilt = Generation.read(
@@ -354,9 +440,13 @@ public final class AgentRegistry: Sendable {
     /// device gives a file change in the layer, and the watch sees it. A host
     /// that gets a change notification of its own calls `reload()`.
     ///
-    /// - Parameter marketplaceLayers: The marketplace layers of the build.
+    /// - Parameters:
+    ///   - marketplaceLayers: The marketplace layers of the build.
+    ///   - localLayers: The local layers of the build.
     /// - Returns: The layers.
-    private func watchedLayers(marketplaceLayers: [MarketplaceLayer]) -> [DotfolderStack.Layer] {
+    private func watchedLayers(
+        marketplaceLayers: [MarketplaceLayer], localLayers: [DotfolderStack.Layer]
+    ) -> [DotfolderStack.Layer] {
         let marketplaceRoots = marketplaceLayers.filter(\.isWatchable).flatMap(\.agentsWatchedRoots)
         return marketplaceRoots.map { DotfolderStack.Layer(source: .marketplace, root: $0) } + localLayers
     }
@@ -365,16 +455,20 @@ public final class AgentRegistry: Sendable {
     /// the build read, and the catalog of those layers and the local layers.
     fileprivate struct Generation: Sendable {
         /// The build before the first `load()`: number zero, no marketplace
-        /// layer, and an empty catalog.
+        /// layer, no local layer that a build read, and an empty catalog.
         fileprivate static let empty = Generation(
-            number: .zero, marketplaceLayers: [], catalog: AgentCatalog(definitions: [], diagnostics: []),
-            schedules: .empty)
+            number: .zero, marketplaceLayers: [], localLayers: nil,
+            catalog: AgentCatalog(definitions: [], diagnostics: []), schedules: .empty)
 
         /// The number of the build. A later build has a larger number.
         fileprivate let number: Int
 
         /// The marketplace layers of the build, lowest precedence first.
         fileprivate let marketplaceLayers: [MarketplaceLayer]
+
+        /// The local layers that the build read, lowest precedence first, or
+        /// `nil` before the first build.
+        fileprivate let localLayers: [DotfolderStack.Layer]?
 
         /// The catalog of the build.
         fileprivate let catalog: AgentCatalog
@@ -402,6 +496,7 @@ public final class AgentRegistry: Sendable {
             Generation(
                 number: number,
                 marketplaceLayers: marketplaceLayers,
+                localLayers: localLayers,
                 catalog: AgentCatalogBuilder.build(marketplaceLayers: marketplaceLayers, localLayers: localLayers)
                     .readingFacts(of: localLayers, marketplaceLayerCount: marketplaceLayers.count)
                     .readingConflicts(from: conflictVersions).readingFileDates(),
@@ -472,6 +567,12 @@ extension AgentRegistry {
         /// empty before the first `load()`.
         var marketplaceLayers: [MarketplaceLayer] {
             generation.withLock { $0.marketplaceLayers }
+        }
+
+        /// The local layers that the build read, or `nil` before the first
+        /// build. This call does no I/O.
+        var localLayers: [DotfolderStack.Layer]? {
+            generation.withLock { $0.localLayers }
         }
 
         /// Gives the catalog of the build. This call does no I/O.

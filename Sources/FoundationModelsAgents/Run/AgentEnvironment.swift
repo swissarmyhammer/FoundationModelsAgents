@@ -25,12 +25,15 @@ import ULID
 /// as `skillsTool`.
 ///
 /// ```swift
-/// let env = try await AgentEnvironment.make(profile: profile, skills: skills,
-///                                           workingDirectory: projectURL, tools: tools,
-///                                           defaultSlot: .standard)
+/// let env = try await AgentEnvironment.make(
+///     profile: profile, skills: skills, workingDirectory: projectURL, tools: tools,
+///     defaultSlot: .standard, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
+///     correctiveRetryCap: nil, personNoticeSink: noticeSink)
 /// let root = profile.standard.makeSession(
 ///     configuration: SessionConfiguration(
-///         instructions: instructions, tools: [env.skillsTool, agentsTool], userPresence: .headless))
+///         instructions: instructions, tools: [env.skillsTool, agentsTool],
+///         inlineSettleGrace: env.inlineSettleGrace, correctiveRetryCap: env.correctiveRetryCap,
+///         personNoticeSink: env.personNoticeSink, userPresence: .headless))
 /// ```
 public struct AgentEnvironment: Sendable {
     /// Tells if the `skills` tool shows a skill. The `skills:` preload uses

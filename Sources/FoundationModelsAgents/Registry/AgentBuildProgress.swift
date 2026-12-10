@@ -29,11 +29,20 @@ final class AgentBuildProgress: Sendable {
     /// The state.
     private let state: Mutex<State>
 
+    /// The number before the number of the first build.
+    private let initial: Int
+
     /// Makes the progress of a registry with no build.
     ///
     /// - Parameter number: The number before the number of the first build.
     init(after number: Int) {
         state = Mutex(State(last: number))
+        initial = number
+    }
+
+    /// `true` after the first build began: the host called `load()`.
+    var hasBegun: Bool {
+        state.withLock { $0.last != initial }
     }
 
     /// The count of the callers that wait.
