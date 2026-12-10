@@ -15,8 +15,24 @@ comments:
     - not committed.
     - next: /review
   timestamp: 2026-12-10T21:51:46.311092+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m9gzjmhwekecwv82aqrj6vp5
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (commit 4adb267): 0 findings, 0 confirmed, 1 refuted; 7 review tasks attempted, 0 failed, 0 skipped. 2 files reviewed; 4 `.kanban/` files excluded by `.reviewignore`. No earlier findings sections on the card.
+    - next: none; card moved to done.
+  timestamp: 2026-12-10T22:00:59.196778+00:00
+- actor: claude-code
+  id: 01m9gzjyf7dcasjfykh8qty455
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — the follow task of SchedulesGraph holds the runner and the feed weakly
+    - test: green — swift test, 1681 passed (2 known issues); root and IntegrationTests builds
+    - commit: 4adb267
+    - review: clean — 0 findings
+  timestamp: 2026-12-10T22:01:09.351961+00:00
+position_column: done
+position_ordinal: fff480
 title: 'SchedulesGraph: its follow task holds the ScheduleRunner and its feed strongly until the cancel arrives'
 ---
 Found during ^q72jb4m. `ScheduleGraph/SchedulesGraph.swift` `init(runner:machineName:)` starts `follow = Task { ... runner.changes ... registry.onReload ... runner.tick() ... feed.sync() }`. The task holds `runner`, `registry` and `feed` (which holds a SchedulesToolContext) strongly. `deinit` only cancels the task and does not await it, so a release of the endpoint does not release these at once.
