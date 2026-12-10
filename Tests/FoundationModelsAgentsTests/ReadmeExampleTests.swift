@@ -85,7 +85,7 @@ struct ReadmeExampleTests {
         #expect(try #require(outcome.answer).contains(try Self.finishedChildDetail()))
     }
 
-    @Test("the schedules tool example of the README makes the schedules tool")
+    @Test("the schedule operations example of the README makes the operations schedules")
     func schedulesToolExampleMakesTheTool() async throws {
         let harness = try await SchedulesToolHarness.make()
 
@@ -93,7 +93,7 @@ struct ReadmeExampleTests {
             scheduleRunner: harness.runner, computerName: SchedulesToolHarness.machineName,
             sessionFolder: SchedulesToolHarness.sessionFolder)
 
-        #expect(tool.name == "schedules")
+        #expect(tool.operationTool.name == "schedules")
         await harness.tearDown()
     }
 

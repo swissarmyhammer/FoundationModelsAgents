@@ -39,10 +39,10 @@ The package has four parts:
   agent are in GraphQL only, in the group `agents`.
 - **``ScheduleRunner``** and **``SchedulesTool``** keep the schedule files of
   the layers: one scheduler for each process fires the schedules of this Mac,
-  and the `schedules` tool and the ``SchedulesGraph`` endpoint list, add,
-  edit and start them. The `agents` tool and endpoint have no schedule
-  operation; an op on a schedule gets a corrective that names the `schedules`
-  tool.
+  and the group `schedules` and the ``SchedulesGraph`` endpoint list, add,
+  edit and start them. The schedules are no model tool. The `agents` tool and endpoint have no schedule
+  operation; an op on a schedule gets a corrective that names the group
+  `schedules` of the `graphql` tool.
 
 The host makes the dependencies: the `DotfolderStack`, the `MarketplaceStore`,
 the `Router` and its resolved `LanguageModelProfile`, and the `SkillsRegistry`.

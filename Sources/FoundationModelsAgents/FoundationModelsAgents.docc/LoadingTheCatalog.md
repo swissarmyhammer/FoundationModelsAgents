@@ -293,12 +293,12 @@ layer: `<root>/schedules/<id>/SCHEDULE.md`. The folder name is the id, with
 the id rule of an agent folder. A `defaults` layer and a marketplace layer
 hold no schedules.
 
-The `schedules` tool (``SchedulesTool``) and the `schedules` endpoint
-(``SchedulesGraph``) manage the schedules (see
+The operations of ``SchedulesTool``, in the group `schedules`, and the
+`schedules` endpoint (``SchedulesGraph``) manage the schedules (see
 <doc:ManagingSchedulesWithTheSchedulesTool>). The `agents` tool and the
 `agents` endpoint have no schedule operation and no schedule field: an op of
-the tool with the noun `schedule` gets the corrective that names the
-`schedules` tool, and a schedule field of the endpoint is an unknown field.
+the tool with the noun `schedule` gets the corrective that names the group
+`schedules`, and a schedule field of the endpoint is an unknown field.
 
 ```markdown
 ---
@@ -337,7 +337,7 @@ The body is the prompt of each firing, and it must hold text. The keys are:
   opaque id that the host gives: a hash of the hardware id of the Mac. It is
   never a computer name or a plain hardware id, because a schedule of a
   project layer can go into git. The computer name is a display name only.
-  The word `this` is the word of the `schedules` tool, not an id: a file
+  The word `this` is the word of the schedule operations, not an id: a file
   with `machine: this` does not load, and its skip says to call
   `edit schedule` with `machine: "this"`, which writes the id of this Mac.
 - `notify`: the id of a session that also gets the result of each firing as

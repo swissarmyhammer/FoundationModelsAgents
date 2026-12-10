@@ -94,29 +94,9 @@ struct SchedulesToolHarness {
     /// The lines of a schedule of this Mac that fires each day at 09:00 UTC.
     static let ownLines = [ScheduleFixture.scheduleLine, "timeZone: UTC", "machine: \(machine)"]
 
-    /// Calls the tool with a JSON payload.
-    ///
-    /// - Parameters:
-    ///   - op: The op.
-    ///   - fields: The other fields: texts, numbers, flags and lists.
-    /// - Returns: The answer.
-    /// - Throws: The error of the tool.
-    func call(_ op: String, _ fields: [String: Any] = [:]) async throws -> String {
-        try await send(fields.merging(["op": op]) { _, op in op })
-    }
-
-    /// Calls the tool with a JSON payload that has no `op`.
-    ///
-    /// - Parameter fields: The fields.
-    /// - Returns: The answer.
-    /// - Throws: The error of the tool.
-    func callWithNoOp(_ fields: [String: Any]) async throws -> String {
-        try await send(fields)
-    }
-
     /// Runs an operation through `OperationTool.perform(_:)`, the path of a
-    /// GraphQL resolver. Each operation of the tool is in GraphQL only, thus a
-    /// model call does not run it.
+    /// GraphQL resolver. The schedules are no model tool, thus this is the one
+    /// way that a test runs an operation.
     ///
     /// - Parameters:
     ///   - op: The op.
@@ -138,18 +118,9 @@ struct SchedulesToolHarness {
         try await performPayload(fields)
     }
 
-    /// Encodes a payload as JSON, and calls the tool with it.
-    ///
-    /// - Parameter payload: The fields of the call.
-    /// - Returns: The answer.
-    /// - Throws: The error of the encoder or of the tool.
-    private func send(_ payload: [String: Any]) async throws -> String {
-        try await tool.call(arguments: Self.content(of: payload))
-    }
-
     /// Encodes a payload as JSON, and runs it through
     /// `OperationTool.perform(_:)`. The JSON string of the answer is decoded,
-    /// as `SchedulesTool.call(arguments:)` decodes it.
+    /// as `SchedulesTool.perform(_:)` decodes it.
     ///
     /// - Parameter payload: The fields of the call.
     /// - Returns: The plain-text answer, or the text of the refusal.

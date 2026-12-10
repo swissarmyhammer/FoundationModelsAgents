@@ -1,7 +1,7 @@
-# Managing schedules with the schedules tool
+# Managing schedules with the schedules group
 
 List, show, add, edit, enable, disable, tag, start and trash the schedules of
-the user layer and the project layers with one tool and its GraphQL group.
+the user layer and the project layers with the GraphQL group `schedules`.
 
 ## Overview
 
@@ -10,14 +10,15 @@ A schedule is a file: `<layer>/schedules/<id>/SCHEDULE.md` (see
 these files, and shows the state of each schedule on this Mac, which the one
 ``ScheduleRunner`` of the process keeps.
 
-Each operation is in GraphQL only (`exposure: .graphQL`). The model view of
-the tool is empty: `hasModelOperations` of ``SchedulesTool/operationTool`` is
-`false`, the schema has no `op`, and a model call gets the GraphQL-only text of
-Extras. A host does not mount the tool for a model. It gives the group
-`schedules`, and `OperationTool.perform(_:)` runs each operation. The
-payloads in this article are the payloads of that call.
+``SchedulesTool`` is not a model tool (step 5 of the tool plan). Each
+operation is in GraphQL only (`exposure: .graphQL`), thus the model view is
+empty: `hasModelOperations` of ``SchedulesTool/operationTool`` is `false`. A
+model reaches the schedules with the `graphql` tool, in the group
+`schedules`. A host mounts the group, not a tool, and
+``SchedulesTool/perform(_:)`` runs each operation of a field. The payloads in
+this article are the payloads of that call.
 
-A host makes one tool for each session:
+A host makes the operations for each session:
 
 ```swift
 let schedules = try SchedulesTool.make(
@@ -31,8 +32,9 @@ The host passes three values:
   and the state of each schedule.
 - `machineName`: the display name of this Mac, for example its computer name.
   Each answer shows it in place of the id of the Mac.
-- `sessionFolder`: the folder of the session that holds the tool, or `nil`.
-  `add schedule` gives it as the `folder` of a new schedule of the user layer.
+- `sessionFolder`: the folder of the session, or `nil`. `add schedule` gives
+  it as the `folder` of a new schedule of the user layer, when the call has no
+  folder of its own session.
 
 ### The operations
 
@@ -54,7 +56,8 @@ The host passes three values:
 | `start schedule` | `run` | `delegate` |
 
 The alias table is ``SchedulesTool``'s own: the catalog table of
-FoundationModelsExtras with the Trash, and only the names that this tool adds.
+FoundationModelsExtras with the Trash, and only the names that these
+operations add.
 `resume`, `pause`, `cancel` and `run` are the verbs of the old scheduled
 tasks; `find` is the search alias of Extras. A call with no `op` runs no
 operation.
@@ -177,16 +180,18 @@ no operation for `machines`: only the endpoint has it.
 `searchSchedules` takes an optional `filter` that keeps only the matches that
 pass each of its terms. `search schedules` of the tool has no `filter` yet.
 
-A tool that the host makes with its endpoint,
-``SchedulesTool/make(runner:machineName:sessionFolder:graph:)``, gives the
+The operations that the host makes with its endpoint,
+``SchedulesTool/make(runner:machineName:sessionFolder:graph:)``, give the
 group `schedules` of the one schema of a host in `graphQLGroups`
 (``SchedulesGraph/catalogGroup``). The standard fields of the group delegate
 to the root fields of the endpoint, and `start` delegates to `startSchedule`.
-The feed is `schedulesChanged`. A tool with no endpoint gives no group.
+The feed is `schedulesChanged`. With no endpoint, they give no group. A host
+that composes its one schema before a session exists uses
+``SchedulesGraph/schemaOnlyGroup()``, which needs no scheduler.
 
 ## Topics
 
-### The tool
+### The operations
 
 - ``SchedulesTool``
 - ``SchedulesToolContext``

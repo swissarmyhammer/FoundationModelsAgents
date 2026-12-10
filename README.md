@@ -329,14 +329,15 @@ run with its session as the caller, and sees only its runs. A client of the
 host, for example the app, starts a host-driven run, and sees each run. With no runner, a work
 mutation gives `RUNNER_NOT_AVAILABLE`.
 
-### The schedules tool
+### The schedule operations
 
-A schedule file, `<layer>/schedules/<id>/SCHEDULE.md`, has its own tool,
-`schedules`. Each of its operations is in GraphQL only, thus a model sees no
-operation of the tool (`hasModelOperations` is `false`), and a host does not
-mount it for a model. The host gives its group `schedules`. A host
-makes one tool for each session, over the one `ScheduleRunner` of its process, the
-display name of this Mac, and the folder of the session:
+A schedule file, `<layer>/schedules/<id>/SCHEDULE.md`, has its own operations,
+`SchedulesTool`. They are not a model tool: each operation is in GraphQL only,
+thus a model reaches the schedules with the `graphql` tool, in the group
+`schedules`. A host mounts the group, not a tool, and runs each operation of a
+field with `perform(_:)`. A host makes the operations for each session, over
+the one `ScheduleRunner` of its process, the display name of this Mac, and the
+folder of the session:
 
 ```swift
 let schedules = try SchedulesTool.make(
@@ -365,7 +366,7 @@ display name of this Mac, and keeps it:
 let schedulesGraph = try SchedulesGraph(runner: scheduleRunner, machineName: computerName)
 ```
 
-Its scope is the server. Each verb of the tool is a field with the same
+Its scope is the server. Each schedule operation is a field with the same
 parameters and aliases: the queries `schedules` (pages of 10, `filter`, and
 `is:trashed` for the Trash), `schedule(id:)`, `searchSchedules` and
 `diagnostics`, and the mutations `addSchedule`, `updateSchedule` (also
@@ -375,9 +376,12 @@ changes with `cursor` (also `scheduleCursor`) and `changes(after:)` (also
 `scheduleChanges`). `startSchedule` has the fact `delegate` in the field
 marks.
 
-A tool that the host makes with its endpoint gives the group `schedules`
-(`GraphQLCatalogGroupProviding`), with the same standard fields as the group
-`agents`, `start` (`startSchedule`), and the feed `schedulesChanged`:
+The operations that the host makes with its endpoint give the group
+`schedules` (`GraphQLCatalogGroupProviding`), with the same standard fields as
+the group `agents`, `start` (`startSchedule`), and the feed `schedulesChanged`.
+A host that composes its one schema before a session exists uses
+`SchedulesGraph.schemaOnlyGroup()` and `AgentsGraph.schemaOnlyGroup()`, which
+need no scheduler and no registry:
 
 ```swift
 let schedules = try SchedulesTool.make(
@@ -580,7 +584,7 @@ of `git@github.com:swissarmyhammer/FoundationModelsAgents.git`, and add the
 - The DocC catalog in
   [`Sources/FoundationModelsAgents/FoundationModelsAgents.docc`](Sources/FoundationModelsAgents/FoundationModelsAgents.docc)
   has articles on the catalog, the runs, the `agents` tool, the final
-  message, and the `schedules` tool.
+  message, and the group `schedules`.
 - [`docs/skills-and-agents.md`](docs/skills-and-agents.md) tells what
   transfers from skills to agents, how one plugin gives skills and agents,
   and the partials rule.

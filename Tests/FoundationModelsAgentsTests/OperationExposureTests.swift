@@ -77,14 +77,4 @@ struct OperationExposureTests {
 
         #expect(descriptors.filter { !$0.statesExposure }.map(\.opString) == [])
     }
-
-    @Test("the schema of the schedules tool has no property")
-    func theSchedulesSchemaHasNoProperty() async throws {
-        let harness = try await SchedulesToolHarness.make()
-        let schema = try JSONEncoder().encode(harness.tool.parameters)
-        await harness.tearDown()
-
-        let root = try #require(try JSONSerialization.jsonObject(with: schema) as? [String: Any])
-        #expect((root["properties"] as? [String: Any])?.keys.sorted() ?? [] == [])
-    }
 }

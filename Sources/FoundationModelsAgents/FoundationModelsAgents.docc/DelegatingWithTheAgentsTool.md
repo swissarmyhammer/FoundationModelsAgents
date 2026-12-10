@@ -7,7 +7,8 @@ ask about them, cancel them, write them, and send messages to them.
 
 ``AgentsTool`` is one `OperationTool` with the name `agents`. These are its
 operations on agents and on runs. The tool has no schedule operations: the
-schedules are in the `schedules` tool (see "Schedules" below).
+schedules are in the group `schedules` of the `graphql` tool (see "Schedules"
+below).
 
 | Operation | Parameters | Answer |
 |---|---|---|
@@ -696,8 +697,8 @@ Register the tool directly on a session.
 
 ### The operation of a call
 
-``AgentsTool`` and ``SchedulesTool`` conform to `OperationDescribing`. Thus
-the shared `OperationLookup` of FoundationModelsExtras finds each of them, and
+``AgentsTool`` conforms to `OperationDescribing`. Thus the shared
+`OperationLookup` of FoundationModelsExtras finds it, and
 gives the operation of a call as the tool resolves it: the short model form,
 each verb synonym, and the verb families (`start` = `run` = `use`; `read` =
 `fetch` = `open`) give the declared name. `start`, `run agent`, `use agent`
@@ -706,8 +707,8 @@ Router read this operation, not the raw `op` text. A call that the tool
 refuses gives no operation: an unknown op, an op on a schedule in the
 `agents` tool, and a call that names two agents. The tool resolves a call
 through its model view, as Extras' `OperationTool.operationDescriptor(for:)`
-does, thus an operation in GraphQL only gives no operation, and each
-operation of ``SchedulesTool`` gives none.
+does, thus an operation in GraphQL only gives no operation. ``SchedulesTool``
+is not a model tool, thus a lookup does not find it.
 
 ### Slash commands
 
@@ -1047,10 +1048,11 @@ this package has no tag rule of its own.
 
 ## Schedules
 
-The schedules are not in the `agents` tool. The `schedules` tool
-(``SchedulesTool``) and the `schedules` endpoint (``SchedulesGraph``) list,
-show, search, add, edit, enable, disable, tag, start and trash the schedule
-files of the layers, and ``ScheduleRunner`` fires them. See
+The schedules are not in the `agents` tool. The operations of
+``SchedulesTool``, in the group `schedules` of the `graphql` tool, and the
+`schedules` endpoint (``SchedulesGraph``) list, show, search, add, edit,
+enable, disable, tag, start and trash the schedule files of the layers, and
+``ScheduleRunner`` fires them. The schedules are no model tool. See
 <doc:ManagingSchedulesWithTheSchedulesTool>.
 
 The old schedule operations of the `agents` tool are gone: `schedule agent`,
@@ -1063,7 +1065,7 @@ the GraphQL-only text of Extras for the schedule operation that does the work:
 
 > The operation `add schedule` is in GraphQL only, in the group `schedules`. Use the `graphql` tool.
 
-| Op of the `agents` tool | Operation of the `schedules` tool |
+| Op of the `agents` tool | Operation of the group `schedules` |
 |---|---|
 | `schedule agent`, `add schedule` | `add schedule` |
 | `list schedules` | `list schedules` |
