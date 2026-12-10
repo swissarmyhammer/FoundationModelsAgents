@@ -216,7 +216,7 @@ struct AgentRunHarness {
     ) -> any RoutedSession {
         model.makeSession(
             configuration: SessionConfiguration(
-                instructions: instructions, tools: tools, inlineSettleGrace: inlineSettleGrace,
+                instructions: instructions, workingDirectory: nil, tools: tools, inlineSettleGrace: inlineSettleGrace,
                 correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink(),
                 userPresence: userPresence))
     }

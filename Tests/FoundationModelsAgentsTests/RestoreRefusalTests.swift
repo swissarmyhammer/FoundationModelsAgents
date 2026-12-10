@@ -95,7 +95,7 @@ struct RestoreRefusalTests {
     private static func startHeldTrash(in harness: AgentRunHarness) async throws -> HeldTrash {
         let session = harness.profile.standard.makeSession(
             configuration: SessionConfiguration(
-                inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
+                workingDirectory: nil, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
                 correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink()))
         let actor = try #require(session as? RoutedSessionActor)
         let gate = ScriptedGate()

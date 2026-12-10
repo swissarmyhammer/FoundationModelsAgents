@@ -10,9 +10,13 @@ extension SchedulesToolContext {
     ///
     /// A call gives the defaults of a session: this Mac when it gives no
     /// `machine`, the user layer when it gives no `layer`, and the folder of
-    /// the session as the `folder` of a schedule of the user layer. A
-    /// schedule of a project layer starts in its project folder, thus it gets
-    /// no folder. A call of a model (`ToolContext.current` is set) that gives
+    /// the session as the `folder` of a schedule of the user layer. The folder
+    /// of the session is the working directory of the session that makes the
+    /// call (`ToolContext.current?.workingDirectory`), and else the folder
+    /// that the host gave the tool (``sessionFolder``). Thus a call through
+    /// `graphql` or the direct endpoint gets the folder of the model's own
+    /// session too. A schedule of a project layer starts in its project
+    /// folder, thus it gets no folder. A call of a model (`ToolContext.current` is set) that gives
     /// no `notify` gets the session of the model as `notify`, thus the model
     /// gets the result of each firing as mail. A call with no `ToolContext`,
     /// for example of a person, gets no `notify`. The same is true for each
@@ -37,7 +41,7 @@ extension SchedulesToolContext {
         }
         var fields = fields
         fields.move(to: try machine(given: fields.machine) ?? thisMac)
-        let sessionFolder = target == .user ? sessionFolder?.path : nil
+        let sessionFolder = target == .user ? (ToolContext.current?.workingDirectory ?? sessionFolder)?.path : nil
         fields.folder = fields.folder ?? sessionFolder
         fields.notify = fields.notify ?? ToolContext.current?.sessionID.description
         let now = now

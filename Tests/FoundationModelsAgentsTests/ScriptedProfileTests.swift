@@ -25,7 +25,8 @@ struct ScriptedProfileTests {
         of model: RoutedLLM, instructions: String? = nil, tools: [any Tool] = []
     ) -> any RoutedSession {
         model.makeSession(
-            instructions: instructions, tools: tools, inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
+            instructions: instructions, workingDirectory: nil, tools: tools,
+            inlineSettleGrace: AgentEnvironment.defaultInlineSettleGrace,
             correctiveRetryCap: nil, personNoticeSink: DroppingPersonNoticeSink())
     }
 
