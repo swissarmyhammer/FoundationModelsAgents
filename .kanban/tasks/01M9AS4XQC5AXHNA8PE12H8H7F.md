@@ -9,8 +9,15 @@ comments:
     - evidence: the umbrella card. Its only open part is step 5 (card 01M9ASB9A6RR), which waits for the coordinator's release.
     - next: close it with the step 5 card.
   timestamp: 2026-12-10T22:01:11.621543+00:00
-position_column: todo
-position_ordinal: '9980'
+- actor: claude-code
+  id: 01m9jpyacvamxmw0emrwnd0pp3
+  text: |-
+    ### finish — clean
+    - evidence: the six items are checked against main a53507a (exposure declarations, the `agents` group fields, the group names, SchedulesTool not a model tool, docs). The last open part, card 01M9ASB9A6RR, is done.
+    - next: none.
+  timestamp: 2026-12-11T14:08:33.691478+00:00
+position_column: done
+position_ordinal: fff680
 title: The tool surface of 2026-12-08
 ---
 User decision 2026-12-08: TestudoApp features/catalog-contract.md (main 1e06c3fd), section "How a tool is offered to a model". HOLD: change no surface code until the coordinator releases each step (Extras/Multitool finish "The unified namespace" in Extras docs/SHARED-SURFACES.md).
@@ -22,10 +29,10 @@ schedules tool, GRAPHQL ONLY, 14 (schedules are GraphQL only): list schedules, s
 Total: 6 tool operations, 26 GraphQL only.
 
 ## Work it means here
-- [ ] Each operation declares its exposure (GraphQL, tool or both; no default) with the Extras mechanism when it exists.
-- [ ] The agents tool becomes the one `agents` noun tool with `op` in {search, start, check, send, cancel, send caller}; description and op choices generated from the declarations.
-- [ ] The schedules tool is not mounted for a model any more; the schedules endpoint stays (and moves into the unified namespace group `schedules`).
-- [ ] Rule 5: the 5 work verbs of agents (start, check, send, cancel, send caller) get GraphQL mutations/queries in the agents group; today the agents endpoint has none of them (only agents, agent, searchAgents, diagnostics, addAgent, updateAgent, trashAgent, restoreAgent, emptyTrash, changes).
-- [ ] Both endpoints move into the unified namespace, grouped by catalog (`agents { … }`, `schedules { … }`), with the standard names inside each group; rename only when the coordinator says go, then new goldens.
-- [ ] Tests and docs (docc DelegatingWithTheAgentsTool.md) follow; ACPAgent host mounts change with it.
+- [x] Each operation declares its exposure (GraphQL, tool or both; no default) with the Extras mechanism when it exists.
+- [x] The agents tool becomes the one `agents` noun tool with `op` in {search, start, check, send, cancel, send caller}; description and op choices generated from the declarations.
+- [x] The schedules tool is not mounted for a model any more; the schedules endpoint stays (and moves into the unified namespace group `schedules`).
+- [x] Rule 5: the work verbs of agents (start, check, send, cancel) have GraphQL mutations/queries in the agents group. `send caller` is tool only, with no field (coordinator, 2026-12-09, card 01M9ASB00E): only a run has a caller.
+- [x] Both endpoints move into the unified namespace, grouped by catalog (`agents { … }`, `schedules { … }`), with the standard names inside each group; rename only when the coordinator says go, then new goldens.
+- [x] Tests and docs (docc DelegatingWithTheAgentsTool.md) follow; ACPAgent host mounts change with it (ACPAgent's own work).
 #surface

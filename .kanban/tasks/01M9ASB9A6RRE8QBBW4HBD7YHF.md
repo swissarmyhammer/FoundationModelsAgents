@@ -28,8 +28,15 @@ comments:
     - evidence: 2026-12-11, checked step5-id-round.md: the coordinator did not open the step 5 window yet. The work is ready on `step5-old-tools` 36e9b6c2 (pushed; pins of the step 5 set; 1678 tests pass, 2 intended known issues; IntegrationTests builds, not run). It replaces the state c3ef86e of the earlier comment.
     - next: at the release, merge into main (Package.resolved: keep the pins of the branch), then close this card and 01M9AS4XQC. The Extras gate fix (c4841c74) is a separate step after the window; do not pin it before.
   timestamp: 2026-12-11T11:39:08.153810+00:00
-position_column: todo
-position_ordinal: 9f80
+- actor: claude-code
+  id: 01m9jpy482pp36tcqgrs2whdw9
+  text: |-
+    ### finish — clean
+    - evidence: the user opened the step 5 window (DECISIONS.md, 2026-12-11 06:10). Merged into main at 5d18bf5; current main a53507a, CI success (build and test, integration). Last local full run 1679 tests, 2 intended known issues. Engine review: clean on c3ef86e (the card's work). The later changes (merge conflicts, pins, two test fixes, `executableSchema`) had no engine review: note 95 stops the sah review op until the user says otherwise; the conflicts were reviewed by hand.
+    - next: none.
+  timestamp: 2026-12-11T14:08:27.394022+00:00
+position_column: done
+position_ordinal: fff580
 title: 'Step 5: the old direct agents and schedules tools go; docs follow'
 ---
 Tool plan step 5 (HELD; with ACPAgent and Multitool). The schedules tool is no model tool; the agents noun tool comes from the one mount with op in {search, start, check, send, cancel, send caller}. Remove what this package keeps only for the old direct tools (hand-written tool descriptions that the generated text replaces), update docc DelegatingWithTheAgentsTool.md and FoundationModelsAgents.md, and the tests. Parent: 01M9AS4XQC. #surface
