@@ -80,7 +80,7 @@ public actor AgentRunner {
     private var isStopped = false
 
     /// Sends the state changes of the runs to the subscribers of ``runChanges()``.
-    let changeHub = RunChangeHub()
+    let changeHub: RunChangeHub
 
     /// Makes a runner. It stores its inputs and does no I/O.
     ///
@@ -99,6 +99,7 @@ public actor AgentRunner {
     ///   - environment: The dependencies and the limits of the runs.
     public init(registry: AgentRegistry, environment: AgentEnvironment) {
         self.registry = registry
+        changeHub = RunChangeHub(feed: registry.runners.runChanges)
         self.environment = environment
         self.renderer = AgentBodyRenderer(registry: registry)
         self.agentSearch = AgentSearch(

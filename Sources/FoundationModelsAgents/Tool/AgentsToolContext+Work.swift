@@ -19,8 +19,17 @@ enum AgentRunVisibility: Equatable, Sendable {
     /// - Parameter run: A run.
     /// - Returns: `true` when `run` is in the set.
     func sees(_ run: AgentRun) -> Bool {
+        sees(caller: run.caller)
+    }
+
+    /// Tells whether the caller can see a run of the session `runCaller`.
+    ///
+    /// - Parameter runCaller: The session that started the run, or `nil` for a
+    ///   host-driven run.
+    /// - Returns: `true` when such a run is in the set.
+    func sees(caller runCaller: ULID?) -> Bool {
         switch self {
-        case .caller(let caller): run.caller == caller
+        case .caller(let caller): runCaller == caller
         case .each: true
         }
     }

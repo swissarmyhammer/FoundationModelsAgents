@@ -280,7 +280,7 @@ session that runs the command.
 
 `AgentsTool` is also a `GraphQLEndpointTool` (FoundationModelsExtras). Its
 `graphQLEndpoints` is one endpoint, `AgentsGraph`: the `agents` endpoint,
-version `3`, with the scope of the session folder. It reads the same registry
+version `4`, with the scope of the session folder. It reads the same registry
 as `list agents`, thus a reload shows in both. A host finds the endpoint in
 the tools of a session, which it holds as `any Tool` values, with
 `tool as? any GraphQLEndpointTool` and its `graphQLEndpoints`. A host with no
@@ -295,8 +295,9 @@ to the tool.
 Its `graphQLGroups` is one group, `agents`, for the one schema of a host. The
 standard fields `list`, `show`, `search`, `diagnostics`, `cursor`, `add`,
 `update`, `trash`, `restore` and `emptyTrash` delegate to the root fields of
-the endpoint, and so do `check` (`agentRun`), `agentRuns`, `start`, `send`
-and `cancel`. The feed is `agentsChanged`. The endpoint keeps its own names.
+the endpoint, and so do `check` (`agentRun`), `agentRuns`, `runCursor`,
+`start`, `send` and `cancel`. The feeds are `agentsChanged` and
+`agentsRunChanges` (`runChanges`). The endpoint keeps its own names.
 
 A client follows the catalog with the root `cursor` and the subscription
 `changes(after:)`: one `AgentChange` for each reload that adds, changes or
@@ -327,7 +328,10 @@ run, with the checks of `start agent`, `send agent` and `cancel agent`.
 not change its memory. A model that calls through its GraphQL tool starts a
 run with its session as the caller, and sees only its runs. A client of the
 host, for example the app, starts a host-driven run, and sees each run. With no runner, a work
-mutation gives `RUNNER_NOT_AVAILABLE`.
+mutation gives `RUNNER_NOT_AVAILABLE`. `runChanges(after:)` gives one change for each run that
+starts (`added`), changes its status or ends (`changed`), in the shared form of the changes, with
+the same visibility; `runCursor` gives the cursor of the newest change, and a cursor that the log
+cannot resume after gives `RESYNC_REQUIRED`. A UI then does not poll `agentRun`.
 
 ### The schedule operations
 

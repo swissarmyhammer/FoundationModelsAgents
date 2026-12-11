@@ -18,12 +18,15 @@ extension AgentsGraph {
     /// The fields of the noun that are not standard, each with its verb and
     /// its noun. The group gives each one the verb alone as its name: `start`,
     /// `send` and `cancel` for the work verbs, and `check` for the read of one
-    /// run. `agentRuns` is not a verb and a noun, thus it keeps its package
-    /// name. `send caller` has no field: only a run has a caller.
+    /// run. `agentRuns` and `runCursor` are not a verb and a noun, thus they
+    /// keep their package names. `send caller` has no field: only a run has a
+    /// caller. The subscription `runChanges` is the extra feed
+    /// `agentsRunChanges` of the group.
     static let declaredExtraFields: [GraphQLCatalogGroup.ExtraField] = [
         GraphQLCatalogGroup.ExtraField(
             root: .query, packageField: "agentRun", verb: "check", noun: AgentsAliases.agent.singular),
         GraphQLCatalogGroup.ExtraField(root: .query, packageField: "agentRuns"),
+        GraphQLCatalogGroup.ExtraField(root: .query, packageField: AgentsGraphAPI.runCursorFieldName),
         GraphQLCatalogGroup.ExtraField(
             root: .mutation, packageField: "startAgent", verb: "start", noun: AgentsAliases.agent.singular),
         GraphQLCatalogGroup.ExtraField(
@@ -88,7 +91,7 @@ extension AgentsGraph {
             sdl: sdl,
             standardFields: GraphQLCatalogGroup.standardFields(of: AgentsAliases.agent, columns: catalogColumns),
             declaredExtraFields: declaredExtraFields,
-            feeds: GraphQLCatalogGroup.feeds(ofGroup: endpointName),
+            feeds: GraphQLCatalogGroup.feeds(ofGroup: endpointName, extraFeeds: [AgentsGraphAPI.runChangesFieldName]),
             fieldMarks: fieldMarks,
             endpoint: endpoint)
     }
@@ -96,9 +99,9 @@ extension AgentsGraph {
     /// The operations of the `agents` tool that do the work of each field of
     /// the group, by the name of the field in the group.
     ///
-    /// The map states each field with an operation. `agentRuns` is not a verb
-    /// and a noun, thus only this map gives it `check agent`, the operation
-    /// that reads the runs. `update` does the work of `edit`, `enable`,
+    /// The map states each field with an operation. `agentRuns` and
+    /// `runCursor` are not a verb and a noun, thus only this map gives them
+    /// `check agent`, the operation that reads the runs. `update` does the work of `edit`, `enable`,
     /// `disable`, `tag` and `untag agent`.
     static let fieldOperations: [String: [String]] = [
         "list": [ListAgents.opString],
@@ -115,6 +118,7 @@ extension AgentsGraph {
         "emptyTrash": [EmptyTrash.opString],
         "check": [CheckAgent.opString],
         "agentRuns": [CheckAgent.opString],
+        AgentsGraphAPI.runCursorFieldName: [CheckAgent.opString],
         "start": [StartAgent.opString],
         "send": [SendAgent.opString],
         "cancel": [CancelAgent.opString]

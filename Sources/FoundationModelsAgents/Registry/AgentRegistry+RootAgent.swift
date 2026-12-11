@@ -65,6 +65,24 @@ extension AgentRegistry {
     ///   - folder: The folder of the read.
     /// - Returns: No definition, and one `invalidID` diagnostic about
     ///   `<folder>/AGENT.md`.
+    /// Loads the root agent of `folder` as ``rootAgent(in:id:)`` does, with a
+    /// cancel path: a cancel of the task of the caller cancels the
+    /// coordinated read of the file, thus a read that a file coordination
+    /// holds does not hold the caller.
+    ///
+    /// - Parameters:
+    ///   - folder: The folder of the session.
+    ///   - id: The id of the root agent. The default is
+    ///     `AgentCatalog.defaultAgentID`.
+    /// - Returns: The load of the root agent.
+    /// - Throws: `CancellationError` when the task of the caller is
+    ///   cancelled. The read is then dropped.
+    public static func loadRootAgent(
+        in folder: URL, id: String = AgentCatalog.defaultAgentID
+    ) async throws -> RootAgentLoad {
+        try await FileCoordination.cancellable { rootAgent(in: folder, id: id) }
+    }
+
     private static func invalidRootAgentID(_ id: String, in folder: URL) -> RootAgentLoad {
         let provenance = AgentDiagnostic.Provenance(
             layerIndex: rootAgentLayerIndex, layerRoot: folder,

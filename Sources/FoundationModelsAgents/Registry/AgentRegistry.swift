@@ -374,8 +374,9 @@ public final class AgentRegistry: Sendable {
     /// This first build also starts to follow the `layerUpdates` values and,
     /// with a `watchService`, the changes of the layer roots.
     ///
-    /// - Throws: `CancellationError` when the task is cancelled before the
-    ///   build. The catalog then does not change.
+    /// - Throws: `CancellationError` when the task is cancelled before or
+    ///   during the build: a cancel also ends a coordinated read of a file
+    ///   that waits. The catalog then does not change.
     public func load() async throws {
         try await build()
     }
@@ -390,12 +391,13 @@ public final class AgentRegistry: Sendable {
     ///
     /// A reload that changes an agent returns after its change is in the
     /// change log of the `agents` endpoint: the root `cursor` of the
-    /// endpoint then is the cursor of that change. This also holds when the
-    /// task is cancelled after the build started: the build swaps its
-    /// catalog in, and the call waits for its change.
+    /// endpoint then is the cursor of that change. A cancel before the swap
+    /// drops the read: the catalog does not change. A cancel after the swap
+    /// still waits for the change of that catalog.
     ///
-    /// - Throws: `CancellationError` when the task is cancelled before the
-    ///   build. The catalog then does not change.
+    /// - Throws: `CancellationError` when the task is cancelled before or
+    ///   during the build: a cancel also ends a coordinated read of a file
+    ///   that waits. The catalog then does not change.
     public func reload() async throws {
         try await build()
     }
@@ -409,8 +411,9 @@ public final class AgentRegistry: Sendable {
     /// and watches the roots before it reads the agent files. Thus a change
     /// during the build gives one more reload.
     ///
-    /// - Throws: `CancellationError` when the task is cancelled before the
-    ///   build.
+    /// - Throws: `CancellationError` when the task is cancelled before or
+    ///   during the read of the files: a cancel also ends a coordinated read
+    ///   that waits, and the read is dropped.
     private func build() async throws {
         try Task.checkCancellation()
         let number = currentBuild.progress.begin()
@@ -426,9 +429,13 @@ public final class AgentRegistry: Sendable {
                 service: watchService,
                 conflictVersions: conflictVersions)
         }
-        let rebuilt = Generation.read(
-            number: number, marketplaceLayers: marketplaceLayers, localLayers: localLayers,
-            conflictVersions: conflictVersions)
+        // A cancel of the caller cancels the coordinated reads of the files, thus a read that a file
+        // coordination holds does not hold the build; the read is dropped, and no build is swapped in.
+        let rebuilt = try await FileCoordination.cancellable {
+            Generation.read(
+                number: number, marketplaceLayers: marketplaceLayers, localLayers: localLayers,
+                conflictVersions: conflictVersions)
+        }
         await currentBuild.swapIn(rebuilt, publishing: reloads.publish)
     }
 

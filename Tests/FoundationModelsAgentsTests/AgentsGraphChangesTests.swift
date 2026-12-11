@@ -151,11 +151,11 @@ struct AgentsGraphChangesTests {
         #expect(try await fixture.cursor() == start)
     }
 
-    /// A reload whose task is cancelled after its check for cancellation
-    /// still swaps its catalog in, and it still returns after its change is
-    /// in the change log: the cursor that the reloading task reads next is
-    /// the cursor of that change.
-    @Test func aCancelledReloadReturnsAfterItsChangeIsInTheLog() async throws {
+    /// A reload whose task is cancelled during its build drops the read: it
+    /// throws `CancellationError`, swaps no catalog in, and appends no
+    /// change. A cancel also ends a coordinated read of a file that waits,
+    /// thus a host that quits is not held by a read.
+    @Test func aCancelledReloadDropsItsRead() async throws {
         let provider = CancellingMarketplaceProvider()
         let fixture = try await ChangesFixture.make(ids: [Self.firstID], marketplaces: provider)
         defer { fixture.delete() }
@@ -164,15 +164,12 @@ struct AgentsGraphChangesTests {
 
         try fixture.writeAgent(Self.addedID)
         provider.cancelNextBuild()
-        let reload = Task { [registry = fixture.registry] in
-            try await registry.reload()
-            return (wasCancelled: Task.isCancelled, cursor: await changeLog.cursor)
-        }
-        let reloaded = try await reload.value
+        let reload = Task { [registry = fixture.registry] in try await registry.reload() }
+        let result = await reload.result
 
-        #expect(reloaded.wasCancelled)
-        #expect(reloaded.cursor != start)
-        #expect(fixture.registry.catalog().definition(named: Self.addedID) != nil)
+        #expect(throws: CancellationError.self) { try result.get() }
+        #expect(await changeLog.cursor == start)
+        #expect(fixture.registry.catalog().definition(named: Self.addedID) == nil)
     }
 
     // MARK: - Resume after a cursor

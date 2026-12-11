@@ -1,4 +1,5 @@
 import FoundationModelsExtras
+import Graphiti
 import ULID
 
 // The runs of the `agents` endpoint: the work mutations `startAgent`,
@@ -294,6 +295,38 @@ extension AgentsGraphResolver {
             of: runs.sorted { $0.id < $1.id }, id: \.id.description, order: Self.runOrder, request: request,
             list: list)
         return AgentsGraphPage(page) { run in AgentsGraphRun(run, in: context.catalogOfRuns) }
+    }
+
+    // MARK: - The feed of the runs
+
+    /// Resolves `Query.runCursor`: the cursor of the newest change of the
+    /// runs, to resume `runChanges(after:)` after it.
+    ///
+    /// - Returns: The cursor.
+    func runCursor(context _: AgentsGraphContext, arguments _: NoArguments) async -> String {
+        await directory.runChanges.changeLog.cursor
+    }
+
+    /// Resolves the source stream of `Subscription.runChanges`: one change
+    /// for each start of a run, each change of its status, and its end, in
+    /// the shared form of the changes.
+    ///
+    /// The caller sees the changes of the runs that it can see in
+    /// `agentRuns`: a model, through its GraphQL tool, only the runs of its
+    /// session; a client of the host, or the host, each run.
+    ///
+    /// - Parameter arguments: The cursor to resume after.
+    /// - Returns: The visible changes after the cursor, or only the changes
+    ///   after the start of the subscription when there is no cursor. The
+    ///   stream ends with `RESYNC_REQUIRED` when the log cannot resume after
+    ///   the cursor.
+    func runChanges(
+        context _: AgentsGraphContext, arguments: AgentsGraphChangesArguments
+    ) async -> ChangeLog<RunChange>.Changes {
+        let visibility = Self.visibility
+        return await directory.runChanges.changeLog.changes(after: arguments.after) { change in
+            visibility.sees(caller: change.caller)
+        }
     }
 
     // MARK: - Support

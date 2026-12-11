@@ -1,6 +1,14 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9gzk0p5r5xjh889f8c2r0hr
+  text: |-
+    ### finish — stuck
+    - evidence: the umbrella card. Its only open part is step 5 (card 01M9ASB9A6RR), which waits for the coordinator's release.
+    - next: close it with the step 5 card.
+  timestamp: 2026-12-10T22:01:11.621543+00:00
 position_column: todo
 position_ordinal: '9980'
 title: The tool surface of 2026-12-08

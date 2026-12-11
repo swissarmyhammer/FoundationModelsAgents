@@ -11,8 +11,8 @@ import FoundationModelsExtras
 /// nothing.
 ///
 /// Each tool has its own board, because the agents that a tool can start
-/// depend on its context (``AgentsToolContext/canStart(_:)``): the allowed
-/// names, and the agent of the run. A session joins the board when
+/// depend on its context (``AgentStartRule``): the allowed names, and the
+/// agent of the run. A session joins the board when
 /// `ToolMounting.makeWrapped` mounts the tool, and leaves when its work
 /// registry closes.
 ///
@@ -20,8 +20,9 @@ import FoundationModelsExtras
 /// read the catalog of the description. Thus no reload between the read and
 /// the subscription is lost. One task follows the stream, and compares each
 /// new catalog with the catalog that the session knows. The task holds the
-/// stream, the board, and the context, and never `self`. The `deinit`
-/// cancels it.
+/// stream, the board, and the rule of the context, and never `self` or the
+/// context. Thus it does not keep the runner of a released tool. ``stop()``
+/// cancels the task and waits for its end. The `deinit` cancels it.
 ///
 /// A reload that comes after the tool is made, but before a session mounts
 /// it, reaches no session: the board has no session yet.
@@ -45,16 +46,24 @@ final class AgentCatalogNotices: Sendable {
     ///     `known` was read.
     init(context: AgentsToolContext, known: [AgentDefinition], reloads: AsyncStream<AgentCatalog>) {
         let board = board
+        let rule = context.startRule
         following = Task {
             var known = Self.entries(of: known)
             for await catalog in reloads {
-                let current = Self.entries(of: catalog.definitions.filter(context.canStart))
+                let current = Self.entries(of: catalog.definitions.filter(rule.canStart))
                 if let notice = CatalogChangeNotice(kind: .agents, from: known, to: current) {
                     await board.post(notice)
                 }
                 known = current
             }
         }
+    }
+
+    /// Cancels the task that follows the reloads, and waits until it ends.
+    /// The board then gets no later notice. The wait also ends on a cancel of
+    /// the caller (``TaskEndWait``).
+    func stop() async {
+        await TaskEndWait.cancelAndWait(for: following)
     }
 
     /// Cancels the task that follows the reloads.

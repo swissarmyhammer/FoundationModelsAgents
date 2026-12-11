@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 import Synchronization
 import ULID
 
@@ -67,10 +68,12 @@ public struct AgentRunSnapshot: Sendable, Equatable {
     public let progress: String
 }
 
-/// Sends the snapshots of the runs of one runner to its subscribers.
+/// Sends the snapshots of the runs of one runner to its subscribers, and records each change of
+/// a run in the feed of the runs of the registry (``RunChangeFeed``).
 ///
 /// A `Mutex` guards the subscribers, and every snapshot is made under that lock, thus a
-/// subscriber gets the states of a run in the order they happened.
+/// subscriber gets the states of a run in the order they happened. The record in the feed comes
+/// under the same lock, thus the feed has the same order.
 final class RunChangeHub: Sendable {
     private struct State {
         var subscribers: [UUID: AsyncStream<AgentRunSnapshot>.Continuation] = [:]
@@ -78,6 +81,16 @@ final class RunChangeHub: Sendable {
     }
 
     private let state = Mutex(State())
+
+    /// The feed of the runs of the registry, or `nil` for none.
+    private let feed: RunChangeFeed?
+
+    /// Makes a hub.
+    ///
+    /// - Parameter feed: The feed of the runs of the registry of the runner, or `nil` for none.
+    init(feed: RunChangeFeed?) {
+        self.feed = feed
+    }
 
     /// Adds a subscriber. Its stream starts with the current snapshot of each run in `runs`.
     ///
@@ -103,9 +116,18 @@ final class RunChangeHub: Sendable {
         return stream
     }
 
-    /// Sends the snapshot of `run` to each subscriber.
-    func publish(_ run: AgentRun) {
+    /// Sends the snapshot of `run` to each subscriber, and records the change in the feed.
+    ///
+    /// - Parameters:
+    ///   - run: The run.
+    ///   - isStart: `true` for the first publish of the run, which is its start. `false` for a
+    ///     later one: a change of its status, or its end.
+    func publish(_ run: AgentRun, isStart: Bool) {
         state.withLock { state in
+            let id = run.id.description
+            feed?.record(
+                RunChange(
+                    ids: isStart ? ChangedIDs(added: [id]) : ChangedIDs(changed: [id]), caller: run.caller))
             guard !state.subscribers.isEmpty else { return }
             let snapshot = run.snapshot
             for continuation in state.subscribers.values {

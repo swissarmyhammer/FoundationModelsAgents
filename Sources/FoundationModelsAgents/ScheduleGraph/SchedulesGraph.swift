@@ -120,14 +120,17 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// from the SDL of the endpoint (Extras `GraphQLGateSchema`).
     let gateSchema: GraphQLGateSchema
 
-    /// The feed of the change log.
-    private let feed: SchedulesGraphFeed
+    /// The feed of the change log. A test reads it to see its release.
+    let feed: SchedulesGraphFeed
 
     /// The Graphiti engine of the endpoint.
     private let api: SchedulesGraphAPI
 
     /// The task that makes a step of the feed for each change of the
-    /// scheduler and each reload of the registry. The `deinit` cancels it.
+    /// scheduler and each reload of the registry. It holds the scheduler and
+    /// the feed weakly, and holds one only while it works for a change. Thus
+    /// a release of the endpoint releases them, and does not wait for the end
+    /// of the task. The `deinit` cancels it.
     private let follow: Task<Void, Never>
 
     /// Makes the endpoint over the one scheduler of the process.
@@ -146,20 +149,21 @@ public final class SchedulesGraph: GraphQLEndpoint {
         api = try SchedulesGraphAPI(feed: feed)
         fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
         gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
-        let registry = runner.registry
-        follow = Task {
+        let changes = runner.changes
+        let reloads = runner.registry.onReload
+        follow = Task { [weak runner, weak feed] in
             await withDiscardingTaskGroup { group in
-                group.addTask {
-                    for await _ in runner.changes {
-                        await feed.sync()
+                group.addTask { [weak feed] in
+                    for await _ in changes {
+                        await feed?.sync()
                     }
                 }
-                group.addTask {
+                group.addTask { [weak runner, weak feed] in
                     // A pass of the scheduler over the new catalog comes first, thus the step reads the state of
                     // a new schedule, and a write does not give its id two times: once with no state, then again.
-                    for await _ in registry.onReload {
-                        await runner.tick()
-                        await feed.sync()
+                    for await _ in reloads {
+                        await runner?.tick()
+                        await feed?.sync()
                     }
                 }
             }

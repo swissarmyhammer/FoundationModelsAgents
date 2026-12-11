@@ -21,10 +21,10 @@ struct AgentsGroupTests {
         ])
 
     /// The fields of the noun that are not standard: the work verbs and the
-    /// run read `check` by their declared verbs, and `agentRuns`, which is
-    /// not a verb and a noun, by its package name.
+    /// run read `check` by their declared verbs, and `agentRuns` and
+    /// `runCursor`, which are not a verb and a noun, by their package names.
     private static let extraFields = GraphQLCatalogGroup.Fields(
-        query: ["check": "agentRun", "agentRuns": "agentRuns"],
+        query: ["check": "agentRun", "agentRuns": "agentRuns", "runCursor": "runCursor"],
         mutation: ["start": "startAgent", "send": "sendAgent", "cancel": "cancelAgent"])
 
     /// Gives the one group of the tool of a new harness.
@@ -87,12 +87,12 @@ struct AgentsGroupTests {
         #expect(group.extraFields == Self.extraFields)
     }
 
-    @Test("the feed agentsChanged delegates to changes")
+    @Test("the feed agentsChanged delegates to changes, and agentsRunChanges to runChanges")
     func feeds() async throws {
         let (group, harness) = try await Self.group()
         defer { try? harness.delete() }
 
-        #expect(group.feeds == ["agentsChanged": "changes"])
+        #expect(group.feeds == ["agentsChanged": "changes", "agentsRunChanges": "runChanges"])
     }
 
     @Test("the SDL of the group is the schema of the endpoint")

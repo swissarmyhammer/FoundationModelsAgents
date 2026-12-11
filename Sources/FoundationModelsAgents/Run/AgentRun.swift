@@ -603,12 +603,13 @@ public final class AgentRun: Sendable {
     /// Sends a snapshot of the run to the hub when its status changed since the last one.
     func publishChange() {
         let current = status
-        let hub = storage.withLock { storage -> RunChangeHub? in
-            guard storage.publishedStatus != current else { return nil }
+        let (hub, isStart) = storage.withLock { storage -> (RunChangeHub?, Bool) in
+            guard storage.publishedStatus != current else { return (nil, false) }
+            let isStart = storage.publishedStatus == nil
             storage.publishedStatus = current
-            return storage.changeHub
+            return (storage.changeHub, isStart)
         }
-        hub?.publish(self)
+        hub?.publish(self, isStart: isStart)
     }
 
     /// Keeps the start of the run until ``resume()``. The run has its session
