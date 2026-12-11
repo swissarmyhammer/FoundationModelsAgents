@@ -31,7 +31,7 @@ enum OperationRefusal {
     private static func isRefusal(_ error: OperationError) -> Bool {
         switch error {
         case .unknownOperation, .unnamedOperation, .graphQLOnlyOperation, .noToolOperations, .missingRequired,
-            .sharedAlias, .decodingFailed:
+            .sharedAlias, .conflictingParameter, .decodingFailed:
             return true
         case .encodingFailed, .executionFailed:
             return false

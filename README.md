@@ -162,7 +162,8 @@ let market = MarketplaceStore(
     sources: [MarketplaceSource(marketplaceURL)],
     layout: SkillMarketplaceLayout.skills,
     cacheDirectory: cacheDirectory,
-    stream: .cancellableStream)
+    stream: .cancellableStream,
+    stack: agentStack)   // the facts file of the marketplaces is in its user layer
 
 // The registry init reads no file. Start the store, then load the catalog.
 let registry = AgentRegistry(

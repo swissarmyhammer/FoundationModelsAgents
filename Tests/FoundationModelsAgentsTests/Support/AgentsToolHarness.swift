@@ -44,6 +44,8 @@ struct AgentsToolHarness {
     ///     The default is none.
     ///   - runClock: The clock of the run plane of each session of the
     ///     router. The default is the real time.
+    ///   - sessionEnding: The closure of the host that marks the end of the
+    ///     session of a run. The default does nothing.
     /// - Returns: The harness.
     /// - Throws: The error of the run harness, or of `AgentsTool.make`.
     static func make(
@@ -54,12 +56,13 @@ struct AgentsToolHarness {
         grant: AgentsToolContext.Grant = .full,
         telemetry: HarnessTelemetry = HarnessTelemetry(),
         runEventObserver: AgentEnvironment.RunEventObserver? = nil,
-        runClock: any RunClock = ContinuousRunClock()
+        runClock: any RunClock = ContinuousRunClock(),
+        sessionEnding: AgentEnvironment.SessionEnding? = { _, _ in }
     ) async throws -> AgentsToolHarness {
         let runHarness = try await AgentRunHarness.make(
             script: script, registry: registry, tracer: telemetry.tracer, logger: telemetry.logger,
             metricsFactory: telemetry.metricsFactory, runEventObserver: runEventObserver, runClock: runClock)
-        let runner = runHarness.makeRunner()
+        let runner = runHarness.makeRunner(sessionEnding: sessionEnding)
         let context = AgentsToolContext(
             runner: runner, allowedNames: allowedNames, parent: nil, callerLink: nil, grant: grant)
         do {

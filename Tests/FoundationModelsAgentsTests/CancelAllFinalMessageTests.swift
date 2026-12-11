@@ -9,11 +9,15 @@ import Testing
 ///
 /// The order of each step is fixed. The child holds its turn on a gate with
 /// a ``ScriptedAgentStep/holdThroughCancel(_:)`` step: a cancel does not
-/// release the step, only ``ScriptedGate/open()`` does. The child closes its
-/// session before it ends, and the close waits for the held turn. Thus the
-/// child stays ``AgentRunState/running`` until the test opens the gate, and
-/// the body of the `start agent` call, which waits for the end of the child,
-/// cannot settle the call before that.
+/// release the step, only ``ScriptedGate/open()`` does. The held turn does
+/// not hold the end of the child: the scripted backend reports no generation
+/// pass, thus the close of the session does not wait for the turn. A test
+/// that needs a child in operation after a cancel also holds the
+/// `sessionEnding` closure of the host on a gate. The run awaits that closure
+/// before it goes to its final state. Thus the child stays
+/// ``AgentRunState/running`` until the test opens that gate, and the body of
+/// the `start agent` call, which waits for the end of the child, cannot
+/// settle the call before that.
 ///
 /// The test calls `cancelAll()` only after the task answer of the lead ended.
 /// The run event observer opens a gate at the `answered` event of the lead.
@@ -28,6 +32,7 @@ struct CancelAllFinalMessageTests {
     @Test("cancelAll() returns its SignalID before the child ends, and the recorded terminal of the start agent call has the final message")
     func cancelAllKeepsTheFinalMessageOfTheChild() async throws {
         let gate = ScriptedGate()
+        let endMark = ScriptedGate()
         let leadAnswered = ScriptedGate()
         let harness = try await AgentRunHarness.make(
             script: ScriptedAgentScript([
@@ -42,7 +47,8 @@ struct CancelAllFinalMessageTests {
                 }
             })
         defer { try? harness.delete() }
-        let runner = harness.makeRunner()
+        // The first mark is the mark of the child. The lead gets its mark after the gate opened.
+        let runner = harness.makeRunner(sessionEnding: { _, _ in await endMark.waitThroughCancel() })
 
         let lead = try await runner.start(NestedRunTests.lead, prompt: NestedRunTests.leadKey)
         try await leadAnswered.wait(orEndOf: lead)
@@ -55,8 +61,11 @@ struct CancelAllFinalMessageTests {
         let stateAfterCancelAll = child.state
         await gate.waitForCancel()
         let signalEnd = try await leadSession.awaitTerminal(of: signal)
+        // The child closed its session and is at the mark of its end.
+        try #require(await endMark.waitForArrival(orEndOf: child))
         let stateAtSignalEnd = child.state
         gate.open()
+        endMark.open()
         let childFinal = await child.finalState()
         let settled = try await NestedRunTests.settlement(of: child, in: events)
         // A stopped run makes no mail, thus the lead never answers the final

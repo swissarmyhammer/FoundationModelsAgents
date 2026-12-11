@@ -64,7 +64,8 @@ enum AgentsDemoLibrary {
     /// Each plugin of `marketplace/plugins/` is one `file://` source with the
     /// `path` of the plugin folder. A folder source is its own layer root:
     /// the store makes no copy and fetches nothing, thus its layer is there
-    /// when `init` returns.
+    /// when `init` returns. The store reads its facts file from the user layer
+    /// of ``stack(libraryRoot:)``.
     ///
     /// - Parameters:
     ///   - libraryRoot: The root of the library.
@@ -80,6 +81,7 @@ enum AgentsDemoLibrary {
             sources: sources,
             layout: MarketplaceLayout(documentName: skillDocumentName),
             cacheDirectory: cacheDirectory,
-            stream: .cancellableStream)
+            stream: .cancellableStream,
+            stack: stack(libraryRoot: libraryRoot))
     }
 }

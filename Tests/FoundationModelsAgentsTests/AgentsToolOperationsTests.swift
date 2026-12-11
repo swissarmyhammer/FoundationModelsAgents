@@ -425,8 +425,9 @@ struct AgentsToolOperationsTests {
 extension AgentsToolOperationsTests {
     /// A script for a lead run that starts a child, waits on `leadGate`,
     /// then fails. The child holds on `childGate` also when it is
-    /// cancelled, thus the lead stays in the cancel of its child until the
-    /// test opens `childGate`.
+    /// cancelled. The held turn does not hold the end of the child, thus a
+    /// test also holds the `sessionEnding` closure of the host to keep the
+    /// lead in the cancel of its child.
     ///
     /// - Parameters:
     ///   - leadGate: The gate of the lead after it started the child.
@@ -444,8 +445,11 @@ extension AgentsToolOperationsTests {
     func cancelDuringChildCancelFindsRunEnded() async throws {
         let leadGate = ScriptedGate()
         let childGate = ScriptedGate()
+        let endMark = ScriptedGate()
+        // The first mark is the mark of the child: the lead waits for its child before its own end.
         let harness = try await AgentsToolHarness.make(
-            script: Self.childCancelScript(leadGate: leadGate, childGate: childGate))
+            script: Self.childCancelScript(leadGate: leadGate, childGate: childGate),
+            sessionEnding: { _, _ in await endMark.waitThroughCancel() })
         defer { try? harness.delete() }
 
         _ = try await harness.call("start agent", Self.startFields(NestedRunTests.lead))
@@ -455,9 +459,11 @@ extension AgentsToolOperationsTests {
         await childGate.waitForArrival()
         leadGate.open()
         await childGate.waitForCancel()
+        try #require(await endMark.waitForArrival(orEndOf: run))
         let stateInCleanup = run.state
         let answer = try await harness.call("cancel agent", Self.idFields(run))
         childGate.open()
+        endMark.open()
         let failureText = try #require(Self.modelFailureText(await run.finalState()))
 
         #expect(stateInCleanup == .running)
