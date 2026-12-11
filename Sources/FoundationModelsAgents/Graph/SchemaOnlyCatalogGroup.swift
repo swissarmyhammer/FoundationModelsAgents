@@ -9,7 +9,9 @@ enum SchemaOnlyCatalogGroup {
     /// Makes the schema-only form of a group.
     ///
     /// The SDL is the printed schema of `schema`, the same schema builder
-    /// that the live endpoint uses. The endpoint of the group is an Extras
+    /// that the live endpoint uses, and the endpoint carries that schema as
+    /// its `executableSchema`, built in Swift: a gate then reads the
+    /// defaults that the SDL text does not hold. The endpoint of the group is an Extras
     /// `SchemaOnlyGraphQLEndpoint`: each call gets `STORE_NOT_BOUND`.
     ///
     /// - Parameters:
@@ -29,10 +31,12 @@ enum SchemaOnlyCatalogGroup {
         catalogGroup: (String, GraphQLFieldMarks, @escaping @Sendable (String?) -> any GraphQLEndpoint)
             -> GraphQLCatalogGroup
     ) throws -> GraphQLCatalogGroup {
-        let sdl = printSchema(schema: try schema().schema)
+        let executableSchema = try schema().schema
+        let sdl = printSchema(schema: executableSchema)
         let fieldMarks = marks(sdl)
         let endpoint = SchemaOnlyGraphQLEndpoint(
-            name: name, version: version, scope: scope, schema: sdl, fieldMarks: fieldMarks, nameHints: nameHints)
+            name: name, version: version, scope: scope, schema: sdl, executableSchema: executableSchema,
+            fieldMarks: fieldMarks, nameHints: nameHints)
         return catalogGroup(sdl, fieldMarks) { _ in endpoint }
     }
 }
