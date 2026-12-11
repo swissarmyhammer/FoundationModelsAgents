@@ -87,6 +87,7 @@ enum ReadmeExampleSource {
             sources: [MarketplaceSource(marketplaceURL)],
             layout: SkillMarketplaceLayout.skills,
             cacheDirectory: cacheDirectory,
+            policy: MarketplacePolicy(fetchTimeout: nil),   // the host sets a limit for a fetch, or none
             stream: .cancellableStream,
             stack: agentStack)   // the facts file of the marketplaces is in its user layer
 
