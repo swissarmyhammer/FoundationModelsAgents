@@ -21,6 +21,13 @@ comments:
     - evidence: the work is prepared on `step5-old-tools` c3ef86e; the coordinator's order is to merge only when the coordinator releases step 5. /finish did not merge it. Note: main moved after c3ef86e, so the branch needs main merged in and a new test run at the release.
     - next: the coordinator releases step 5.
   timestamp: 2026-12-10T22:01:10.648052+00:00
+- actor: claude-code
+  id: 01m9jecpzsa3c1ytfd2epv657f
+  text: |-
+    ### finish — stuck
+    - evidence: 2026-12-11, checked step5-id-round.md: the coordinator did not open the step 5 window yet. The work is ready on `step5-old-tools` 36e9b6c2 (pushed; pins of the step 5 set; 1678 tests pass, 2 intended known issues; IntegrationTests builds, not run). It replaces the state c3ef86e of the earlier comment.
+    - next: at the release, merge into main (Package.resolved: keep the pins of the branch), then close this card and 01M9AS4XQC. The Extras gate fix (c4841c74) is a separate step after the window; do not pin it before.
+  timestamp: 2026-12-11T11:39:08.153810+00:00
 position_column: todo
 position_ordinal: 9f80
 title: 'Step 5: the old direct agents and schedules tools go; docs follow'
