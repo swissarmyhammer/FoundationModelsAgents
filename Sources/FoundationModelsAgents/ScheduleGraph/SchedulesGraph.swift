@@ -148,7 +148,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
         self.feed = feed
         api = try SchedulesGraphAPI(feed: feed)
         fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
-        gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
+        gateSchema = GraphQLGateSchema(schema: api.executableSchema)
         let changes = runner.changes
         let reloads = runner.registry.onReload
         follow = Task { [weak runner, weak feed] in
@@ -178,6 +178,12 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// The schema of the endpoint in SDL.
     public var schema: String {
         api.sdl
+    }
+
+    /// The schema that runs the documents of the endpoint. The gate checks a
+    /// call against it, thus a check gets each default that the resolver gets.
+    public var executableSchema: GraphQLSchema? {
+        api.executableSchema
     }
 
     /// The name hints of the endpoint: the corrections of a wrong name that

@@ -16,7 +16,7 @@
       "location" : "git@github.com:swissarmyhammer/FolderWatch.git",
       "state" : {
         "branch" : "main",
-        "revision" : "0a41fca1cf1fe3766da83d92f6bca88db7461ec1"
+        "revision" : "006e9b472dc0bf8eb6d0c6082b3d306b3c99976e"
       }
     },
     {
@@ -43,7 +43,7 @@
       "location" : "git@github.com:swissarmyhammer/FoundationModelsExtras.git",
       "state" : {
         "branch" : "main",
-        "revision" : "076bc6ae1217830d949593232675f2408560ee67"
+        "revision" : "2c23d2006987e871c00cb588a2efa89b07745b4a"
       }
     },
     {
@@ -70,7 +70,7 @@
       "location" : "git@github.com:swissarmyhammer/FoundationModelsMarketplaces.git",
       "state" : {
         "branch" : "main",
-        "revision" : "951f0c47bcd9dc1b669b3a7747a3c4d859a74950"
+        "revision" : "665d37ebfe970b464be853f9ff6b1487e645a303"
       }
     },
     {
@@ -106,7 +106,7 @@
       "location" : "git@github.com:swissarmyhammer/FoundationModelsSkills.git",
       "state" : {
         "branch" : "main",
-        "revision" : "2aba12378c07505b7d4434ccb91ae0c77eb792bf"
+        "revision" : "39692629864e008308a1432960e43a23517d420f"
       }
     },
     {

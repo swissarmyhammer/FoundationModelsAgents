@@ -216,12 +216,18 @@ public final class AgentsGraph: GraphQLEndpoint {
             changeLog: build.changeLog, runners: registry.runners,
             registryReference: AgentsGraphRegistryReference(registry))
         fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
-        gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
+        gateSchema = GraphQLGateSchema(schema: api.executableSchema)
     }
 
     /// The schema of the endpoint in SDL.
     public var schema: String {
         api.sdl
+    }
+
+    /// The schema that runs the documents of the endpoint. The gate checks a
+    /// call against it, thus a check gets each default that the resolver gets.
+    public var executableSchema: GraphQLSchema? {
+        api.executableSchema
     }
 
     /// The name hints of the endpoint: the corrections of a wrong name that

@@ -180,6 +180,20 @@ struct DirectEndpointGateTests {
         }
     }
 
+    @Test("each endpoint gives the gate the schema that runs its documents", arguments: Group.allCases)
+    func endpointGivesItsExecutableSchema(group: Group) async throws {
+        switch group {
+        case .agents:
+            let fixture = try await AgentsGraphFixture.make(layers: [])
+            #expect(fixture.graph.executableSchema != nil)
+        case .schedules:
+            let fixture = try await SchedulesGraphFixture.make(holding: [ScheduleFixture.scheduleLine])
+            let hasSchema = fixture.graph.executableSchema != nil
+            await fixture.tearDown()
+            #expect(hasSchema)
+        }
+    }
+
     @Test(
         "a document that the gate denies reaches no resolver: the denial is final",
         arguments: Group.allCases, Denied.allCases)
