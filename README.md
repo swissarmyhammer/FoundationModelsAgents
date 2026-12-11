@@ -162,6 +162,7 @@ let market = MarketplaceStore(
     sources: [MarketplaceSource(marketplaceURL)],
     layout: SkillMarketplaceLayout.skills,
     cacheDirectory: cacheDirectory,
+    policy: MarketplacePolicy(fetchTimeout: nil),   // the host sets a limit for a fetch, or none
     stream: .cancellableStream)
 
 // The registry init reads no file. Start the store, then load the catalog.

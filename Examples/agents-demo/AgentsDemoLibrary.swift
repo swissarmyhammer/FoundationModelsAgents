@@ -80,6 +80,8 @@ enum AgentsDemoLibrary {
             sources: sources,
             layout: MarketplaceLayout(documentName: skillDocumentName),
             cacheDirectory: cacheDirectory,
+            // A folder source fetches nothing, thus there is no fetch to limit.
+            policy: MarketplacePolicy(fetchTimeout: nil),
             stream: .cancellableStream)
     }
 }
