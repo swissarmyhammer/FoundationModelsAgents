@@ -158,22 +158,6 @@ public final class AgentsGraph: GraphQLEndpoint {
     /// The scope of the endpoint: the session folder.
     public let scope = endpointScope
 
-    /// The marks of the root fields: the operations of the `agents` tool that
-    /// do the work of each one (``derivedFieldMarks(sdl:)``), thus each mark
-    /// has the facts that its operations declare.
-    ///
-    /// `updateAgent` has `edit`, `enable`, `disable`, `tag` and
-    /// `untag agent`, each with the fact `change`. `startAgent` and
-    /// `sendAgent` have `delegate`, `emptyTrash` has `delete`, and
-    /// `agentRun` and `agentRuns` have `check agent` (`read`). The feed
-    /// `changes` and the `cursor` read and run no operation, and have a mark
-    /// with no operation.
-    public let fieldMarks: GraphQLFieldMarks
-
-    /// The schema of the gate of each direct call, built one time at init
-    /// from the SDL of the endpoint (Extras `GraphQLGateSchema`).
-    let gateSchema: GraphQLGateSchema
-
     /// The current build of the registry: the catalog and the change log
     /// that each call reads.
     private let build: AgentRegistry.CurrentBuild
@@ -215,8 +199,6 @@ public final class AgentsGraph: GraphQLEndpoint {
         api = try AgentsGraphAPI(
             changeLog: build.changeLog, runners: registry.runners,
             registryReference: AgentsGraphRegistryReference(registry))
-        fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
-        gateSchema = GraphQLGateSchema(schema: api.executableSchema)
     }
 
     /// The schema of the endpoint in SDL.
@@ -224,15 +206,8 @@ public final class AgentsGraph: GraphQLEndpoint {
         api.sdl
     }
 
-    /// The schema that runs the documents of the endpoint. The gate checks a
-    /// call against it, thus a check gets each default that the resolver gets.
-    public var executableSchema: GraphQLSchema? {
-        api.executableSchema
-    }
-
     /// The name hints of the endpoint: the corrections of a wrong name that
-    /// the endpoint gives, the same hints that `respond` and
-    /// the gate get.
+    /// the endpoint gives, the same hints that `respond` gets.
     public var nameHints: [String: String] {
         Self.nameHints
     }
@@ -241,11 +216,6 @@ public final class AgentsGraph: GraphQLEndpoint {
     ///
     /// Each field of the document reads one catalog and the cursor of its
     /// newest change (`AgentsGraphContext`).
-    ///
-    /// The gate of Extras runs first, with `refusesUnknownCaller`: a mutation
-    /// of a call with no viewer and no `ToolContext` gets `UNKNOWN_CALLER`,
-    /// and its resolver does no work. A host that calls this endpoint
-    /// directly, outside the composed endpoint, thus gets the same refusal.
     ///
     /// - Parameters:
     ///   - query: The GraphQL document.
@@ -259,12 +229,6 @@ public final class AgentsGraph: GraphQLEndpoint {
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        if let denial = try await CatalogFieldMarks.gateDenial(
-            query: query, variables: variables, operationName: operationName, endpoint: self, schema: gateSchema,
-            viewer: viewer, nameHints: Self.nameHints)
-        {
-            return denial
-        }
         let context = await AgentsGraphContext(reading: build)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,

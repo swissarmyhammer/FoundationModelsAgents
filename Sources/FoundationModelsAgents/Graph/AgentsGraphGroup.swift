@@ -47,15 +47,15 @@ extension AgentsGraph {
     /// its own map from a session to the endpoint of its folder
     /// (`GraphQLCatalogGroup.with(endpoint:)`).
     public var catalogGroup: GraphQLCatalogGroup {
-        Self.catalogGroup(sdl: schema, fieldMarks: fieldMarks) { [self] _ in self }
+        Self.catalogGroup(sdl: schema) { [self] _ in self }
     }
 
     /// The group `agents` with its schema and no store, for the one endpoint
     /// that a host composes at its start, before a session exists.
     ///
-    /// The group has the same SDL, field marks, fields, feeds and name hints
+    /// The group has the same SDL, fields, feeds and name hints
     /// as ``catalogGroup``: the SDL comes from the same schema builder, and the
-    /// marks and the hints from the same static sources. It opens no
+    /// hints from the same static source. It opens no
     /// registry, starts no task and reads no file. Each call of its endpoint
     /// gets `STORE_NOT_BOUND` (Extras `SchemaOnlyGraphQLEndpoint`): the host
     /// binds the endpoint of a session at the call
@@ -66,22 +66,21 @@ extension AgentsGraph {
     public static func schemaOnlyGroup() throws -> GraphQLCatalogGroup {
         try SchemaOnlyCatalogGroup.make(
             schema: AgentsGraphAPI.makeSchema, name: endpointName, version: schemaVersion, scope: endpointScope,
-            nameHints: nameHints, marks: derivedFieldMarks(sdl:),
-            catalogGroup: { sdl, marks, endpoint in catalogGroup(sdl: sdl, fieldMarks: marks, endpoint: endpoint) })
+            nameHints: nameHints,
+            catalogGroup: { sdl, endpoint in catalogGroup(sdl: sdl, endpoint: endpoint) })
     }
 
-    /// The group of the endpoint, with the given SDL, marks and endpoint.
+    /// The group of the endpoint, with the given SDL and endpoint.
     ///
-    /// ``catalogGroup`` and the derivation of ``fieldMarks`` use this one
-    /// form of the group.
+    /// ``catalogGroup`` and ``schemaOnlyGroup()`` use this one form of the
+    /// group.
     ///
     /// - Parameters:
     ///   - sdl: The schema of the endpoint in SDL.
-    ///   - fieldMarks: The marks of the root fields.
     ///   - endpoint: Gives the endpoint for the id of a session, or for `nil`.
     /// - Returns: The group.
     static func catalogGroup(
-        sdl: String, fieldMarks: GraphQLFieldMarks, endpoint: @escaping @Sendable (String?) -> any GraphQLEndpoint
+        sdl: String, endpoint: @escaping @Sendable (String?) -> any GraphQLEndpoint
     ) -> GraphQLCatalogGroup {
         GraphQLCatalogGroup(
             name: endpointName,
@@ -92,60 +91,8 @@ extension AgentsGraph {
             standardFields: GraphQLCatalogGroup.standardFields(of: AgentsAliases.agent, columns: catalogColumns),
             declaredExtraFields: declaredExtraFields,
             feeds: GraphQLCatalogGroup.feeds(ofGroup: endpointName, extraFeeds: [AgentsGraphAPI.runChangesFieldName]),
-            fieldMarks: fieldMarks,
+            fieldMarks: .none,
             endpoint: endpoint)
-    }
-
-    /// The operations of the `agents` tool that do the work of each field of
-    /// the group, by the name of the field in the group.
-    ///
-    /// The map states each field with an operation. `agentRuns` and
-    /// `runCursor` are not a verb and a noun, thus only this map gives them
-    /// `check agent`, the operation that reads the runs. `update` does the work of `edit`, `enable`,
-    /// `disable`, `tag` and `untag agent`.
-    static let fieldOperations: [String: [String]] = [
-        "list": [ListAgents.opString],
-        "show": [ShowAgent.opString],
-        "search": [SearchAgents.opString],
-        "diagnostics": [ListDiagnostics.opString],
-        "add": [AddAgent.opString],
-        "update": [
-            EditAgent.opString, EnableAgent.opString, DisableAgent.opString, TagAgent.opString,
-            UntagAgent.opString
-        ],
-        "trash": [TrashAgent.opString],
-        "restore": [RestoreAgent.opString],
-        "emptyTrash": [EmptyTrash.opString],
-        "check": [CheckAgent.opString],
-        "agentRuns": [CheckAgent.opString],
-        AgentsGraphAPI.runCursorFieldName: [CheckAgent.opString],
-        "start": [StartAgent.opString],
-        "send": [SendAgent.opString],
-        "cancel": [CancelAgent.opString]
-    ]
-
-    /// Derives the marks of the root fields from the declarations of the
-    /// operations of the full `agents` tool (``AgentsTool/operations(of:)``),
-    /// with no tool and no runner. The marks read the field view: each
-    /// operation whose exposure includes GraphQL. `send caller` is in the
-    /// tool only, thus no field has it.
-    ///
-    /// The group of the derivation has an endpoint that it never calls
-    /// (``CatalogFieldMarks/derivationEndpoint``).
-    ///
-    /// - Parameter sdl: The schema of the endpoint in SDL.
-    /// - Returns: The marks.
-    static func derivedFieldMarks(sdl: String) -> GraphQLFieldMarks {
-        let descriptors = OperationDescriptor.descriptors(
-            of: AgentsTool.operations(of: .full), resolver: AgentsTool.operationResolver
-        ).filter(\.exposure.includesGraphQL)
-        return CatalogFieldMarks.derived(
-            group: { endpoint in catalogGroup(sdl: sdl, fieldMarks: .none, endpoint: endpoint) },
-            marks: { group in
-                group.derivedFieldMarks(
-                    toolName: ToolVocabulary.agentsToolName, descriptors: descriptors, operations: fieldOperations,
-                    personOnly: CatalogFieldMarks.restrictedFields, parentOnly: CatalogFieldMarks.restrictedFields)
-            })
     }
 }
 

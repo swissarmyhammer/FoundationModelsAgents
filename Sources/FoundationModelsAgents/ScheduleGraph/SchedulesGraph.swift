@@ -76,7 +76,7 @@ public final class SchedulesGraph: GraphQLEndpoint {
 
     /// The names that only the endpoint has: `addTags` and `removeTags` of
     /// `updateSchedule`, whose work `tag schedule` and `untag schedule` do in
-    /// the tool. The check of the field marks reads them.
+    /// the tool.
     static let endpointOnlyNames: Set<GraphQLCatalogOneSidedName> = Set(
         ["addTags", "removeTags"].map { name in
             GraphQLCatalogOneSidedName(
@@ -100,25 +100,6 @@ public final class SchedulesGraph: GraphQLEndpoint {
     /// The scope of the endpoint: the server, because the scheduler is one
     /// for each process.
     public let scope = endpointScope
-
-    /// The marks of the root fields: the operations of the `schedules` tool
-    /// that do the work of each one (Extras
-    /// `GraphQLCatalogGroup.derivedFieldMarks(tool:operations:)`), thus each
-    /// mark has the facts that its operations declare. The init derives them
-    /// one time (``derivedFieldMarks(sdl:tool:)``).
-    ///
-    /// `updateSchedule` has `edit`, `enable`, `disable`, `tag` and
-    /// `untag schedule`, each with the fact `change`. `startSchedule` has
-    /// `start schedule` (`delegate`), and `emptyTrash` has `empty trash`
-    /// (`delete`). `machines` has `list diagnostics`, a read
-    /// (``fieldOperations``): the tool has no operation of its own for it. The
-    /// feed `changes` and the `cursor` read and run no operation, and have a
-    /// mark with no operation.
-    public let fieldMarks: GraphQLFieldMarks
-
-    /// The schema of the gate of each direct call, built one time at init
-    /// from the SDL of the endpoint (Extras `GraphQLGateSchema`).
-    let gateSchema: GraphQLGateSchema
 
     /// The feed of the change log. A test reads it to see its release.
     let feed: SchedulesGraphFeed
@@ -147,8 +128,6 @@ public final class SchedulesGraph: GraphQLEndpoint {
             context: SchedulesToolContext(runner: runner, machineName: machineName, sessionFolder: nil))
         self.feed = feed
         api = try SchedulesGraphAPI(feed: feed)
-        fieldMarks = Self.derivedFieldMarks(sdl: api.sdl)
-        gateSchema = GraphQLGateSchema(schema: api.executableSchema)
         let changes = runner.changes
         let reloads = runner.registry.onReload
         follow = Task { [weak runner, weak feed] in
@@ -180,25 +159,13 @@ public final class SchedulesGraph: GraphQLEndpoint {
         api.sdl
     }
 
-    /// The schema that runs the documents of the endpoint. The gate checks a
-    /// call against it, thus a check gets each default that the resolver gets.
-    public var executableSchema: GraphQLSchema? {
-        api.executableSchema
-    }
-
     /// The name hints of the endpoint: the corrections of a wrong name that
-    /// the endpoint gives, the same hints that `respond` and
-    /// the gate get.
+    /// the endpoint gives, the same hints that `respond` gets.
     public var nameHints: [String: String] {
         Self.nameHints
     }
 
     /// Runs one GraphQL document.
-    ///
-    /// The gate of Extras runs first, with `refusesUnknownCaller`: a mutation
-    /// of a call with no viewer and no `ToolContext` gets `UNKNOWN_CALLER`,
-    /// and its resolver does no work. A host that calls this endpoint
-    /// directly, outside the composed endpoint, thus gets the same refusal.
     ///
     /// - Parameters:
     ///   - query: The GraphQL document.
@@ -210,12 +177,6 @@ public final class SchedulesGraph: GraphQLEndpoint {
     public func execute(
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        if let denial = try await CatalogFieldMarks.gateDenial(
-            query: query, variables: variables, operationName: operationName, endpoint: self, schema: gateSchema,
-            viewer: viewer, nameHints: Self.nameHints)
-        {
-            return denial
-        }
         let context = await SchedulesGraphContext(feed: feed)
         return try await api.respond(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,

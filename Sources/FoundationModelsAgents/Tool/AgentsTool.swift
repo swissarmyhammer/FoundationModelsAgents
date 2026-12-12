@@ -225,10 +225,6 @@ public struct AgentsTool: Tool {
 
     /// Gives the operations of a tool with `grant`, in tool order.
     ///
-    /// The `agents` endpoint describes the full list too, for the marks of
-    /// its fields (``AgentsGraph/fieldMarks``), thus the marks and the tool
-    /// read one list.
-    ///
     /// - Parameter grant: The grant of the tool.
     /// - Returns: The message operations for
     ///   ``AgentsToolContext/Grant/messagingOnly``. For

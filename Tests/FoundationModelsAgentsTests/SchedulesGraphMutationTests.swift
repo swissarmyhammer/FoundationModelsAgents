@@ -163,45 +163,19 @@ struct SchedulesGraphMutationTests {
         await fixture.tearDown()
     }
 
-    // MARK: - Access and marks
+    // MARK: - Access
 
-    @Test("a client starts a schedule through the gate, as the agent does")
+    @Test("a client starts a schedule, as the agent does")
     func aClientCanStartASchedule() async throws {
         let fixture = try await SchedulesGraphFixture.make(holding: SchedulesToolHarness.ownLines)
         let document = "mutation($input: StartScheduleInput!) { startSchedule(input: $input) { id } }"
         let viewer = GraphQLViewer(clientId: "phone")
 
-        let denial = await GraphQLGate.testCheck(
-            document, variables: AgentsGraphMutationTests.input(Self.idInput), endpoint: fixture.graph, viewer: viewer)
         let reply = try await fixture.run(
             document, variables: AgentsGraphMutationTests.input(Self.idInput), viewer: viewer)
 
-        #expect(denial == nil)
         #expect(reply.codes.isEmpty, "\(reply.text)")
         #expect(fixture.harness.starter.firings == [RecordingFiringStarter.Firing(id: ScheduleFixture.id, number: 1)])
-        await fixture.tearDown()
-    }
-
-    /// The problem of the argument `filter` of `searchSchedules`, which the
-    /// operation `search schedules` of the tool does not have yet: the tool
-    /// side is the work of step 5 (``KnownProblem/Card/toolSurface``).
-    static let searchFilterProblem =
-        "The argument filter of Query.searchSchedules has no parameter of the same name in search schedules."
-
-    @Test("the field marks name the operation of the tool of each root field, and startSchedule delegates")
-    func theFieldMarksConform() async throws {
-        let fixture = try await SchedulesGraphFixture.make()
-        let exceptions = SchedulesGraph.operationsInUpdate.map { op in
-            GraphQLOperationException.operation(op, reason: "updateSchedule does its work.")
-        }
-
-        let problems = GraphQLCatalogConformance.operationFieldProblems(
-            tool: fixture.harness.tool.operationTool, endpoint: fixture.graph,
-            oneSided: SchedulesGraph.endpointOnlyNames, exceptions: exceptions)
-
-        KnownProblem.expect(
-            problems, known: [KnownProblem(text: Self.searchFilterProblem, card: KnownProblem.Card.toolSurface)])
-        #expect(fixture.graph.fieldMarks["Mutation.startSchedule"]?.operation?.facts == [.delegate])
         await fixture.tearDown()
     }
 

@@ -95,14 +95,13 @@ struct SchedulesGroupTests {
         #expect(feeds == [["schedulesChanged": "changes"]])
     }
 
-    @Test("the SDL and the marks of the group are the schema and the marks of the endpoint")
-    func sdlAndMarks() async throws {
+    @Test("the SDL of the group is the schema of the endpoint")
+    func sdlOfTheGroup() async throws {
         let fixture = try await SchedulesGraphFixture.make()
         let groups = try Self.groups(of: fixture)
         await fixture.tearDown()
 
         #expect(groups.map(\.sdl) == [fixture.graph.schema])
-        #expect(groups.map(\.fieldMarks) == [fixture.graph.fieldMarks])
     }
 
     @Test("each field of the group delegates to a root field of the endpoint of the same root type")
