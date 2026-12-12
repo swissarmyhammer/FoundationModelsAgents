@@ -70,13 +70,11 @@ struct SchedulesGraphFixture {
     /// - Parameters:
     ///   - document: The GraphQL document.
     ///   - variables: The values of its variables.
-    ///   - viewer: The client, or `nil` for a model. The default is the
-    ///     person of the test (`GraphQLViewer.testPerson`). A call with `nil`
-    ///     runs in a `ToolContext`, or the gate refuses each mutation.
+    ///   - viewer: The client, or `nil` for a call with no client.
     /// - Returns: The parsed response.
     /// - Throws: The fault of the endpoint, or a failed requirement.
     func run(
-        _ document: String, variables: [String: Map] = [:], viewer: GraphQLViewer? = .testPerson
+        _ document: String, variables: [String: Map] = [:], viewer: GraphQLViewer? = nil
     ) async throws -> GraphQLReply {
         try GraphQLReply(
             await graph.execute(query: document, variables: variables, operationName: nil, viewer: viewer))
@@ -97,13 +95,11 @@ struct SchedulesGraphFixture {
     ///   - field: The mutation, for example `addSchedule`.
     ///   - input: The fields of the input.
     ///   - selection: The selection of the result.
-    ///   - viewer: The client, or `nil` for a model. The default is the
-    ///     person of the test (`GraphQLViewer.testPerson`). A call with `nil`
-    ///     runs in a `ToolContext`, or the gate refuses each mutation.
+    ///   - viewer: The client, or `nil` for a call with no client.
     /// - Returns: The response.
     /// - Throws: The fault of the endpoint, or a failed requirement.
     func mutate(
-        _ field: String, _ input: [String: Map], selection: String = "{ id }", viewer: GraphQLViewer? = .testPerson
+        _ field: String, _ input: [String: Map], selection: String = "{ id }", viewer: GraphQLViewer? = nil
     ) async throws -> GraphQLReply {
         let type = field.prefix(1).uppercased() + field.dropFirst() + "Input"
         return try await run(

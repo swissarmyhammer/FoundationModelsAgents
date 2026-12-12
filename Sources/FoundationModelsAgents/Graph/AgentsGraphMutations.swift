@@ -191,7 +191,7 @@ extension AgentsGraphContext {
     ///
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first load:
     ///   the agent of the input cannot be checked then.
-    func requireWriteAccess() throws {
+    func requireLoadedCatalog() throws {
         _ = try loadedCatalog()
     }
 }
@@ -295,7 +295,7 @@ extension AgentsGraphResolver {
     /// - Throws: ``AgentsGraphError/catalogNotLoaded`` before the first
     ///   load. `INTERNAL` when the host released the registry.
     func writableRegistry(for context: AgentsGraphContext) throws -> AgentRegistry {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         guard let registry = registryReference.registry else {
             throw GraphQLToolkitError.internalFailure(detail: "The agent registry of the endpoint is released.")
         }

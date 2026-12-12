@@ -414,15 +414,6 @@ name an agent in its hint to delegate.
 the tool to those agents. The `Agent(a, b)` entry of a `tools` key gives the
 same limit to the tool of a run.
 
-The tool of a run does not offer the agent of that run. Its description,
-and `list agents` do not hold that agent. A `start agent`
-call with its name gives the corrective "You cannot start the agent `name`,
-because it is your own agent. Do this task yourself." with the names that the
-tool can start. A `send agent` call with the id of the run gives the corrective
-"The id `id` is the id of your own run. You cannot send a message to your own
-run." Thus a model of a run cannot give its own task to a new run of its own
-agent. The tool of a host session is not a run, and it offers each agent.
-
 ### List the diagnostics
 
 `list diagnostics` gives each diagnostic of the catalog, also of a file that
@@ -619,7 +610,7 @@ The errors of the agents:
 For the run fields, `NOT_FOUND` names an unknown agent or a run that the
 caller cannot see, and `INVALID_AGENT` names a blank prompt or message, an
 agent that is off or not permitted, the depth limit, a folder that does not
-exist, a run that ended, or the run of the caller itself. Each of these
+exist, or a run that ended. Each of these
 errors gives the correction of the `agents` tool in `extensions.correction`,
 for example the names of the agents that the caller can start, or the ids of
 its runs.

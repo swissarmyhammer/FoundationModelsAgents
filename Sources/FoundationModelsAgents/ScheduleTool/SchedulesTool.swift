@@ -33,8 +33,7 @@ import Operations
 /// dispatches the operation, and gives the first page of `list schedules` for
 /// a `show schedule` with no id.
 public struct SchedulesTool: Sendable {
-    /// The name of the operations: the tool of each operation that the gate
-    /// and the field marks name.
+    /// The name of the operations: the tool of each operation.
     static let toolName = "schedules"
 
     /// The description of the operations: what the group `schedules` is.

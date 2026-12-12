@@ -103,13 +103,3 @@ struct GraphQLReply {
         data?[name] is NSNull
     }
 }
-
-extension GraphQLViewer {
-    /// The person of a test: a call from a device of the user.
-    ///
-    /// The gate of each endpoint refuses a mutation of a call with no viewer
-    /// and no `ToolContext` (`UNKNOWN_CALLER`). Thus a test that calls an
-    /// endpoint directly calls as this person, or runs in a `ToolContext` to
-    /// call as a model.
-    static let testPerson = GraphQLViewer(clientId: "test-person")
-}

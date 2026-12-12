@@ -121,7 +121,7 @@ struct ScheduleFolderDefaultTests {
 
         let reply = try await fixture.run(
             Self.addDocument, variables: AgentsGraphMutationTests.input(Self.input(isStated: false)),
-            viewer: .testPerson)
+            viewer: nil)
         let folder = Self.folder(in: fixture)
         await fixture.tearDown()
 

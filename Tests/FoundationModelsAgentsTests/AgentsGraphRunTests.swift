@@ -99,13 +99,12 @@ struct AgentsGraphRunTests {
     ///   - document: The document.
     ///   - variables: The variables. The default has none.
     ///   - harness: The harness.
-    ///   - viewer: The client, or `nil` for a model in a `ToolContext`. The
-    ///     default is the person of the test (`GraphQLViewer.testPerson`).
+    ///   - viewer: The client, or `nil` for a call with no client.
     /// - Returns: The response.
     /// - Throws: The fault of the endpoint.
     private static func run(
         _ document: String, variables: [String: Map] = [:], on harness: AgentsToolHarness,
-        viewer: GraphQLViewer? = .testPerson
+        viewer: GraphQLViewer? = nil
     ) async throws -> GraphQLReply {
         try await AgentsGraphFixture.run(
             document, variables: variables, on: try harness.runHarness.registry.agentsGraph(), viewer: viewer)
@@ -116,12 +115,11 @@ struct AgentsGraphRunTests {
     /// - Parameters:
     ///   - harness: The harness.
     ///   - fields: The fields that replace or add to the valid input.
-    ///   - viewer: The client, or `nil` for a model in a `ToolContext`. The
-    ///     default is the person of the test (`GraphQLViewer.testPerson`).
+    ///   - viewer: The client, or `nil` for a call with no client.
     /// - Returns: The response.
     /// - Throws: The fault of the endpoint.
     private static func start(
-        on harness: AgentsToolHarness, _ fields: [String: Map] = [:], viewer: GraphQLViewer? = .testPerson
+        on harness: AgentsToolHarness, _ fields: [String: Map] = [:], viewer: GraphQLViewer? = nil
     ) async throws -> GraphQLReply {
         let valid: [String: Map] = ["name": .string(reviewer), "prompt": .string(prompt)]
         return try await run(

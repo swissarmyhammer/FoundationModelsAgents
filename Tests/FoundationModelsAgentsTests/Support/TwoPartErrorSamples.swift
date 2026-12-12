@@ -128,8 +128,6 @@ enum TwoPartErrorSamples {
             AgentsToolText.disabledAgent(id, available: available)),
         "AgentWorkRefusal.notPermitted": AgentWorkRefusal.invalid(
             AgentsToolText.notPermitted(id, available: available)),
-        "AgentWorkRefusal.ownAgent": AgentWorkRefusal.invalid(AgentsToolText.ownAgent(id, available: available)),
-        "AgentWorkRefusal.ownRun": AgentWorkRefusal.invalid(AgentsToolText.ownRun("01RUN")),
         "AgentWorkRefusal.runEnded": AgentWorkRefusal.invalid(AgentsToolText.runEnded(id: "01RUN", state: .running)),
         "AgentWorkRefusal.unknownRun": AgentWorkRefusal.notFound(AgentsToolText.unknownRun("01RUN", ids: [])),
         "AgentWorkRefusal.unknownRun.ids": AgentWorkRefusal.notFound(

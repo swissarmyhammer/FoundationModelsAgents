@@ -194,12 +194,6 @@ struct AgentsGraphAPI: API {
     /// The schema.
     let schema: Schema<AgentsGraphResolver, AgentsGraphContext>
 
-    /// The schema that runs the documents. It holds each default and each
-    /// coercion that the SDL text does not hold.
-    var executableSchema: GraphQLSchema {
-        schema.schema
-    }
-
     /// Builds the schema over the change log of a registry.
     ///
     /// `addDiagnostics(at:)` of the toolkit gives the shared `Diagnostic`

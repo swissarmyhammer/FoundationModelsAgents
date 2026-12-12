@@ -14,8 +14,8 @@ struct AgentWorkRefusal: CodedError, Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         /// The input is not valid, or the work cannot occur: a blank prompt or
         /// message, an agent that is off or not permitted, the depth limit, a
-        /// folder that does not exist, a run that ended, the run of the
-        /// caller itself, a session with no caller, or a caller that cannot
+        /// folder that does not exist, a run that ended, a session with
+        /// no caller, or a caller that cannot
         /// get mail now. The endpoint gives `INVALID_AGENT`.
         case invalid
 

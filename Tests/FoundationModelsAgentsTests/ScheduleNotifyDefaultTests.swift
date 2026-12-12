@@ -103,7 +103,7 @@ struct ScheduleNotifyDefaultTests {
         let fixture = try await SchedulesGraphFixture.make()
 
         let reply = try await fixture.run(
-            Self.addDocument, variables: AgentsGraphMutationTests.input(Self.input(notify: nil)), viewer: .testPerson)
+            Self.addDocument, variables: AgentsGraphMutationTests.input(Self.input(notify: nil)), viewer: nil)
         let notify = Self.notify(in: fixture)
         await fixture.tearDown()
 

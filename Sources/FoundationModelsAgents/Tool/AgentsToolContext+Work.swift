@@ -127,15 +127,11 @@ extension AgentsToolContext {
     /// - Parameters:
     ///   - name: The name of the agent.
     ///   - startable: The names of the agents that this context can start now.
-    /// - Returns: The own-agent refusal when `name` is the agent of the run
-    ///   that holds the tool. The disabled refusal when the agent is off. The
+    /// - Returns: The disabled refusal when the agent is off. The
     ///   not-permitted refusal when the catalog has a model-visible agent
     ///   `name` that `Agent(a, b)` does not permit. Otherwise the
     ///   unknown-agent refusal, of the kind ``AgentWorkRefusal/Kind/notFound``.
     private func unavailableRefusal(for name: String, startable: [String]) -> AgentWorkRefusal {
-        guard !isOwnAgent(name) else {
-            return .invalid(AgentsToolText.ownAgent(name, available: startable))
-        }
         if let texts = disabledTexts(forAgent: name, startable: startable) {
             return .invalid(texts)
         }
@@ -184,22 +180,6 @@ extension AgentsToolContext {
     ///   holds text.
     static func blankMessageRefusal(_ message: String) -> AgentWorkRefusal? {
         AgentDefinitionRules.holdsText(message) ? nil : .invalid(AgentsToolText.blankMessage)
-    }
-
-    /// Gives the refusal of `send agent` before the run is found: a blank
-    /// message, or the id of the run that holds the tool
-    /// (``isOwnRun(_:)``). A message to the caller goes through
-    /// `send caller` only.
-    ///
-    /// - Parameters:
-    ///   - message: The text of the message.
-    ///   - id: The id of the run that gets the message.
-    /// - Returns: The refusal, or `nil` when the send can go on.
-    func sendRefusal(_ message: String, toRun id: String) -> AgentWorkRefusal? {
-        if let refusal = Self.blankMessageRefusal(message) {
-            return refusal
-        }
-        return isOwnRun(id) ? .invalid(AgentsToolText.ownRun(id)) : nil
     }
 
     /// Gives `message` to `run` (``AgentRun/deliver(_:from:)``), and records

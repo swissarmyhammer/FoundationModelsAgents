@@ -59,9 +59,7 @@ or no listed agent matches, the model calls `search agents`. When no
 agent matches after that, the model does the work itself. The description
 names only the operations that the model has. The guidance of the group
 `agents` (`GraphQLCatalogGroup.toolGuidance(operations:)` of Extras) tells
-that the agents are managed through GraphQL. The tool of a run does not list,
-start, or send a message to its own agent or run, thus a run cannot give its
-own task to a new run of its own agent. The tool of a host session lists each
+that the agents are managed through GraphQL. The tool of a host session lists each
 agent.
 
 ## The agent folder
@@ -379,8 +377,7 @@ parameters and aliases: the queries `schedules` (pages of 10, `filter`, and
 `enabled`, `addTags` and `removeTags`), `trashSchedule`, `restoreSchedule`,
 `emptyTrash` and `startSchedule`, each with one `input`. A client follows the
 changes with `cursor` (also `scheduleCursor`) and `changes(after:)` (also
-`scheduleChanges`). `startSchedule` has the fact `delegate` in the field
-marks.
+`scheduleChanges`).
 
 The operations that the host makes with its endpoint give the group
 `schedules` (`GraphQLCatalogGroupProviding`), with the same standard fields as

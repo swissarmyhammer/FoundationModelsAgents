@@ -200,7 +200,7 @@ extension AgentsGraphResolver {
     func startAgent(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<StartAgentInput>
     ) async throws -> AgentsGraphRun {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let input = arguments.input
         guard let runner = runners.first else {
             throw AgentsGraphError.runnerNotAvailable
@@ -223,14 +223,14 @@ extension AgentsGraphResolver {
     /// - Returns: The run that accepted the message.
     /// - Throws: `CATALOG_NOT_LOADED`, `RUNNER_NOT_AVAILABLE`, `NOT_FOUND`
     ///   for a run that the caller cannot see, or `INVALID_AGENT` for a blank
-    ///   message, the run of the caller itself, or a run that ended.
+    ///   message or a run that ended.
     func sendAgent(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<SendAgentInput>
     ) async throws -> AgentsGraphRun {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let input = arguments.input
         let toolContexts = try await runnerContexts()
-        if let refusal = toolContexts.lazy.compactMap({ $0.sendRefusal(input.message, toRun: input.id.text) }).first {
+        if let refusal = AgentsToolContext.blankMessageRefusal(input.message) {
             throw refusal
         }
         let (run, toolContext) = try await visibleRun(input.id, in: toolContexts)
@@ -250,7 +250,7 @@ extension AgentsGraphResolver {
     func cancelAgent(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<CancelAgentInput>
     ) async throws -> AgentsGraphRun {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let (run, _) = try await visibleRun(arguments.input.id, in: try await runnerContexts())
         _ = run.requestCancel()
         return AgentsGraphRun(run, in: context.catalogOfRuns)

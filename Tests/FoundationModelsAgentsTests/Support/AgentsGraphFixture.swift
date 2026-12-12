@@ -61,8 +61,8 @@ struct AgentsGraphFixture {
 
     // MARK: - Calls
 
-    /// Runs one document against the endpoint as the person of the test
-    /// (`GraphQLViewer.testPerson`).
+    /// Runs one document against the endpoint as a host, with no
+    /// `ToolContext`.
     ///
     /// - Parameters:
     ///   - document: The GraphQL document.
@@ -89,15 +89,13 @@ struct AgentsGraphFixture {
     ///   - document: The GraphQL document.
     ///   - variables: The values of its variables.
     ///   - graph: The endpoint.
-    ///   - viewer: The client, or `nil` for a model. The default is the
-    ///     person of the test (`GraphQLViewer.testPerson`). A call with `nil`
-    ///     runs in a `ToolContext`, or the gate refuses each mutation.
+    ///   - viewer: The client, or `nil` for a call with no client.
     /// - Returns: The parsed response.
     /// - Throws: The fault of the endpoint, or a failed requirement when the
     ///   response is not a JSON object.
     static func run(
         _ document: String, variables: [String: Map] = [:], on graph: AgentsGraph,
-        viewer: GraphQLViewer? = .testPerson
+        viewer: GraphQLViewer? = nil
     ) async throws -> GraphQLReply {
         try GraphQLReply(
             await graph.execute(query: document, variables: variables, operationName: nil, viewer: viewer))

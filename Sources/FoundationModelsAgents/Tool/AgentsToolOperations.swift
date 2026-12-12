@@ -328,7 +328,7 @@ struct SendAgent {
 extension SendAgent {
     /// Sends `message` to the run `id` of the caller
     /// (``AgentsToolContext/deliver(_:to:)``). The checks are
-    /// ``AgentsToolContext/sendRefusal(_:toRun:)``, which the `sendAgent`
+    /// ``AgentsToolContext/blankMessageRefusal(_:)``, which the `sendAgent`
     /// mutation of the `agents` endpoint calls too.
     ///
     /// The id is the id of the run, or the completion token of the
@@ -348,12 +348,11 @@ extension SendAgent {
     ///
     /// - Parameter context: The shared context of the tool.
     /// - Returns: The sent text when the run accepted the message. A
-    ///   corrective for a blank message, for the id of the run that holds the
-    ///   tool (``AgentsToolContext/isOwnRun(_:)``), for a run that ended, or
+    ///   corrective for a blank message, for a run that ended, or
     ///   for an id that names no run of the caller, also the id of the
     ///   caller.
     func execute(in context: AgentsToolContext) async throws -> AgentsToolAnswer {
-        if let refusal = context.sendRefusal(message, toRun: id) {
+        if let refusal = AgentsToolContext.blankMessageRefusal(message) {
             return .corrective(refusal.toolAnswer)
         }
         return try await context.answer(forRun: id) { run in

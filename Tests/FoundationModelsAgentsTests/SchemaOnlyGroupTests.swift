@@ -43,7 +43,7 @@ struct SchemaOnlyGroupTests {
         let schemaOnly = try group == "agents" ? AgentsGraph.schemaOnlyGroup() : SchedulesGraph.schemaOnlyGroup()
 
         let text = try await schemaOnly.endpoint(nil).execute(
-            query: "{ cursor }", variables: [:], operationName: nil, viewer: .testPerson)
+            query: "{ cursor }", variables: [:], operationName: nil, viewer: nil)
 
         #expect(try GraphQLReply(text).codes == [SchemaOnlyGraphQLEndpoint.StoreNotBound.code], "\(text)")
     }

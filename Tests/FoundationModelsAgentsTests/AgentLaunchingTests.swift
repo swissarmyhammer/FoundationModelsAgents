@@ -126,25 +126,6 @@ struct AgentLaunchingTests {
         #expect(entries == [Self.entry(Self.reviewer)])
     }
 
-    @Test("the tool of a run does not give the agent of the run")
-    func toolOfARunLeavesOutItsOwnAgent() async throws {
-        let layer = try Self.makeLayer()
-        defer { try? layer.delete() }
-        let runHarness = try await AgentRunHarness.make(
-            script: ScriptedAgentScript([]), registry: AgentRegistry(layers: [layer.layer], watchService: nil))
-        defer { try? runHarness.delete() }
-        let parent = ParentRun(
-            depth: AgentRunner.hostDepth, slot: .standard, agentID: Self.coder, family: ParentRun.Family(),
-            workingDirectory: runHarness.workingDirectory)
-        let tool = try await AgentsTool.make(
-            context: AgentsToolContext(
-                runner: runHarness.makeRunner(), allowedNames: nil, parent: parent, callerLink: nil, grant: .full))
-
-        let entries = try await Self.launchable(tool)
-
-        #expect(entries == [Self.entry(Self.reviewer)])
-    }
-
     @Test("a tool with only the message operations starts no agent")
     func messagingGrantGivesNone() async throws {
         let layer = try Self.makeLayer()

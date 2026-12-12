@@ -9,10 +9,6 @@ struct AgentStartRule: Sendable {
     /// model-visible agent.
     let allowedNames: [String]?
 
-    /// The id of the agent of the run whose session holds the tool, or `nil`
-    /// when the session is not a run.
-    let ownAgentID: String?
-
     /// Tells whether the tool can start `definition`.
     ///
     /// - Parameter definition: An agent of the catalog.
@@ -25,9 +21,8 @@ struct AgentStartRule: Sendable {
     /// Tells whether the grant of the tool holds `definition`.
     ///
     /// - Parameter definition: An agent of the catalog.
-    /// - Returns: `true` when the allowed names, if any, hold its id, and it
-    ///   is not the agent of the run.
+    /// - Returns: `true` when the allowed names, if any, hold its id.
     func permits(_ definition: AgentDefinition) -> Bool {
-        (allowedNames?.contains(definition.id) ?? true) && definition.id != ownAgentID
+        allowedNames?.contains(definition.id) ?? true
     }
 }

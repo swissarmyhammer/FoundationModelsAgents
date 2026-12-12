@@ -176,7 +176,7 @@ extension SchedulesGraphResolver {
     func addSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<SchedulesGraphAddInput>
     ) async throws -> SchedulesGraphSchedule {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let input = arguments.input
         let request = try context.tool.addRequest(id: input.id.text, fields: input.fields, layer: input.layer)
         return try await written(request, context: context)
@@ -196,7 +196,7 @@ extension SchedulesGraphResolver {
     func updateSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<SchedulesGraphUpdateInput>
     ) async throws -> SchedulesGraphSchedule {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let input = arguments.input
         let id = input.id.text
         let tool = context.tool
@@ -236,7 +236,7 @@ extension SchedulesGraphResolver {
     func trashSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<SchedulesGraphTrashInput>
     ) async throws -> SchedulesGraphSchedule {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let id = arguments.input.id.text
         let tool = context.tool
         let copies = try await tool.trash(id)
@@ -261,7 +261,7 @@ extension SchedulesGraphResolver {
     func restoreSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<RestoreAgentInput>
     ) async throws -> SchedulesGraphSchedule {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let input = arguments.input
         let id = input.id.text
         _ = try await context.tool.restore(id, trashID: input.trashID?.text)
@@ -281,7 +281,7 @@ extension SchedulesGraphResolver {
     func emptyTrash(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<EmptyTrashSchedulesInput>
     ) async throws -> EmptyTrashPayload {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let ids = arguments.input.ids?.map(\.text)
         let result = try await context.tool.emptyTrash(ids: ids)
         await feed.sync()
@@ -303,7 +303,7 @@ extension SchedulesGraphResolver {
     func startSchedule(
         context: SchedulesGraphContext, arguments: AgentsGraphInputArguments<SchedulesGraphStartInput>
     ) async throws -> SchedulesGraphSchedule {
-        try context.requireWriteAccess()
+        try context.requireLoadedCatalog()
         let id = arguments.input.id.text
         let tool = context.tool
         guard let view = await tool.view(of: id) else {
@@ -357,7 +357,7 @@ extension SchedulesGraphContext {
     /// first.
     ///
     /// - Throws: ``SchedulesGraphError/catalogNotLoaded`` before the first load.
-    func requireWriteAccess() throws {
+    func requireLoadedCatalog() throws {
         _ = try loadedCatalog()
     }
 }

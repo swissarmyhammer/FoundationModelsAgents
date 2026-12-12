@@ -176,7 +176,7 @@ public struct AgentsTool: Tool {
             }
             let reloads = context.runner.registry.onReload
             let agents = context.startableAgents()
-            // The group `agents` marks no field with an operation of the tool, thus the guidance names each
+            // The group `agents` has no field for an operation of the tool, thus the guidance names each
             // standard field of the group, with or without the operations of the tool.
             let description = AgentsToolDescription.make(
                 agents: agents.map(AgentsToolDescription.Entry.init), characterLimit: catalogCharacterLimit,
