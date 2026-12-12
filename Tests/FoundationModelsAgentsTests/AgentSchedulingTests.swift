@@ -150,8 +150,8 @@ struct AgentSchedulingTests {
         }
     }
 
-    @Test("caller B cannot check or cancel a run of caller A: each gives the unknown-id corrective")
-    func callerCannotCheckOrCancelRunOfOtherCaller() async throws {
+    @Test("caller B can check and cancel a run of caller A: a session works with the runs of another")
+    func callerCanCheckAndCancelRunOfOtherCaller() async throws {
         let gate = ScriptedGate()
         let checkArguments = ScriptedArguments()
         let cancelArguments = ScriptedArguments()
@@ -178,16 +178,15 @@ struct AgentSchedulingTests {
         cancelArguments.set(Self.idArguments(for: "cancel agent", of: run))
         _ = try await rootB.respond(to: Self.rootPrompt)
         let answersOfB = Array(harness.runHarness.script.toolOutputs.suffix(Self.lastAnswerCount))
-        let stateAfterB = run.state
+        let stateAfterB = await run.finalState()
         gate.open()
-        let result = try await run.result()
         await rootA.close()
         await rootB.close()
 
-        let corrective = AgentWorkRefusal.notFound(AgentsToolText.unknownRun(run.id.description, ids: [])).toolAnswer
-        #expect(answersOfB == [corrective, corrective])
-        #expect(stateAfterB == .running)
-        #expect(result == Self.childText)
+        #expect(answersOfB.count == 2)
+        #expect(answersOfB.allSatisfy { ToolErrorAnswer($0) == nil }, "\(answersOfB)")
+        #expect(answersOfB[0].contains(run.id.description), "\(answersOfB)")
+        #expect(stateAfterB == .cancelled)
     }
 
     @Test("check agent with no id gives one block for each run of the caller, and only those runs")

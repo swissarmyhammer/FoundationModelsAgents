@@ -174,7 +174,7 @@ extension AgentsGraphAPI {
             Argument("input", at: \.input).description("The run and the message.")
         }
         .description(
-            "Sends a message to a run that you can see. The run answers it before it ends. Gives the run, or "
+            "Sends a message to a run. The run answers it before it ends. Gives the run, or "
                 + "NOT_FOUND, INVALID_AGENT for a blank message or a run that ended, or RUNNER_NOT_AVAILABLE.")
     }
 

@@ -269,7 +269,7 @@ waits until each run that it started ended, then it fails with
 example a host session or a host-started run, gets a corrective with the code
 `INVALID_AGENT`, whose correction starts "You have no caller".
 
-A `send agent` call to a run of the caller, and a `send caller` call with a
+A `send agent` call to a run, and a `send caller` call with a
 message, write one `agent.message.sent` log record and span event. The record
 holds the direction (`to_run` or `to_caller`), the outcome (`delivered`,
 `ended`, or `no_caller`), and the length of the message. It never holds the
@@ -607,8 +607,7 @@ The errors of the agents:
 | `INVALID_CURSOR` | The cursor of `searchAgents` is not valid, or it belongs to another query. The cursor of `agents` is not valid, or it belongs to another list or filter. |
 | `RUNNER_NOT_AVAILABLE` | No ``AgentRunner`` over the registry can do the work of `startAgent`, `sendAgent` or `cancelAgent`: the host made no runner, or it stopped the runner. |
 
-For the run fields, `NOT_FOUND` names an unknown agent or a run that the
-caller cannot see, and `INVALID_AGENT` names a blank prompt or message, an
+For the run fields, `NOT_FOUND` names an unknown agent or an id that names no run, and `INVALID_AGENT` names a blank prompt or message, an
 agent that is off or not permitted, the depth limit, a folder that does not
 exist, or a run that ended. Each of these
 errors gives the correction of the `agents` tool in `extensions.correction`,

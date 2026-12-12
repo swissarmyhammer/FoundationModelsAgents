@@ -3,7 +3,8 @@ import FoundationModelsExtras
 import FoundationModelsRouter
 import ULID
 
-/// The runs that one caller can see.
+/// The runs that a list of one caller shows. A call that names a run by its id
+/// finds each run, of any caller.
 enum AgentRunVisibility: Equatable, Sendable {
     /// The runs of one caller: the runs whose ``AgentRun/caller`` is the
     /// session, or the host-driven runs for `nil`. Each call of the `agents`
@@ -13,14 +14,6 @@ enum AgentRunVisibility: Equatable, Sendable {
     /// Each run. An endpoint call of a client of the host, or of the host,
     /// sees this set.
     case each
-
-    /// Tells whether the caller can see `run`.
-    ///
-    /// - Parameter run: A run.
-    /// - Returns: `true` when `run` is in the set.
-    func sees(_ run: AgentRun) -> Bool {
-        sees(caller: run.caller)
-    }
 
     /// Tells whether the caller can see a run of the session `runCaller`.
     ///
@@ -142,21 +135,6 @@ extension AgentsToolContext {
     }
 
     // MARK: - The runs of a caller
-
-    /// Finds the run that `id` names, when the caller can see it.
-    ///
-    /// - Parameters:
-    ///   - id: The id of a run, or the completion token of the `start agent`
-    ///     call that started it (``run(named:)``).
-    ///   - visibility: The runs that the caller can see.
-    /// - Returns: The run, or `nil` when no run that the caller can see has
-    ///   the id.
-    func visibleRun(named id: String, to visibility: AgentRunVisibility) async -> AgentRun? {
-        guard let run = await run(named: id), visibility.sees(run) else {
-            return nil
-        }
-        return run
-    }
 
     /// Gives each run of the runner that the caller can see: the runs in
     /// operation and the records of the finished runs.

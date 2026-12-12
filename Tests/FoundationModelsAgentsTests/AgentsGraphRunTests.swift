@@ -404,8 +404,8 @@ struct AgentsGraphRunTests {
         #expect(try page.pageItems("agentRuns").map { $0["id"] as? String } == [run.id.description])
     }
 
-    @Test("a model sees only the runs of its own session")
-    func modelSeesOnlyItsRuns() async throws {
+    @Test("a model lists the runs of its own session, and reads a run of another session by its id")
+    func modelListsItsRunsAndReadsAnyRun() async throws {
         let gate = ScriptedGate()
         let harness = try await Self.harness(gate: gate)
         defer { try? harness.delete() }
@@ -420,7 +420,7 @@ struct AgentsGraphRunTests {
         gate.open()
         _ = try await run.result()
 
-        #expect(one.isNull("agentRun"), "\(one.text)")
+        #expect(!one.isNull("agentRun"), "\(one.text)")
         #expect(try page.pageItems("agentRuns").isEmpty)
     }
 

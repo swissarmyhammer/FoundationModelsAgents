@@ -493,7 +493,7 @@ public struct AgentsTool: Tool {
             return nil
         }
         let visibility = AgentRunVisibility.caller(ToolContext.current?.sessionID)
-        guard let run = await context.visibleRun(named: id, to: visibility) else {
+        guard let run = await context.run(named: id) else {
             return nil
         }
         let names = [run.agent.id, run.agent.displayName].map { $0.lowercased() }

@@ -261,11 +261,10 @@ public struct AgentsToolContext: Sendable {
     ///
     /// The id is the id of a run, or the completion token of the
     /// `start agent` call that started the run: the pending envelope of that
-    /// call holds the token. The caller is the session of
-    /// `ToolContext.current`, or `nil` outside a Router session. A run of a
-    /// different caller gives the same corrective as an id that no run has,
-    /// thus one caller cannot check, cancel, or send a message to the runs
-    /// of another.
+    /// call holds the token. Each run has an answer, also a run that
+    /// another session started: a session can work with the runs of another.
+    /// The caller is the session of `ToolContext.current`, or `nil` outside a
+    /// Router session.
     ///
     /// - Parameters:
     ///   - id: The id that the model gave. The case of the letters does not
@@ -282,19 +281,19 @@ public struct AgentsToolContext: Sendable {
         forRun id: String, _ body: (AgentRun) async throws -> AgentsToolAnswer
     ) async rethrows -> AgentsToolAnswer {
         let visibility = AgentRunVisibility.caller(ToolContext.current?.sessionID)
-        guard let run = await visibleRun(named: id, to: visibility) else {
+        guard let run = await run(named: id) else {
             let ids = await visibleRuns(to: visibility).map(\.id.description)
             return .corrective(await Self.unknownRunRefusal(id, ids: ids).toolAnswer)
         }
         return try await body(run)
     }
 
-    /// Gives the refusal of an id that names no run that the caller can see.
+    /// Gives the refusal of an id that names no run.
     /// The `agents` tool and the `agents` endpoint give the same refusal.
     ///
     /// - Parameters:
     ///   - id: The id that the caller gave.
-    ///   - ids: The ids of the runs that the caller can see.
+    ///   - ids: The ids of the runs of the caller, for the correction.
     /// - Returns: A `NOT_FOUND` refusal. Its correction names the tool of the
     ///   pending call when `id` is the completion token of a pending call of
     ///   another tool, else it gives `ids`.

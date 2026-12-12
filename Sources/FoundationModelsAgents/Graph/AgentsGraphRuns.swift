@@ -222,7 +222,7 @@ extension AgentsGraphResolver {
     ///   - arguments: The run and the message.
     /// - Returns: The run that accepted the message.
     /// - Throws: `CATALOG_NOT_LOADED`, `RUNNER_NOT_AVAILABLE`, `NOT_FOUND`
-    ///   for a run that the caller cannot see, or `INVALID_AGENT` for a blank
+    ///   for an id that names no run, or `INVALID_AGENT` for a blank
     ///   message or a run that ended.
     func sendAgent(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<SendAgentInput>
@@ -246,7 +246,7 @@ extension AgentsGraphResolver {
     ///   - arguments: The run.
     /// - Returns: The run.
     /// - Throws: `CATALOG_NOT_LOADED`, `RUNNER_NOT_AVAILABLE`, or `NOT_FOUND`
-    ///   for a run that the caller cannot see.
+    ///   for an id that names no run.
     func cancelAgent(
         context: AgentsGraphContext, arguments: AgentsGraphInputArguments<CancelAgentInput>
     ) async throws -> AgentsGraphRun {
@@ -381,21 +381,20 @@ extension AgentsGraphResolver {
         return contexts
     }
 
-    /// Finds the run that an id names, in each runner, when the caller can
-    /// see it.
+    /// Finds the run that an id names, in each runner.
     ///
     /// - Parameters:
     ///   - id: The id of the run, or the completion token of its start.
     ///   - toolContexts: The context of each runner.
     /// - Returns: The run, and the context of its runner.
-    /// - Throws: `NOT_FOUND` when no run that the caller can see has the id:
+    /// - Throws: `NOT_FOUND` when no run has the id:
     ///   the refusal of the tool (``AgentsToolContext/unknownRunRefusal(_:ids:)``).
     private func visibleRun(
         _ id: ToolkitID, in toolContexts: [AgentsToolContext]
     ) async throws -> (run: AgentRun, context: AgentsToolContext) {
         let visibility = Self.visibility
         for toolContext in toolContexts {
-            if let run = await toolContext.visibleRun(named: id.text, to: visibility) {
+            if let run = await toolContext.run(named: id.text) {
                 return (run, toolContext)
             }
         }

@@ -250,8 +250,8 @@ struct SendAgentTests {
         #expect(ToolErrorAnswer(answer)?.correction == Self.endedText(of: run, state: "failed"))
     }
 
-    @Test("send agent to a run of a different caller gives the unknown-run corrective")
-    func sendToRunOfOtherCallerIsCorrective() async throws {
+    @Test("send agent to a run of a different caller delivers the message from the sender")
+    func sendToRunOfOtherCallerDelivers() async throws {
         let gate = ScriptedGate()
         let send = ScriptedArguments()
         let script = ScriptedAgentScript([
@@ -286,11 +286,8 @@ struct SendAgentTests {
         await rootA.close()
         await rootB.close()
 
-        let unknownRun = AgentsToolText.unknownRun(run.id.description, ids: [])
-        #expect(answerOfB == AgentWorkRefusal.notFound(unknownRun).toolAnswer)
-        #expect(result == Self.taskReply)
-        #expect(!harness.runHarness.script.prompts.contains(where: Self.isCallerMessage))
-        #expect(!harness.runHarness.script.prompts.contains(Self.sessionMessage(from: rootB.id)))
+        #expect(answerOfB == Self.sentText(to: run))
+        #expect(result == Self.sessionMessage(from: rootB.id))
     }
 
     @Test("send agent with a blank message is a corrective, and the run gets no message")

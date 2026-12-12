@@ -571,7 +571,7 @@ enum AgentsToolText {
     }
 
     /// Gives the two texts of `check agent`, `cancel agent`, or
-    /// `send agent` with an id that no run of the caller has.
+    /// `send agent` with an id that no run has.
     ///
     /// - Parameters:
     ///   - id: The id that the model gave.

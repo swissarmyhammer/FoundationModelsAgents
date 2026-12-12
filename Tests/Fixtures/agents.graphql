@@ -747,7 +747,7 @@ type Mutation {
   ): AgentRun!
 
   """
-  Sends a message to a run that you can see. The run answers it before it ends. Gives the run, or NOT_FOUND, INVALID_AGENT for a blank message or a run that ended, or RUNNER_NOT_AVAILABLE.
+  Sends a message to a run. The run answers it before it ends. Gives the run, or NOT_FOUND, INVALID_AGENT for a blank message or a run that ended, or RUNNER_NOT_AVAILABLE.
   """
   sendAgent(
     """The run and the message."""
