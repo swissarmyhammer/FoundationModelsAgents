@@ -269,6 +269,15 @@ struct SchedulesGraphAPI: API {
     /// - Returns: The schema.
     /// - Throws: An error of the schema builder.
     static func makeSchema() throws -> Schema<SchedulesGraphResolver, SchedulesGraphContext> {
+        try sharedSchema.get()
+    }
+
+    /// The schema, built once per process. A built schema is never freed, so each
+    /// instance of the endpoint shares this one; the per-call values travel in the context.
+    private static let sharedSchema = Result { try buildSchema() }
+
+    /// Builds the schema. Only ``sharedSchema`` calls it.
+    private static func buildSchema() throws -> Schema<SchedulesGraphResolver, SchedulesGraphContext> {
         try SchemaBuilder(SchedulesGraphResolver.self, SchedulesGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()

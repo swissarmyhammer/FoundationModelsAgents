@@ -221,6 +221,15 @@ struct AgentsGraphAPI: API {
     /// - Returns: The schema.
     /// - Throws: An error of the schema builder.
     static func makeSchema() throws -> Schema<AgentsGraphResolver, AgentsGraphContext> {
+        try sharedSchema.get()
+    }
+
+    /// The schema, built once per process. A built schema is never freed, so each
+    /// instance of the endpoint shares this one; the per-call values travel in the context.
+    private static let sharedSchema = Result { try buildSchema() }
+
+    /// Builds the schema. Only ``sharedSchema`` calls it.
+    private static func buildSchema() throws -> Schema<AgentsGraphResolver, AgentsGraphContext> {
         try SchemaBuilder(AgentsGraphResolver.self, AgentsGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
