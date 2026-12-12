@@ -46,13 +46,19 @@ struct ProjectLayerTests {
         defer { try? project.delete() }
         let setup = try await ScheduleRunnerTests.makeSetup(nil)
         try await setup.runner.start()
+        // The runner follows each reload in its own pass, and a record of a new schedule is made at the time of
+        // the pass that first sees it. The test waits for the change that each pass publishes, before it moves
+        // the clock: the due time of the firing then does not depend on which task runs first.
+        var changes = setup.runner.changes.makeAsyncIterator()
 
         try await setup.registry.addProjectLayer(project.root)
+        _ = await changes.next()
         setup.clock.advance(by: ScheduleRunnerTests.minute)
         await setup.runner.tick()
         let statesAfterAdd = await setup.runner.states().map(\.id)
         let firingsAfterAdd = setup.starter.firings.count
         try await setup.registry.removeProjectLayer(project.root)
+        _ = await changes.next()
         setup.clock.advance(by: ScheduleRunnerTests.minute)
         await setup.runner.tick()
 
