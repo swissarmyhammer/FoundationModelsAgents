@@ -47,15 +47,4 @@ struct SchemaOnlyGroupTests {
 
         #expect(try GraphQLReply(text).codes == [SchemaOnlyGraphQLEndpoint.StoreNotBound.code], "\(text)")
     }
-
-    @Test(
-        "the endpoint of a schema-only group carries the schema that runs its documents",
-        arguments: ["agents", "schedules"])
-    func endpointCarriesTheExecutableSchema(group: String) throws {
-        let schemaOnly = try group == "agents" ? AgentsGraph.schemaOnlyGroup() : SchedulesGraph.schemaOnlyGroup()
-
-        let schema = schemaOnly.endpoint(nil).executableSchema
-
-        #expect(schema != nil)
-    }
 }

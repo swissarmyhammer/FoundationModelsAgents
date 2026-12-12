@@ -91,7 +91,6 @@ extension AgentsGraph {
             standardFields: GraphQLCatalogGroup.standardFields(of: AgentsAliases.agent, columns: catalogColumns),
             declaredExtraFields: declaredExtraFields,
             feeds: GraphQLCatalogGroup.feeds(ofGroup: endpointName, extraFeeds: [AgentsGraphAPI.runChangesFieldName]),
-            fieldMarks: .none,
             endpoint: endpoint)
     }
 }

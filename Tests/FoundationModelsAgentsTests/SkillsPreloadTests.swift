@@ -56,7 +56,7 @@ struct SkillsPreloadTests {
     private static let broken = "broken"
 
     /// The body of `broken`.
-    private static let brokenBodyText = "Name: {{ \"skill\"|uppercase }}."
+    private static let brokenBodyText = "Name: {% include \"missing-partial.md\" %}."
 
     /// A skill name that no layer holds.
     private static let unknownSkill = "no-such-skill"

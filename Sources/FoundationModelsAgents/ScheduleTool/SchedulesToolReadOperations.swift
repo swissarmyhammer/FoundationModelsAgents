@@ -8,7 +8,7 @@ import Operations
 @Operation(
     verb: "list", noun: "schedules",
     description: "List each schedule with its state on this Mac, also each schedule file that did not load. filter: \"is:trashed\" lists the Trash.",
-    isReadOnly: true, facts: [.read], exposure: .graphQL)
+    isReadOnly: true, exposure: .graphQL)
 struct SchedulesList {
     /// The query that each schedule of the list must pass, or `nil` for each
     /// schedule.
@@ -84,7 +84,7 @@ extension SchedulesToolContext {
 @Operation(
     verb: "show", noun: "schedule",
     description: "Show one schedule: its file, its state on this Mac, its diagnostics and its prompt.",
-    isReadOnly: true, facts: [.read], exposure: .graphQL)
+    isReadOnly: true, exposure: .graphQL)
 struct SchedulesShow {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -112,7 +112,7 @@ extension SchedulesShow {
 @Operation(
     verb: "search", noun: "schedules",
     description: "Search the schedules with a query. You get one page, the best matches first, and the cursor of the next page.",
-    isReadOnly: true, facts: [.read], exposure: .graphQL)
+    isReadOnly: true, exposure: .graphQL)
 struct SchedulesSearch {
     /// The text of the query.
     @Guide(description: SchedulesToolGuides.query)
@@ -267,7 +267,7 @@ struct ScheduleSearchResult {
 @Operation(
     verb: "list", noun: "diagnostics",
     description: "List each problem of the schedule files, with its severity, its schedule and its file. You get one page, and the cursor of the next page.",
-    isReadOnly: true, facts: [.read], exposure: .graphQL)
+    isReadOnly: true, exposure: .graphQL)
 struct SchedulesListDiagnostics {
     /// The most diagnostics of the page, or `nil` for
     /// `ListPaging.defaultSize`.

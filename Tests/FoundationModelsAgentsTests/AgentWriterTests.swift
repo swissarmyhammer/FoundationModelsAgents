@@ -239,21 +239,6 @@ struct AgentWriterTests {
         }
     }
 
-    @Test("edit through a symbolic link out of the agent folder gives unsafeDocument")
-    func editThroughSymbolicLinkFails() throws {
-        let stack = try WriterStack.make(user: [AgentFolderFixture.documentPath(of: Self.id): Self.oldText])
-        defer { stack.delete() }
-        let outside = stack.container.appendingPathComponent(Self.outsideFolderName, isDirectory: true)
-        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(
-            at: stack.user.root.appendingPathComponent("\(Self.id)/\(Self.linkName)"), withDestinationURL: outside)
-        let document = "\(Self.linkName)/\(Self.notesPath)"
-
-        try stack.expectNoChange(.unsafeDocument(document)) {
-            try stack.writer.edit(id: Self.id, document: document, content: Self.notesText, layer: .user)
-        }
-    }
-
     @Test("edit of default into the folder of a different item gives unsafeDocument", arguments: otherItemDocuments)
     func editOfDefaultIntoOtherItemFails(document: String) throws {
         let stack = try WriterStack.make(user: [

@@ -55,7 +55,6 @@ extension SchedulesGraph {
             standardFields: GraphQLCatalogGroup.standardFields(of: SchedulesAliases.schedule, columns: catalogColumns),
             declaredExtraFields: declaredExtraFields,
             feeds: GraphQLCatalogGroup.feeds(ofGroup: endpointName),
-            fieldMarks: .none,
             endpoint: endpoint)
     }
 

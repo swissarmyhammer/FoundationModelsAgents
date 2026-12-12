@@ -21,7 +21,7 @@ import Operations
 @Operation(
     verb: "trash", noun: "agent",
     description: "Move an agent folder, with all its files, to the Trash of its layer. restore agent puts it back, and only empty trash deletes it.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct TrashAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
@@ -81,7 +81,7 @@ extension TrashAgent {
 @Operation(
     verb: "restore", noun: "agent",
     description: "Put an agent from the Trash back in its layer. A live agent with the same id in that layer refuses the restore.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct RestoreAgent {
     /// The id of the agent. The other names are `name`, and the aliases of
     /// the `id` of ``AgentsAliases/agent``.
@@ -131,7 +131,7 @@ extension RestoreAgent {
 @Operation(
     verb: "empty", noun: "trash",
     description: "Delete agents in the Trash for good, with no way to restore them. Give ids to delete some of them, or leave them out to delete each one.",
-    mount: ToolMount(mode: .runToCompletion), isInferable: false, facts: [.delete], exposure: .graphQL)
+    mount: ToolMount(mode: .runToCompletion), isInferable: false, exposure: .graphQL)
 struct EmptyTrash {
     /// The ids and the trash ids of the copies to delete, or `nil` for each
     /// copy. `id` is an alias in the table of the noun.

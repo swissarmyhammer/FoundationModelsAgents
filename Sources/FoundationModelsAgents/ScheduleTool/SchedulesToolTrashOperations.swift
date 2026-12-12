@@ -8,7 +8,7 @@ import Operations
 @Operation(
     verb: "trash", noun: "schedule",
     description: "Move a schedule folder to the Trash of its layer: it does not fire. restore schedule puts it back, and only empty trash deletes it.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct SchedulesTrash {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -53,7 +53,7 @@ extension SchedulesTrash {
 @Operation(
     verb: "restore", noun: "schedule",
     description: "Put a schedule from the Trash back in its layer, with a new state on this Mac. A live schedule with the same id in that layer refuses the restore.",
-    mount: ToolMount(mode: .runToCompletion), facts: [.change], exposure: .graphQL)
+    mount: ToolMount(mode: .runToCompletion), exposure: .graphQL)
 struct SchedulesRestore {
     /// The id of the schedule.
     @Guide(description: SchedulesToolGuides.id)
@@ -95,7 +95,7 @@ extension SchedulesRestore {
 @Operation(
     verb: "empty", noun: "trash",
     description: "Delete schedules in the Trash for good, with their state, with no way to restore them. Give ids to delete some of them, or leave them out to delete each one.",
-    mount: ToolMount(mode: .runToCompletion), isInferable: false, facts: [.delete], exposure: .graphQL)
+    mount: ToolMount(mode: .runToCompletion), isInferable: false, exposure: .graphQL)
 struct SchedulesEmptyTrash {
     /// The ids and the trash ids of the copies to delete, or `nil` for each
     /// copy.

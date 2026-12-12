@@ -4,11 +4,11 @@ import Marketplace
 
 /// Renders the body of an agent at run start, in two passes.
 ///
-/// 1. **`$ARGUMENTS`.** The renderer puts the prompt in place of each
-///    `$ARGUMENTS` of the raw body, as a `.quarantined` span of a
-///    `QuarantinedText`. The render never scans a quarantined span, thus a
-///    `{{ x }}` or an `{% include %}` in the prompt stays text. A body with
-///    no `$ARGUMENTS` is one `.original` span.
+/// 1. **`$ARGUMENTS`.** The renderer puts the template variable
+///    `{{ ARGUMENTS }}` in place of each `$ARGUMENTS` of the raw body, and
+///    gives the prompt as the value of that variable. A value of a variable
+///    is text that the render never scans, thus a `{{ x }}` or an
+///    `{% include %}` in the prompt stays text.
 /// 2. **Stencil.** `StenciledDotfolderStack.render(_:at:in:)` renders the
 ///    text as the document `agents/<id>/AGENT.md` of the winning layer, with
 ///    the `variables` of the registry and the template context that the
@@ -18,14 +18,15 @@ import Marketplace
 ///    up to `_partials/` of the layer root. The document of the agent folder
 ///    form is `<id>/AGENT.md`, and its include walks from `<id>/_partials/`
 ///    to `_partials/` of the layer root. The default agent `AGENT.md` of the
-///    layer uses `_partials/` of the layer root. The trust comes from the
-///    layer: `defaults` renders trusted, and each other layer renders
-///    untrusted.
+///    layer uses `_partials/` of the layer root.
 ///
 /// A render error becomes `AgentRunFailure.bodyRenderFailed`.
 struct AgentBodyRenderer: Sendable {
     /// The placeholder in a body that the prompt takes the place of.
     static let argumentsPlaceholder = "$ARGUMENTS"
+
+    /// The name of the template variable that holds the prompt.
+    static let argumentsVariable = "ARGUMENTS"
 
     /// The local layers of the registry, lowest precedence first.
     let localLayers: [DotfolderStack.Layer]
@@ -66,12 +67,13 @@ struct AgentBodyRenderer: Sendable {
         _ definition: AgentDefinition, prompt: String, templateContext context: [String: TemplateValue]? = nil
     ) throws(AgentRunFailure) -> String {
         let stack = StenciledDotfolderStack(
-            base: DotfolderStack(layers: scopedLayers(of: definition)), variables: variables,
+            base: DotfolderStack(layers: scopedLayers(of: definition)),
+            variables: variables.merging([Self.argumentsVariable: prompt]) { _, argument in argument },
             values: Self.templateContext(context ?? templateContext, of: definition))
         do {
             return try stack.render(
-                Self.substitutingArguments(in: definition.body, with: prompt),
-                at: Self.documentPath(of: definition), in: definition.layer)
+                Self.substitutingArguments(in: definition.body), at: Self.documentPath(of: definition),
+                in: definition.layer)
         } catch {
             throw AgentRunFailure.bodyRenderFailed(String(describing: error))
         }
@@ -83,12 +85,11 @@ struct AgentBodyRenderer: Sendable {
     ///
     /// - Parameters:
     ///   - body: The raw body.
-    ///   - layer: The layer of the file. The trust comes from it.
     /// - Throws: The error that the render gives for the same syntax error.
-    static func checkSyntax(of body: String, in layer: DotfolderStack.Layer) throws {
-        // The prompt is not known at the load. The placeholder stands for it.
-        try StenciledDotfolderStack(base: DotfolderStack(layers: [layer]))
-            .checkSyntax(substitutingArguments(in: body, with: argumentsPlaceholder), in: layer)
+    static func checkSyntax(of body: String) throws {
+        // The prompt is not known at the load. The variable stands for it.
+        try StenciledDotfolderStack(base: DotfolderStack(layers: []))
+            .checkSyntax(substitutingArguments(in: body))
     }
 
     /// Gives the session template context as the body of `definition` sees
@@ -152,23 +153,11 @@ struct AgentBodyRenderer: Sendable {
         definition.kind.documentPath(of: definition.id)
     }
 
-    /// Cuts `body` at each `$ARGUMENTS`, and puts `prompt` in each cut as a
-    /// `.quarantined` span.
+    /// Puts the variable of the prompt in place of each `$ARGUMENTS`.
     ///
-    /// - Parameters:
-    ///   - body: The raw body.
-    ///   - prompt: The prompt of the run.
-    /// - Returns: The parts of the body as `.original` spans, with a
-    ///   `.quarantined` span of `prompt` between each two parts.
-    private static func substitutingArguments(in body: String, with prompt: String) -> QuarantinedText {
-        let parts = body.components(separatedBy: argumentsPlaceholder)
-        var builder = SpanBuilder()
-        for (index, part) in parts.enumerated() {
-            if index > 0 {
-                builder.appendQuarantined(prompt)
-            }
-            builder.appendOriginal(part)
-        }
-        return QuarantinedText(spans: builder.finish())
+    /// - Parameter body: The raw body.
+    /// - Returns: The body, with `{{ ARGUMENTS }}` in each place.
+    private static func substitutingArguments(in body: String) -> String {
+        body.replacingOccurrences(of: argumentsPlaceholder, with: "{{ \(argumentsVariable) }}")
     }
 }

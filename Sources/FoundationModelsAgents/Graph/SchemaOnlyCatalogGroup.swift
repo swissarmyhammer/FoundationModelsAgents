@@ -10,8 +10,7 @@ enum SchemaOnlyCatalogGroup {
     ///
     /// The SDL is the printed schema of `schema`, the same schema builder
     /// that the live endpoint uses, and the endpoint carries that schema as
-    /// its `executableSchema`, built in Swift (Extras still requires the
-    /// value). The endpoint of the group is an Extras
+    /// the SDL. The endpoint of the group is an Extras
     /// `SchemaOnlyGraphQLEndpoint`: each call gets `STORE_NOT_BOUND`.
     ///
     /// - Parameters:
@@ -32,8 +31,7 @@ enum SchemaOnlyCatalogGroup {
         let executableSchema = try schema().schema
         let sdl = printSchema(schema: executableSchema)
         let endpoint = SchemaOnlyGraphQLEndpoint(
-            name: name, version: version, scope: scope, schema: sdl, executableSchema: executableSchema,
-            fieldMarks: .none, nameHints: nameHints)
+            name: name, version: version, scope: scope, schema: sdl, nameHints: nameHints)
         return catalogGroup(sdl) { _ in endpoint }
     }
 }

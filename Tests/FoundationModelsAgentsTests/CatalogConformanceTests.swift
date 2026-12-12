@@ -23,25 +23,15 @@ struct CatalogConformanceTests {
     /// of other cards.
     private static let knownScheduleGroupProblems: [KnownProblem] = []
 
-    /// Leaves out the problems about field marks. The groups of this package
-    /// give no marks: a mark only fed a per-field rule check, which the user
-    /// removed (the decision of 2026-12-12, in process tools). The check of
-    /// Extras on the pin c2d9f075 still asks for them: this filter goes with
-    /// that check, when Extras removes it.
-    private static func withoutMarkProblems(_ problems: [String]) -> [String] {
-        problems.filter { !$0.contains("has no mark") }
-    }
-
     @Test("the group agents and the agents tool conform")
     func theAgentGroupConforms() async throws {
         let harness = try await AgentsToolHarness.make()
         defer { try? harness.delete() }
         let group = try #require(harness.tool.graphQLGroups.first)
 
-        let problems = await Self.withoutMarkProblems(
-            GraphQLCatalogGroupConformance.problems(
-                group: group, tool: harness.tool.operationTool, noun: AgentsAliases.agent,
-                columns: AgentsGraph.catalogColumns))
+        let problems = await GraphQLCatalogGroupConformance.problems(
+            group: group, tool: harness.tool.operationTool, noun: AgentsAliases.agent,
+            columns: AgentsGraph.catalogColumns)
 
         KnownProblem.expect(problems, known: Self.knownAgentGroupProblems)
     }
@@ -52,10 +42,9 @@ struct CatalogConformanceTests {
         let tool = try fixture.toolWithGroup()
         var problems: [String]?
         if let group = tool.graphQLGroups.first {
-            problems = await Self.withoutMarkProblems(
-                GraphQLCatalogGroupConformance.problems(
-                    group: group, tool: tool.operationTool, noun: SchedulesAliases.schedule,
-                    columns: SchedulesGraph.catalogColumns))
+            problems = await GraphQLCatalogGroupConformance.problems(
+                group: group, tool: tool.operationTool, noun: SchedulesAliases.schedule,
+                columns: SchedulesGraph.catalogColumns)
         }
         await fixture.tearDown()
 

@@ -159,7 +159,7 @@ enum AgentDefinitionRules {
     ///   no finding. A body that fails only at the render gives no finding.
     private static func bodyFindings(of body: String, in layer: DotfolderStack.Layer) -> [AgentFinding] {
         do {
-            try AgentBodyRenderer.checkSyntax(of: body, in: layer)
+            try AgentBodyRenderer.checkSyntax(of: body)
             return []
         } catch {
             return [

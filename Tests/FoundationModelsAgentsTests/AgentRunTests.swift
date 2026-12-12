@@ -38,8 +38,8 @@ struct AgentRunTests {
     /// The text of the `compactionPrompt` key of a written agent.
     private static let compactionText = "Keep each file name."
 
-    /// A body that the untrusted render refuses: it uses a filter.
-    private static let refusedBody = "Name: {{ \"agent\"|uppercase }}."
+    /// A body that the render refuses: it includes a partial that no folder holds.
+    private static let refusedBody = "Name: {% include \"missing-partial.md\" %}."
 
     /// A script with one play for ``prompt``.
     ///

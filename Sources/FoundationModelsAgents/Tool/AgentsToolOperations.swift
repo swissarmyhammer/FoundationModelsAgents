@@ -155,7 +155,7 @@ extension ListDiagnostics {
 @Operation(
     verb: "start", noun: "agent",
     description: "Start an agent on a task. A run that ends fast gives its final message; a longer run works in the background.",
-    mount: ToolMount(mode: .background), facts: [.delegate], exposure: .both)
+    mount: ToolMount(mode: .background), exposure: .both)
 struct StartAgent {
     /// The name of the agent to start. The other names are those of the
     /// `agent` field of the `schedules` tool and of other agent tools, thus a
@@ -248,7 +248,7 @@ extension StartAgent {
 /// Gives the state of a run (`check agent`).
 @Generable
 @Operation(
-    verb: "check", noun: "agent", description: "Get the state of a run. The call never waits.", facts: [.read],
+    verb: "check", noun: "agent", description: "Get the state of a run. The call never waits.",
     exposure: .both)
 struct CheckAgent {
     /// The id of the run, or `nil` for each run of the caller.
@@ -285,7 +285,7 @@ extension CheckAgent {
 @Generable
 @Operation(
     verb: "cancel", noun: "agent", description: "Stop a run and the runs that it started, before their work is done.",
-    facts: [.change], exposure: .both)
+    exposure: .both)
 struct CancelAgent {
     /// The id of the run to cancel.
     @Guide(description: AgentsToolGuides.id)
@@ -313,7 +313,7 @@ extension CancelAgent {
 @Generable
 @Operation(
     verb: "send", noun: "agent",
-    description: "Send a message to a run that you started. The run answers it before it ends.", facts: [.delegate],
+    description: "Send a message to a run that you started. The run answers it before it ends.",
     exposure: .both)
 struct SendAgent {
     /// The id of the run that gets the message.
@@ -372,7 +372,7 @@ extension SendAgent {
         Send a message to the session that started you, while you go on working. \
         When your work is done, your last message goes to it as your result.
         """,
-    facts: [.delegate], exposure: .tool)
+    exposure: .tool)
 struct SendCaller {
     /// The text of the message.
     @Guide(description: AgentsToolGuides.message)

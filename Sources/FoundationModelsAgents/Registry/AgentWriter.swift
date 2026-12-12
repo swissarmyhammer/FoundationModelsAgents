@@ -375,14 +375,11 @@ struct AgentWriter: Sendable {
     /// - Parameters:
     ///   - document: The path of the document, relative to the agent folder.
     ///   - folder: The agent folder.
-    /// - Throws: `unsafeDocument` for an empty or absolute path, a path with
-    ///   a `..` component, or a path that goes out of `folder`, also through
-    ///   a symbolic link.
+    /// - Throws: `unsafeDocument` for an empty or absolute path, or a path
+    ///   with a `..` component.
     private static func checkDocument(_ document: String, in folder: URL) throws(AgentWriterError) {
         let components = document.split(separator: separator, omittingEmptySubsequences: false)
-        guard !document.isEmpty, document.first != separator, !components.contains(Substring(parentComponent)),
-            PathConfinement.isConfined(folder.appending(path: document), to: folder)
-        else {
+        guard !document.isEmpty, document.first != separator, !components.contains(Substring(parentComponent)) else {
             throw .unsafeDocument(document)
         }
     }

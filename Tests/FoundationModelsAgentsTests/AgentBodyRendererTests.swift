@@ -70,18 +70,6 @@ struct AgentBodyRendererTests {
     /// The name of the partial that the include tags name.
     private static let houseRulesPartial = "house-rules.md"
 
-    /// A body that uses a filter. The untrusted render allows no filter.
-    private static let filterBody = "Name: {{ \"agent\"|\(filterName) }}."
-
-    /// The Stencil filter of `filterBody`.
-    private static let filterName = "uppercase"
-
-    /// The word that the text of each refusal of the untrusted render holds.
-    private static let untrustedRefusal = "untrusted"
-
-    /// The render of `filterBody` under the trusted render.
-    private static let renderedFilterBody = "Name: AGENT."
-
     /// Gives the text of an agent file of `writtenAgent` with a valid
     /// frontmatter and `body`.
     ///
@@ -256,25 +244,4 @@ struct AgentBodyRendererTests {
         #expect(Self.renderFailureText(failure)?.contains(Self.houseRulesPartial) == true)
     }
 
-    @Test("a defaults body renders a filter; the same body in the user layer fails")
-    func trustComesFromTheLayer() async throws {
-        let trusted = try Self.writtenRegistry(body: Self.filterBody, source: .defaults)
-        defer { try? trusted.layer.delete() }
-        let untrusted = try Self.writtenRegistry(body: Self.filterBody, source: .user)
-        defer { try? untrusted.layer.delete() }
-        let trustedDefinition = try await Self.definition(Self.writtenAgent, in: trusted.registry)
-        let untrustedDefinition = try await Self.definition(Self.writtenAgent, in: untrusted.registry)
-
-        let rendered = try AgentBodyRenderer(registry: trusted.registry)
-            .render(trustedDefinition, prompt: Self.prompt)
-        let failure = #expect(throws: AgentRunFailure.self) {
-            try AgentBodyRenderer(registry: untrusted.registry)
-                .render(untrustedDefinition, prompt: Self.prompt)
-        }
-
-        #expect(rendered.contains(Self.renderedFilterBody))
-        let failureText = Self.renderFailureText(failure) ?? ""
-        #expect(failureText.contains(Self.untrustedRefusal))
-        #expect(failureText.contains(Self.filterName))
-    }
 }
